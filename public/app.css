@@ -204,6 +204,13 @@ dialog.viewer[open] { display: flex; flex-direction: column; }
 .progress { height: 6px; background: #e5e7eb; border-radius: 999px; overflow: hidden; margin-top: 6px; }
 .progress span { display: block; height: 100%; width: 0; background: var(--wa); transition: width 0.4s ease; }
 .fixed-limits { font-size: 0.86rem; background: #f0fdf4; border-radius: 10px; padding: 10px 12px; margin: 12px 0 0; }
+.limits { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 4px; }
+.limits h3 { margin: 10px 0 0; font-size: 1rem; }
+.limits .row { margin-top: 8px; }
+.limits input[type="number"] { width: 130px; }
+.limit-info { font-size: 0.88rem; margin: 10px 0 0; }
+.limit-warn { font-size: 0.86rem; margin: 8px 0 0; padding: 8px 12px; border-radius: 10px; background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; }
+#as-limits-msg { margin: 6px 0 0; min-height: 1px; }
 .next-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .next-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f3f4f6; }
 .next-info { min-width: 0; overflow-wrap: anywhere; }

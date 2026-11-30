@@ -110,11 +110,22 @@
             </div>
           </div>
           <div class="meters">
-            <div class="meter"><small>Última hora</small><strong id="as-hour">0 / 30</strong><div class="progress"><span id="as-hour-bar"></span></div></div>
+            <div class="meter"><small>Última hora</small><strong id="as-hour">0 / 10</strong><div class="progress"><span id="as-hour-bar"></span></div></div>
             <div class="meter"><small>Hoje</small><strong id="as-day">0 / 0</strong><div class="progress"><span id="as-day-bar"></span></div></div>
             <div class="meter"><small>Na fila</small><strong id="as-queue">0</strong><div class="muted small">empresas</div></div>
           </div>
-          <p class="fixed-limits">🔒 Limites fixos para proteger o número: <strong>no mínimo 1 minuto entre mensagens</strong> (mais um intervalo aleatório) e <strong>no máximo 30 por hora</strong>. Quem responder sai da fila e aparece em "Respostas recebidas"; quem pedir para parar nunca mais recebe.</p>
+          <div class="limits">
+            <h3>Quantas mensagens enviar</h3>
+            <div class="row">
+              <label>Máximo por hora <input type="number" id="as-hourly" min="1" max="60" inputmode="numeric"></label>
+              <label>Máximo por dia <input type="number" id="as-daily" min="1" max="500" inputmode="numeric"></label>
+              <button class="btn btn-primary" id="btn-limits-save" type="button">Salvar quantidade</button>
+            </div>
+            <p class="limit-info" id="as-limit-info"></p>
+            <p class="limit-warn" id="as-limit-warn" hidden></p>
+            <p class="muted small" id="as-limits-msg" aria-live="polite"></p>
+          </div>
+          <p class="fixed-limits">🔒 Proteção fixa: <strong>no mínimo 1 minuto entre uma mensagem e outra</strong>, e as mensagens da hora saem espalhadas, com intervalos variados. Quem responder sai da fila e aparece em "Respostas recebidas"; quem pedir para parar nunca mais recebe.</p>
         </div>
       </div>
 
@@ -151,11 +162,10 @@
       <div class="card">
         <h2>Regras do envio</h2>
         <div class="row">
-          <label>Limite por dia <input type="number" id="as-daily" min="1" max="300"></label>
           <label>Começa às <input type="time" id="as-start"></label>
           <label>Termina às <input type="time" id="as-end"></label>
         </div>
-        <p class="muted small">Chip novo: comece com 20 a 30 mensagens por dia e aumente aos poucos nas semanas seguintes.</p>
+        <p class="muted small">A quantidade por hora e por dia fica em <strong>Envio automático</strong>, lá em cima.</p>
         <label class="check"><input type="checkbox" id="as-nosite"> <span>Enviar só para quem <strong>não tem site próprio</strong> <span class="muted">(recomendado)</span></span></label>
         <h3>Dias da semana</h3>
         <div class="chips" id="as-days"></div>

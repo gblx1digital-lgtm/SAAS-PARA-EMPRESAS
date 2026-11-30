@@ -98,7 +98,7 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
     // Começa desligado, com a fila certa
     r = await call('GET', '/api/autosend');
     check('começa desligado', r.json.status.state === 'desligado' && r.json.config.enabled === false);
-    check('limite diário padrão baixo (30)', r.json.config.dailyLimit === 30, r.json.config.dailyLimit);
+    check('padrão de chip novo: 10 por hora e 30 por dia', r.json.config.hourlyLimit === 10 && r.json.config.dailyLimit === 30 && r.json.status.hourLimit === 10, JSON.stringify(r.json.config));
     check('fila: só "Nova", celular, sem site próprio, aberta, sem anotação e sem "não enviar"', r.json.status.queue === QUEUE_ALL, r.json.status.queue);
     check('quantidade por estado e por nicho', r.json.available.byState.SC === QUEUE_ALL - 1 && r.json.available.byState.RS === 1 &&
       r.json.available.bySegment.odontologia + r.json.available.bySegment.pizzaria + r.json.available.bySegment.lanchonete === QUEUE_ALL, JSON.stringify(r.json.available));
@@ -127,9 +127,15 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
     check('exemplo com texto ainda não salvo (nota baixa: sem elogio)', r.json.messages.length === 1 && /^(Bom dia|Boa tarde|Boa noite), Empresa \d+!$/.test(r.json.messages[0]), JSON.stringify(r.json.messages));
 
     // Regras
-    r = await call('PUT', '/api/autosend', { start: '00:00', end: '23:59', days: [0, 1, 2, 3, 4, 5, 6], dailyLimit: 9999, segments: ['xx'], cities: [] });
-    check('limite diário não passa de 300', r.json.config.dailyLimit === 300, r.json.config.dailyLimit);
-    check('limites fixos informados (1/min, 30/h)', r.json.limits.minGapSeconds === 60 && r.json.limits.maxPerHour === 30);
+    r = await call('PUT', '/api/autosend', { start: '00:00', end: '23:59', days: [0, 1, 2, 3, 4, 5, 6], hourlyLimit: 9999, dailyLimit: 9999, segments: ['xx'], cities: [] });
+    check('máximo por hora vai até 60 e por dia até 500 (um zero a mais não passa)', r.json.config.hourlyLimit === 60 && r.json.config.dailyLimit === 500, JSON.stringify(r.json.config));
+    check('limites e recomendação informados para a tela', r.json.limits.minGapSeconds === 60 && r.json.limits.maxPerHour === 60 && r.json.limits.maxPerDay === 500 &&
+      r.json.limits.recommended.hour === 10 && r.json.limits.recommended.day === 30, JSON.stringify(r.json.limits));
+    r = await call('PUT', '/api/autosend', { hourlyLimit: 'abc', dailyLimit: -4 });
+    check('valor inválido: volta ao padrão ou ao mínimo de 1', r.json.config.hourlyLimit === 10 && r.json.config.dailyLimit === 1, JSON.stringify(r.json.config));
+    r = await call('PUT', '/api/autosend', { hourlyLimit: 7, dailyLimit: 45 });
+    check('você escolhe quantas por hora e por dia', r.json.config.hourlyLimit === 7 && r.json.config.dailyLimit === 45 && r.json.status.hourLimit === 7 && r.json.status.dayLimit === 45, JSON.stringify(r.json.status));
+    await call('PUT', '/api/autosend', { dailyLimit: 500 });
     check('nicho inválido é ignorado', r.json.config.segments.length === 0 && r.json.status.queue === QUEUE_ALL, JSON.stringify(r.json.config.segments));
     r = await call('PUT', '/api/autosend', { states: ['rs', 'XX'] });
     check('estado: só Rio Grande do Sul', r.json.config.states.join() === 'RS' && r.json.status.queue === 1, `${r.json.config.states} ${r.json.status.queue}`);
@@ -150,18 +156,31 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
     check('3 erros seguidos pausam o envio automaticamente', r.json.status.enabled === false && /Pausado automaticamente/.test(r.json.status.message), JSON.stringify(r.json.status));
     check('empresas com erro voltam para a fila', r.json.status.queue === QUEUE_ALL && r.json.log.filter(e => e.result === 'erro').length === 3, r.json.status.queue);
 
-    // Envio normal (a Empresa 1 não tem WhatsApp)
+    // Envio normal: 30 por hora durante 1h30 (a Empresa 1 não tem WhatsApp)
     await call('POST', '/api/test/wa/no-whatsapp', { phone: phone(1) });
+    await call('PUT', '/api/autosend', { hourlyLimit: 30 });
     const t0 = Date.now();
     await call('PUT', '/api/autosend', { enabled: true });
-    await sleep(HOUR * 0.92); // ~55 "minutos"
+    await sleep(HOUR * 1.5);
+    await call('PUT', '/api/autosend', { enabled: false });
+    await sleep(100);
     const s = await sent();
-    r = await call('GET', '/api/autosend');
-    check('envia até 30 por hora e para', s.length === 30, s.length);
-    check('status: limite da hora atingido', r.json.status.state === 'limite_hora' && r.json.status.nextAt, JSON.stringify(r.json.status));
+    const perHour = Math.max(...s.map(m => s.filter(x => x.at >= m.at && x.at < m.at + HOUR).length));
+    check('nunca passa do máximo por hora escolhido (em qualquer intervalo de 1 hora)', perHour <= 30, perHour);
+    check('em 1h30 manda perto de 45, espalhadas (sem parar no meio da hora)', s.length >= 36 && s.length <= 46, s.length);
+    check('continua enviando depois da primeira hora', s.some(m => m.at > t0 + HOUR * 1.1));
     const gaps = s.slice(1).map((m, i) => m.at - s[i].at);
     check('nunca menos de 1 minuto entre mensagens', gaps.every(g => g >= MIN_GAP - 5), `menor intervalo: ${Math.min(...gaps)}ms (mínimo ${MIN_GAP}ms)`);
+    const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+    check('com 30 por hora, sai 1 a cada 2 minutos em média', mean >= (HOUR / 30) * 0.85 && mean <= (HOUR / 30) * 1.2, `${Math.round(mean)}ms (esperado ~${HOUR / 30}ms)`);
     check('intervalos variados (não robóticos)', new Set(gaps.map(g => Math.round(g / 10))).size > 5);
+    r = await call('PUT', '/api/autosend', { hourlyLimit: 5, enabled: true });
+    check('baixar o máximo por hora segura o envio até liberar', r.json.status.state === 'limite_hora' && new Date(r.json.status.nextAt).getTime() > Date.now() &&
+      /Máximo de 5 mensagens por hora/.test(r.json.status.message), JSON.stringify(r.json.status));
+    const held = (await sent()).length; await sleep(400);
+    check('nada sai enquanto está no máximo da hora', (await sent()).length === held);
+    await call('PUT', '/api/autosend', { enabled: false, hourlyLimit: 30 });
+    await sleep(100);
     const phones = s.map(m => m.phone);
     check('ninguém recebe duas vezes', new Set(phones).size === phones.length);
     check('maior prioridade primeiro', phones[0] === phone(109), phones[0]);
@@ -180,13 +199,7 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
     const two = await leadNow(seed.find(l => l.phone === s[1].phone).id);
     check('enviada vira "Mensagem enviada", com data e texto guardados', two.status === 'contatado' && two.contactedVia === 'automatico' && two.contactedAt && two.autoMessage === s[1].text, JSON.stringify({ st: two.status, via: two.contactedVia }));
     r = await call('GET', '/api/leads?status=contatado&pageSize=200');
-    check('30 empresas com "Mensagem enviada" (+1 que já estava)', r.json.total === 31, r.json.total);
-
-    // Libera depois de 1 hora
-    await sleep(Math.max(0, t0 + HOUR * 1.2 - Date.now()));
-    check('depois da hora, volta a enviar', (await sent()).length > 30, (await sent()).length);
-    await call('PUT', '/api/autosend', { enabled: false });
-    await sleep(100);
+    check('todas as enviadas viram "Mensagem enviada" (+1 que já estava)', r.json.total === s.length + 1, `${r.json.total} x ${s.length + 1}`);
     r = await call('PUT', '/api/autosend', { cities: ['Itajaí'] });
     check('mesmo celular de quem já recebeu não recebe de novo (outra empresa do mesmo dono)', s.some(m => m.phone === phone(2)) && r.json.status.queue === 0, r.json.status.queue);
     await call('PUT', '/api/autosend', { cities: [] });

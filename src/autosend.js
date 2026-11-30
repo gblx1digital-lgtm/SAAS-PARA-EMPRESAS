@@ -1,10 +1,10 @@
 /**
  * Envio automático da primeira mensagem para as empresas sem site, com limites para proteger o número.
  *
- * Limites FIXOS (não podem ser aumentados pela tela):
- *   - no mínimo 1 minuto entre uma mensagem e outra (+ um intervalo extra aleatório)
- *   - no máximo 30 mensagens por hora
- * Configuráveis: limite por dia, horário, dias da semana, nichos, estados e cidades.
+ * Você escolhe: máximo por hora (1 a 60), máximo por dia (1 a 500), horário, dias da semana,
+ * nichos, estados e cidades. As mensagens da hora são espalhadas: com 10 por hora, sai cerca de
+ * 1 a cada 6 minutos, com intervalos variados (entre 4,5 e 7,5 minutos).
+ * Proteção FIXA: no mínimo 1 minuto entre uma mensagem e outra.
  *
  * Quem entra na fila: empresa "Nova", com celular, sem site próprio, que nunca recebeu mensagem
  * deste número, sem anotações suas e sem a opção "não enviar mensagem automática". Um número que
@@ -23,18 +23,19 @@ const intel = require('./intel');
 
 // Em testes (NODE_ENV=test + AUTOSEND_FAST=1) o tempo corre 600x mais rápido
 const SCALE = process.env.NODE_ENV === 'test' && process.env.AUTOSEND_FAST === '1' ? 600 : 1;
-const MIN_GAP_MS = 60000 / SCALE;         // 1 minuto
-const MAX_JITTER_MS = 60000 / SCALE;      // + até 1 minuto aleatório (média ~1,5 min)
+const MIN_GAP_MS = 60000 / SCALE;         // 1 minuto, sempre
 const HOUR_MS = 3600000 / SCALE;
-const MAX_PER_HOUR = 30;
-const MAX_PER_DAY_CEILING = 300;
+const MAX_PER_HOUR_CEILING = 60;          // com 1 minuto entre mensagens, mais que 60 por hora é impossível
+const MAX_PER_DAY_CEILING = 500;          // evita um zero a mais digitado sem querer
+const RECOMMENDED = { hour: 10, day: 30 }; // chip novo, nas primeiras semanas
 const TICK_MS = Math.max(5000 / SCALE, 5);
 const ERROR_BACKOFF_MS = 5 * 60000 / SCALE;
 const MAX_CONSECUTIVE_ERRORS = 3;
 
 const DEFAULTS = {
   enabled: false,
-  dailyLimit: 30,          // chip novo: comece baixo e aumente aos poucos
+  hourlyLimit: RECOMMENDED.hour, // chip novo: comece baixo e aumente aos poucos
+  dailyLimit: RECOMMENDED.day,
   start: '09:00',
   end: '18:00',
   days: [1, 2, 3, 4, 5],   // 0 = domingo ... 6 = sábado
@@ -55,15 +56,27 @@ function config() {
   return { ...DEFAULTS, ...(s.autosend || {}) };
 }
 
+/** Intervalo até a próxima mensagem: a hora dividida pelo máximo por hora, variando 25% para mais ou para menos. */
+function gapMs(cfg) {
+  const avg = HOUR_MS / cfg.hourlyLimit;
+  return Math.max(MIN_GAP_MS, Math.round(avg * (0.75 + Math.random() * 0.5)));
+}
+
+const limit = (v, fallback, max) => Math.min(Math.max(Math.round(Number(v)) || fallback, 1), max);
+
 function saveConfig(changes = {}) {
   const s = storage.read('settings', {});
   const cur = { ...DEFAULTS, ...(s.autosend || {}) };
+  const prevHourly = cur.hourlyLimit;
   const hhmm = (v, fb) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v)) ? String(v) : fb);
   if (changes.enabled !== undefined) {
     cur.enabled = Boolean(changes.enabled);
     if (cur.enabled) { pausedReason = ''; consecutiveErrors = 0; }
   }
-  if (changes.dailyLimit !== undefined) cur.dailyLimit = Math.min(Math.max(Math.round(Number(changes.dailyLimit)) || DEFAULTS.dailyLimit, 1), MAX_PER_DAY_CEILING);
+  if (changes.hourlyLimit !== undefined) cur.hourlyLimit = limit(changes.hourlyLimit, DEFAULTS.hourlyLimit, MAX_PER_HOUR_CEILING);
+  if (changes.dailyLimit !== undefined) cur.dailyLimit = limit(changes.dailyLimit, DEFAULTS.dailyLimit, MAX_PER_DAY_CEILING);
+  // Aumentou o máximo por hora: a espera que já estava marcada encurta na hora
+  if (cur.hourlyLimit > prevHourly) nextAt = Math.min(nextAt, Date.now() + gapMs(cur));
   if (changes.start !== undefined) cur.start = hhmm(changes.start, cur.start);
   if (changes.end !== undefined) cur.end = hhmm(changes.end, cur.end);
   if (Array.isArray(changes.days)) cur.days = [...new Set(changes.days.map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
@@ -176,16 +189,18 @@ function describe(now = Date.now()) {
   const hourCount = sentSince(now - HOUR_MS);
   const dayCount = sentSince(brtMidnightMs(now));
   const q = queue(cfg).length;
-  const base = { enabled: cfg.enabled, hourCount, hourLimit: MAX_PER_HOUR, dayCount, dayLimit: cfg.dailyLimit, queue: q, nextAt: null, pausedReason };
+  const base = { enabled: cfg.enabled, hourCount, hourLimit: cfg.hourlyLimit, dayCount, dayLimit: cfg.dailyLimit, queue: q, nextAt: null, pausedReason };
   if (!cfg.enabled) return { ...base, state: 'desligado', message: pausedReason || 'Envio automático desligado.' };
   if (wa.status !== 'connected') return { ...base, state: 'sem_conexao', message: 'Aguardando o WhatsApp conectar.' };
   if (messages.missingSenderName(storage.read('settings', {}))) return { ...base, state: 'sem_nome', message: 'Preencha seu nome em Mensagens para começar.' };
   if (!inWindow(cfg, now)) return { ...base, state: 'fora_horario', message: `Fora do horário de envio (${cfg.start} às ${cfg.end}, ${cfg.days.length === 7 ? 'todos os dias' : 'nos dias marcados'}).` };
   if (dayCount >= cfg.dailyLimit) return { ...base, state: 'limite_dia', message: `Limite do dia atingido (${cfg.dailyLimit}). Continua amanhã.` };
-  if (hourCount >= MAX_PER_HOUR) {
-    const oldest = log().filter(e => e.result === 'enviada' && new Date(e.at).getTime() >= now - HOUR_MS)
-      .map(e => new Date(e.at).getTime()).sort((a, b) => a - b)[0];
-    return { ...base, state: 'limite_hora', message: `Limite de ${MAX_PER_HOUR} mensagens por hora atingido.`, nextAt: new Date(oldest + HOUR_MS).toISOString() };
+  if (hourCount >= cfg.hourlyLimit) {
+    // Libera quando a mais antiga da última hora completar 1 hora
+    const times = log().filter(e => e.result === 'enviada' && new Date(e.at).getTime() >= now - HOUR_MS)
+      .map(e => new Date(e.at).getTime()).sort((a, b) => a - b);
+    const freeAt = times[hourCount - cfg.hourlyLimit] + HOUR_MS;
+    return { ...base, state: 'limite_hora', message: `Máximo de ${cfg.hourlyLimit} mensagens por hora atingido.`, nextAt: new Date(freeAt).toISOString() };
   }
   if (!q) return { ...base, state: 'sem_fila', message: 'Nenhuma empresa na fila com esses filtros. Busque mais empresas ou mude os filtros.' };
   if (now < nextAt) return { ...base, state: 'aguardando', message: 'Aguardando o intervalo entre mensagens.', nextAt: new Date(nextAt).toISOString() };
@@ -198,7 +213,8 @@ async function tick() {
   try {
     const now = Date.now();
     if (describe(now).state !== 'pronto') return;
-    const lead = queue(config())[0];
+    const cfg = config();
+    const lead = queue(cfg)[0];
     if (!lead) return;
 
     const text = messages.build(lead, storage.read('settings', {}), new Date(now));
@@ -207,7 +223,7 @@ async function tick() {
     storage.save('leads');
     storage.flush();
     const r = await whatsapp.sendText(lead.phone, text);
-    nextAt = Date.now() + MIN_GAP_MS + Math.round(Math.random() * MAX_JITTER_MS);
+    nextAt = Date.now() + gapMs(cfg);
 
     if (r.ok) {
       consecutiveErrors = 0;
@@ -312,5 +328,5 @@ function start() {
 
 module.exports = {
   start, tick, describe, config, saveConfig, queue, available, preview, log, replies, handleIncoming, handleOutgoing,
-  phoneVariants, LIMITS: { MIN_GAP_MS, MAX_JITTER_MS, HOUR_MS, MAX_PER_HOUR, MAX_PER_DAY_CEILING, SCALE }
+  phoneVariants, LIMITS: { MIN_GAP_MS, HOUR_MS, MAX_PER_HOUR_CEILING, MAX_PER_DAY_CEILING, RECOMMENDED, SCALE }
 };

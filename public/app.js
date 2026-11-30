@@ -430,6 +430,7 @@ const RESULT_LABEL = { enviada: 'Enviada', sem_whatsapp: 'Sem WhatsApp', erro: '
 let AS = null;            // última situação do envio automático
 let asTimer = null;
 let asFormDirty = false;  // não apaga as regras que você está editando
+let limitsDirty = false;  // nem a quantidade que você está digitando
 
 const show = (sel, visible) => { $(sel).hidden = !visible; };
 function setBar(sel, value, max) { $(sel).style.width = `${Math.min(100, max ? Math.round((value / max) * 100) : 0)}%`; }
@@ -473,9 +474,52 @@ function updateCountdown() {
 }
 setInterval(updateCountdown, 1000);
 
-function renderAutosendForm(cfg, available) {
-  if (asFormDirty) return;
+/**
+ * Intervalo médio real entre mensagens, em segundos: a hora dividida pelo máximo por hora, variando
+ * 25% para mais ou para menos, mas nunca menos de 1 minuto (com 60 por hora, a média fica em ~64 s).
+ */
+function averageGapSeconds(h) {
+  const a = 3600 / h;
+  const u0 = 60 / a; // abaixo deste sorteio, vale o mínimo de 1 minuto
+  if (u0 <= 0.75) return a;
+  if (u0 >= 1.25) return 60;
+  return (60 * (u0 - 0.75) + a * (1.25 ** 2 - u0 ** 2) / 2) / 0.5;
+}
+
+/** Explica o que a quantidade escolhida significa na prática (atualiza enquanto você digita). */
+function renderLimitInfo() {
+  const lim = AS?.limits;
+  if (!lim) return;
+  const h = Math.min(Math.max(Math.round(Number($('#as-hourly').value)) || 0, 0), lim.maxPerHour);
+  const d = Math.min(Math.max(Math.round(Number($('#as-daily').value)) || 0, 0), lim.maxPerDay);
+  if (!h || !d) { $('#as-limit-info').textContent = 'Escolha de 1 a 60 por hora e de 1 a 500 por dia.'; show('#as-limit-warn', false); return; }
+  const gap = averageGapSeconds(h);
+  const every = gap >= 120 ? `${Math.round(gap / 60)} minutos` : gap >= 75 ? `${Math.round(gap)} segundos` : '1 minuto';
+  const [sh, sm] = ($('#as-start').value || '09:00').split(':').map(Number);
+  const [eh, em] = ($('#as-end').value || '18:00').split(':').map(Number);
+  const windowH = Math.max(0, (eh * 60 + em - (sh * 60 + sm)) / 60);
+  const possible = Math.floor(Math.min(h, 3600 / gap) * windowH);
+  const hora = (v) => { const [hh, mm] = v.split(':').map(Number); return mm ? `${hh}h${String(mm).padStart(2, '0')}` : `${hh}h`; };
+  const range = `${hora($('#as-start').value || '09:00')} às ${hora($('#as-end').value || '18:00')}`;
+  $('#as-limit-info').textContent = `Cerca de 1 mensagem a cada ${every} (os intervalos variam um pouco). ` +
+    (d < possible ? `O envio para quando chegar em ${d} no dia (com esse ritmo, das ${range}, daria até ${possible}).`
+      : d > possible ? `Das ${range}, nesse ritmo, dá para mandar no máximo ${possible} por dia: para chegar a ${d}, aumente o máximo por hora ou o horário de envio.`
+        : `Das ${range}, dá exatamente ${d} por dia.`);
+  const rec = lim.recommended;
+  show('#as-limit-warn', h > rec.hour || d > rec.day);
+  $('#as-limit-warn').textContent = `⚠️ Acima do recomendado para chip novo (até ${rec.hour} por hora e ${rec.day} por dia nas primeiras semanas). Quanto mais mensagens, maior o risco de o WhatsApp bloquear o número: aumente aos poucos, semana a semana.`;
+}
+
+function renderLimits(cfg) {
+  if (limitsDirty) return;
+  $('#as-hourly').value = cfg.hourlyLimit;
   $('#as-daily').value = cfg.dailyLimit;
+  renderLimitInfo();
+}
+
+function renderAutosendForm(cfg, available) {
+  renderLimits(cfg);
+  if (asFormDirty) return;
   $('#as-start').value = cfg.start;
   $('#as-end').value = cfg.end;
   $('#as-nosite').checked = cfg.onlyWithoutSite !== false;
@@ -535,6 +579,7 @@ async function loadAutosend() {
     renderWhatsapp(data.whatsapp);
     renderAutosendStatus(data.status);
     renderAutosendForm(data.config, data.available);
+    renderLimitInfo();
     renderNext(data.next, data.status.queue);
     renderAutosendLists(data);
     setWaiting(data.waiting);
@@ -545,7 +590,20 @@ async function loadAutosend() {
   }
 }
 
-['#as-daily', '#as-start', '#as-end', '#as-cities'].forEach(sel => $(sel).addEventListener('input', () => { asFormDirty = true; }));
+['#as-start', '#as-end', '#as-cities'].forEach(sel => $(sel).addEventListener('input', () => { asFormDirty = true; renderLimitInfo(); }));
+['#as-hourly', '#as-daily'].forEach(sel => $(sel).addEventListener('input', () => { limitsDirty = true; renderLimitInfo(); }));
+
+$('#btn-limits-save').addEventListener('click', async () => {
+  const msg = $('#as-limits-msg');
+  try {
+    AS = await api('/api/autosend', { method: 'PUT', body: { hourlyLimit: Number($('#as-hourly').value), dailyLimit: Number($('#as-daily').value) } });
+    limitsDirty = false;
+    renderLimits(AS.config);
+    renderAutosendStatus(AS.status);
+    msg.textContent = `Salvo ✓ Máximo de ${AS.config.hourlyLimit} por hora e ${AS.config.dailyLimit} por dia.`;
+    setTimeout(() => { msg.textContent = ''; }, 4000);
+  } catch (err) { msg.textContent = err.message; }
+});
 ['#as-days', '#as-states', '#as-segments', '#as-nosite'].forEach(sel => $(sel).addEventListener('change', () => { asFormDirty = true; }));
 
 $('#btn-wa-connect').addEventListener('click', async () => {
@@ -568,7 +626,7 @@ $('#btn-as-toggle').addEventListener('click', async () => {
 $('#btn-as-save').addEventListener('click', async () => {
   try {
     AS = await api('/api/autosend', { method: 'PUT', body: {
-      dailyLimit: Number($('#as-daily').value), start: $('#as-start').value, end: $('#as-end').value,
+      start: $('#as-start').value, end: $('#as-end').value,
       onlyWithoutSite: $('#as-nosite').checked, days: checkedIn('#as-days').map(Number), segments: checkedIn('#as-segments'),
       states: checkedIn('#as-states'), cities: $('#as-cities').value.split('\n').map(c => c.trim()).filter(Boolean)
     } });

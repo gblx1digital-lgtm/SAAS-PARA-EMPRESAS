@@ -61,14 +61,14 @@ Se você já tem a chave do Clinova, use a mesma. Para criar uma nova:
 
 ## WhatsApp automático
 
-> ⚠️ **Use um chip só para prospecção**, e não o WhatsApp que você usa com clientes. Mandar mensagem automática para quem não tem seu número salvo vai contra os termos de uso do WhatsApp. Os limites diminuem, mas não eliminam, o risco de o número ser bloqueado. Com um chip novo, comece com 20 a 30 mensagens por dia nas primeiras semanas.
+> ⚠️ **Use um chip só para prospecção**, e não o WhatsApp que você usa com clientes. Mandar mensagem automática para quem não tem seu número salvo vai contra os termos de uso do WhatsApp. Os limites diminuem, mas não eliminam, o risco de o número ser bloqueado. Com um chip novo, fique em até 10 mensagens por hora e 30 por dia nas primeiras semanas.
 
 ### Como ligar
 
 1. Aba **WhatsApp automático → Conectar WhatsApp**.
 2. No celular do chip de prospecção: **⋮ Mais opções** (Android) ou **Configurações** (iPhone) → **Aparelhos conectados → Conectar um aparelho**, e leia o QR Code.
 3. Em **Mensagens**, preencha **Seu nome** e confira o texto de cada nicho. **Ver como fica** mostra a mensagem pronta, com a próxima empresa da fila.
-4. Confira as **Regras do envio**: limite por dia, horário, dias da semana, nichos, estados e cidades.
+4. Escolha **quantas mensagens enviar** (máximo por hora e por dia) e confira as **Regras do envio**: horário, dias da semana, nichos, estados e cidades.
 5. Clique em **Ligar envio automático**.
 
 A sessão fica salva no volume `/data`: depois de ler o QR uma vez, o site reconecta sozinho quando reinicia. Rode **uma cópia só** do serviço no Railway, senão as duas enviam.
@@ -83,11 +83,15 @@ A sessão fica salva no volume `/data`: depois de ler o QR uma vez, o site recon
   - as que já receberam mensagem deste número, **inclusive as que você mandou pelo celular**;
   - as fechadas no Google.
 
-### Limites fixos (não dá para aumentar pela tela)
+### Quantas mensagens
 
-- no mínimo **1 minuto entre mensagens**, mais um intervalo aleatório de até 1 minuto;
-- no máximo **30 mensagens por hora**;
-- limite por dia configurável, até 300 (padrão 30), e só no horário e nos dias escolhidos (padrão: seg. a sex., 9h às 18h, horário de Brasília).
+Em **Envio automático → Quantas mensagens enviar**, você escolhe:
+- o **máximo por hora**, de 1 a 60 (padrão 10);
+- o **máximo por dia**, de 1 a 500 (padrão 30).
+
+As mensagens da hora saem **espalhadas**: com 10 por hora, sai cerca de 1 a cada 6 minutos, com intervalos que variam um pouco. A tela mostra esse ritmo e quantas mensagens cabem no seu horário de envio. Também avisa quando você passa do recomendado para chip novo.
+
+Proteção fixa: no mínimo **1 minuto entre uma mensagem e outra**. O envio só acontece no horário e nos dias escolhidos (padrão: seg. a sex., 9h às 18h, horário de Brasília).
 
 ### Proteções
 

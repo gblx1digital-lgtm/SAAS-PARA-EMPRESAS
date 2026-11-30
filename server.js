@@ -198,7 +198,7 @@ function autosendPayload() {
   return {
     config: autosend.config(),
     status: autosend.describe(),
-    limits: { minGapSeconds: 60, maxPerHour: autosend.LIMITS.MAX_PER_HOUR, maxPerDay: autosend.LIMITS.MAX_PER_DAY_CEILING },
+    limits: { minGapSeconds: 60, maxPerHour: autosend.LIMITS.MAX_PER_HOUR_CEILING, maxPerDay: autosend.LIMITS.MAX_PER_DAY_CEILING, recommended: autosend.LIMITS.RECOMMENDED },
     available: autosend.available(),
     next: autosend.preview(8),
     log: autosend.log().slice(-60).reverse(),
