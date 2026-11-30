@@ -28,12 +28,15 @@ const photoUrl = (name, w = 400) => `/api/photo?name=${encodeURIComponent(name)}
 const segLabel = (id) => CONFIG.segments.find(s => s.id === id)?.label || id;
 const stars = (r) => r ? `★ ${Number(r).toFixed(1).replace('.', ',')}` : 'sem nota';
 const instaSearch = (l) => `https://www.google.com/search?q=${encodeURIComponent(`site:instagram.com "${l.name}" ${l.city || ''}`)}`;
+const when = (iso) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const activeTab = () => document.querySelector('.tab.active')?.dataset.tab;
 
 // ─── Abas ─────────────────────────────────────────────────────────────────────
 document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === `tab-${t.dataset.tab}`));
   if (t.dataset.tab === 'empresas') loadLeads();
+  else if (t.dataset.tab === 'whatsapp') loadAutosend();
   else updatePlan();
 }));
 
@@ -62,8 +65,19 @@ function renderKpis(s) {
     k('Sem site próprio', s.noSite, 'good'),
     ...CONFIG.segments.map(seg => k(seg.label, s.bySegment[seg.id] || 0)),
     k('Com celular', s.mobile),
-    k('Com fotos', s.withPhotos)
+    k('Com fotos', s.withPhotos),
+    k('Mensagem enviada', s.byStatus?.contatado || 0),
+    k('Responderam', s.byStatus?.respondeu || 0, 'good')
   ].join('');
+  setWaiting(s.byStatus?.respondeu || 0);
+}
+
+/** Número de empresas que responderam e esperam você, na aba do WhatsApp. */
+function setWaiting(n) {
+  const b = $('#wa-badge');
+  b.hidden = !n;
+  b.textContent = n;
+  b.title = `${n} empresa(s) responderam e esperam você`;
 }
 
 function fillStateCity(s) {
@@ -82,7 +96,7 @@ function card(l) {
   const img = l.photo
     ? `<img loading="lazy" src="${photoUrl(l.photo)}" alt="Foto de ${esc(l.name)}">`
     : `<div class="no-photo">${esc(segLabel(l.segment))}</div>`;
-  const wa = l.mobile ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="https://wa.me/55${esc(l.phone)}">WhatsApp</a>` : '';
+  const wa = l.mobile ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" data-wa-open="${esc(l.id)}" href="https://wa.me/55${esc(l.phone)}">WhatsApp</a>` : '';
   return `<article class="emp" data-id="${esc(l.id)}">
     <div class="emp-photo">${img}${l.photoCount > 1 ? `<span class="photo-count">${l.photoCount} fotos</span>` : ''}</div>
     <div class="emp-body">
@@ -91,12 +105,13 @@ function card(l) {
         <span class="tag site-${esc(site.kind)}">${esc(site.label)}</span>
         <span class="tag lvl-${esc(l.intel.level)}">Prioridade ${LEVEL[l.intel.level]}</span>
         ${l.complaintCount ? `<span class="tag complaint">${l.complaintCount} reclamaç${l.complaintCount > 1 ? 'ões' : 'ão'}</span>` : ''}
-        ${l.status !== 'novo' ? `<span class="tag">${esc(CONFIG.statuses[l.status] || l.status)}</span>` : ''}
+        ${l.status !== 'novo' ? `<span class="tag st-${esc(l.status)}">${esc(CONFIG.statuses[l.status] || l.status)}</span>` : ''}
       </div>
       <h3 class="emp-name">${esc(l.name)}</h3>
       <div class="emp-meta">${esc([l.bairro, l.city, l.uf].filter(Boolean).join(' · '))}</div>
       <div class="emp-meta"><span class="rating">${stars(l.rating)}</span> ${l.ratingCount ? `(${l.ratingCount} avaliações)` : ''} ${l.priceLevel ? `· ${esc(l.priceLevel)}` : ''}</div>
       <div class="emp-meta phone">${l.phone ? esc(formatPhone(l.phone)) + (l.mobile ? ' <span class="badge">celular</span>' : '') : '<span class="muted">sem telefone</span>'}</div>
+      ${l.lastReply ? `<div class="emp-reply${l.status === 'sem_interesse' ? ' neg' : ''}"><strong>Respondeu:</strong> ${esc(l.lastReply.text) || '<em>(mídia ou mensagem sem texto)</em>'}</div>` : ''}
       ${l.notes ? `<div class="emp-notes">${esc(l.notes)}</div>` : ''}
       <div class="emp-actions">
         <button class="btn btn-primary btn-sm" data-open="${esc(l.id)}">Ver tudo</button>
@@ -194,7 +209,7 @@ function renderDetail(l) {
         <a class="small" target="_blank" rel="noopener" href="${esc(instaSearch(l))}">Procurar no Google ›</a> <span class="muted small" id="d-insta-msg"></span>`}</dd>
   </dl>
   <div class="actions">
-    ${l.mobile ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/55${esc(l.phone)}">Abrir WhatsApp</a>` : ''}
+    ${l.mobile ? `<a class="btn btn-wa" target="_blank" rel="noopener" data-wa-open="${esc(l.id)}" href="https://wa.me/55${esc(l.phone)}">Abrir WhatsApp</a>` : ''}
     ${l.phone ? `<a class="btn btn-ghost" href="tel:+55${esc(l.phone)}">Ligar</a>` : ''}
     ${safeUrl(l.mapsUrl) ? `<a class="btn btn-ghost" target="_blank" rel="noopener" href="${esc(l.mapsUrl)}">Ver no Google Maps</a>` : ''}
   </div>`;
@@ -230,12 +245,20 @@ function renderDetail(l) {
       </blockquote>`).join('') + '<p class="muted small">O Google mostra no máximo 5 avaliações por empresa (as mais relevantes), então pode haver outras reclamações no Google Maps. Use as boas como depoimentos no site e as reclamações como argumento na conversa.</p>'
     : '<p class="muted">Sem avaliações com texto.</p>';
 
-  const notes = `<div class="row">
+  const via = { automatico: ' pelo envio automático', celular: ' pelo celular' };
+  const history = [
+    l.contactedAt ? `<p class="small">💬 Mensagem enviada em <strong>${esc(when(l.contactedAt))}</strong>${via[l.contactedVia] || ''}.</p>` : '',
+    l.autoMessage ? `<details class="small"><summary>Ver a mensagem enviada</summary><div class="bubble">${esc(l.autoMessage)}</div></details>` : '',
+    l.lastReply ? `<p class="small">↩️ Respondeu em <strong>${esc(when(l.lastReply.at))}</strong>: “${esc(l.lastReply.text) || '(mídia ou mensagem sem texto)'}”</p>` : ''
+  ].join('');
+  const notes = `${history}<div class="row">
       <label>Status
         <select id="d-status">${Object.entries(CONFIG.statuses).map(([k, v]) => `<option value="${k}" ${k === l.status ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>
       </label>
     </div>
     <label class="block">Anotações<textarea id="d-notes" rows="3" placeholder="Ex.: falei com o dono, pediu proposta">${esc(l.notes)}</textarea></label>
+    <label class="check d-autoskip"><input type="checkbox" id="d-autoskip" ${l.autoSkip ? 'checked' : ''}> Não enviar mensagem automática para esta empresa</label>
+    <p class="muted small">Empresas com anotações, ou que você abriu no WhatsApp por aqui, também ficam fora do envio automático.</p>
     <div class="actions">
       <button class="btn btn-primary btn-sm" id="d-save">Salvar</button>
       <button class="btn btn-ghost btn-sm" id="d-refresh">Atualizar dados do Google</button>
@@ -276,7 +299,13 @@ async function openDetail(id) {
 }
 
 $('#d-close').addEventListener('click', () => $('#detail').close());
-$('#detail').addEventListener('close', () => loadLeads());
+$('#detail').addEventListener('close', () => { loadLeads(); if (activeTab() === 'whatsapp') loadAutosend(); });
+
+// Abriu o WhatsApp de uma empresa por aqui: ela sai do envio automático (para não receber duas mensagens)
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-wa-open]');
+  if (a) fetch(`/api/leads/${encodeURIComponent(a.dataset.waOpen)}/whatsapp-aberto`, { method: 'POST', keepalive: true }).catch(() => {});
+});
 $('#d-body').addEventListener('click', async (e) => {
   const t = e.target.closest('button');
   if (!t || !CURRENT) return;
@@ -290,7 +319,7 @@ $('#d-body').addEventListener('click', async (e) => {
   }
   if (t.id === 'd-save') {
     try {
-      renderDetail(await api(`/api/leads/${CURRENT.id}`, { method: 'PATCH', body: { status: $('#d-status').value, notes: $('#d-notes').value } }));
+      renderDetail(await api(`/api/leads/${CURRENT.id}`, { method: 'PATCH', body: { status: $('#d-status').value, notes: $('#d-notes').value, autoSkip: $('#d-autoskip').checked } }));
       msg('Salvo ✓');
     } catch (err) { msg(err.message); }
   }
@@ -394,6 +423,231 @@ $('#g-result').addEventListener('click', (e) => {
   if (e.target.id === 'go-list') document.querySelector('.tab[data-tab="empresas"]').click();
 });
 
+// ─── WhatsApp automático ──────────────────────────────────────────────────────
+const WA_LABEL = { off: 'Desconectado', starting: 'Conectando...', qr: 'Aguardando a leitura do QR Code', connected: 'Conectado', reconnecting: 'Reconectando...', error: 'Erro' };
+const DAY_LABEL = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const RESULT_LABEL = { enviada: 'Enviada', sem_whatsapp: 'Sem WhatsApp', erro: 'Erro', manual: 'Enviada pelo celular' };
+let AS = null;            // última situação do envio automático
+let asTimer = null;
+let asFormDirty = false;  // não apaga as regras que você está editando
+
+const show = (sel, visible) => { $(sel).hidden = !visible; };
+function setBar(sel, value, max) { $(sel).style.width = `${Math.min(100, max ? Math.round((value / max) * 100) : 0)}%`; }
+const checkedIn = (sel) => [...document.querySelectorAll(`${sel} input:checked`)].map(i => i.value);
+
+function renderWhatsapp(wa) {
+  const pill = $('#wa-pill');
+  pill.textContent = WA_LABEL[wa.status] || wa.status;
+  pill.className = `pill pill-${wa.status}`;
+  show('#wa-connected', wa.status === 'connected');
+  show('#wa-qr-box', wa.status === 'qr' && Boolean(wa.qrDataUrl));
+  if (wa.qrDataUrl && $('#wa-qr').getAttribute('src') !== wa.qrDataUrl) $('#wa-qr').src = wa.qrDataUrl;
+  $('#wa-number').textContent = wa.phone ? `${wa.phone}${wa.name ? ' · ' + wa.name : ''}` : '';
+  $('#wa-since').textContent = wa.connectedAt ? `Conectado desde ${when(wa.connectedAt)}` : '';
+  $('#wa-msg').textContent = wa.status === 'qr' ? 'O QR Code muda a cada poucos segundos; esta tela atualiza sozinha.' : (wa.lastError || '');
+  show('#btn-wa-connect', ['off', 'error'].includes(wa.status));
+  show('#btn-wa-newqr', ['qr', 'reconnecting', 'error'].includes(wa.status));
+  show('#btn-wa-logout', ['connected', 'reconnecting'].includes(wa.status) || wa.hasSession);
+}
+
+function renderAutosendStatus(st) {
+  $('#as-message').textContent = st.message;
+  $('#as-status').className = `as-status st-${st.state}`;
+  $('#as-hour').textContent = `${st.hourCount} / ${st.hourLimit}`;
+  $('#as-day').textContent = `${st.dayCount} / ${st.dayLimit}`;
+  $('#as-queue').textContent = st.queue;
+  setBar('#as-hour-bar', st.hourCount, st.hourLimit);
+  setBar('#as-day-bar', st.dayCount, st.dayLimit);
+  const tg = $('#btn-as-toggle');
+  tg.textContent = st.enabled ? 'Pausar envio' : 'Ligar envio automático';
+  tg.className = st.enabled ? 'btn btn-ghost' : 'btn btn-primary';
+  updateCountdown();
+}
+
+function updateCountdown() {
+  const st = AS?.status;
+  if (!st || !st.nextAt) { $('#as-next').textContent = ''; return; }
+  const secs = Math.max(0, Math.round((new Date(st.nextAt).getTime() - Date.now()) / 1000));
+  const m = Math.floor(secs / 60), s2 = secs % 60;
+  $('#as-next').textContent = `Próximo envio em ${m ? m + ' min ' : ''}${s2} s`;
+}
+setInterval(updateCountdown, 1000);
+
+function renderAutosendForm(cfg, available) {
+  if (asFormDirty) return;
+  $('#as-daily').value = cfg.dailyLimit;
+  $('#as-start').value = cfg.start;
+  $('#as-end').value = cfg.end;
+  $('#as-nosite').checked = cfg.onlyWithoutSite !== false;
+  $('#as-cities').value = (cfg.cities || []).join('\n');
+  $('#as-days').innerHTML = DAY_LABEL.map((d, i) => `<label class="chip"><input type="checkbox" value="${i}"${cfg.days.includes(i) ? ' checked' : ''}> ${d}</label>`).join('');
+  $('#as-segments').innerHTML = CONFIG.segments.map(sg => `<label class="chip"><input type="checkbox" value="${esc(sg.id)}"${cfg.segments.includes(sg.id) ? ' checked' : ''}> ${esc(sg.label)} <span class="muted">· ${available.bySegment[sg.id] || 0}</span></label>`).join('');
+  // Estados: os que têm empresas na fila (com a quantidade) + os já escolhidos
+  const ufs = [...new Set([...Object.keys(available.byState), ...(cfg.states || [])])].sort();
+  const nameOf = (uf) => CONFIG.states.find(x => x.uf === uf)?.name || uf;
+  $('#as-states').innerHTML = ufs.length
+    ? ufs.map(uf => `<label class="chip"><input type="checkbox" value="${esc(uf)}"${(cfg.states || []).includes(uf) ? ' checked' : ''}> ${esc(nameOf(uf))} <span class="muted">· ${available.byState[uf] || 0}</span></label>`).join('')
+    : '<p class="muted small">Os estados aparecem aqui quando houver empresas que podem receber mensagem.</p>';
+}
+
+function renderNext(list, total) {
+  $('#as-next-list').innerHTML = list.length
+    ? `<ol class="next-list">${list.map(n => `
+        <li>
+          <div class="next-info">
+            <strong>${esc(n.name)}</strong> <span class="tag seg-${esc(n.segment)}">${esc(segLabel(n.segment))}</span>
+            <div class="muted small">${esc([n.city, n.uf].filter(Boolean).join(' - '))} · ${n.rating ? `${stars(n.rating)}${n.ratingCount ? ` (${n.ratingCount})` : ''}` : 'sem nota'} · ${n.score} pontos</div>
+          </div>
+          <span class="next-actions">
+            <button class="btn btn-ghost btn-sm" data-ver="${esc(n.id)}">Ver</button>
+            <button class="btn btn-ghost btn-sm" data-tirar="${esc(n.id)}">Tirar da fila</button>
+          </span>
+        </li>`).join('')}</ol>
+      ${total > list.length ? `<p class="muted small">E mais ${total - list.length} empresa(s) na fila.</p>` : ''}`
+    : '<p class="muted">Nenhuma empresa na fila com essas regras. Busque mais empresas em <strong>Buscar no Google</strong> ou mude as regras.</p>';
+  const first = list[0];
+  show('#as-first-msg-box', Boolean(first && first.message));
+  if (first && first.message) $('#as-first-msg').textContent = first.message;
+}
+
+function renderAutosendLists(data) {
+  $('#as-log').innerHTML = data.log.length ? data.log.map(e => `
+    <tr><td>${esc(when(e.at))}</td><td>${esc(e.name)}<div class="muted small">${esc(formatPhone(e.phone))}</div></td>
+    <td><span class="badge res-${esc(e.result)}">${esc(RESULT_LABEL[e.result] || e.result)}</span>${e.error ? `<div class="muted small">${esc(e.error)}</div>` : ''}</td></tr>`).join('')
+    : '<tr><td colspan="3" class="muted">Nenhum envio ainda.</td></tr>';
+  $('#as-replies').innerHTML = data.replies.length ? data.replies.map(r => `
+    <div class="reply${r.optOut ? ' optout' : ''}">
+      <div class="reply-head"><strong>${esc(r.name)}</strong> <span class="muted small">${esc(when(r.at))}</span>
+        ${r.optOut ? '<span class="badge res-erro">Não quer contato</span>' : '<span class="badge res-enviada">Respondeu</span>'}</div>
+      <div class="reply-text">${esc(r.text) || '<em class="muted">(mídia ou mensagem sem texto)</em>'}</div>
+      <div class="actions">
+        <button class="btn btn-ghost btn-sm" data-ver="${esc(r.leadId)}">Ver empresa</button>
+        <a class="btn btn-wa btn-sm" href="https://wa.me/55${esc(r.phone)}" target="_blank" rel="noopener noreferrer">Abrir conversa</a>
+      </div>
+    </div>`).join('') : '<p class="muted">Quando alguém responder, aparece aqui e sai da fila automática.</p>';
+}
+
+async function loadAutosend() {
+  clearTimeout(asTimer);
+  try {
+    const data = await api('/api/autosend');
+    AS = data;
+    renderWhatsapp(data.whatsapp);
+    renderAutosendStatus(data.status);
+    renderAutosendForm(data.config, data.available);
+    renderNext(data.next, data.status.queue);
+    renderAutosendLists(data);
+    setWaiting(data.waiting);
+  } catch (err) { /* tenta de novo */ }
+  if (activeTab() === 'whatsapp') {
+    const fast = AS && ['starting', 'qr', 'reconnecting'].includes(AS.whatsapp.status);
+    asTimer = setTimeout(loadAutosend, fast ? 2000 : 5000);
+  }
+}
+
+['#as-daily', '#as-start', '#as-end', '#as-cities'].forEach(sel => $(sel).addEventListener('input', () => { asFormDirty = true; }));
+['#as-days', '#as-states', '#as-segments', '#as-nosite'].forEach(sel => $(sel).addEventListener('change', () => { asFormDirty = true; }));
+
+$('#btn-wa-connect').addEventListener('click', async () => {
+  try { renderWhatsapp(await api('/api/whatsapp/connect', { method: 'POST', body: {} })); loadAutosend(); } catch (err) { alert(err.message); }
+});
+$('#btn-wa-newqr').addEventListener('click', async () => {
+  try { renderWhatsapp(await api('/api/whatsapp/connect', { method: 'POST', body: { forceNew: true } })); loadAutosend(); } catch (err) { alert(err.message); }
+});
+$('#btn-wa-logout').addEventListener('click', async () => {
+  if (!confirm('Desconectar este WhatsApp? O envio automático será pausado.')) return;
+  try { renderWhatsapp(await api('/api/whatsapp/logout', { method: 'POST' })); loadAutosend(); } catch (err) { alert(err.message); }
+});
+$('#btn-as-toggle').addEventListener('click', async () => {
+  const enable = !AS?.status?.enabled;
+  try {
+    AS = await api('/api/autosend', { method: 'PUT', body: { enabled: enable } });
+    renderAutosendStatus(AS.status);
+  } catch (err) { alert(err.message); }
+});
+$('#btn-as-save').addEventListener('click', async () => {
+  try {
+    AS = await api('/api/autosend', { method: 'PUT', body: {
+      dailyLimit: Number($('#as-daily').value), start: $('#as-start').value, end: $('#as-end').value,
+      onlyWithoutSite: $('#as-nosite').checked, days: checkedIn('#as-days').map(Number), segments: checkedIn('#as-segments'),
+      states: checkedIn('#as-states'), cities: $('#as-cities').value.split('\n').map(c => c.trim()).filter(Boolean)
+    } });
+    asFormDirty = false;
+    renderAutosendForm(AS.config, AS.available);
+    renderAutosendStatus(AS.status);
+    renderNext(AS.next, AS.status.queue);
+    $('#as-save-msg').textContent = 'Regras salvas ✓';
+    setTimeout(() => { $('#as-save-msg').textContent = ''; }, 2500);
+  } catch (err) { $('#as-save-msg').textContent = err.message; }
+});
+
+$('#tab-whatsapp').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.ver) openDetail(b.dataset.ver);
+  if (b.dataset.tirar) {
+    b.disabled = true;
+    try { await api(`/api/leads/${encodeURIComponent(b.dataset.tirar)}`, { method: 'PATCH', body: { autoSkip: true } }); loadAutosend(); }
+    catch (err) { alert(err.message); b.disabled = false; }
+  }
+});
+
+// Mensagens
+function renderMessages() {
+  const s = CONFIG.settings;
+  $('#m-sender').value = s.senderName || '';
+  $('#m-templates').innerHTML = CONFIG.segments.map(seg => `
+    <div class="tpl">
+      <div class="tpl-head">
+        <strong>${esc(seg.label)}</strong>
+        <span class="tpl-actions">
+          <button class="btn btn-ghost btn-sm" type="button" data-exemplo="${esc(seg.id)}">Ver como fica</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-padrao="${esc(seg.id)}">Voltar ao texto padrão</button>
+        </span>
+      </div>
+      <textarea rows="12" maxlength="2000" data-tpl="${esc(seg.id)}" aria-label="Mensagem para ${esc(seg.label)}">${esc(s.templates[seg.id] || '')}</textarea>
+      <div class="tpl-preview" id="prev-${esc(seg.id)}" hidden></div>
+    </div>`).join('');
+}
+
+async function showExample(seg) {
+  const box = $(`#prev-${seg}`);
+  box.hidden = false;
+  box.innerHTML = '<p class="muted small">Montando o exemplo...</p>';
+  try {
+    const r = await api('/api/autosend/exemplo', { method: 'POST', body: { segment: seg, template: $(`[data-tpl="${seg}"]`).value, senderName: $('#m-sender').value } });
+    const who = r.lead.example ? `uma empresa de exemplo (${esc(r.lead.name)}, nota ${esc(String(r.lead.rating).replace('.', ','))})` : `a próxima da fila: <strong>${esc(r.lead.name)}</strong>`;
+    box.innerHTML = `
+      ${r.unknown.length ? `<p class="error small">Variável desconhecida: {${esc(r.unknown[0])}}. Ela sairia com as chaves para o cliente.</p>` : ''}
+      ${r.missingName ? '<p class="error small">Preencha "Seu nome": sem ele a mensagem sairia "Aqui é , da GBL".</p>' : ''}
+      <p class="muted small">Exemplo com ${who}. ${r.versions > 1 ? `São ${r.versions} versões; cada envio sorteia uma.` : 'Só 1 versão: todas as mensagens vão sair iguais.'}</p>
+      ${r.messages.map((m, i) => `${r.versions > 1 ? `<div class="muted small">Versão ${i + 1}</div>` : ''}<div class="bubble">${esc(m)}</div>`).join('')}`;
+  } catch (err) { box.innerHTML = `<p class="error small">${esc(err.message)}</p>`; }
+}
+
+$('#m-templates').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.exemplo) showExample(b.dataset.exemplo);
+  if (b.dataset.padrao) {
+    if (!confirm('Trocar o texto desta mensagem pelo texto padrão?')) return;
+    $(`[data-tpl="${b.dataset.padrao}"]`).value = CONFIG.defaultTemplates[b.dataset.padrao];
+    showExample(b.dataset.padrao);
+  }
+});
+
+$('#btn-save-msgs').addEventListener('click', async () => {
+  const templates = {};
+  document.querySelectorAll('#m-templates textarea').forEach(t => { templates[t.dataset.tpl] = t.value; });
+  try {
+    CONFIG.settings = await api('/api/settings', { method: 'PUT', body: { senderName: $('#m-sender').value, templates } });
+    renderMessages();
+    $('#m-save-msg').textContent = 'Mensagens salvas ✓';
+    setTimeout(() => { $('#m-save-msg').textContent = ''; }, 2500);
+    loadAutosend();
+  } catch (err) { $('#m-save-msg').textContent = err.message; }
+});
+
 // ─── Início ───────────────────────────────────────────────────────────────────
 (async function init() {
   CONFIG = await api('/api/config');
@@ -404,5 +658,6 @@ $('#g-result').addEventListener('click', (e) => {
   $('#g-areas').value = CONFIG.settings.areas.join('\n');
   $('#g-uf').innerHTML = CONFIG.states.map(s => `<option value="${s.uf}" ${s.uf === 'SC' ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
   $('#google-off').hidden = CONFIG.googleConfigured;
+  renderMessages();
   loadLeads();
 })();

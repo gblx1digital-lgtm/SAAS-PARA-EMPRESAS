@@ -75,10 +75,10 @@ O teste abre o site num navegador de verdade e confere 42 pontos, entre eles:
 - o layout de 320 a 1440 px;
 - o modo prévia e a versão final;
 - a nota do Google escondida em todas as páginas e, com a chave ligada, de volta;
-- a ordem e as cores das seções nos dois casos.
+- a ordem e as cores das seções nos dois casos;
+- os cookies.
 
 O teste gera o site com configurações próprias, então funciona com qualquer valor de `previa` e `mostrarAvaliacoes` no `conteudo.json`.
-- os cookies.
 
 ## Publicar
 

@@ -1,6 +1,6 @@
 # Prospecção de Sites
 
-Site particular para encontrar empresas **sem site** no Google Maps e reunir tudo sobre elas, para oferecer a criação de um site.
+Site particular para encontrar empresas **sem site** no Google Maps, reunir tudo sobre elas e oferecer a criação de um site. Se você ligar, ele também manda a **primeira mensagem pelo WhatsApp sozinho**, com limites para proteger o número.
 
 Nichos: **Odontologia** (dentista, clínica odontológica), **Pizzaria** e **Lanchonete** (lanchonete, hamburgueria).
 
@@ -21,15 +21,16 @@ Nichos: **Odontologia** (dentista, clínica odontológica), **Pizzaria** e **Lan
 - **Filtros** por nicho, estado, cidade, situação do site, nota (alta ou baixa), reclamações, status, "só celular" e "só com fotos".
 - **Atalho "Sem site + nota baixa + reclamações"**: mostra quem não tem site, tem nota até 4,3 e avaliações reclamando (atendimento, demora, comida fria...). As reclamações ficam destacadas em vermelho na ficha e vão para a planilha.
 - **Instagram encontrado por você**: na ficha, cole o @perfil ou o link (o código `?igsh=` é removido). Ele aparece no cartão, na busca e na planilha, e não é apagado quando você atualiza os dados do Google.
-- **Status e anotações** simples (Nova, Já contatei, Negociando, Virou cliente, Descartada).
+- **Status e anotações**: Nova, Mensagem enviada, Respondeu, Negociando, Virou cliente, Não quer contato, Número sem WhatsApp e Descartada.
 - **Exportar planilha** (CSV, abre no Excel e no Google Planilhas) com todas as informações.
 - **Atualizar dados do Google** de uma empresa quando quiser (nota, fotos e avaliações novas), sem perder suas anotações.
-- Sem automação de WhatsApp: o botão só abre a conversa para você escrever.
+- **WhatsApp automático** (opcional, conectado por QR Code): envia a primeira mensagem para as empresas sem site, uma por vez, com limites. Quem responde aparece para você assumir a conversa. Veja abaixo.
+- O botão **WhatsApp** de cada empresa abre a conversa para você escrever do seu jeito (e tira a empresa do envio automático).
 
 ## Publicar no Railway (cerca de 10 minutos)
 
 1. No Railway, abra o seu projeto e clique em **New → GitHub Repo → SAAS-PARA-EMPRESAS**. O Railway detecta o `Dockerfile`.
-2. No serviço criado: **Volumes → Add Volume**, com Mount Path `/data`. As empresas e as fotos ficam guardadas ali.
+2. No serviço criado: **Volumes → Add Volume**, com Mount Path `/data`. As empresas, as fotos e a conexão do WhatsApp ficam guardadas ali.
 3. Em **Variables**, adicione:
 
    | Variável | O que colocar |
@@ -57,6 +58,59 @@ Se você já tem a chave do Clinova, use a mesma. Para criar uma nova:
 - As fotos são cobradas à parte (*Place Photos*), **só quando você abre** a lista ou a ficha, e ficam guardadas por 30 dias para não pagar de novo.
 - O sistema não repete uma busca feita nos últimos 30 dias e para no limite de consultas que você escolher em cada rodada.
 - Confira os preços atuais e a cota gratuita na página de preços do Google Maps Platform.
+
+## WhatsApp automático
+
+> ⚠️ **Use um chip só para prospecção**, e não o WhatsApp que você usa com clientes. Mandar mensagem automática para quem não tem seu número salvo vai contra os termos de uso do WhatsApp. Os limites diminuem, mas não eliminam, o risco de o número ser bloqueado. Com um chip novo, comece com 20 a 30 mensagens por dia nas primeiras semanas.
+
+### Como ligar
+
+1. Aba **WhatsApp automático → Conectar WhatsApp**.
+2. No celular do chip de prospecção: **⋮ Mais opções** (Android) ou **Configurações** (iPhone) → **Aparelhos conectados → Conectar um aparelho**, e leia o QR Code.
+3. Em **Mensagens**, preencha **Seu nome** e confira o texto de cada nicho. **Ver como fica** mostra a mensagem pronta, com a próxima empresa da fila.
+4. Confira as **Regras do envio**: limite por dia, horário, dias da semana, nichos, estados e cidades.
+5. Clique em **Ligar envio automático**.
+
+A sessão fica salva no volume `/data`: depois de ler o QR uma vez, o site reconecta sozinho quando reinicia. Rode **uma cópia só** do serviço no Railway, senão as duas enviam.
+
+### Quem recebe
+
+- Só empresas com status **Nova**, com **celular** e, por padrão, **sem site próprio**, começando pela **prioridade mais alta**.
+- Ficam de fora:
+  - empresas com **anotações** suas (você já está cuidando delas);
+  - as marcadas com **Não enviar mensagem automática** (na ficha, ou com **Tirar da fila**);
+  - as que você abriu no WhatsApp pelo sistema;
+  - as que já receberam mensagem deste número, **inclusive as que você mandou pelo celular**;
+  - as fechadas no Google.
+
+### Limites fixos (não dá para aumentar pela tela)
+
+- no mínimo **1 minuto entre mensagens**, mais um intervalo aleatório de até 1 minuto;
+- no máximo **30 mensagens por hora**;
+- limite por dia configurável, até 300 (padrão 30), e só no horário e nos dias escolhidos (padrão: seg. a sex., 9h às 18h, horário de Brasília).
+
+### Proteções
+
+- Antes de enviar, confere se o número tem WhatsApp. Se não tiver, a empresa vira **Número sem WhatsApp**.
+- Mostra "digitando..." por alguns segundos antes de cada mensagem.
+- Cada nicho tem 2 versões da mensagem, sorteadas a cada envio, para os textos não saírem idênticos.
+- **Quem responde sai da fila** e aparece em **Respostas recebidas** (e com um número verde na aba). Responda pelo celular do chip.
+- **Quem recusa ou pede para parar** ("não tenho interesse", "já temos site", "pare", "me tire da lista"...) vira **Não quer contato** e nunca mais recebe.
+- 3 erros seguidos pausam o envio sozinho. Desconectar o WhatsApp também pausa.
+- Sem o seu nome preenchido, o envio não começa (a mensagem sairia "Aqui é , da GBL").
+
+### Mensagens
+
+Variáveis:
+- `{saudacao}`: Bom dia, Boa tarde ou Boa noite, pela hora de Brasília;
+- `{seunome}`: o seu nome;
+- `{nome}`: o nome da empresa, sem o "slogan" que algumas põem no nome do Google;
+- `{cidade}`: a cidade da empresa;
+- `{elogio}`: "Parabéns pela nota 4,9 no Google, com 87 avaliações!" quando a nota é 4,5 ou mais; com nota baixa, fica vazio.
+
+Para variar, escreva versões separadas por uma linha com `---`. Uma variável escrita errado (ex.: `{nomee}`) é recusada ao salvar, para não sair com chaves para o cliente.
+
+As mensagens padrão **pedem permissão para montar a prévia**, em vez de dizer que ela já está pronta: no envio automático, a prévia ainda não existe para cada empresa. Monte a prévia de quem responder "pode mandar".
 
 ## Dicas de busca
 
@@ -86,7 +140,7 @@ Abra <http://localhost:3000>.
 npm test
 ```
 
-O teste usa um Google **simulado**: não precisa de internet e não gasta cota.
+O teste usa um Google e um WhatsApp **simulados**: não precisa de internet, não gasta cota e não envia mensagem de verdade. No teste do envio automático, o tempo corre 600 vezes mais rápido (1 hora = 6 segundos), para conferir os limites.
 
 ## Variáveis opcionais
 

@@ -9,9 +9,12 @@ const { STATE_NAMES } = require('./cities');
 
 const STATUSES = {
   novo: 'Nova',
-  contatado: 'Já contatei',
+  contatado: 'Mensagem enviada',
+  respondeu: 'Respondeu',
   negociando: 'Negociando',
   cliente: 'Virou cliente',
+  sem_interesse: 'Não quer contato',
+  invalido: 'Número sem WhatsApp',
   descartado: 'Descartada'
 };
 
@@ -104,7 +107,9 @@ function summary(l, i) {
     bairro: l.bairro, city: l.city, uf: l.uf, address: l.shortAddress || l.address, website: l.website, mapsUrl: l.mapsUrl,
     rating: l.rating, ratingCount: l.ratingCount, priceLevel: l.priceLevel, status: l.status, notes: l.notes,
     photo: (l.photos || [])[0]?.name || '', photoCount: (l.photos || []).length, reviewCount: (l.reviews || []).length,
-    instagram: intel.instagramOf(l), complaintCount: intel.complaints(l).length, intel: i
+    instagram: intel.instagramOf(l), complaintCount: intel.complaints(l).length, intel: i,
+    contactedAt: l.contactedAt || null, contactedVia: l.contactedVia || '', autoSkip: Boolean(l.autoSkip),
+    lastReply: l.lastReply || null
   };
 }
 
@@ -131,10 +136,12 @@ function query(q = {}) {
 function stats() {
   const list = all();
   const bySegment = {}, byState = {}, bySite = { nenhum: 0, social: 0, plataforma: 0, proprio: 0 };
+  const byStatus = Object.fromEntries(Object.keys(STATUSES).map(k => [k, 0]));
   const citiesByState = {};
   let mobile = 0, withPhotos = 0;
   for (const l of list) {
     bySegment[l.segment] = (bySegment[l.segment] || 0) + 1;
+    byStatus[l.status] = (byStatus[l.status] || 0) + 1;
     bySite[intel.classifySite(l).kind]++;
     if (l.uf) {
       byState[l.uf] = (byState[l.uf] || 0) + 1;
@@ -144,7 +151,7 @@ function stats() {
     if ((l.photos || []).length) withPhotos++;
   }
   const cities = Object.fromEntries(Object.entries(citiesByState).map(([uf, s]) => [uf, [...s].sort()]));
-  return { total: list.length, noSite: list.length - bySite.proprio, mobile, withPhotos, bySegment, bySite, byState, cities };
+  return { total: list.length, noSite: list.length - bySite.proprio, mobile, withPhotos, bySegment, bySite, byState, byStatus, cities };
 }
 
 /** Ficha completa de uma empresa. */
@@ -161,12 +168,27 @@ function update(id, changes) {
   if (!lead) return null;
   if (changes.status && STATUSES[changes.status]) lead.status = changes.status;
   if (typeof changes.notes === 'string') lead.notes = changes.notes.slice(0, 4000);
+  // "Não enviar mensagem automática para esta empresa"
+  if (typeof changes.autoSkip === 'boolean') lead.autoSkip = changes.autoSkip;
   if (typeof changes.instagram === 'string') {
     const insta = intel.normalizeInstagram(changes.instagram);
     if (insta === null) throw Object.assign(new Error('Instagram inválido. Use @perfil ou o link do perfil.'), { status: 400 });
     lead.instagramManual = insta;
   }
   lead.updatedAt = new Date().toISOString();
+  storage.save('leads');
+  return lead;
+}
+
+/**
+ * Você abriu o WhatsApp da empresa pelo sistema (para escrever do seu jeito): ela sai do envio
+ * automático, para não receber também a mensagem automática. Dá para voltar na ficha.
+ */
+function markWhatsappOpened(id) {
+  const lead = find(id);
+  if (!lead) return null;
+  lead.waOpenedAt = new Date().toISOString();
+  lead.autoSkip = true;
   storage.save('leads');
   return lead;
 }
@@ -193,7 +215,7 @@ function toCsv(q = {}) {
   const head = ['Prioridade', 'Pontos', 'Situação do site', 'Nome', 'Nicho', 'Categoria no Google', 'Telefone', 'Celular',
     'WhatsApp', 'Instagram', 'Site/link no Google', 'Endereço', 'Bairro', 'Cidade', 'UF', 'CEP', 'Latitude', 'Longitude',
     'Nota Google', 'Avaliações', 'Reclamações', 'Faixa de preço', 'Horário', 'Descrição', 'Serviços', 'Pagamento', 'Fotos no Google',
-    'Status', 'Anotações', 'Google Maps'];
+    'Status', 'Mensagem enviada em', 'Última resposta', 'Anotações', 'Google Maps'];
   const rows = filter(q).map(l => ({ l, i: intel.score(l) })).sort(SORTS.prioridade).map(({ l, i }) => [
     LEVEL[i.level], i.score, i.site.label, l.name, BY_ID[l.segment]?.label || l.segment, l.category,
     formatPhone(l.phone), l.mobile ? 'sim' : 'não', l.mobile ? `https://wa.me/55${l.phone}` : '', intel.instagramOf(l),
@@ -201,9 +223,11 @@ function toCsv(q = {}) {
     intel.complaints(l).map(r => `${r.rating}★ ${r.author}: ${r.text}`).join(' | '),
     l.priceLevel || (l.priceRange ? `R$ ${l.priceRange.start ?? ''}–${l.priceRange.end ?? ''}` : ''),
     (l.hours || []).join(' | '), l.summary, yes(l.services), yes(l.payment), (l.photos || []).length,
-    STATUSES[l.status] || l.status, l.notes, l.mapsUrl
+    STATUSES[l.status] || l.status,
+    l.contactedAt ? `${new Date(l.contactedAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}${l.contactedVia === 'automatico' ? ' (automático)' : ''}` : '',
+    l.lastReply ? l.lastReply.text : '', l.notes, l.mapsUrl
   ].map(csvCell).join(';'));
   return '﻿' + [head.map(csvCell).join(';'), ...rows].join('\r\n');
 }
 
-module.exports = { STATUSES, all, upsert, exists, find, full, query, stats, update, remove, toCsv, normalizePhone, isMobile, formatPhone };
+module.exports = { STATUSES, all, upsert, exists, find, full, query, stats, update, markWhatsappOpened, remove, toCsv, normalizePhone, isMobile, formatPhone };
