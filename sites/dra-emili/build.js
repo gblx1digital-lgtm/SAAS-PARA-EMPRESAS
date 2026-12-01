@@ -46,7 +46,7 @@ function findPhoto(file) {
 }
 
 async function processImages(c) {
-  const wanted = new Set([c.hero.foto, c.hero.fotoSecundaria, ...c.sobre.fotos, ...c.galeria.fotos.map(f => f.arquivo),
+  const wanted = new Set([c.hero.foto, c.hero.fotoSecundaria, ...c.sobre.fotos.map(f => (typeof f === 'string' ? f : f.arquivo)), ...c.galeria.fotos.map(f => f.arquivo),
     ...(c.sobre.equipe || []).map(p => p.foto)].filter(Boolean));
   const images = {};
   const faltando = [];
@@ -121,7 +121,29 @@ function setText(font, str, x, y, size, tracking = 0) {
  * "Dra." em itálico na cor da marca + nome, e o subtítulo em letras espaçadas embaixo.
  * Cores e subtítulo vêm de "marca" no conteudo.json.
  */
+/**
+ * Contorno de dente cuja raiz direita desce e vira o pé da primeira letra ("L"), como no logo da
+ * Lepper Odontologia. Coordenadas no mesmo espaço do texto (linha de base em y = 40).
+ */
+const DENTE_L = 'M12.6 37.2Q4.4 23 2.2 9.6Q0.8 -1.4 8.4 -3.4Q14 -4.4 17.8 -0.2Q21.8 -4.6 27.8 -3.4Q34.2 -1.8 32.2 6.4Q28.4 21.4 24.4 40H33';
+
+function makeLogoDente(marca) {
+  const serif = loadFont('fraunces/files/fraunces-latin-600-normal.woff');
+  const base = 40, S = 31;
+  const resto = setText(serif, marca.palavra.slice(1).toUpperCase(), 34.6, base, S, 0.03);
+  const medida = setText(serif, marca.subtitulo, 0, 0, 10.2, 0.14);
+  const largura = medida.bb.x2 - medida.bb.x1;
+  const centro = (16 + resto.bb.x2) / 2;
+  const sub = setText(serif, marca.subtitulo, centro - largura / 2, base + 16.5, 10.2, 0.14);
+  const x1 = Math.min(0, sub.bb.x1) - 1.5, y1 = -6;
+  const x2 = Math.max(resto.bb.x2, sub.bb.x2) + 1.5, y2 = sub.bb.y2 + 1.5;
+  const vb = `${x1.toFixed(1)} ${y1.toFixed(1)} ${(x2 - x1).toFixed(1)} ${(y2 - y1).toFixed(1)}`;
+  const svg = (ink, subc) => `<svg class="logo-svg" viewBox="${vb}" role="img" aria-hidden="true" focusable="false"><path d="${DENTE_L}" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path fill="${ink}" d="${resto.d}"/><path fill="${subc}" d="${sub.d}"/></svg>`;
+  return { cor: svg(marca.cor, marca.cor), claro: svg('#FFFFFF', 'rgba(255,255,255,.75)') };
+}
+
 function makeLogo(nome, marca) {
+  if (marca.icone === 'dente-l') return makeLogoDente(marca);
   const serif = loadFont('fraunces/files/fraunces-latin-600-normal.woff');
   const italic = loadFont('fraunces/files/fraunces-latin-600-italic.woff');
   const sans = loadFont('plus-jakarta-sans/files/plus-jakarta-sans-latin-700-normal.woff');
@@ -144,9 +166,15 @@ async function brandAssets(c, images) {
   const marca = c.marca;
   // Favicon (SVG) e ícone para celular (PNG): inicial do nome em branco sobre a cor da marca
   const serif = loadFont('fraunces/files/fraunces-latin-600-normal.woff');
-  const ini = setText(serif, marca.inicial || c.clinica.nome.replace(/^Dra?\.\s*/, '')[0], 0, 0, 26);
-  const dx = 20 - (ini.bb.x1 + ini.bb.x2) / 2, dy = 20 - (ini.bb.y1 + ini.bb.y2) / 2;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="${marca.cor}"/><path transform="translate(${dx.toFixed(2)} ${dy.toFixed(2)})" fill="#FFFFFF" d="${ini.d}"/></svg>`;
+  let svg;
+  if (marca.icone === 'dente-l') {
+    // o mesmo dente do logo, em branco
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="${marca.cor}"/><path transform="translate(9.4 7.2) scale(0.62)" d="${DENTE_L}" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  } else {
+    const ini = setText(serif, marca.inicial || c.clinica.nome.replace(/^Dra?\.\s*/, '')[0], 0, 0, 26);
+    const dx = 20 - (ini.bb.x1 + ini.bb.x2) / 2, dy = 20 - (ini.bb.y1 + ini.bb.y2) / 2;
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="${marca.cor}"/><path transform="translate(${dx.toFixed(2)} ${dy.toFixed(2)})" fill="#FFFFFF" d="${ini.d}"/></svg>`;
+  }
   fs.writeFileSync(path.join(DIST, 'favicon.svg'), svg);
   await sharp(Buffer.from(svg)).resize(180, 180).png().toFile(path.join(DIST, 'apple-touch-icon.png'));
 

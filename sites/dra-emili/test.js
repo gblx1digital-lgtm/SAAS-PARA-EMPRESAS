@@ -110,8 +110,9 @@ async function main() {
     await caso('Logo em vetor ("Dra." + nome + subtítulo) e ícone, sem coordenadas inválidas', async () => {
       const html = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
       assert.ok(!/NaN/.test(html), 'nenhum "NaN" no HTML');
-      assert.equal(await page.locator('.topo .logo-svg path').count(), /^Dra?\./.test(CL.nome) ? 3 : 2);
-      assert.equal(await page.locator('.rodape .logo-svg path').count(), /^Dra?\./.test(CL.nome) ? 3 : 2);
+      const partes = C.marca.icone === 'dente-l' || /^Dra?\./.test(CL.nome) ? 3 : 2;
+      assert.equal(await page.locator('.topo .logo-svg path').count(), partes);
+      assert.equal(await page.locator('.rodape .logo-svg path').count(), partes);
       assert.ok(!/NaN/.test(fs.readFileSync(path.join(DIST, 'favicon.svg'), 'utf8')));
     });
 
@@ -185,7 +186,9 @@ async function main() {
       assert.equal(await sec.locator('.av-nota').innerText(), NOTA);
       assert.equal(await sec.locator('.est-cheia').evaluate((e) => parseFloat(e.style.width)), Math.round(CL.nota / 5 * 1000) / 10);
       assert.equal(await sec.locator('a', { hasText: 'Ler avaliações no Google' }).getAttribute('href'), MAPS);
-      assert.equal(await sec.locator('a', { hasText: 'Avalie' }).count(), CL.googlePlaceId ? 1 : 0);
+      const avaliar = sec.locator('a', { hasText: (C.textos && C.textos.avaliar) || 'Avalie' });
+      assert.equal(await avaliar.count(), CL.googlePlaceId ? 1 : 0);
+      if (CL.googlePlaceId) assert.equal(await avaliar.getAttribute('href'), `https://search.google.com/local/writereview?placeid=${CL.googlePlaceId}`);
       assert.ok((await sec.innerText()).includes(DEPO.texto));
     });
 

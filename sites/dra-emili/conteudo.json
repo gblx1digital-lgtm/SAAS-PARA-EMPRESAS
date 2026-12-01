@@ -1,15 +1,15 @@
 {
-  "_leia_me": "Todo o texto do site está aqui. Edite, rode 'npm run build' e publique a pasta dist. Campos que começam com _ são só explicações. Itens marcados com PENDENTE precisam de confirmação da dentista.",
+  "_leia_me": "Todo o texto do site está aqui. Edite, rode 'npm run build' e publique a pasta dist. Campos que começam com _ são só explicações.",
 
   "previa": true,
   "_previa": "true = prévia para apresentar à dentista: mostra uma faixa de aviso e NÃO aparece no Google. Mude para false quando ela aprovar o site.",
 
   "site": {
-    "url": "https://www.draemili.com.br",
-    "_url": "PENDENTE: domínio definitivo (sem barra no final). Usado no sitemap, no Google e no compartilhamento.",
-    "titulo": "Facetas em resina e clareamento em Porto Alegre | Dra. Emili",
-    "descricao": "Dra. Emili, cirurgiã-dentista em Porto Alegre: facetas em resina, clareamento dental e avaliação do sorriso. Nota 5,0 no Google. Agende pelo WhatsApp.",
-    "corTema": "#FBF5F2",
+    "url": "https://www.lepperodontologia.com.br",
+    "_url": "Sugestão de domínio (confirmar com ela). Sem barra no final.",
+    "titulo": "Facetas em resina e clareamento em Porto Alegre | Lepper Odontologia",
+    "descricao": "Dra. Emili Lopes, cirurgiã-dentista no Jardim Carvalho, em Porto Alegre: facetas em resina, clareamento, alinhadores invisíveis e atendimento adulto e infantil. Nota 5,0 no Google.",
+    "corTema": "#F8F2EF",
     "googleAnalyticsId": "",
     "_googleAnalyticsId": "ID do Google Analytics 4 (ex.: G-XXXXXXX). Vazio = sem Analytics. Só carrega depois que o visitante aceita os cookies.",
     "googleSearchConsole": "",
@@ -17,15 +17,16 @@
   },
 
   "marca": {
-    "cor": "#8E4453",
-    "corClara": "#E9B8B5",
-    "ink": "#2A2224",
-    "texto2": "#6F6366",
-    "fundo": "#FBF5F2",
-    "subtitulo": "CIRURGIÃ-DENTISTA",
-    "inicial": "E",
-    "chamadaOg": "Facetas em resina e clareamento",
-    "_marca": "Cores do logo, do ícone e da imagem de compartilhamento. As cores do site ficam no começo de src/styles.css."
+    "icone": "dente-l",
+    "palavra": "LEPPER",
+    "subtitulo": "ODONTOLOGIA",
+    "cor": "#6D1A36",
+    "corClara": "#EBCDD0",
+    "ink": "#2B2326",
+    "texto2": "#6F6467",
+    "fundo": "#F8F2EF",
+    "chamadaOg": "Dra. Emili Lopes, cirurgiã-dentista",
+    "_marca": "Logo redesenhado em vetor a partir do logo do Instagram dela (dente que forma o L de LEPPER). Para o site final, peça o arquivo oficial do logo."
   },
 
   "textos": {
@@ -37,47 +38,49 @@
     "menuSobre": "Sobre",
     "rotuloSobre": "Sobre a Dra. Emili",
     "previa": "Conteúdo em validação.",
-    "rtRotulo": "Cirurgiã-dentista"
+    "rtRotulo": "Cirurgiã-dentista",
+    "avaliar": "Já é paciente? Deixe sua avaliação"
   },
 
-  "rodapeTexto": "Cirurgiã-dentista em Porto Alegre (RS). Facetas em resina, clareamento e avaliação do sorriso. Agende pelo WhatsApp.",
+  "rodapeTexto": "Dra. Emili Lopes, cirurgiã-dentista no Jardim Carvalho, em Porto Alegre (RS). Atendimento de segunda a sábado, das 8h às 21h.",
 
   "clinica": {
-    "nome": "Dra. Emili",
-    "segmento": "Cirurgiã-dentista",
+    "nome": "Lepper Odontologia",
+    "segmento": "Consultório odontológico",
     "razaoSocial": "",
     "cnpj": "",
-    "responsavelTecnico": "Dra. Emili",
+    "responsavelTecnico": "Dra. Emili Lopes",
     "croResponsavel": "",
     "inscricaoClinicaCro": "",
-    "_cro": "PENDENTE: nome completo e número no CRO/RS. Obrigatórios pelo Código de Ética Odontológica em toda divulgação. O site final não é gerado sem eles.",
+    "_cro": "Falta o número no CRO/RS: obrigatório pelo Código de Ética Odontológica em toda divulgação. O site final não é gerado sem ele.",
     "telefone": "(51) 98325-1697",
     "telefoneLink": "5551983251697",
     "whatsapp": "555183251697",
     "_whatsapp": "Número como aparece no WhatsApp dela (+55 51 8325-1697, sem o 9 da frente, que é como a conta dela está cadastrada).",
     "email": "",
-    "instagram": "",
-    "diasAtendimento": "Segunda a sexta",
+    "instagram": "https://www.instagram.com/lepper.odontologia/",
+    "diasAtendimento": "Segunda a sábado",
     "endereco": {
-      "rua": "PENDENTE",
-      "numero": "0",
-      "bairro": "Centro",
+      "rua": "Av. Protásio Alves",
+      "numero": "7157",
+      "bairro": "Jardim Carvalho",
       "cidade": "Porto Alegre",
       "uf": "RS",
-      "cep": "90000-000",
-      "latitude": -30.0277,
-      "longitude": -51.2287
+      "cep": "91310-003",
+      "latitude": -30.0445147,
+      "longitude": -51.1417634
     },
-    "googleMapsUrl": "",
-    "googlePlaceId": "",
+    "googleMapsUrl": "https://maps.google.com/?cid=7603227091557606556",
+    "googlePlaceId": "ChIJuVARJAB3GZURnOTqksEWhGk",
+    "_google": "Perfil no Google: Dentista Emili Lopes.",
     "nota": 5,
     "avaliacoes": 28,
     "_nota": "Nota e número de avaliações no Google. Atualize de tempos em tempos.",
     "horarios": [
-      { "dias": "Segunda a sexta", "curto": "Seg. a sex.", "diasSemana": [1, 2, 3, 4, 5], "abre": "09:00", "fecha": "18:00", "schema": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] },
-      { "dias": "Sábado e domingo", "curto": "Sáb. e dom.", "diasSemana": [6, 0], "fechado": true }
+      { "dias": "Segunda a sábado", "curto": "Seg. a sáb.", "diasSemana": [1, 2, 3, 4, 5, 6], "abre": "08:00", "fecha": "21:00", "schema": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] },
+      { "dias": "Domingo", "curto": "Dom.", "diasSemana": [0], "fechado": true }
     ],
-    "_horarios": "PENDENTE: confirmar. diasSemana: 0 = domingo ... 6 = sábado. Usado para mostrar 'Aberto agora' no site."
+    "_horarios": "Horário do perfil do Google. diasSemana: 0 = domingo ... 6 = sábado. Usado para mostrar 'Aberto agora' no site."
   },
 
   "whatsappMensagens": {
@@ -91,54 +94,64 @@
 
   "hero": {
     "titulo": ["", "Facetas em resina", " e clareamento dental em Porto Alegre"],
-    "_titulo": "Três partes: a do meio fica em itálico rosé.",
-    "texto": "Atendimento com a Dra. Emili, cirurgiã-dentista. Conte pelo WhatsApp o que você quer mudar no seu sorriso e agende uma avaliação para conhecer as opções para o seu caso.",
-    "foto": "dra-emili.jpg",
-    "fotoAlt": "Dra. Emili, cirurgiã-dentista em Porto Alegre",
-    "fotoPosicao": "center 25%",
-    "fotoSecundaria": "consultorio.jpg",
-    "fotoSecundariaAlt": "Consultório da Dra. Emili",
-    "fotoSecundariaPosicao": "center"
+    "_titulo": "Três partes: a do meio fica em itálico vinho.",
+    "texto": "Atendimento com a Dra. Emili Lopes, cirurgiã-dentista, no Jardim Carvalho. Da estética do sorriso aos cuidados do dia a dia, para adultos e crianças, de segunda a sábado até as 21h.",
+    "foto": "consultorio.jpg",
+    "fotoAlt": "Consultório da Lepper Odontologia, com a cadeira odontológica ao lado de uma janela com vista para a cidade",
+    "fotoPosicao": "center 62%",
+    "fotoSecundaria": "sorriso.jpg",
+    "fotoSecundariaAlt": "Sorriso de paciente depois do tratamento com a Dra. Emili",
+    "fotoSecundariaPosicao": "center 55%"
   },
 
   "passos": {
     "titulo": "Agendar é simples",
     "texto": "Sem ligação demorada: tudo pelo WhatsApp.",
     "itens": [
-      { "icone": "conversa", "titulo": "Mande uma mensagem", "texto": "Pelo WhatsApp ou pelo formulário do site, conte o que você quer melhorar no sorriso e o melhor dia para você." },
-      { "icone": "calendario", "titulo": "Confirme o horário", "texto": "Você recebe os horários disponíveis e confirma a sua avaliação." },
-      { "icone": "dente", "titulo": "Venha para a avaliação", "texto": "A Dra. Emili examina seus dentes, entende o que você deseja e explica as opções e os valores para o seu caso." }
+      { "icone": "conversa", "titulo": "Mande uma mensagem", "texto": "Pelo WhatsApp ou pelo formulário do site, conte o que você precisa e o melhor dia e horário para você." },
+      { "icone": "calendario", "titulo": "Confirme o horário", "texto": "Você recebe os horários disponíveis e confirma a sua consulta. Tem horário até as 21h, de segunda a sábado." },
+      { "icone": "dente", "titulo": "Venha para a avaliação", "texto": "Na Av. Protásio Alves, 7157. A Dra. Emili examina seus dentes, entende o que você deseja e explica as opções e os valores para o seu caso." }
     ]
   },
 
   "intencoes": {
-    "titulo": "O que você quer melhorar no seu sorriso?",
-    "texto": "Escolha o que mais combina com você. A mensagem já vai pronta para o WhatsApp.",
+    "titulo": "Do que você precisa?",
+    "texto": "Escolha o assunto. A mensagem já vai pronta para o WhatsApp da Dra. Emili.",
     "nota": "A indicação de cada tratamento é feita pela dentista, depois da avaliação.",
     "itens": [
       { "icone": "dente", "titulo": "Facetas em resina",
-        "texto": "Para mudar a cor, o formato ou o tamanho dos dentes. Na avaliação, você vê o que é possível no seu caso.",
+        "texto": "Para mudar a cor, o formato ou o tamanho dos dentes, com resina composta. Na avaliação, você vê o que é possível no seu caso.",
         "mensagem": "Olá, Dra. Emili! Tenho interesse em facetas em resina e gostaria de agendar uma avaliação." },
       { "icone": "clareamento", "titulo": "Clareamento dental",
         "texto": "Para deixar os dentes mais claros, com indicação e acompanhamento da dentista.",
         "mensagem": "Olá, Dra. Emili! Tenho interesse em clareamento dental. Como funciona a avaliação?" },
-      { "icone": "avaliacao", "titulo": "Quero mudar o meu sorriso",
-        "texto": "Ainda não sabe qual tratamento escolher? Na avaliação, você conhece as opções e decide com calma.",
-        "mensagem": "Olá, Dra. Emili! Quero mudar o meu sorriso e gostaria de agendar uma avaliação para conhecer as opções." },
-      { "icone": "conversa", "titulo": "Outros cuidados",
-        "texto": "Revisão, sensibilidade ou outra dúvida? Mande uma mensagem e conte o que você precisa.",
-        "mensagem": "Olá, Dra. Emili! Gostaria de agendar uma consulta. Minha dúvida é sobre:" }
+      { "icone": "ortodontia", "titulo": "Alinhadores invisíveis",
+        "texto": "Para alinhar os dentes com placas transparentes, a partir de um planejamento digital do seu sorriso.",
+        "mensagem": "Olá, Dra. Emili! Tenho interesse em alinhadores invisíveis e gostaria de agendar uma avaliação." },
+      { "icone": "dor", "titulo": "Urgências",
+        "texto": "Dor, dente quebrado ou inchaço? Mande uma mensagem para ver o primeiro horário disponível.",
+        "mensagem": "Olá, Dra. Emili! Estou com uma urgência (dor ou dente quebrado) e gostaria de saber o primeiro horário disponível." },
+      { "icone": "restauracao", "titulo": "Restaurações, canal e extrações",
+        "texto": "Os tratamentos do dia a dia para cuidar da saúde dos dentes, sempre a partir da avaliação.",
+        "mensagem": "Olá, Dra. Emili! Preciso de um tratamento (restauração, canal ou extração) e gostaria de agendar uma avaliação." },
+      { "icone": "avaliacao", "titulo": "Adultos e crianças",
+        "texto": "Consultas de avaliação e acompanhamento da saúde bucal para toda a família.",
+        "mensagem": "Olá, Dra. Emili! Gostaria de agendar uma consulta de avaliação." }
     ]
   },
 
   "sobre": {
-    "titulo": "Prazer, eu sou a Dra. Emili",
+    "titulo": "Prazer, eu sou a Dra. Emili Lopes",
     "paragrafos": [
-      "Sou cirurgiã-dentista em Porto Alegre e cuido de cada sorriso com atenção aos detalhes, das facetas em resina ao clareamento.",
-      "Todo tratamento começa com uma avaliação: entendo o que você deseja, examino seus dentes e explico com calma as opções para o seu caso."
+      "Sou cirurgiã-dentista e atendo adultos e crianças no meu consultório no Jardim Carvalho, em Porto Alegre, de segunda a sábado, até as 21h.",
+      "Faço desde os cuidados do dia a dia, como restaurações, canal e extrações, até a estética do sorriso, com facetas em resina, clareamento e alinhadores invisíveis. Todo tratamento começa com uma avaliação, em que explico com calma as opções para o seu caso."
     ],
-    "_paragrafos": "PENDENTE: texto de apresentação para a dentista revisar (formação, há quanto tempo atende, como trabalha). Use só informações reais.",
-    "fotos": ["dra-emili-2.jpg", "consultorio.jpg", "resultado-1.jpg"],
+    "_paragrafos": "Texto a partir da lista de procedimentos que ela publica ('Procedimentos que realizo'). Ela deve revisar: formação, há quanto tempo atende, como trabalha.",
+    "fotos": [
+      { "arquivo": "planejamento.jpg", "legenda": "Planejamento digital", "alt": "Planejamento digital do sorriso na tela do computador e caixa de alinhadores invisíveis" },
+      { "arquivo": "atendendo.jpg", "legenda": "Dra. Emili atendendo", "alt": "Dra. Emili Lopes atendendo uma paciente no consultório", "posicao": "center 70%" },
+      { "arquivo": "clareamento.jpg", "legenda": "Clareamento: antes e depois", "alt": "Sorriso antes e depois do clareamento dental" }
+    ],
     "destaques": [],
     "equipe": []
   },
@@ -148,7 +161,7 @@
 
   "avaliacoesSecao": {
     "titulo": "O que os pacientes dizem",
-    "texto": "A Dra. Emili tem nota 5,0 no Google, com 28 avaliações de pacientes. Leia o que eles contam antes de agendar."
+    "texto": "A Dra. Emili tem nota 5,0 no Google, com 28 avaliações de pacientes. Leia o que eles contam e, depois da sua consulta, conte como foi."
   },
 
   "depoimentos": [],
@@ -158,22 +171,22 @@
     "rotulo": "Resultados",
     "menu": "Resultados",
     "botao": "Ver resultados",
-    "titulo": "Resultados",
-    "texto": "Alguns casos de facetas em resina e clareamento atendidos pela Dra. Emili.",
+    "titulo": "Sorrisos que passaram pelo consultório",
+    "texto": "Casos atendidos pela Dra. Emili. Cada tratamento é planejado para o caso de cada paciente.",
     "fotos": [
-      { "arquivo": "resultado-1.jpg", "legenda": "Facetas em resina", "alt": "Sorriso depois de facetas em resina feitas pela Dra. Emili" },
-      { "arquivo": "resultado-2.jpg", "legenda": "Facetas em resina", "alt": "Sorriso depois de facetas em resina feitas pela Dra. Emili" },
-      { "arquivo": "resultado-3.jpg", "legenda": "Clareamento", "alt": "Sorriso depois de clareamento dental com a Dra. Emili" },
-      { "arquivo": "resultado-4.jpg", "legenda": "Clareamento", "alt": "Sorriso depois de clareamento dental com a Dra. Emili" },
-      { "arquivo": "consultorio.jpg", "legenda": "Consultório", "alt": "Consultório da Dra. Emili" },
-      { "arquivo": "dra-emili-2.jpg", "legenda": "Dra. Emili", "alt": "Dra. Emili no consultório" }
+      { "arquivo": "resultado-1.jpg", "legenda": "Sorriso renovado", "alt": "Paciente sorrindo depois do tratamento com a Dra. Emili" },
+      { "arquivo": "resultado-2.jpg", "legenda": "Antes e depois", "alt": "Sorriso de paciente antes e depois do tratamento" },
+      { "arquivo": "clareamento.jpg", "legenda": "Clareamento: antes e depois", "alt": "Sorriso antes e depois do clareamento dental" },
+      { "arquivo": "sorriso.jpg", "legenda": "Detalhe do sorriso", "alt": "Detalhe do sorriso de paciente depois do tratamento" },
+      { "arquivo": "resultado-3.jpg", "legenda": "Antes e depois", "alt": "Dentes de paciente antes e depois do tratamento" },
+      { "arquivo": "resultado-4.jpg", "legenda": "Detalhe do acabamento", "alt": "Vista lateral dos dentes depois do tratamento" }
     ],
-    "_fotos_fonte": "PENDENTE: fotos de pacientes só com autorização por escrito de cada um (Resolução CFO-196/2019). Confirme com a dentista antes de sair da prévia."
+    "_fotos_fonte": "Fotos publicadas pela própria Dra. Emili no perfil do Google. Antes e depois só com autorização por escrito de cada paciente (Resolução CFO-196/2019): confirme com ela antes de sair da prévia."
   },
 
   "localizacao": {
     "titulo": "Onde fica o consultório",
-    "texto": "Em Porto Alegre.",
+    "texto": "Na Av. Protásio Alves, no Jardim Carvalho.",
     "notaFeriados": "Em feriados o horário pode mudar. Confirme pelo WhatsApp."
   },
 
@@ -181,30 +194,32 @@
     { "pergunta": "Quanto custam as facetas em resina?",
       "resposta": "O valor depende de quantos dentes serão tratados e do planejamento do seu caso. Na avaliação, a Dra. Emili explica as opções e os valores. Pelas regras do Conselho Federal de Odontologia, os preços não são divulgados no site." },
     { "pergunta": "Como é a primeira consulta?",
-      "resposta": "É uma avaliação: a doutora examina seus dentes, conversa sobre o que você deseja mudar no sorriso e explica as opções de tratamento indicadas para o seu caso." },
+      "resposta": "É uma avaliação: a doutora examina seus dentes, conversa sobre o que você deseja e explica as opções de tratamento indicadas para o seu caso." },
+    { "pergunta": "Qual é o horário de atendimento?",
+      "resposta": "De segunda a sábado, das 8h às 21h. Aos domingos o consultório não abre." },
+    { "pergunta": "Vocês atendem crianças?",
+      "resposta": "Sim. A Dra. Emili atende adultos e crianças." },
+    { "pergunta": "E se eu estiver com dor?",
+      "resposta": "Mande uma mensagem pelo WhatsApp contando o que está sentindo para ver o primeiro horário disponível." },
     { "pergunta": "O clareamento é feito no consultório ou em casa?",
       "resposta": "Existem as duas formas, e também a combinação delas. A indicação depende da avaliação dos seus dentes." },
-    { "pergunta": "Qualquer pessoa pode fazer facetas ou clareamento?",
-      "resposta": "Depende da saúde dos dentes e da gengiva. Por isso, todo tratamento começa com uma avaliação." },
-    { "pergunta": "Como faço para agendar?",
-      "resposta": "Pelo WhatsApp (51) 98325-1697 ou pelo formulário aqui do site. Você conta o que deseja e o melhor dia, e o horário é confirmado pelo WhatsApp." },
     { "pergunta": "Onde fica o consultório?",
-      "resposta": "PENDENTE" },
+      "resposta": "Na Av. Protásio Alves, 7157, no Jardim Carvalho, em Porto Alegre (RS), CEP 91310-003." },
     { "pergunta": "Ao enviar o formulário, minha consulta já está marcada?",
       "resposta": "Ainda não. O formulário abre o WhatsApp com a sua solicitação organizada, e você recebe a confirmação do dia e do horário pelo WhatsApp." }
   ],
 
   "chamadaFinal": {
     "titulo": "Vamos cuidar do seu sorriso?",
-    "texto": "Mande uma mensagem e agende a sua avaliação com a Dra. Emili."
+    "texto": "Mande uma mensagem e agende a sua avaliação com a Dra. Emili, de segunda a sábado."
   },
 
   "agendamento": {
     "titulo": "Prefere deixar tudo organizado?",
     "texto": "Preencha e envie pelo WhatsApp. Você recebe a confirmação do dia e do horário.",
     "mensagemInicial": "Olá, Dra. Emili! Gostaria de solicitar um agendamento pelo site.",
-    "motivos": ["Facetas em resina", "Clareamento dental", "Avaliação do sorriso", "Revisão / check-up", "Outro motivo"],
-    "periodos": ["Manhã", "Tarde", "Fim da tarde", "Qualquer horário"]
+    "motivos": ["Facetas em resina", "Clareamento dental", "Alinhadores invisíveis", "Urgência (dor ou dente quebrado)", "Restauração, canal ou extração", "Avaliação / consulta", "Outro motivo"],
+    "periodos": ["Manhã", "Tarde", "Noite (até as 21h)", "Qualquer horário"]
   },
 
   "credito": {

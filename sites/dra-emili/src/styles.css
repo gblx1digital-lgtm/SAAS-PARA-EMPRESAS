@@ -1,5 +1,5 @@
 /* Site de consultório odontológico. Celular primeiro; telas maiores a partir de 640, 960 e 1100 px.
-   Paleta: rosé (marca), grafite quente e marfim. */
+   Paleta da Lepper Odontologia: vinho (cor do logo dela), nude rosado e grafite. */
 
 @font-face { font-family: "Jakarta"; src: url("/fonts/jakarta-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Jakarta"; src: url("/fonts/jakarta-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
@@ -9,19 +9,20 @@
 @font-face { font-family: "Fraunces"; src: url("/fonts/fraunces-600-italic.woff2") format("woff2"); font-weight: 600; font-style: italic; font-display: swap; }
 
 :root {
-  --ink: #2A2224;
-  --ink-2: #4D4245;
-  --muted: #6F6366;
-  --ouro: #8E4453;      /* rosé escuro: links, rótulos e detalhes */
-  --line: #EFE3DF;
-  --line-2: #E2CFCA;
+  --ink: #2B2326;
+  --ink-2: #4E4246;
+  --muted: #6F6467;
+  --ouro: #6D1A36;      /* vinho do logo: botões, links, rótulos e detalhes */
+  --vinho-hover: #561229;
+  --line: #EFE5E2;
+  --line-2: #E3D3CF;
   --bg: #FFFFFF;
-  --creme: #FBF5F2;     /* marfim rosado */
-  --sol: #E9B8B5;       /* rosé: botões principais e chamada final */
-  --sol-hover: #E0A39F;
-  --sol-suave: #F8E6E3;
-  --verm: #B0505F;
-  --escuro: #241C1E;
+  --creme: #F8F2EF;     /* nude claro */
+  --sol: #EBCDD0;       /* rosa nude: chamada final e detalhes */
+  --sol-hover: #E2B9BE;
+  --sol-suave: #F6E8E8;
+  --verm: #9E2F4B;
+  --escuro: #2A1E22;
   --wa: #25D366;
   --verde: #1E9E55;
   --r-lg: 20px;
@@ -74,14 +75,19 @@ address { font-style: normal; }
 .btn-lg { min-height: 56px; padding: 14px 26px; font-size: 1.04rem; }
 .btn-sm { min-height: 44px; padding: 8px 14px; font-size: .92rem; }
 .btn-bloco { width: 100%; }
-.btn-sol { background: var(--sol); color: var(--ink); }
-.btn-sol:hover { background: var(--sol-hover); color: var(--ink); }
+.btn-sol { background: var(--ouro); color: #fff; }
+.btn-sol:hover { background: var(--vinho-hover); color: #fff; }
+.secao-escura .btn-sol { background: var(--sol); color: var(--ink); }
+.secao-escura .btn-sol:hover { background: #fff; color: var(--ink); }
 .btn-claro { background: #fff; color: var(--ink); border-color: var(--line-2); }
 .btn-claro:hover { border-color: var(--ink); color: var(--ink); }
 .btn-escuro { background: var(--ink); color: #fff; }
 .btn-escuro:hover { background: #000; color: #fff; }
 .btn-contorno { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .38); }
 .btn-contorno:hover { border-color: #fff; color: #fff; }
+/* Botões com texto longo quebram a linha em vez de passar da tela no celular */
+.btn { max-width: 100%; }
+.btn span { white-space: normal; text-align: center; }
 .btn-link { padding-left: 0; padding-right: 0; background: none; color: var(--ink); }
 .btn-link:hover { color: var(--ouro); }
 .btn-link .ico { transition: transform .15s; }
@@ -104,7 +110,7 @@ address { font-style: normal; }
 @supports (backdrop-filter: blur(8px)) { .topo { background: rgba(255, 255, 255, .86); backdrop-filter: blur(12px); } }
 .topo-in { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 72px; }
 .logo { display: inline-flex; align-items: center; text-decoration: none; }
-.logo-svg { height: 44px; width: auto; }
+.logo-svg { height: 50px; width: auto; } /* logo com o dente é mais alto que largo: um pouco maior */
 .menu-btn { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border: 1px solid var(--line-2); background: #fff; border-radius: 12px; color: var(--ink); cursor: pointer; }
 .menu-btn .ico { width: 24px; height: 24px; }
 .menu-btn .i-fechar, .menu-btn[aria-expanded="true"] .i-abrir { display: none; }
@@ -121,7 +127,7 @@ address { font-style: normal; }
 .status { display: inline-flex; align-items: center; gap: 9px; margin: 0 0 18px; padding: 7px 14px 7px 12px; background: #fff; border: 1px solid var(--line-2); border-radius: 999px; font-size: .9rem; font-weight: 600; color: var(--ink-2); }
 .status-ponto { width: 9px; height: 9px; border-radius: 50%; background: #B9B1A2; flex-shrink: 0; }
 .status.aberto .status-ponto { background: var(--verde); box-shadow: 0 0 0 4px rgba(30, 158, 85, .16); }
-.status.fechado .status-ponto { background: var(--verm); box-shadow: 0 0 0 4px rgba(176, 80, 95, .14); }
+.status.fechado .status-ponto { background: var(--verm); box-shadow: 0 0 0 4px rgba(158, 47, 75, .14); }
 .status strong { color: var(--ink); font-weight: 700; }
 .hero h1 { font-size: clamp(2.3rem, 1.4rem + 3vw, 3.6rem); line-height: 1.06; margin-bottom: 22px; } /* título mais longo que o da Vamos Sorrir */
 .lead { font-size: 1.12rem; color: var(--ink-2); max-width: 34em; }
@@ -287,7 +293,7 @@ address { font-style: normal; }
 .opcional { color: var(--muted); font-weight: 500; }
 .campo input, .campo select, .campo textarea { font: inherit; color: var(--ink); background: #fff; border: 1px solid #D8CBB0; border-radius: var(--r-sm); min-height: 48px; padding: 10px 12px; width: 100%; }
 .campo textarea { min-height: 72px; resize: vertical; }
-.campo input:focus, .campo select:focus, .campo textarea:focus { outline: 3px solid rgba(233, 184, 181, .65); border-color: var(--ouro); }
+.campo input:focus, .campo select:focus, .campo textarea:focus { outline: 3px solid rgba(235, 205, 208, .8); border-color: var(--ouro); }
 .campo [aria-invalid="true"] { border-color: #B42318; }
 .erro { color: #B42318; font-size: .88rem; margin: 0; }
 .campo-duplo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -298,7 +304,7 @@ address { font-style: normal; }
 .rodape { background: var(--escuro); color: rgba(255, 255, 255, .72); padding: 60px 0 28px; font-size: .95rem; }
 .rodape a { color: #fff; }
 .rodape-grid { display: grid; gap: 34px; }
-.rodape .logo-svg { height: 46px; margin-bottom: 14px; }
+.rodape .logo-svg { height: 58px; margin-bottom: 14px; }
 .rodape-marca p { max-width: 28em; }
 .rodape-tit { font-family: var(--f-txt); font-size: .78rem; text-transform: uppercase; letter-spacing: .12em; color: rgba(255, 255, 255, .55); font-weight: 700; margin-bottom: 12px; }
 .rodape p { margin: 0 0 6px; }
@@ -366,7 +372,7 @@ body { padding-bottom: 76px; }
   .nav li a:hover::after { transform: scaleX(1); }
   .nav-cta { width: auto; min-height: 46px; padding: 10px 18px; font-size: .95rem; }
   .topo-in { height: 80px; }
-  .logo-svg { height: 48px; }
+  .logo-svg { height: 58px; }
   .barra-mobile { display: none; }
   body { padding-bottom: 0; }
   .wa-flutuante { display: inline-flex; }

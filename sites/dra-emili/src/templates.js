@@ -24,7 +24,7 @@ const mostrarAv = (c) => c.mostrarAvaliacoes === true;
 function textos(c) {
   return {
     falarCom: 'a clínica', equipe: 'a nossa equipe', confirmacao: 'da nossa equipe', local: 'na clínica', localDe: 'da clínica', menuSobre: 'A clínica',
-    rotuloSobre: 'A clínica', previa: 'Conteúdo em validação pela clínica.', rtRotulo: 'Responsável técnica',
+    rotuloSobre: 'A clínica', previa: 'Conteúdo em validação pela clínica.', rtRotulo: 'Responsável técnica', avaliar: 'Já é paciente? Avalie a clínica',
     ...(c.textos || {})
   };
 }
@@ -294,12 +294,13 @@ function home(c, assets) {
     ['local', `${h.e.rua}, ${h.e.numero}`, `${h.e.bairro}, ${h.e.cidade}`],
     ['relogio', cl.diasAtendimento || 'Horário de atendimento', h.horarioCurto],
     ['conversa', 'Agendamento pelo WhatsApp', cl.telefone],
-    ...(cl.responsavelTecnico ? [['escudo', `${h.tx.rtRotulo}: ${cl.responsavelTecnico}`, `${cl.croResponsavel || `CRO/${h.e.uf} em confirmação`}${cl.inscricaoClinicaCro ? ` · Clínica ${cl.inscricaoClinicaCro}` : ''}`]] : []),
+    ...(cl.responsavelTecnico ? [['escudo', `${h.tx.rtRotulo}: ${cl.responsavelTecnico}`, `${cl.croResponsavel || ''}${cl.inscricaoClinicaCro ? ` · Clínica ${cl.inscricaoClinicaCro}` : ''}`]] : []),
     ...(c.sobre.destaques || []).map((d) => ['check', d, '']),
   ];
-  const fotosSobre = c.sobre.fotos.map((f, i) => {
-    const g = c.galeria.fotos.find((x) => x.arquivo === f);
-    return h.foto(f, g ? g.alt : `Ambiente da clínica ${cl.nome}`, { sizes: '(min-width: 1024px) 300px, 50vw', cls: `mosaico-${i + 1}`, legenda: g ? g.legenda : 'Ambiente da clínica' });
+  const fotosSobre = c.sobre.fotos.map((item, i) => {
+    const f = typeof item === 'string' ? { arquivo: item } : item;
+    const g = c.galeria.fotos.find((x) => x.arquivo === f.arquivo) || {};
+    return h.foto(f.arquivo, f.alt || g.alt || `Ambiente da clínica ${cl.nome}`, { sizes: '(min-width: 1024px) 300px, 50vw', cls: `mosaico-${i + 1}`, legenda: f.legenda || g.legenda || 'Ambiente da clínica', posicao: f.posicao || g.posicao });
   }).join('');
   const equipe = (c.sobre.equipe || []).length ? `<div class="equipe"><h3>Nossa equipe</h3><ul class="equipe-grid">${c.sobre.equipe.map((p) => `<li>${h.foto(p.foto, `Foto de ${p.nome}`, { sizes: '180px', cls: 'equipe-foto', legenda: p.nome })}<strong>${esc(p.nome)}</strong>${p.especialidade ? `<span>${esc(p.especialidade)}</span>` : ''}${p.cro ? `<small>${esc(p.cro)}</small>` : ''}</li>`).join('')}</ul></div>` : '';
   const sobre = `<section class="secao" id="a-clinica" aria-labelledby="sobre-tit">
@@ -331,7 +332,7 @@ function home(c, assets) {
       <p>${esc(c.avaliacoesSecao.texto)}</p>
       <div class="acoes">
         <a class="btn btn-sol" href="${esc(h.mapsUrl)}" target="_blank" rel="noopener" data-evento="ver_avaliacoes">${icon('estrela')}<span>Ler avaliações no Google</span></a>
-        ${h.avaliarUrl ? `<a class="btn btn-contorno" href="${esc(h.avaliarUrl)}" target="_blank" rel="noopener" data-evento="avaliar">${icon('lapis')}<span>Já é paciente? Avalie a clínica</span></a>` : ''}
+        ${h.avaliarUrl ? `<a class="btn btn-contorno" href="${esc(h.avaliarUrl)}" target="_blank" rel="noopener" data-evento="avaliar">${icon('lapis')}<span>${esc(h.tx.avaliar)}</span></a>` : ''}
       </div>
     </div>
   </div>
