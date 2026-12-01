@@ -194,6 +194,12 @@ function renderDetail(l) {
     ? `<div class="gallery">${photos.map((p, idx) => `<button class="thumb" data-photo="${idx}"><img loading="lazy" src="${photoUrl(p.name)}" alt="Foto ${idx + 1} de ${esc(l.name)}"></button>`).join('')}</div>
        <p class="muted small">Fotos do Google Maps. Clique para ampliar. Para usar no site do cliente, peça autorização ou use as fotos que ele mesmo enviar.</p>`
     : '<p class="muted">O Google não tem fotos desta empresa.</p>';
+  // Para montar a prévia do site: fotos em boa qualidade + ficha em texto, num clique
+  const kitBox = `<div class="actions kit">
+      <a class="btn btn-primary btn-sm" href="/api/leads/${esc(encodeURIComponent(l.id))}/kit.zip" download>📥 Baixar ${photos.length ? 'fotos e dados' : 'dados'} para o site (.zip)</a>
+      <button class="btn btn-ghost btn-sm" id="d-copy" type="button">📋 Copiar dados</button>
+      <span class="muted small" id="d-copy-msg" aria-live="polite"></span>
+    </div>`;
 
   const contact = `<dl class="info">
     <dt>Telefone</dt><dd>${l.phone ? `<strong>${esc(l.phoneFormatted)}</strong> ${l.mobile ? '<span class="badge">celular</span>' : '<span class="badge">fixo</span>'}` : '<span class="muted">não informado</span>'}</dd>
@@ -271,7 +277,7 @@ function renderDetail(l) {
       <div class="score-num lvl-${esc(i.level)}">${i.score}<small>pontos</small></div>
       <div><strong>Prioridade ${LEVEL[i.level]}</strong><div class="muted small">${esc(i.reasons.join(' · '))}</div></div>
     </div>
-    ${section(`Fotos (${photos.length})`, gallery)}
+    ${section(`Fotos (${photos.length})`, gallery + kitBox)}
     <div class="d-cols">
       ${section('Contato', contact)}
       ${section('Endereço', address)}
@@ -311,6 +317,15 @@ $('#d-body').addEventListener('click', async (e) => {
   if (!t || !CURRENT) return;
   const msg = (s) => { const m = $('#d-msg'); if (m) m.textContent = s; };
   if (t.dataset.photo) return openViewer(Number(t.dataset.photo));
+  if (t.id === 'd-copy') {
+    const out = $('#d-copy-msg');
+    try {
+      const res = await fetch(`/api/leads/${encodeURIComponent(CURRENT.id)}/dados.txt`);
+      if (!res.ok) throw new Error(`Erro ${res.status}`);
+      await navigator.clipboard.writeText(await res.text());
+      out.textContent = 'Copiado ✓ É só colar na conversa.';
+    } catch (err) { out.textContent = `Não deu para copiar (${err.message}). Use o botão de baixar.`; }
+  }
   if (t.id === 'd-insta-save') {
     try {
       renderDetail(await api(`/api/leads/${CURRENT.id}`, { method: 'PATCH', body: { instagram: $('#d-insta').value } }));

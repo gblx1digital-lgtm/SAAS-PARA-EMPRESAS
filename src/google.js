@@ -263,7 +263,8 @@ const IMAGE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'we
 async function photo(name, width) {
   if (!PHOTO_NAME.test(String(name || ''))) throw Object.assign(new Error('Foto inválida.'), { status: 400 });
   if (!isConfigured()) throw Object.assign(new Error('Sem chave do Google.'), { status: 503 });
-  const w = Number(width) >= 800 ? 1200 : 400;
+  // 400 para a lista, 1200 para ampliar, 1600 para usar no site do cliente
+  const w = Number(width) >= 1400 ? 1600 : Number(width) >= 800 ? 1200 : 400;
   const base = path.join(PHOTO_DIR, crypto.createHash('sha1').update(`${name}|${w}`).digest('hex'));
   for (const [type, ext] of Object.entries(IMAGE_TYPES)) {
     try {

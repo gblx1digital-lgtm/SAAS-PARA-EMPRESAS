@@ -193,6 +193,28 @@ async function main() {
   r = await req('GET', `/api/photo?name=${encodeURIComponent('../../etc/passwd')}`);
   assert.equal(r.status, 400);
 
+  // Fotos e dados para o site: .zip com a ficha e as 3 fotos
+  r = await req('GET', `/api/leads/${p1.id}/kit.zip`);
+  assert.equal(r.status, 200);
+  assert.equal(r.type, 'application/zip');
+  const zip = r.data;
+  assert.equal(zip.readUInt32LE(0), 0x04034b50, 'começa como .zip');
+  const fim = zip.length - 22;
+  assert.equal(zip.readUInt32LE(fim), 0x06054b50, 'termina como .zip');
+  assert.equal(zip.readUInt16LE(fim + 10), 5, 'dados.txt + dados.json + 3 fotos');
+  const nomes = zip.toString('latin1');
+  for (const n of ['dados.txt', 'dados.json', 'foto-01.png', 'foto-03.png']) assert.ok(nomes.includes(n), n);
+  assert.ok(zip.includes(PNG), 'a foto vai inteira');
+  assert.ok(zip.includes(Buffer.from('CEP: 89201-000')), 'a ficha vai junto');
+  r = await req('GET', `/api/leads/${p1.id}/dados.txt`);
+  assert.equal(r.status, 200);
+  const ficha = r.data.toString('utf8');
+  for (const s of ['Nome no Google: Pizzaria Sem Site', 'Telefone: (47) 99999-0001 (celular)', 'Bairro: Centro', 'CEP: 89201-000',
+    'Coordenadas: -26.3, -48.8', 'Place ID: P1', 'Nota no Google: 4,7 (120 avaliações)', 'segunda-feira: 18:00–23:00', 'foto-01 · publicada por: Dono']) {
+    assert.ok(ficha.includes(s), `ficha: ${s}`);
+  }
+  assert.equal((await req('GET', '/api/leads/nao-existe/kit.zip')).status, 404);
+
   // Anotações e status
   r = await req('PATCH', `/api/leads/${p1.id}`, { status: 'contatado', notes: 'Falei com o dono' });
   assert.equal(r.data.status, 'contatado');

@@ -15,6 +15,7 @@ const cities = require('./src/cities');
 const messages = require('./src/messages');
 const whatsapp = require('./src/whatsapp');
 const autosend = require('./src/autosend');
+const kit = require('./src/kit');
 const { SEGMENTS, BY_ID, DEFAULT_AREAS } = require('./src/segments');
 
 const app = express();
@@ -137,6 +138,28 @@ app.patch('/api/leads/:id', (req, res) => {
   } catch (e) {
     res.status(e.status || 500).json({ error: e.message });
   }
+});
+
+// Fotos e dados para montar a prévia do site: .zip com as fotos em 1600 px + ficha em texto
+app.get('/api/leads/:id/kit.zip', async (req, res) => {
+  const lead = leads.full(req.params.id);
+  if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
+  try {
+    const k = await kit.build(lead);
+    res.set('Content-Type', 'application/zip');
+    res.set('Content-Disposition', `attachment; filename="${k.nome}"`);
+    res.send(k.zip);
+  } catch (e) {
+    res.status(e.status || 500).json({ error: e.message });
+  }
+});
+
+// Só a ficha em texto (botão "Copiar dados")
+app.get('/api/leads/:id/dados.txt', (req, res) => {
+  const lead = leads.full(req.params.id);
+  if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
+  const fotos = (lead.photos || []).map((p, i) => ({ arquivo: `foto-${String(i + 1).padStart(2, '0')}`, autores: (p.authors || []).map(a => a.name).filter(Boolean).join(', ') }));
+  res.type('text/plain; charset=utf-8').send(kit.fichaTexto(lead, fotos));
 });
 
 // Você abriu o WhatsApp da empresa pelo sistema: ela sai do envio automático
