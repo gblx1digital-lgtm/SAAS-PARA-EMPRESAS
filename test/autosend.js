@@ -83,7 +83,7 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
 (async () => {
   const app = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
-    env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA, ADMIN_PASSWORD: PASSWORD, NODE_ENV: 'test', WHATSAPP_FAKE: '1', AUTOSEND_FAST: '1' },
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA, ADMIN_PASSWORD: PASSWORD, NODE_ENV: 'test', WHATSAPP_FAKE: '1', AUTOSEND_FAST: '1', GOOGLE_TTS_API_KEY: '', GOOGLE_PLACES_API_KEY: '' },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   let appLog = ''; app.stdout.on('data', d => { appLog += d; }); app.stderr.on('data', d => { appLog += d; });
@@ -147,6 +147,12 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
     check('nicho: só pizzarias', r.json.status.queue === r.json.available.bySegment.pizzaria && r.json.next.every(n => n.segment === 'pizzaria'), r.json.status.queue);
     r = await call('PUT', '/api/autosend', { segments: [] });
     check('sem filtro = todas', r.json.status.queue === QUEUE_ALL, r.json.status.queue);
+
+    // Sem a chave da voz, os modos com áudio não ligam
+    r = await call('PUT', '/api/autosend', { mode: 'audio', enabled: true });
+    check('com áudio e sem chave da voz, não liga (e diz o motivo)', r.s === 400 && /voz não está funcionando/.test(r.json.error) && /Falta a chave/.test(r.json.error), JSON.stringify(r.json));
+    r = await call('PUT', '/api/autosend', { mode: 'texto' });
+    check('volta para "Só texto"', r.json.config.mode === 'texto' && r.json.config.enabled === false);
 
     // Erros seguidos pausam sozinho
     await call('POST', '/api/test/wa/fail', { n: 3 });
@@ -270,8 +276,179 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
   } finally {
     await new Promise(r => { app.once('exit', r); app.kill('SIGTERM'); setTimeout(r, 2000); });
     if (fail) console.log('\n--- log do servidor ---\n' + appLog.slice(-3000));
-    console.log(`\n${pass} ok, ${fail} falhas`);
-    fs.rmSync(TMP, { recursive: true, force: true });
-    process.exit(fail ? 1 : 0);
   }
+  await testesDoAudio();
+  console.log(`\n${pass} ok, ${fail} falhas`);
+  fs.rmSync(TMP, { recursive: true, force: true });
+  process.exit(fail ? 1 : 0);
 })();
+
+// ─── Áudio com voz do computador (voz do Google SIMULADA) ───────────────────
+async function testesDoAudio() {
+  const http = require('http');
+  const OGG = fs.readFileSync(path.join(__dirname, 'fixtures', 'voz.ogg'));
+  const tts = { calls: [], falharTudo: false };
+  const vozFake = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', c => { body += c; });
+    req.on('end', () => {
+      res.setHeader('Content-Type', 'application/json');
+      if (req.headers['x-goog-api-key'] !== 'chave-voz-teste') { res.writeHead(400); return res.end(JSON.stringify({ error: { message: 'API key not valid. Please pass a valid API key.' } })); }
+      if (req.method === 'GET' && req.url === '/v1/voices?languageCode=pt-BR') {
+        return res.end(JSON.stringify({ voices: [
+          { languageCodes: ['pt-BR'], name: 'pt-BR-Standard-A', ssmlGender: 'FEMALE' },
+          { languageCodes: ['pt-BR'], name: 'pt-BR-Chirp3-HD-Charon', ssmlGender: 'MALE' },
+          { languageCodes: ['pt-BR'], name: 'pt-BR-Chirp3-HD-Aoede', ssmlGender: 'FEMALE' },
+          { languageCodes: ['en-US'], name: 'en-US-Chirp3-HD-Puck', ssmlGender: 'MALE' }
+        ] }));
+      }
+      if (req.method === 'POST' && req.url === '/v1/text:synthesize') {
+        const b = JSON.parse(body);
+        tts.calls.push(b);
+        if (tts.falharTudo || /Sem Voz/.test(b.input.text)) {
+          res.writeHead(403);
+          return res.end(JSON.stringify({ error: { code: 403, status: 'PERMISSION_DENIED', message: 'Cloud Text-to-Speech API has not been used in project 123 before or it is disabled.', details: [{ reason: 'SERVICE_DISABLED' }] } }));
+        }
+        return res.end(JSON.stringify({ audioContent: OGG.toString('base64') }));
+      }
+      res.writeHead(404); res.end('{}');
+    });
+  });
+  await new Promise(r => vozFake.listen(0, '127.0.0.1', r));
+  const D2 = path.join(TMP, 'data-audio');
+  fs.mkdirSync(D2, { recursive: true });
+  const seed2 = [lead(201, { name: 'PIZZARIA DO ZÉ - DELIVERY', segment: 'pizzaria', rating: 4.8, ratingCount: 120 })];
+  for (let i = 202; i <= 212; i++) seed2.push(lead(i, { city: 'Joinville' }));
+  seed2.push(lead(220, { name: 'Lanchonete Sem Voz A', segment: 'lanchonete', city: 'Itaúna' }));
+  seed2.push(lead(221, { name: 'Pizzaria Sem Voz B', segment: 'pizzaria', city: 'Itaúna' }));
+  fs.writeFileSync(path.join(D2, 'leads.json'), JSON.stringify(seed2));
+  fs.writeFileSync(path.join(D2, 'settings.json'), JSON.stringify({ senderName: 'Ana' }));
+  const P2 = PORT + 100;
+  const app2 = spawn(process.execPath, ['server.js'], {
+    cwd: ROOT,
+    env: { ...process.env, PORT: String(P2), DATA_DIR: D2, ADMIN_PASSWORD: PASSWORD, NODE_ENV: 'test', WHATSAPP_FAKE: '1', AUTOSEND_FAST: '1',
+      GOOGLE_TTS_API_KEY: 'chave-voz-teste', GOOGLE_PLACES_API_KEY: '', TTS_BASE_URL: `http://127.0.0.1:${vozFake.address().port}` },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  let log2 = ''; app2.stdout.on('data', d => { log2 += d; }); app2.stderr.on('data', d => { log2 += d; });
+  for (let i = 0; i < 80; i++) { try { await fetch(`http://localhost:${P2}/api/health`); break; } catch (e) { await sleep(100); } }
+  let ck = '';
+  const c2 = async (method, p, body) => {
+    const res = await fetch(`http://localhost:${P2}${p}`, { method, headers: { 'Content-Type': 'application/json', ...(ck ? { Cookie: ck } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const json = await res.json().catch(() => null);
+    if (!ck) ck = (res.headers.get('set-cookie') || '').split(';')[0];
+    return { s: res.status, json };
+  };
+  const enviados = async () => (await c2('GET', '/api/test/wa/sent')).json;
+  const esperar = async (cond, ms = 3000) => { const fim = Date.now() + ms; while (Date.now() < fim) { if (await cond()) return true; await sleep(30); } return false; };
+  const desligar = async () => { await c2('PUT', '/api/autosend', { enabled: false }); await sleep(150); };
+
+  try {
+    await c2('POST', '/api/login', { password: PASSWORD });
+
+    // Vozes
+    let r = await c2('GET', '/api/voz/vozes');
+    check('áudio: lista só vozes em português do Brasil, as mais naturais primeiro', r.s === 200 && r.json.vozes.length === 3 &&
+      r.json.vozes[0].name === 'pt-BR-Chirp3-HD-Aoede' && /feminina · Chirp 3 HD/.test(r.json.vozes[0].label) && r.json.vozes[2].name === 'pt-BR-Standard-A', JSON.stringify(r.json));
+    r = await c2('PUT', '/api/settings', { voz: { voice: 'pt-BR-Chirp3-HD-Aoede', rate: 1.1 } });
+    check('áudio: escolher a voz e a velocidade', r.json.voz.voice === 'pt-BR-Chirp3-HD-Aoede' && r.json.voz.rate === 1.1, JSON.stringify(r.json.voz));
+    r = await c2('PUT', '/api/settings', { voz: { voice: 'voz qualquer; rm' } });
+    check('áudio: voz inválida é recusada', r.s === 400);
+    r = await c2('PUT', '/api/settings', { audioTemplates: { pizzaria: 'Oi {nomee}' } });
+    check('áudio: variável escrita errado no texto do áudio é recusada', r.s === 400 && /\{nomee\}/.test(r.json.error), JSON.stringify(r.json));
+    r = await c2('PUT', '/api/settings', { audioIntro: 'Oi {Nome}' });
+    check('áudio: variável errada no texto antes do áudio é recusada', r.s === 400);
+
+    // Ouvir exemplo
+    let antes = tts.calls.length;
+    r = await c2('POST', '/api/autosend/audio-exemplo', { segment: 'pizzaria' });
+    const pedido = tts.calls[tts.calls.length - 1];
+    check('áudio: "Ouvir exemplo" devolve o áudio da voz', r.s === 200 && r.json.audioBase64 === OGG.toString('base64'), r.s);
+    check('áudio: fala o nome sem slogan e sem MAIÚSCULAS, com elogio e sem {variável}', /Pizzaria do Zé/.test(r.json.texto) && !/DELIVERY|ZÉ/.test(r.json.texto) &&
+      /Parabéns pela nota 4,8/.test(r.json.texto) && /Meu nome é Ana/.test(r.json.texto) && !/[{}]/.test(r.json.texto), r.json.texto);
+    check('áudio: pede ao Google em OGG/Opus, com a voz e a velocidade escolhidas', pedido.input.text === r.json.texto && pedido.voice.name === 'pt-BR-Chirp3-HD-Aoede' &&
+      pedido.voice.languageCode === 'pt-BR' && pedido.audioConfig.audioEncoding === 'OGG_OPUS' && pedido.audioConfig.speakingRate === 1.1, JSON.stringify(pedido));
+    antes = tts.calls.length;
+    await c2('POST', '/api/autosend/audio-exemplo', { segment: 'pizzaria' });
+    check('áudio: o mesmo texto não é pago duas vezes (fica guardado)', tts.calls.length === antes, tts.calls.length - antes);
+
+    // Conectar e regras
+    await c2('POST', '/api/whatsapp/connect', {});
+    await c2('POST', '/api/test/wa/pair');
+    r = await c2('PUT', '/api/autosend', { start: '00:00', end: '23:59', days: [0, 1, 2, 3, 4, 5, 6], hourlyLimit: 60, dailyLimit: 3, cities: ['Joinville', 'Blumenau'], mode: 'texto_audio', enabled: true });
+    check('áudio: liga no modo "Texto e depois áudio"', r.s === 200 && r.json.config.mode === 'texto_audio' && r.json.config.enabled === true, JSON.stringify(r.json));
+    await esperar(async () => (await c2('GET', '/api/autosend')).json.status.state === 'limite_dia');
+    await desligar();
+    let s1 = await enviados();
+    check('áudio: limite do dia conta empresas (3 empresas, cada uma com texto e áudio)', s1.length === 3, s1.length);
+    check('áudio: cada envio tem o texto curto e depois o áudio', s1.every(m => /Segue um áudio rapidinho sobre/.test(m.text) && m.audioBytes === OGG.length), JSON.stringify(s1.map(m => [m.text && m.text.slice(0, 30), m.audioBytes])));
+    check('áudio: maior prioridade primeiro', s1[0].phone === phone(201) && /Pizzaria do Zé/.test(s1[0].text), s1[0].phone);
+    r = await c2('GET', '/api/autosend');
+    check('áudio: histórico marca "texto e áudio"', r.json.log.filter(e => e.result === 'enviada').every(e => e.com === 'texto+audio'), JSON.stringify(r.json.log.slice(0, 3)));
+    let d = (await c2('GET', '/api/leads/emp-201')).json;
+    check('áudio: a empresa guarda o texto e o que o áudio falou', d.status === 'contatado' && /Segue um áudio/.test(d.autoMessage) && /Meu nome é Ana/.test(d.autoAudioText), JSON.stringify({ m: d.autoMessage, a: d.autoAudioText }));
+
+    // Só áudio
+    await c2('PUT', '/api/autosend', { dailyLimit: 500, mode: 'audio', enabled: true });
+    await esperar(async () => (await enviados()).length >= 5);
+    await desligar();
+    let s2 = (await enviados()).slice(3);
+    check('áudio: "Só áudio" manda só o áudio', s2.length >= 2 && s2.every(m => m.text === null && m.audioBytes === OGG.length), JSON.stringify(s2));
+    r = await c2('GET', '/api/autosend');
+    check('áudio: histórico marca "só áudio"', r.json.log[0].com === 'audio', JSON.stringify(r.json.log[0]));
+
+    // Voz falhou em "Texto e depois áudio": manda a mensagem de texto completa
+    let n0 = (await enviados()).length;
+    await c2('PUT', '/api/autosend', { mode: 'texto_audio', cities: ['Itaúna'], segments: ['lanchonete'], enabled: true });
+    await esperar(async () => (await enviados()).length > n0);
+    await desligar();
+    let m = (await enviados())[n0];
+    check('áudio: se a voz falha, vai a mensagem de texto completa no lugar', m && m.phone === phone(220) && m.audioBytes === 0 && /lanchonetes/.test(m.text) && !/Segue um áudio/.test(m.text), JSON.stringify(m));
+    r = await c2('GET', '/api/autosend');
+    check('áudio: o histórico avisa que foi sem áudio', r.json.log[0].com === 'texto' && /Sem áudio/.test(r.json.log[0].aviso || '') && /Cloud Text-to-Speech/.test(r.json.log[0].aviso || ''), JSON.stringify(r.json.log[0]));
+
+    // Voz falhou em "Só áudio": conta erro, volta para a fila e pausa com 3 erros
+    n0 = (await enviados()).length;
+    await c2('PUT', '/api/autosend', { mode: 'audio', segments: ['pizzaria'], enabled: true });
+    await esperar(async () => (await c2('GET', '/api/autosend')).json.status.enabled === false, 4000);
+    r = await c2('GET', '/api/autosend');
+    d = (await c2('GET', '/api/leads/emp-221')).json;
+    check('áudio: "Só áudio" com a voz falhando pausa depois de 3 erros', r.json.status.enabled === false && /Pausado automaticamente/.test(r.json.status.message) && /Voz:/.test(r.json.status.message), r.json.status.message);
+    check('áudio: nada foi enviado e a empresa voltou para a fila', (await enviados()).length === n0 && !d.contactedAt && d.status === 'novo' &&
+      r.json.log.slice(0, 3).every(e => e.result === 'erro' && /Voz:/.test(e.error)), JSON.stringify(r.json.log.slice(0, 3)));
+
+    // Ligar com a voz quebrada
+    await c2('PUT', '/api/autosend', { mode: 'texto_audio', segments: [], cities: ['Joinville', 'Blumenau'] });
+    tts.falharTudo = true;
+    r = await c2('PUT', '/api/autosend', { enabled: true });
+    tts.falharTudo = false;
+    check('áudio: com a voz quebrada, não liga e explica o que fazer', r.s === 400 && /Cloud Text-to-Speech/.test(r.json.error) && /Ative/.test(r.json.error), JSON.stringify(r.json));
+
+    // O texto foi e só o áudio falhou: a empresa já recebeu, não volta para a fila
+    await c2('POST', '/api/test/wa/fail-audio', { n: 1 });
+    n0 = (await enviados()).length;
+    r = await c2('PUT', '/api/autosend', { enabled: true });
+    await esperar(async () => (await enviados()).length > n0);
+    await desligar();
+    m = (await enviados())[n0];
+    d = (await c2('GET', `/api/leads/${seed2.find(l => l.phone === m.phone).id}`)).json;
+    r = await c2('GET', '/api/autosend');
+    const e1 = r.json.log.find(e => e.phone === m.phone);
+    check('áudio: texto foi e áudio falhou: conta como enviada, sem voltar para a fila', d.status === 'contatado' && d.contactedAt && e1.result === 'enviada' && e1.com === 'texto' && /O áudio não foi/.test(e1.aviso || ''), JSON.stringify(e1));
+
+    // Teste para o seu WhatsApp
+    const filaAntes = (await c2('GET', '/api/autosend')).json.status.queue;
+    r = await c2('POST', '/api/autosend/teste', { phone: '(13) 99999-8888', mode: 'texto_audio', segment: 'pizzaria' });
+    m = (await enviados()).slice(-1)[0];
+    check('áudio: "Enviar teste" manda texto e áudio para o seu número', r.s === 200 && r.json.foiAudio && m.phone === '13999998888' && /Segue um áudio/.test(m.text) && m.audioBytes === OGG.length, JSON.stringify(r.json));
+    check('áudio: o teste não mexe nas empresas nem na fila', (await c2('GET', '/api/autosend')).json.status.queue === filaAntes);
+    r = await c2('POST', '/api/autosend/teste', { phone: '123' });
+    check('áudio: teste com número inválido é recusado', r.s === 400 && /Número inválido/.test(r.json.error));
+  } catch (e) {
+    fail++; console.log('FAIL erro inesperado no teste do áudio:', e);
+  } finally {
+    await new Promise(r => { app2.once('exit', r); app2.kill('SIGTERM'); setTimeout(r, 2000); });
+    vozFake.close();
+    if (fail) console.log('\n--- log do servidor (áudio) ---\n' + log2.slice(-3000));
+  }
+}

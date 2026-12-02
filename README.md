@@ -25,7 +25,7 @@ Nichos: **Odontologia** (dentista, clínica odontológica), **Pizzaria** e **Lan
 - **Exportar planilha** (CSV, abre no Excel e no Google Planilhas) com todas as informações.
 - **Fotos e dados para o site**: na ficha, **Baixar fotos e dados para o site (.zip)** baixa todas as fotos em 1600 px e a ficha em texto (endereço, CEP, coordenadas, horário, link do Maps, Place ID). **Copiar dados** copia só a ficha, para colar numa conversa.
 - **Atualizar dados do Google** de uma empresa quando quiser (nota, fotos e avaliações novas), sem perder suas anotações.
-- **WhatsApp automático** (opcional, conectado por QR Code): envia a primeira mensagem para as empresas sem site, uma por vez, com limites. Quem responde aparece para você assumir a conversa. Veja abaixo.
+- **WhatsApp automático** (opcional, conectado por QR Code): envia a primeira mensagem para as empresas sem site, uma por vez, com limites, em texto, em áudio com voz do computador falando o nome da empresa, ou nos dois. Quem responde aparece para você assumir a conversa. Veja abaixo.
 - O botão **WhatsApp** de cada empresa abre a conversa para você escrever do seu jeito (e tira a empresa do envio automático).
 
 ## Publicar no Railway (cerca de 10 minutos)
@@ -117,6 +117,30 @@ Para variar, escreva versões separadas por uma linha com `---`. Uma variável e
 
 As mensagens padrão **pedem permissão para montar a prévia**, em vez de dizer que ela já está pronta: no envio automático, a prévia ainda não existe para cada empresa. Monte a prévia de quem responder "pode mandar".
 
+### Áudio com voz do computador
+
+Em **Envio automático → Como enviar a primeira mensagem**, escolha o formato:
+- **Só texto:** a mensagem de texto do nicho, como sempre.
+- **Texto curto e depois áudio:** um texto curto (com o nome da empresa e o aviso de "não quero receber") e, alguns segundos depois, um **áudio de voz** falando o nome da empresa. Se a voz falhar, vai a mensagem de texto completa.
+- **Só áudio:** só o áudio. Se a voz falhar, a empresa volta para a fila (3 falhas seguidas pausam o envio).
+
+O áudio sai como os gravados na hora no WhatsApp (com "gravando áudio..." antes e a onda do som). Cada envio conta como **uma** empresa nos limites por hora e por dia.
+
+**Para ligar a voz (uma vez só):**
+1. Em <https://console.cloud.google.com/>, no **mesmo projeto** da busca, vá em **APIs e serviços → Biblioteca** e ative a **Cloud Text-to-Speech API**.
+2. Em **APIs e serviços → Credenciais**, edite a sua chave e, em **Restrições de API**, marque também a **Cloud Text-to-Speech API**.
+3. Pronto: a chave da busca (`GOOGLE_PLACES_API_KEY`) serve para a voz. Se preferir outra chave, use a variável `GOOGLE_TTS_API_KEY`.
+
+**Na aba WhatsApp automático → Áudio (voz do computador):**
+- escolha a **voz** (as "Chirp 3 HD" são as mais naturais) e a **velocidade**;
+- ajuste **o que o áudio fala** em cada nicho, com as mesmas variáveis das mensagens. Escreva do jeito que se fala, sem emoji e sem link; nomes em MAIÚSCULAS são falados normalmente;
+- use **▶ Ouvir exemplo** para escutar com a próxima empresa da fila;
+- use **Enviar teste** para receber no seu próprio WhatsApp, antes de ligar o envio.
+
+**Custo:** cada áudio tem cerca de 500 letras. O Google tem uma cota grátis por mês para a voz; confira os valores atuais na página de preços da Cloud Text-to-Speech. Cada áudio fica guardado por 30 dias: ouvir o exemplo de novo ou tentar de novo não paga outra vez.
+
+A voz é sintética: ela fala por você, mas não é a sua voz. As regras do WhatsApp para mensagens automáticas são as mesmas do envio de texto.
+
 ## Dicas de busca
 
 - Cada busca do Google traz no máximo 60 empresas. Em cidades grandes, acrescente bairros: `Centro, Joinville`, `América, Joinville`...
@@ -145,7 +169,7 @@ Abra <http://localhost:3000>.
 npm test
 ```
 
-O teste usa um Google e um WhatsApp **simulados**: não precisa de internet, não gasta cota e não envia mensagem de verdade. No teste do envio automático, o tempo corre 600 vezes mais rápido (1 hora = 6 segundos), para conferir os limites.
+O teste usa um Google, uma voz do Google e um WhatsApp **simulados**: não precisa de internet, não gasta cota e não envia mensagem de verdade. No teste do envio automático, o tempo corre 600 vezes mais rápido (1 hora = 6 segundos), para conferir os limites.
 
 ## Variáveis opcionais
 
@@ -153,6 +177,7 @@ O teste usa um Google e um WhatsApp **simulados**: não precisa de internet, nã
 |---|---|
 | `DATA_DIR` | Pasta dos dados (no Docker já é `/data`). |
 | `SESSION_SECRET` | Segredo das sessões. Sem ele, o segredo é derivado da senha, e trocar a senha desconecta todo mundo. |
+| `GOOGLE_TTS_API_KEY` | Chave do Google só para a voz dos áudios. Sem ela, usa a `GOOGLE_PLACES_API_KEY`. |
 
 População por município: IBGE, Censo 2022 (dados do pacote `municipios-br`, licença CC0 — domínio público; veja `src/data/LICENSE-municipios-br.txt`).
 

@@ -36,7 +36,7 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === `tab-${t.dataset.tab}`));
   if (t.dataset.tab === 'empresas') loadLeads();
-  else if (t.dataset.tab === 'whatsapp') loadAutosend();
+  else if (t.dataset.tab === 'whatsapp') { loadAutosend(); loadVoices(); }
   else updatePlan();
 }));
 
@@ -255,6 +255,7 @@ function renderDetail(l) {
   const history = [
     l.contactedAt ? `<p class="small">💬 Mensagem enviada em <strong>${esc(when(l.contactedAt))}</strong>${via[l.contactedVia] || ''}.</p>` : '',
     l.autoMessage ? `<details class="small"><summary>Ver a mensagem enviada</summary><div class="bubble">${esc(l.autoMessage)}</div></details>` : '',
+    l.autoAudioText ? `<details class="small"><summary>Ver o que o áudio falou</summary><div class="bubble bubble-audio">🎤 ${esc(l.autoAudioText)}</div></details>` : '',
     l.lastReply ? `<p class="small">↩️ Respondeu em <strong>${esc(when(l.lastReply.at))}</strong>: “${esc(l.lastReply.text) || '(mídia ou mensagem sem texto)'}”</p>` : ''
   ].join('');
   const notes = `${history}<div class="row">
@@ -442,6 +443,13 @@ $('#g-result').addEventListener('click', (e) => {
 const WA_LABEL = { off: 'Desconectado', starting: 'Conectando...', qr: 'Aguardando a leitura do QR Code', connected: 'Conectado', reconnecting: 'Reconectando...', error: 'Erro' };
 const DAY_LABEL = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const RESULT_LABEL = { enviada: 'Enviada', sem_whatsapp: 'Sem WhatsApp', erro: 'Erro', manual: 'Enviada pelo celular' };
+const COM_LABEL = { 'texto+audio': 'texto e áudio', audio: 'só áudio' };
+const MODE_INFO = {
+  texto: 'Cada empresa recebe a mensagem de texto do nicho dela.',
+  texto_audio: 'Cada empresa recebe um texto curto e, alguns segundos depois, um áudio de voz falando o nome dela. Se a voz falhar, vai a mensagem de texto completa.',
+  audio: 'Cada empresa recebe só um áudio de voz falando o nome dela. Se a voz falhar, a empresa volta para a fila.'
+};
+let modeSaving = false;
 let AS = null;            // última situação do envio automático
 let asTimer = null;
 let asFormDirty = false;  // não apaga as regras que você está editando
@@ -525,7 +533,13 @@ function renderLimitInfo() {
   $('#as-limit-warn').textContent = `⚠️ Acima do recomendado para chip novo (até ${rec.hour} por hora e ${rec.day} por dia nas primeiras semanas). Quanto mais mensagens, maior o risco de o WhatsApp bloquear o número: aumente aos poucos, semana a semana.`;
 }
 
+function renderMode(cfg) {
+  if (!modeSaving) $('#as-mode').value = cfg.mode || 'texto';
+  $('#as-mode-info').textContent = MODE_INFO[$('#as-mode').value] || '';
+}
+
 function renderLimits(cfg) {
+  renderMode(cfg);
   if (limitsDirty) return;
   $('#as-hourly').value = cfg.hourlyLimit;
   $('#as-daily').value = cfg.dailyLimit;
@@ -565,14 +579,17 @@ function renderNext(list, total) {
       ${total > list.length ? `<p class="muted small">E mais ${total - list.length} empresa(s) na fila.</p>` : ''}`
     : '<p class="muted">Nenhuma empresa na fila com essas regras. Busque mais empresas em <strong>Buscar no Google</strong> ou mude as regras.</p>';
   const first = list[0];
-  show('#as-first-msg-box', Boolean(first && first.message));
+  show('#as-first-msg-box', Boolean(first && (first.message || first.audioText)));
+  show('#as-first-msg', Boolean(first && first.message));
+  show('#as-first-audio', Boolean(first && first.audioText));
   if (first && first.message) $('#as-first-msg').textContent = first.message;
+  if (first && first.audioText) $('#as-first-audio').textContent = `🎤 O áudio fala: ${first.audioText}`;
 }
 
 function renderAutosendLists(data) {
   $('#as-log').innerHTML = data.log.length ? data.log.map(e => `
     <tr><td>${esc(when(e.at))}</td><td>${esc(e.name)}<div class="muted small">${esc(formatPhone(e.phone))}</div></td>
-    <td><span class="badge res-${esc(e.result)}">${esc(RESULT_LABEL[e.result] || e.result)}</span>${e.error ? `<div class="muted small">${esc(e.error)}</div>` : ''}</td></tr>`).join('')
+    <td><span class="badge res-${esc(e.result)}">${esc(RESULT_LABEL[e.result] || e.result)}${COM_LABEL[e.com] ? ` · ${esc(COM_LABEL[e.com])}` : ''}</span>${e.error ? `<div class="muted small">${esc(e.error)}</div>` : ''}${e.aviso ? `<div class="muted small">⚠️ ${esc(e.aviso)}</div>` : ''}</td></tr>`).join('')
     : '<tr><td colspan="3" class="muted">Nenhum envio ainda.</td></tr>';
   $('#as-replies').innerHTML = data.replies.length ? data.replies.map(r => `
     <div class="reply${r.optOut ? ' optout' : ''}">
@@ -721,6 +738,126 @@ $('#btn-save-msgs').addEventListener('click', async () => {
   } catch (err) { $('#m-save-msg').textContent = err.message; }
 });
 
+// Formato da primeira mensagem (salva na hora; com áudio, o servidor confere a voz se o envio estiver ligado)
+$('#as-mode').addEventListener('change', async () => {
+  const msg = $('#as-mode-msg');
+  modeSaving = true;
+  $('#as-mode-info').textContent = MODE_INFO[$('#as-mode').value] || '';
+  try {
+    AS = await api('/api/autosend', { method: 'PUT', body: { mode: $('#as-mode').value } });
+    msg.textContent = 'Formato salvo ✓';
+    renderNext(AS.next, AS.status.queue);
+    renderAutosendStatus(AS.status);
+  } catch (err) {
+    msg.textContent = err.message;
+    if (AS) $('#as-mode').value = AS.config.mode;
+  } finally {
+    modeSaving = false;
+    setTimeout(() => { msg.textContent = ''; }, 6000);
+  }
+});
+
+// ─── Áudio (voz do computador) ────────────────────────────────────────────────
+let vozesCarregadas = false;
+
+async function loadVoices() {
+  if (vozesCarregadas) return;
+  const sel = $('#v-voice');
+  const err = $('#v-voices-msg');
+  try {
+    const r = await api('/api/voz/vozes');
+    const atual = CONFIG.settings.voz?.voice || r.padrao;
+    const nomes = r.vozes.map(v => v.name);
+    sel.innerHTML = (nomes.includes(atual) ? '' : `<option value="${esc(atual)}">${esc(atual)}</option>`) +
+      r.vozes.map(v => `<option value="${esc(v.name)}">${esc(v.label)}</option>`).join('');
+    sel.value = atual;
+    err.hidden = true;
+    vozesCarregadas = true;
+  } catch (e) {
+    sel.innerHTML = `<option value="${esc(CONFIG.settings.voz?.voice || '')}">${esc(CONFIG.settings.voz?.voice || 'Voz padrão')}</option>`;
+    err.textContent = `Não consegui carregar as vozes: ${e.message}`;
+    err.hidden = false;
+  }
+}
+
+function renderAudio() {
+  const s = CONFIG.settings;
+  $('#voz-off').hidden = CONFIG.vozConfigured;
+  $('#v-rate').value = String(s.voz?.rate || 1);
+  $('#v-intro').value = s.audioIntro || '';
+  $('#v-test-seg').innerHTML = CONFIG.segments.map(sg => `<option value="${esc(sg.id)}">${esc(sg.label)}</option>`).join('');
+  $('#v-templates').innerHTML = CONFIG.segments.map(seg => `
+    <div class="tpl">
+      <div class="tpl-head">
+        <strong>O que o áudio fala: ${esc(seg.label)}</strong>
+        <span class="tpl-actions">
+          <button class="btn btn-ghost btn-sm" type="button" data-ouvir="${esc(seg.id)}">▶ Ouvir exemplo</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-apadrao="${esc(seg.id)}">Voltar ao texto padrão</button>
+        </span>
+      </div>
+      <textarea rows="6" maxlength="1200" data-atpl="${esc(seg.id)}" aria-label="O que o áudio fala para ${esc(seg.label)}">${esc(s.audioTemplates?.[seg.id] || '')}</textarea>
+      <div class="tpl-preview" id="aprev-${esc(seg.id)}" hidden></div>
+    </div>`).join('');
+}
+
+async function ouvirExemplo(seg) {
+  const box = $(`#aprev-${seg}`);
+  box.hidden = false;
+  box.innerHTML = '<p class="muted small">Gerando o áudio com a voz do Google...</p>';
+  try {
+    const r = await api('/api/autosend/audio-exemplo', { method: 'POST', body: {
+      segment: seg, script: $(`[data-atpl="${seg}"]`).value, senderName: $('#m-sender').value, voice: $('#v-voice').value, rate: Number($('#v-rate').value)
+    } });
+    const who = r.lead.example ? `uma empresa de exemplo (${esc(r.lead.name)})` : `a próxima da fila: <strong>${esc(r.lead.name)}</strong>`;
+    box.innerHTML = `
+      ${r.missingName ? '<p class="error small">Preencha "Seu nome" em Mensagens: sem ele o áudio fala "Meu nome é , sou da GBL".</p>' : ''}
+      <p class="muted small">Exemplo com ${who}:</p>
+      <audio controls src="data:audio/ogg;base64,${r.audioBase64}"></audio>
+      <div class="bubble bubble-audio">🎤 ${esc(r.texto)}</div>`;
+    const player = box.querySelector('audio');
+    player.play().catch(() => {});
+  } catch (err) { box.innerHTML = `<p class="error small">${esc(err.message)}</p>`; }
+}
+
+$('#v-templates').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.ouvir) ouvirExemplo(b.dataset.ouvir);
+  if (b.dataset.apadrao) {
+    if (!confirm('Trocar este texto pelo texto padrão?')) return;
+    $(`[data-atpl="${b.dataset.apadrao}"]`).value = CONFIG.defaultAudioTemplates[b.dataset.apadrao];
+  }
+});
+$('#v-intro-padrao').addEventListener('click', () => {
+  if (confirm('Trocar o texto curto pelo texto padrão?')) $('#v-intro').value = CONFIG.defaultAudioIntro;
+});
+
+$('#btn-save-audio').addEventListener('click', async () => {
+  const audioTemplates = {};
+  document.querySelectorAll('#v-templates textarea').forEach(t => { audioTemplates[t.dataset.atpl] = t.value; });
+  try {
+    CONFIG.settings = await api('/api/settings', { method: 'PUT', body: {
+      audioTemplates, audioIntro: $('#v-intro').value, voz: { voice: $('#v-voice').value, rate: Number($('#v-rate').value) }
+    } });
+    renderAudio();
+    $('#v-save-msg').textContent = 'Áudio salvo ✓';
+    setTimeout(() => { $('#v-save-msg').textContent = ''; }, 2500);
+    loadAutosend();
+  } catch (err) { $('#v-save-msg').textContent = err.message; }
+});
+
+$('#btn-test-send').addEventListener('click', async () => {
+  const out = $('#v-test-msg');
+  const btn = $('#btn-test-send');
+  btn.disabled = true;
+  out.textContent = 'Enviando o teste...';
+  try {
+    const r = await api('/api/autosend/teste', { method: 'POST', body: { phone: $('#v-test-phone').value, segment: $('#v-test-seg').value, mode: $('#as-mode').value } });
+    out.textContent = `Teste enviado ✓ (${r.foiAudio ? (r.texto ? 'texto e áudio' : 'só áudio') : 'só texto'}, com a empresa de exemplo "${r.empresa}"). Confira no seu WhatsApp.`;
+  } catch (err) { out.textContent = err.message; }
+  btn.disabled = false;
+});
+
 // ─── Início ───────────────────────────────────────────────────────────────────
 (async function init() {
   CONFIG = await api('/api/config');
@@ -732,5 +869,6 @@ $('#btn-save-msgs').addEventListener('click', async () => {
   $('#g-uf').innerHTML = CONFIG.states.map(s => `<option value="${s.uf}" ${s.uf === 'SC' ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
   $('#google-off').hidden = CONFIG.googleConfigured;
   renderMessages();
+  renderAudio();
   loadLeads();
 })();

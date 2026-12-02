@@ -227,6 +227,9 @@ dialog.viewer[open] { display: flex; flex-direction: column; }
 .tpl-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 .tpl-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .tpl-preview { margin-top: 8px; padding: 10px 12px; background: #efeae2; border-radius: 10px; }
+.tpl-preview audio { width: 100%; max-width: 420px; margin: 4px 0; display: block; }
+.bubble-audio { background: #e7f0fb; border-radius: 10px 10px 10px 2px; }
+#card-audio h3 { margin-top: 22px; }
 .table-wrap { overflow-x: auto; }
 table.log { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 table.log th { text-align: left; color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid var(--line); }

@@ -125,6 +125,20 @@
             <p class="limit-warn" id="as-limit-warn" hidden></p>
             <p class="muted small" id="as-limits-msg" aria-live="polite"></p>
           </div>
+          <div class="limits">
+            <h3>Como enviar a primeira mensagem</h3>
+            <div class="row">
+              <label>Formato
+                <select id="as-mode">
+                  <option value="texto">Só texto</option>
+                  <option value="texto_audio">Texto curto e depois áudio</option>
+                  <option value="audio">Só áudio</option>
+                </select>
+              </label>
+            </div>
+            <p class="muted small" id="as-mode-info"></p>
+            <p class="muted small" id="as-mode-msg" aria-live="polite"></p>
+          </div>
           <p class="fixed-limits">🔒 Proteção fixa: <strong>no mínimo 1 minuto entre uma mensagem e outra</strong>, e as mensagens da hora saem espalhadas, com intervalos variados. Quem responder sai da fila e aparece em "Respostas recebidas"; quem pedir para parar nunca mais recebe.</p>
         </div>
       </div>
@@ -135,8 +149,9 @@
           <p class="muted small">A fila começa pela prioridade mais alta. "Tirar da fila" faz a empresa não receber a mensagem automática.</p>
           <div id="as-next-list"></div>
           <details class="msg-preview" id="as-first-msg-box" hidden>
-            <summary>Ver a mensagem que a próxima empresa vai receber</summary>
+            <summary>Ver o que a próxima empresa vai receber</summary>
             <div class="bubble" id="as-first-msg"></div>
+            <div class="bubble bubble-audio" id="as-first-audio" hidden></div>
           </details>
         </div>
         <div class="card">
@@ -157,6 +172,43 @@
           <button class="btn btn-primary" id="btn-save-msgs">Salvar mensagens</button>
           <span class="muted small" id="m-save-msg"></span>
         </div>
+      </div>
+
+      <div class="card" id="card-audio">
+        <h2>Áudio (voz do computador)</h2>
+        <p class="muted">Nos formatos com áudio, cada empresa recebe um áudio de voz falando o nome dela, gerado pela voz do Google. As variáveis são as mesmas das mensagens. Escreva do jeito que se fala: frases curtas, sem emoji e sem link.</p>
+        <div class="notice small" id="voz-off" hidden>Para usar áudio, ative a <strong>Cloud Text-to-Speech API</strong> no mesmo projeto do Google da busca e libere essa API na chave (veja o README). Enquanto isso, use "Só texto".</div>
+        <div class="row">
+          <label>Voz <select id="v-voice"><option value="">Carregando vozes...</option></select></label>
+          <label>Velocidade
+            <select id="v-rate">
+              <option value="0.9">Um pouco mais devagar</option>
+              <option value="1">Normal</option>
+              <option value="1.1">Um pouco mais rápida</option>
+            </select>
+          </label>
+        </div>
+        <p class="error small" id="v-voices-msg" hidden></p>
+        <div class="tpl">
+          <div class="tpl-head">
+            <strong>Texto curto antes do áudio <span class="muted small">(só no formato "Texto curto e depois áudio")</span></strong>
+            <span class="tpl-actions"><button class="btn btn-ghost btn-sm" type="button" id="v-intro-padrao">Voltar ao texto padrão</button></span>
+          </div>
+          <textarea id="v-intro" rows="4" maxlength="2000" aria-label="Texto curto antes do áudio"></textarea>
+        </div>
+        <div id="v-templates"></div>
+        <div class="actions">
+          <button class="btn btn-primary" id="btn-save-audio">Salvar áudio</button>
+          <span class="muted small" id="v-save-msg"></span>
+        </div>
+        <h3>Enviar um teste para o seu WhatsApp</h3>
+        <p class="muted small">Manda a primeira mensagem no formato escolhido, com uma empresa de exemplo, para você ver e ouvir como chega. Não mexe na fila.</p>
+        <div class="row">
+          <label>Seu número <input type="tel" id="v-test-phone" placeholder="(13) 99999-8888" inputmode="tel" maxlength="20"></label>
+          <label>Nicho <select id="v-test-seg"></select></label>
+          <button class="btn btn-ghost" id="btn-test-send" type="button">Enviar teste</button>
+        </div>
+        <p class="muted small" id="v-test-msg" aria-live="polite"></p>
       </div>
 
       <div class="card">

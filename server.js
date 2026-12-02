@@ -16,6 +16,7 @@ const messages = require('./src/messages');
 const whatsapp = require('./src/whatsapp');
 const autosend = require('./src/autosend');
 const kit = require('./src/kit');
+const voz = require('./src/voz');
 const { SEGMENTS, BY_ID, DEFAULT_AREAS } = require('./src/segments');
 
 const app = express();
@@ -29,6 +30,7 @@ app.use(helmet({
       scriptSrc: ["'self'"],
       styleSrc: ["'self'"],
       imgSrc: ["'self'", 'data:'],
+      mediaSrc: ["'self'", 'blob:', 'data:'], // prévia do áudio da voz
       connectSrc: ["'self'"],
       frameAncestors: ["'none'"]
     }
@@ -66,8 +68,31 @@ function settings() {
   return {
     areas: Array.isArray(s.areas) && s.areas.length ? s.areas : DEFAULT_AREAS,
     senderName: s.senderName || '',
-    templates: messages.templatesOf(s)
+    templates: messages.templatesOf(s),
+    audioTemplates: messages.audioTemplatesOf(s),
+    audioIntro: messages.audioIntroOf(s),
+    voz: autosend.vozConfig(s)
   };
+}
+
+const VARIAVEIS = 'Use {saudacao}, {seunome}, {nome}, {cidade} ou {elogio}.';
+
+/**
+ * Confere um grupo de mensagens por nicho e devolve o que salvar (igual ao padrão ou vazia = segue o padrão).
+ * Erro: { error }.
+ */
+function conferirPorNicho(recebidas, atuais, padroes, max, oQue) {
+  const out = { ...(atuais || {}) };
+  for (const id of Object.keys(padroes)) {
+    if (typeof recebidas[id] !== 'string') continue;
+    const t = recebidas[id].replace(/\r\n/g, '\n').trim();
+    const label = BY_ID[id].label;
+    if (t.length > max) return { error: `${oQue} de ${label} passou de ${max} letras.` };
+    const bad = messages.unknownVariables(t);
+    if (bad.length) return { error: `Variável desconhecida em ${oQue.toLowerCase()} de ${label}: {${bad[0]}}. ${VARIAVEIS}` };
+    if (!t || t === padroes[id]) delete out[id]; else out[id] = t;
+  }
+  return { valor: out };
 }
 
 app.get('/api/config', (req, res) => {
@@ -77,7 +102,10 @@ app.get('/api/config', (req, res) => {
     settings: settings(),
     states: cities.states(),
     googleConfigured: google.isConfigured(),
-    defaultTemplates: messages.DEFAULT_TEMPLATES
+    defaultTemplates: messages.DEFAULT_TEMPLATES,
+    defaultAudioTemplates: messages.DEFAULT_AUDIO_TEMPLATES,
+    defaultAudioIntro: messages.DEFAULT_AUDIO_INTRO,
+    vozConfigured: voz.isConfigured()
   });
 });
 
@@ -85,25 +113,39 @@ app.put('/api/settings', (req, res) => {
   const b = req.body || {};
   const cur = storage.read('settings', {});
   // Confere as mensagens antes de mudar qualquer coisa
-  let templates = null;
+  let templates = null, audioTemplates = null, audioIntro;
   if (b.templates && typeof b.templates === 'object') {
-    templates = { ...(cur.templates || {}) };
-    for (const id of Object.keys(messages.DEFAULT_TEMPLATES)) {
-      if (typeof b.templates[id] !== 'string') continue;
-      const t = b.templates[id].replace(/\r\n/g, '\n').trim();
-      const label = BY_ID[id].label;
-      if (t.length > messages.MAX_TEMPLATE) return res.status(400).json({ error: `A mensagem de ${label} passou de ${messages.MAX_TEMPLATE} letras.` });
-      const bad = messages.unknownVariables(t);
-      if (bad.length) return res.status(400).json({ error: `Variável desconhecida na mensagem de ${label}: {${bad[0]}}. Use {saudacao}, {seunome}, {nome}, {cidade} ou {elogio}.` });
-      // Igual ao padrão (ou vazia) = segue o padrão, inclusive quando ele for melhorado
-      if (!t || t === messages.DEFAULT_TEMPLATES[id]) delete templates[id]; else templates[id] = t;
-    }
+    const r = conferirPorNicho(b.templates, cur.templates, messages.DEFAULT_TEMPLATES, messages.MAX_TEMPLATE, 'A mensagem');
+    if (r.error) return res.status(400).json({ error: r.error });
+    templates = r.valor;
+  }
+  if (b.audioTemplates && typeof b.audioTemplates === 'object') {
+    const r = conferirPorNicho(b.audioTemplates, cur.audioTemplates, messages.DEFAULT_AUDIO_TEMPLATES, messages.MAX_AUDIO_TEMPLATE, 'O texto do áudio');
+    if (r.error) return res.status(400).json({ error: r.error });
+    audioTemplates = r.valor;
+  }
+  if (typeof b.audioIntro === 'string') {
+    const t = b.audioIntro.replace(/\r\n/g, '\n').trim();
+    if (t.length > messages.MAX_TEMPLATE) return res.status(400).json({ error: `O texto antes do áudio passou de ${messages.MAX_TEMPLATE} letras.` });
+    const bad = messages.unknownVariables(t);
+    if (bad.length) return res.status(400).json({ error: `Variável desconhecida no texto antes do áudio: {${bad[0]}}. ${VARIAVEIS}` });
+    audioIntro = !t || t === messages.DEFAULT_AUDIO_INTRO ? '' : t;
+  }
+  let vozNova = null;
+  if (b.voz && typeof b.voz === 'object') {
+    const voice = String(b.voz.voice || '').trim();
+    if (voice && !/^[a-z]{2}-[A-Z]{2}-[A-Za-z0-9-]{1,60}$/.test(voice)) return res.status(400).json({ error: 'Voz inválida.' });
+    const rate = Number(b.voz.rate);
+    vozNova = { voice: voice || voz.DEFAULT_VOICE, rate: rate >= 0.75 && rate <= 1.25 ? Math.round(rate * 100) / 100 : 1 };
   }
   if (b.areas !== undefined) {
     cur.areas = (Array.isArray(b.areas) ? b.areas : String(b.areas || '').split('\n')).map(x => String(x).trim()).filter(Boolean).slice(0, 300);
   }
   if (b.senderName !== undefined) cur.senderName = String(b.senderName || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 60);
   if (templates) cur.templates = templates;
+  if (audioTemplates) cur.audioTemplates = audioTemplates;
+  if (audioIntro !== undefined) cur.audioIntro = audioIntro;
+  if (vozNova) cur.voz = vozNova;
   storage.save('settings');
   res.json(settings());
 });
@@ -232,18 +274,83 @@ function autosendPayload() {
 }
 
 app.get('/api/autosend', (req, res) => res.json(autosendPayload()));
-app.put('/api/autosend', (req, res) => {
+app.put('/api/autosend', async (req, res) => {
   const b = req.body || {};
-  if (b.enabled === true) {
+  // Ligar agora, ou trocar o modo com o envio já ligado: confere tudo antes
+  const vaiLigar = b.enabled === true || (b.mode !== undefined && b.enabled !== false && autosend.config().enabled);
+  if (vaiLigar) {
     if (whatsapp.status().status !== 'connected') {
       return res.status(400).json({ error: 'Conecte o WhatsApp pelo QR Code antes de ligar o envio automático.' });
     }
     if (messages.missingSenderName(storage.read('settings', {}))) {
       return res.status(400).json({ error: 'Preencha seu nome em Mensagens antes de ligar o envio automático.' });
     }
+    // Com áudio: confere a voz antes de ligar (melhor descobrir agora do que no meio dos envios)
+    const mode = autosend.MODES.includes(b.mode) ? b.mode : autosend.config().mode;
+    if (autosend.usaAudio(mode)) {
+      try { await voz.synthesize('Teste de voz.', autosend.vozConfig(), { fresh: true }); }
+      catch (e) { return res.status(400).json({ error: `A voz não está funcionando: ${e.message}` }); }
+    }
   }
   autosend.saveConfig(b);
   res.json(autosendPayload());
+});
+
+// Vozes do Google em português do Brasil (para escolher na tela)
+app.get('/api/voz/vozes', async (req, res) => {
+  try { res.json({ vozes: await voz.voices(), padrao: voz.DEFAULT_VOICE }); }
+  catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+
+/** Empresa de exemplo para as prévias: a próxima da fila desse nicho, ou uma fictícia. */
+function empresaExemplo(segment) {
+  return autosend.queue({ ...autosend.config(), segments: [segment], states: [], cities: [] })[0] ||
+    { name: segment === 'odontologia' ? 'Clínica Sorriso' : segment === 'pizzaria' ? 'Pizzaria Bella Massa' : 'Lanchonete do Bairro', segment, city: 'Joinville', rating: 4.8, ratingCount: 120 };
+}
+
+// Ouvir como fica o áudio (com o texto que você está escrevendo, ainda sem salvar)
+app.post('/api/autosend/audio-exemplo', async (req, res) => {
+  const segment = String(req.body?.segment || '');
+  if (!messages.DEFAULT_AUDIO_TEMPLATES[segment]) return res.status(400).json({ error: 'Nicho inválido.' });
+  const s = storage.read('settings', {});
+  const draft = {
+    senderName: req.body?.senderName !== undefined ? String(req.body.senderName) : s.senderName,
+    audioTemplates: { ...(s.audioTemplates || {}), ...(typeof req.body?.script === 'string' ? { [segment]: req.body.script } : {}) }
+  };
+  const bad = messages.unknownVariables(draft.audioTemplates[segment]);
+  if (bad.length) return res.status(400).json({ error: `Variável desconhecida: {${bad[0]}}. ${VARIAVEIS}` });
+  const lead = empresaExemplo(segment);
+  const texto = messages.buildAudio(lead, draft, new Date(), () => 0);
+  const cfg = { ...autosend.vozConfig(s), ...(req.body?.voice ? { voice: String(req.body.voice) } : {}), ...(req.body?.rate ? { rate: Number(req.body.rate) } : {}) };
+  try {
+    const audio = await voz.synthesize(texto, cfg);
+    res.json({ texto, audioBase64: audio.toString('base64'), lead: { name: lead.name, example: !lead.id }, missingName: messages.missingSenderName(draft) });
+  } catch (e) {
+    res.status(e.status || 500).json({ error: e.message, texto });
+  }
+});
+
+// Enviar um teste (no modo escolhido) para o seu próprio WhatsApp, para ver como chega
+const testeLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Limite de 10 testes por hora. Tente mais tarde.' } });
+app.post('/api/autosend/teste', testeLimiter, async (req, res) => {
+  const phone = leads.normalizePhone(req.body?.phone);
+  if (!phone) return res.status(400).json({ error: 'Número inválido. Use DDD + número, ex.: (13) 99999-8888.' });
+  if (whatsapp.status().status !== 'connected') return res.status(400).json({ error: 'Conecte o WhatsApp pelo QR Code primeiro.' });
+  const s = storage.read('settings', {});
+  if (messages.missingSenderName(s)) return res.status(400).json({ error: 'Preencha seu nome em Mensagens primeiro.' });
+  const mode = autosend.MODES.includes(req.body?.mode) ? req.body.mode : autosend.config().mode;
+  const segment = messages.DEFAULT_TEMPLATES[req.body?.segment] ? req.body.segment : 'odontologia';
+  const lead = empresaExemplo(segment);
+  const { text, audioText } = autosend.compose(lead, s, new Date(), mode);
+  let audio = null;
+  if (audioText) {
+    try { audio = await voz.synthesize(audioText, autosend.vozConfig(s)); }
+    catch (e) { return res.status(e.status || 500).json({ error: `A voz não está funcionando: ${e.message}` }); }
+  }
+  const r = await whatsapp.send(phone, { text, audio });
+  if (!r.ok) return res.status(400).json({ error: r.reason === 'no_whatsapp' ? 'Esse número não tem WhatsApp.' : `Não foi possível enviar (${r.error || r.reason}).` });
+  res.json({ ok: true, empresa: lead.name, texto: text, audioTexto: audioText, foiAudio: Boolean(audio) && r.sentAudio !== false });
 });
 
 // Exemplo de mensagem com o texto que você está escrevendo (ainda sem salvar)
@@ -277,6 +384,7 @@ if (whatsapp.FAKE) {
   app.get('/api/test/wa/sent', (req, res) => res.json(whatsapp.fake.sent));
   app.post('/api/test/wa/no-whatsapp', (req, res) => { whatsapp.fake.noWhatsApp.add(req.body.phone); res.json({ ok: true }); });
   app.post('/api/test/wa/fail', (req, res) => { whatsapp.fake.failNext = Number(req.body.n) || 0; res.json({ ok: true }); });
+  app.post('/api/test/wa/fail-audio', (req, res) => { whatsapp.fake.failAudioNext = Number(req.body.n) || 0; res.json({ ok: true }); });
 }
 
 app.use((err, req, res, next) => {

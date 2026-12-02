@@ -182,30 +182,52 @@ async function logout() {
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 /**
- * Envia um texto. Confere antes se o número tem WhatsApp e mostra "digitando..." por alguns
- * segundos, como uma pessoa faria. Devolve { ok, reason, jid }.
+ * Envia a primeira mensagem: texto, áudio de voz (como gravado na hora) ou os dois, nessa ordem.
+ * Confere antes se o número tem WhatsApp e mostra "digitando..." / "gravando áudio..." por alguns
+ * segundos, como uma pessoa faria. Devolve { ok, reason, jid, waPhone, sentText, sentAudio, audioError }.
  *   reason: not_connected | no_whatsapp | error
+ * Se o texto foi e só o áudio falhou, ok continua true (a empresa já recebeu a mensagem).
  */
-async function sendText(localDigits, text) {
-  if (FAKE) return fake.send(localDigits, text);
+async function send(localDigits, { text, audio } = {}) {
+  if (FAKE) return fake.send(localDigits, { text, audio });
   if (state.status !== 'connected' || !sock) return { ok: false, reason: 'not_connected' };
+  let jid = null;
+  let sentText = false;
   try {
     const [found] = await sock.onWhatsApp(toIntl(localDigits));
     if (!found || !found.exists) return { ok: false, reason: 'no_whatsapp' };
-    const jid = found.jid;
+    jid = found.jid;
     if (found.lid) lidToPhone.set(String(found.lid).split('@')[0].split(':')[0], jidToLocal(jid));
-    try {
-      await sock.presenceSubscribe(jid);
-      await sock.sendPresenceUpdate('composing', jid);
-      await sleep(2500 + Math.round(Math.random() * 3000) + Math.min(text.length * 15, 4000));
-      await sock.sendPresenceUpdate('paused', jid);
-    } catch (e) { /* "digitando" é só cortesia */ }
-    await sock.sendMessage(jid, { text });
-    return { ok: true, jid, waPhone: jidToLocal(jid) };
+    try { await sock.presenceSubscribe(jid); } catch (e) { /* só cortesia */ }
+    if (text) {
+      try {
+        await sock.sendPresenceUpdate('composing', jid);
+        await sleep(2500 + Math.round(Math.random() * 3000) + Math.min(text.length * 15, 4000));
+        await sock.sendPresenceUpdate('paused', jid);
+      } catch (e) { /* "digitando" é só cortesia */ }
+      await sock.sendMessage(jid, { text });
+      sentText = true;
+    }
+    if (audio) {
+      if (sentText) await sleep(3000 + Math.round(Math.random() * 5000));
+      let seconds = 0;
+      try { seconds = await (await import('@whiskeysockets/baileys')).getAudioDuration(audio); } catch (e) { /* segue sem a duração */ }
+      try {
+        await sock.sendPresenceUpdate('recording', jid);
+        await sleep(Math.min(25000, 1500 + Math.round((seconds || 5) * 1000)) + Math.round(Math.random() * 1500));
+        await sock.sendPresenceUpdate('paused', jid);
+      } catch (e) { /* "gravando áudio" é só cortesia */ }
+      await sock.sendMessage(jid, { audio, mimetype: 'audio/ogg; codecs=opus', ptt: true, ...(seconds ? { seconds: Math.round(seconds) } : {}) });
+    }
+    return { ok: true, jid, waPhone: jidToLocal(jid), sentText, sentAudio: Boolean(audio) };
   } catch (e) {
+    if (sentText) return { ok: true, jid, waPhone: jidToLocal(jid), sentText: true, sentAudio: false, audioError: e.message };
     return { ok: false, reason: 'error', error: e.message };
   }
 }
+
+/** Só texto (atalho). */
+function sendText(localDigits, text) { return send(localDigits, { text }); }
 
 /** Reconecta sozinho ao subir o servidor se já existe sessão salva. */
 function autoStart() {
@@ -235,15 +257,22 @@ const fake = {
     Object.assign(state, { status: 'off', qrDataUrl: null, phone: '', name: '' });
     return status();
   },
-  async send(phone, text) {
+  failAudioNext: 0,
+  async send(phone, { text, audio } = {}) {
     if (state.status !== 'connected') return { ok: false, reason: 'not_connected' };
     if (this.failNext > 0) { this.failNext--; return { ok: false, reason: 'error', error: 'falha simulada' }; }
     if (this.noWhatsApp.has(phone)) return { ok: false, reason: 'no_whatsapp' };
-    this.sent.push({ phone, text, at: Date.now() });
-    return { ok: true, jid: `55${phone}@s.whatsapp.net`, waPhone: phone };
+    const at = Date.now();
+    if (audio && text && this.failAudioNext > 0) {
+      this.failAudioNext--;
+      this.sent.push({ phone, text: text || null, audioBytes: 0, at });
+      return { ok: true, jid: `55${phone}@s.whatsapp.net`, waPhone: phone, sentText: true, sentAudio: false, audioError: 'falha simulada no áudio' };
+    }
+    this.sent.push({ phone, text: text || null, audioBytes: audio ? audio.length : 0, at });
+    return { ok: true, jid: `55${phone}@s.whatsapp.net`, waPhone: phone, sentText: Boolean(text), sentAudio: Boolean(audio) };
   },
   incoming(phone, text) { return onIncoming(phone, text); },
   outgoing(phone) { return onOutgoing(phone); }
 };
 
-module.exports = { start, logout, status, sendText, autoStart, setIncomingHandler, setOutgoingHandler, FAKE, fake, formatDisplay };
+module.exports = { start, logout, status, send, sendText, autoStart, setIncomingHandler, setOutgoingHandler, FAKE, fake, formatDisplay };
