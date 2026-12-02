@@ -9,6 +9,7 @@ const http = require('http');
 const { spawn } = require('child_process');
 const messages = require('../src/messages');
 const regras = require('../src/ia-regras');
+const previaPagina = require('../src/previa-pagina');
 
 const ROOT = path.join(__dirname, '..');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'sites-wa-'));
@@ -71,6 +72,14 @@ check('conferência: sem a frase para dizer que não quer, recusa', regras.confe
 check('conferência: "fotos reais" não é preço', problemas(m => m.replace('muitos elogios à pizza', 'fotos reais das pizzas')).length === 0);
 check('conferência: "Dentista em Joinville - Dr. Carlos" é reconhecido por "Carlos"', regras.palavrasDoNome({ name: 'Dentista em Joinville - Dr. Carlos', city: 'Joinville' }).join() === 'carlos');
 check('saudação acertada na hora do envio', regras.ajustarSaudacao('Bom dia! Tudo bem?', new Date('2026-12-02T20:00:00Z')) === 'Boa tarde! Tudo bem?');
+const COM_PREVIA = { ...BOA, mensagem: BOA.mensagem.replace('Posso montar uma demonstração gratuita para vocês verem como ficaria?', 'Montei uma prévia de como poderia ficar o site de vocês:\n[[LINK_DA_PREVIA]]\nO que achou?') };
+check('prévia: com a linha do link sozinha e "montei uma prévia", passa', regras.conferir(COM_PREVIA, fichaLead, 'Ana', { comPrevia: true }).length === 0, JSON.stringify(regras.conferir(COM_PREVIA, fichaLead, 'Ana', { comPrevia: true })));
+check('prévia: sem a linha do link, recusa', regras.conferir(BOA, fichaLead, 'Ana', { comPrevia: true }).some(x => /LINK_DA_PREVIA/.test(x)));
+check('prévia: link no meio da frase, recusa', regras.conferir({ ...COM_PREVIA, mensagem: COM_PREVIA.mensagem.replace(':\n[[LINK_DA_PREVIA]]\n', ': [[LINK_DA_PREVIA]] ') }, fichaLead, 'Ana', { comPrevia: true }).some(x => /sozinha/.test(x)));
+check('prévia: a linha do link sem ter prévia, recusa', regras.conferir(COM_PREVIA, fichaLead, 'Ana').some(x => /ainda não tem prévia/.test(x)));
+const textosRuins = previaPagina.conferirTextos({ titulo: 'A melhor pizza da cidade', subtitulo: 'Peça já por R$ 30', sobre: 'Visite www.x.com.br', destaques: [{ titulo: 'a', texto: 'b' }], elogios: [] }).problemas;
+check('textos da prévia: recusa exagero, preço, link e destaques faltando', textosRuins.length === 4, JSON.stringify(textosRuins));
+check('textos da prévia: os padrão passam na própria conferência', previaPagina.conferirTextos(previaPagina.textosPadrao(fichaLead)).problemas.length === 0, JSON.stringify(previaPagina.conferirTextos(previaPagina.textosPadrao(fichaLead))));
 
 // ─── IA falsa (no lugar da Anthropic) ───────────────────────────────────────
 // Por padrão escreve uma mensagem que passa na conferência, com os dados do pedido.
@@ -84,6 +93,20 @@ function mensagemFalsa(body) {
   const sau = (user.match(/Saudação deste momento: (.+?)\./) || [])[1] || 'Bom dia';
   const seg = ((user.match(/Segmento: ([^\n(]+)/) || [])[1] || 'negócio').trim().toLowerCase();
   const frase = 'Se não fizer sentido para vocês, é só me avisar que eu não mando mais mensagens.';
+  if (/PRÉVIA DE SITE/.test(String(body.system?.[0]?.text || ''))) {
+    return {
+      titulo: `${nome}: atendimento que os clientes elogiam`, subtitulo: `Fale com a ${nome} pelo WhatsApp.`,
+      sobre: `A ${nome} atende com carinho. Aqui você encontra horários, endereço e contato.`,
+      destaques: [{ titulo: 'Atendimento', texto: 'Clientes elogiam o atendimento.' }, { titulo: 'WhatsApp', texto: 'Fale com a gente com um clique.' }, { titulo: 'Localização', texto: 'Veja como chegar.' }],
+      elogios: ['Atendimento atencioso']
+    };
+  }
+  if (/Prévia do site: JÁ ESTÁ PRONTA/.test(user)) {
+    return {
+      mensagem: `${sau}! Aqui é ${rem}, da GBL. Vi a ${nome} no Google e gostei do que os clientes dizem sobre vocês. Montei uma prévia de como poderia ficar o site de vocês:\n[[LINK_DA_PREVIA]]\n${frase} O que achou da prévia?`,
+      frase_saida: frase, argumento: 'prévia pronta', dados_usados: [`nome: ${nome}`]
+    };
+  }
   return {
     mensagem: `${sau}! Aqui é ${rem}, da GBL. Vi a ${nome} no Google e gostei do que os clientes dizem. Um site próprio ajuda quem procura ${seg} na região a conhecer vocês e a chamar no WhatsApp com um clique. ${frase} Posso montar uma demonstração gratuita para vocês verem como ficaria?`,
     frase_saida: frase, argumento: `facilidade de contato (${seg})`, dados_usados: [`nome: ${nome}`]
@@ -346,6 +369,7 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
     if (fail) console.log('\n--- log do servidor ---\n' + appLog.slice(-3000));
     await testesDaIA();
     await testesSemChave();
+    await testesDaPrevia();
     iaServer.close();
     console.log(`\n${pass} ok, ${fail} falhas`);
     fs.rmSync(TMP, { recursive: true, force: true });
@@ -584,5 +608,125 @@ async function testesSemChave() {
     fail++; console.log('FAIL erro inesperado no teste sem chave:', e);
   } finally {
     await new Promise(r => { app.once('exit', r); app.kill('SIGTERM'); setTimeout(r, 2000); });
+  }
+}
+
+// ─── Prévia automática do site (página pública + mensagem com o link) ────────
+async function testesDaPrevia() {
+  const D = path.join(TMP, 'data-previa');
+  fs.mkdirSync(D, { recursive: true });
+  const P = PORT + 500;
+  const BASE = `http://localhost:${P}`;
+  const passado = new Date(Date.now() - 86400000).toISOString();
+  const seedP = [
+    lead(601, { name: 'Pizzaria <b>Forno</b> Bom', segment: 'pizzaria', ratingCount: 400, rating: 4.8, mapsUrl: 'https://maps.google.com/?cid=601',
+      hours: ['terça-feira: 18:00–23:00'], services: [{ label: 'Delivery', value: true }],
+      photos: [{ name: 'places/p601/photos/a', authors: [{ name: 'Cliente Um' }] }] }),
+    lead(602, { name: 'Clínica Dente Feliz', segment: 'odontologia', ratingCount: 300 }),
+    lead(603, { name: 'Lanchonete Zé Burguer', segment: 'lanchonete', ratingCount: 200 }),
+    lead(604, { name: 'Prévia Antiga', segment: 'pizzaria', ratingCount: 10, autoSkip: true,
+      previa: { slug: 'previa-antiga-abc123', criadaEm: passado, expiraEm: passado, textos: previaPagina.textosPadrao({ name: 'Prévia Antiga', segment: 'pizzaria' }), fotos: [], contato: { nome: 'Ana', wa: '5531911112222' } } })
+  ];
+  fs.writeFileSync(path.join(D, 'leads.json'), JSON.stringify(seedP));
+  fs.writeFileSync(path.join(D, 'settings.json'), JSON.stringify({ senderName: 'Ana' }));
+  const app = spawn(process.execPath, ['server.js'], {
+    cwd: ROOT,
+    env: { ...process.env, PORT: String(P), DATA_DIR: D, ADMIN_PASSWORD: PASSWORD, NODE_ENV: 'test', WHATSAPP_FAKE: '1', AUTOSEND_FAST: '1',
+      ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: IA.url, PREVIA_URL: BASE, GOOGLE_PLACES_API_KEY: '' },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  let log = ''; app.stdout.on('data', d => { log += d; }); app.stderr.on('data', d => { log += d; });
+  for (let i = 0; i < 80; i++) { try { await fetch(`${BASE}/api/health`); break; } catch (e) { await sleep(100); } }
+  let ck = '';
+  const c = async (method, p, body) => {
+    const res = await fetch(`${BASE}${p}`, { method, headers: { 'Content-Type': 'application/json', ...(ck ? { Cookie: ck } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const json = await res.json().catch(() => null);
+    if (!ck) ck = (res.headers.get('set-cookie') || '').split(';')[0];
+    return { s: res.status, json };
+  };
+  const publico = async (p, comLogin = false) => {
+    const res = await fetch(`${BASE}${p}`, { headers: comLogin ? { Cookie: ck } : {} });
+    return { s: res.status, text: await res.text(), type: res.headers.get('content-type') || '' };
+  };
+  const fichaDe = async (id) => (await c('GET', `/api/leads/${id}`)).json;
+  const enviados = async () => (await c('GET', '/api/test/wa/sent')).json;
+  const esperar = async (cond, ms = 6000) => { const fim = Date.now() + ms; while (Date.now() < fim) { if (await cond()) return true; await sleep(30); } return false; };
+
+  try {
+    await c('POST', '/api/login', { password: PASSWORD });
+    let r = await c('GET', '/api/config');
+    check('prévia: endereço público configurado', r.json.previa.configurada === true && r.json.previa.base === BASE && r.json.settings.previaLigada === true, JSON.stringify(r.json.previa));
+
+    // Criar
+    let n0 = IA.calls.length;
+    r = await c('POST', '/api/leads/emp-601/previa', {});
+    const pv = r.json.previa;
+    const slug = (pv.url || '').split('/p/')[1] || '';
+    check('prévia: criar dá um link próprio, difícil de adivinhar', r.s === 200 && pv.valida && /^pizzaria-b-forno-b-bom-[a-z0-9]{6}$|^pizzaria-forno-bom-[a-z0-9]{6}$|^[a-z0-9-]+-[a-z0-9]{6}$/.test(slug) && pv.url === `${BASE}/p/${slug}`, JSON.stringify(pv));
+    check('prévia: os textos do site são pedidos à IA (prompt próprio)', IA.calls.length === n0 + 1 && /PRÉVIA DE SITE/.test(IA.calls[IA.calls.length - 1].body.system[0].text) && pv.origem === 'ia');
+
+    // Página pública
+    let pg = await publico(`/p/${slug}`);
+    check('prévia: abre sem login, com o nome e os textos da IA', pg.s === 200 && /text\/html/.test(pg.type) && /atendimento que os clientes elogiam/.test(pg.text) && /og:title/.test(pg.text), pg.text.slice(0, 200));
+    check('prévia: nome com HTML vem escapado e a página não tem script', !pg.text.includes('<b>Forno</b>') && pg.text.includes('&lt;b&gt;Forno&lt;/b&gt;') && !/<script/i.test(pg.text));
+    check('prévia: botão do WhatsApp da empresa e "Como chegar"', pg.text.includes(`wa.me/55${phone(601)}`) && pg.text.includes('https://maps.google.com/?cid=601'));
+    check('prévia: abrir só o HTML (robô do cartão do link) não conta', (await fichaDe('emp-601')).previa.aberturas === 0);
+    let css = await publico(`/p/${slug}/estilo.css`, true);
+    check('prévia: você abrindo (com login) não conta', css.s === 200 && /text\/css/.test(css.type) && (await fichaDe('emp-601')).previa.aberturas === 0);
+    await publico(`/p/${slug}/estilo.css`);
+    let f = await fichaDe('emp-601');
+    check('prévia: a empresa abrindo conta, com a data', f.previa.aberturas === 1 && f.previa.ultimaAberturaEm, JSON.stringify(f.previa));
+    r = await c('GET', '/api/leads?pageSize=50');
+    check('prévia: a lista mostra que abriu', r.json.items.find(l => l.id === 'emp-601').previaAberturas === 1);
+    check('prévia: link desconhecido dá 404', (await publico('/p/nao-existe-zzzzzz')).s === 404 && (await publico('/p/..%2F..%2Fetc')).s === 404);
+    check('prévia: foto fora da lista dá 404', (await publico(`/p/${slug}/foto/7`)).s === 404 && (await publico(`/p/${slug}/foto/abc`)).s === 404);
+    pg = await publico('/p/previa-antiga-abc123');
+    check('prévia: vencida mostra que expirou', pg.s === 410 && /Esta prévia expirou/.test(pg.text) && pg.text.includes('wa.me/5531911112222'));
+
+    // Refazer mantém o link
+    r = await c('POST', '/api/leads/emp-601/previa', {});
+    check('prévia: refazer mantém o mesmo link', r.json.previa.url === pv.url && r.json.previa.aberturas === 1);
+
+    // Textos ruins duas vezes: entram os textos padrão (a prévia sai do mesmo jeito)
+    IA.queue.push({ json: { titulo: 'A melhor pizza da cidade', subtitulo: 'R$ 30', sobre: 'x', destaques: [], elogios: [] } }, { json: { titulo: 'A melhor da cidade', subtitulo: 'R$ 30', sobre: 'x', destaques: [], elogios: [] } });
+    r = await c('POST', '/api/leads/emp-602/previa', {});
+    check('prévia: com os textos da IA ruins, sai com os textos padrão', r.s === 200 && r.json.previa.valida && r.json.previa.origem === 'padrao', JSON.stringify(r.json.previa));
+
+    // Mensagem com o link
+    n0 = IA.calls.length;
+    r = await c('POST', '/api/leads/emp-601/mensagem', {});
+    const msg = r.json.mensagemIA.texto || '';
+    check('prévia: a mensagem leva o link certo numa linha própria', msg.split('\n').some(l => l.trim() === pv.url) && !msg.includes('[['), msg);
+    check('prévia: a IA foi avisada de que a prévia está pronta', /JÁ ESTÁ PRONTA/.test(IA.calls[IA.calls.length - 1].body.messages[0].content) && IA.calls.length === n0 + 1);
+
+    // Prévia desligada: volta a oferecer a demonstração, sem link
+    await c('PUT', '/api/settings', { previaLigada: false });
+    r = await c('POST', '/api/leads/emp-601/mensagem', {});
+    check('prévia desligada: a mensagem oferece a demonstração, sem link', r.json.mensagemIA.texto && !r.json.mensagemIA.texto.includes('/p/') && /ainda não existe/.test(IA.calls[IA.calls.length - 1].body.messages[0].content), r.json.mensagemIA.texto);
+    await c('PUT', '/api/settings', { previaLigada: true });
+
+    // Envio automático: cada empresa recebe a prévia dela
+    await c('POST', '/api/whatsapp/connect', {});
+    await c('POST', '/api/test/wa/pair');
+    n0 = IA.calls.length;
+    r = await c('PUT', '/api/autosend', { start: '00:00', end: '23:59', days: [0, 1, 2, 3, 4, 5, 6], hourlyLimit: 60, dailyLimit: 500, enabled: true });
+    await esperar(async () => (await enviados()).length >= 3);
+    await c('PUT', '/api/autosend', { enabled: false });
+    await sleep(100);
+    const env = await enviados();
+    const linkDe = async (id) => (await fichaDe(id)).previa.url;
+    const de = (id) => env.find(m => m.phone === seedP.find(l => l.id === id).phone);
+    check('envio com prévia: as 3 recebem', env.length === 3, env.length);
+    check('envio com prévia: cada uma com o link da prévia dela', de('emp-601').text.includes(await linkDe('emp-601')) && de('emp-602').text.includes(await linkDe('emp-602')) &&
+      de('emp-603').text.includes(await linkDe('emp-603')) && env.every(m => !m.text.includes('[[')), JSON.stringify(env.map(m => m.text.slice(-120))));
+    // 601: mensagem nova (a guardada era da prévia desligada) · 602: só a mensagem (já tinha prévia) · 603: prévia + mensagem
+    check('envio com prévia: cada empresa só custa o que faltava (4 chamadas)', IA.calls.length - n0 === 4, `${IA.calls.length - n0}`);
+    const st = (await c('GET', '/api/autosend')).json;
+    check('envio com prévia: o histórico marca "com prévia"', st.log.filter(e => e.result === 'enviada').every(e => e.comPrevia === true), JSON.stringify(st.log));
+  } catch (e) {
+    fail++; console.log('FAIL erro inesperado no teste da prévia:', e);
+  } finally {
+    await new Promise(r => { app.once('exit', r); app.kill('SIGTERM'); setTimeout(r, 2000); });
+    if (fail) console.log('\n--- log do servidor (prévia) ---\n' + log.slice(-3000));
   }
 }

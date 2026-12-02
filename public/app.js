@@ -106,6 +106,7 @@ function card(l) {
         <span class="tag lvl-${esc(l.intel.level)}">Prioridade ${LEVEL[l.intel.level]}</span>
         ${l.complaintCount ? `<span class="tag complaint">${l.complaintCount} reclamaç${l.complaintCount > 1 ? 'ões' : 'ão'}</span>` : ''}
         ${l.status !== 'novo' ? `<span class="tag st-${esc(l.status)}">${esc(CONFIG.statuses[l.status] || l.status)}</span>` : ''}
+        ${l.previaAberturas ? `<span class="tag previa-aberta">👀 Abriu a prévia${l.previaAberturas > 1 ? ` (${l.previaAberturas}x)` : ''}</span>` : ''}
       </div>
       <h3 class="emp-name">${esc(l.name)}</h3>
       <div class="emp-meta">${esc([l.bairro, l.city, l.uf].filter(Boolean).join(' · '))}</div>
@@ -183,6 +184,32 @@ function yesNo(list) {
 }
 
 function section(title, body) { return `<section class="d-sec"><h3>${esc(title)}</h3>${body}</section>`; }
+
+/** Prévia automática do site desta empresa. */
+function previaHtml(l) {
+  const p = l.previa || {};
+  if (!CONFIG.previa.configurada) return '<p class="muted small">Para criar prévias, o sistema precisa de um endereço público (no Railway ele vem sozinho). Veja o README.</p>';
+  if (p.criando) return '<p class="muted small">A IA está montando a prévia...</p>';
+  const quando = (iso) => (iso ? when(iso) : '');
+  if (p.existe && p.valida) {
+    return `<p class="previa-link"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a></p>
+      <p class="muted small">Vale até ${esc(new Date(p.expiraEm).toLocaleDateString('pt-BR'))} · ${p.fotos} foto${p.fotos === 1 ? '' : 's'} do Google${p.origem === 'padrao' ? ' · textos padrão (a IA não conseguiu escrever)' : ''} ·
+        ${p.aberturas ? `<strong>👀 aberta ${p.aberturas} ${p.aberturas === 1 ? 'vez' : 'vezes'}</strong> (última: ${esc(quando(p.ultimaAberturaEm))})` : 'ainda não foi aberta'}</p>
+      <div class="actions">
+        <a class="btn btn-primary btn-sm" href="${esc(p.url)}" target="_blank" rel="noopener">Abrir prévia</a>
+        <button class="btn btn-ghost btn-sm" id="d-previa-copiar" type="button">Copiar link</button>
+        <button class="btn btn-ghost btn-sm" id="d-previa-criar" type="button">Refazer</button>
+        <span class="muted small" id="d-previa-msg" aria-live="polite"></span>
+      </div>
+      <p class="muted small">Você abrindo por aqui não conta como abertura. Refazer mantém o mesmo link.</p>`;
+  }
+  return `${p.existe ? `<p class="muted small">A prévia expirou em ${esc(new Date(p.expiraEm).toLocaleDateString('pt-BR'))}. Refazer mantém o mesmo link.</p>` : ''}
+    <div class="actions">
+      <button class="btn btn-primary btn-sm" id="d-previa-criar" type="button">${p.existe ? 'Refazer prévia' : '✨ Criar prévia do site'}</button>
+      <span class="muted small" id="d-previa-msg" aria-live="polite"></span>
+    </div>
+    <p class="muted small">A IA monta uma página com os dados, as fotos e as avaliações desta empresa no Google, com link próprio, para mandar junto da mensagem.</p>`;
+}
 
 const waLink = (l, texto) => `https://wa.me/55${encodeURIComponent(l.phone)}?text=${encodeURIComponent(texto)}`;
 
@@ -306,6 +333,7 @@ function renderDetail(l) {
       <div><strong>Prioridade ${LEVEL[i.level]}</strong><div class="muted small">${esc(i.reasons.join(' · '))}</div></div>
     </div>
     ${section('Mensagem de prospecção', `<div id="d-ia">${iaHtml(l)}</div>`)}
+    ${section('Prévia do site', `<div id="d-previa">${previaHtml(l)}</div>`)}
     ${section(`Fotos (${photos.length})`, gallery + kitBox)}
     <div class="d-cols">
       ${section('Contato', contact)}
@@ -357,6 +385,7 @@ async function escreverMensagem(nova) {
     const l = await api(`/api/leads/${encodeURIComponent(CURRENT.id)}/mensagem`, { method: 'POST', body: { nova } });
     CURRENT = l;
     $('#d-ia').innerHTML = iaHtml(l);
+    $('#d-previa').innerHTML = previaHtml(l); // escrever a mensagem também cria a prévia, se estiver ligada
   } catch (err) {
     document.querySelectorAll('#d-ia button').forEach(b => { b.disabled = false; });
     if ($('#d-ia-msg')) $('#d-ia-msg').textContent = err.message;
@@ -369,6 +398,25 @@ $('#d-body').addEventListener('click', async (e) => {
   const msg = (s) => { const m = $('#d-msg'); if (m) m.textContent = s; };
   if (t.dataset.photo) return openViewer(Number(t.dataset.photo));
   if (t.id === 'd-ia-escrever') return escreverMensagem(false);
+  if (t.id === 'd-previa-criar') {
+    const out = $('#d-previa-msg');
+    t.disabled = true;
+    if (out) out.textContent = 'A IA está montando a prévia (leva alguns segundos)...';
+    try {
+      const l = await api(`/api/leads/${encodeURIComponent(CURRENT.id)}/previa`, { method: 'POST' });
+      CURRENT = l;
+      $('#d-previa').innerHTML = previaHtml(l);
+      $('#d-ia').innerHTML = iaHtml(l);
+      if ($('#d-previa-msg')) $('#d-previa-msg').textContent = 'Prévia pronta ✓';
+    } catch (err) { t.disabled = false; if (out) out.textContent = err.message; }
+    return;
+  }
+  if (t.id === 'd-previa-copiar') {
+    const out = $('#d-previa-msg');
+    try { await navigator.clipboard.writeText(CURRENT.previa.url); out.textContent = 'Link copiado ✓'; }
+    catch (err) { out.textContent = 'Não deu para copiar: selecione o link e copie.'; }
+    return;
+  }
   if (t.id === 'd-ia-outra') {
     if (CURRENT.mensagemIA?.editada && !confirm('Escrever outra no lugar da sua edição?')) return;
     return escreverMensagem(true);
@@ -654,7 +702,8 @@ function renderFirstMsg(f) {
   $('#as-first-msg-body').innerHTML = f.message
     ? `<p class="muted small">Para <strong>${esc(f.name)}</strong>${f.editada ? ' (editada por você)' : ''}:</p>
        <div class="bubble">${esc(f.message)}</div>
-       ${f.argumento ? `<p class="muted small">Argumento: ${esc(f.argumento)}</p>` : ''}`
+       ${f.argumento ? `<p class="muted small">Argumento: ${esc(f.argumento)}</p>` : ''}
+       ${f.previaUrl ? `<p class="small"><a href="${esc(f.previaUrl)}" target="_blank" rel="noopener">Ver a prévia do site ›</a></p>` : ''}`
     : `<p class="muted small">${f.escrevendo ? `A IA está escrevendo a mensagem de <strong>${esc(f.name)}</strong>...`
       : CONFIG.ia.configurada ? `A mensagem de <strong>${esc(f.name)}</strong> ainda não foi escrita. A IA escreve um pouco antes do envio, ou agora, se você quiser ver antes.`
         : 'Coloque a chave da IA no Railway para as mensagens serem escritas (veja "Mensagens").'}</p>`;
@@ -679,7 +728,7 @@ $('#btn-first-edit').addEventListener('click', (e) => { if (e.currentTarget.data
 function renderAutosendLists(data) {
   $('#as-log').innerHTML = data.log.length ? data.log.map(e => `
     <tr><td>${esc(when(e.at))}</td><td>${esc(e.name)}<div class="muted small">${esc(formatPhone(e.phone))}</div></td>
-    <td><span class="badge res-${esc(e.result)}">${esc(RESULT_LABEL[e.result] || e.result)}</span>${e.error ? `<div class="muted small">${esc(e.error)}</div>` : ''}</td></tr>`).join('')
+    <td><span class="badge res-${esc(e.result)}">${esc(RESULT_LABEL[e.result] || e.result)}${e.comPrevia ? ' (com prévia)' : ''}</span>${e.error ? `<div class="muted small">${esc(e.error)}</div>` : ''}</td></tr>`).join('')
     : '<tr><td colspan="3" class="muted">Nenhum envio ainda.</td></tr>';
   $('#as-replies').innerHTML = data.replies.length ? data.replies.map(r => `
     <div class="reply${r.optOut ? ' optout' : ''}">
@@ -784,6 +833,11 @@ function renderMessages() {
   $('#m-limite').value = s.iaLimiteMes;
   $('#m-instrucoes').value = s.iaInstrucoes;
   $('#ia-off').hidden = CONFIG.ia.configurada;
+  $('#m-previa').checked = s.previaLigada !== false;
+  $('#m-previa').disabled = !CONFIG.previa.configurada;
+  $('#m-previa-info').textContent = CONFIG.previa.configurada
+    ? `As prévias ficam em ${CONFIG.previa.base}/p/... e valem 30 dias. Custo: cerca de US$ 0,02 a mais por empresa (os textos do site).`
+    : 'Para mandar a prévia, o sistema precisa de um endereço público: no Railway ele já vem sozinho; no seu computador, use a variável PREVIA_URL (veja o README).';
   renderModeloInfo();
 }
 
@@ -824,7 +878,8 @@ $('#btn-exemplo').addEventListener('click', async () => {
 $('#btn-save-msgs').addEventListener('click', async () => {
   try {
     CONFIG.settings = await api('/api/settings', { method: 'PUT', body: {
-      senderName: $('#m-sender').value, iaModelo: $('#m-modelo').value, iaLimiteMes: $('#m-limite').value, iaInstrucoes: $('#m-instrucoes').value
+      senderName: $('#m-sender').value, iaModelo: $('#m-modelo').value, iaLimiteMes: $('#m-limite').value, iaInstrucoes: $('#m-instrucoes').value,
+      previaLigada: $('#m-previa').checked
     } });
     renderMessages();
     $('#m-save-msg').textContent = 'Salvo ✓';

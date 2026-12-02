@@ -16,8 +16,17 @@ const storage = require('./storage');
 const leads = require('./leads');
 const messages = require('./messages');
 const regras = require('./ia-regras');
+const previaPagina = require('./previa-pagina');
 
-const VERSAO = 1;                    // muda quando o jeito de pedir muda (as mensagens guardadas deixam de valer)
+// A prévia do site (src/previa.js) usa este módulo; aqui ela é lida só na hora (evita o ciclo de require)
+const previaMod = () => require('./previa');
+/** A mensagem desta empresa vai com o link da prévia? (prévia ligada e válida) */
+function comPreviaDe(lead) {
+  const pv = previaMod();
+  return Boolean(lead && lead.id && pv.ligada() && pv.valida(lead));
+}
+
+const VERSAO = 2;                    // muda quando o jeito de pedir muda (as mensagens guardadas deixam de valer)
 const EFFORT = 'medium';
 const LIMITE_DIA = 300;              // chamadas à IA por dia
 const LIMITE_MES_PADRAO = 50;        // US$ por mês
@@ -68,17 +77,27 @@ function cliente() {
 
 /** Chave da mensagem guardada: muda quando qualquer coisa que entra na escrita muda. */
 function chaveDe(lead, op = opcoes()) {
+  const previa = comPreviaDe(lead) ? lead.previa.slug : '';
   return crypto.createHash('sha1')
-    .update(JSON.stringify([VERSAO, op.modelo, EFFORT, regras.sistema(op.instrucoes), regras.ficha(lead), op.remetente]))
+    .update(JSON.stringify([VERSAO, op.modelo, EFFORT, regras.sistema(op.instrucoes), regras.ficha(lead), op.remetente, previa]))
     .digest('hex').slice(0, 20);
 }
 
-/** A mensagem guardada desta empresa, se ainda vale, com a saudação do momento. Senão, null. */
+/**
+ * A mensagem guardada desta empresa, se ainda vale, com a saudação do momento e o link da prévia
+ * no lugar de [[LINK_DA_PREVIA]]. Senão, null.
+ */
 function pronta(lead, agora = new Date()) {
   const ia = lead && lead.ia;
   if (!ia || !ia.mensagem) return null;
   if (!ia.editada && ia.chave !== chaveDe(lead)) return null;
-  return regras.ajustarSaudacao(ia.mensagem, agora);
+  let texto = regras.ajustarSaudacao(ia.mensagem, agora);
+  if (texto.includes(regras.TOKEN_LINK)) {
+    const url = comPreviaDe(lead) ? previaMod().urlDe(lead) : '';
+    if (!url) return null; // prévia vencida ou desligada: a mensagem precisa ser escrita de novo
+    texto = texto.split(regras.TOKEN_LINK).join(url);
+  }
+  return texto;
 }
 
 /** A mensagem desta empresa não passou na conferência há menos de 24 h, com os mesmos dados? */
@@ -171,46 +190,64 @@ function classificar(e, modelo) {
   return erro('temporario', `Erro ao escrever a mensagem: ${msg.slice(0, 200)}`);
 }
 
-async function chamar(lead, op, { motivo, anterior, problemas } = {}) {
+/**
+ * Uma chamada à IA com resposta em JSON. O prompt de sistema fica guardado em cache por 1 hora
+ * (é igual para todas as empresas). Devolve { json, custo, servidoPor }.
+ */
+async function chamarIA({ modelo, system, schema, user, motivo, leadId }) {
   const limite = limiteAtingido();
   if (limite) throw erro('limite', limite);
   const params = {
-    model: op.modelo,
+    model: modelo,
     max_tokens: 16000,
-    output_config: { effort: EFFORT, format: { type: 'json_schema', schema: regras.SCHEMA } },
-    system: [{ type: 'text', text: regras.sistema(op.instrucoes), cache_control: { type: 'ephemeral', ttl: '1h' } }],
-    messages: [{ role: 'user', content: regras.pedido(lead, { remetente: op.remetente, saudacao: messages.greeting(new Date()), anterior, problemas }) }]
+    output_config: { effort: EFFORT, format: { type: 'json_schema', schema } },
+    system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral', ttl: '1h' } }],
+    messages: [{ role: 'user', content: user }]
   };
   // Se o modelo recusar o pedido, outro modelo responde no lugar (o Haiku não tem essa opção)
-  if (op.modelo !== 'claude-haiku-5-5') { params.betas = [FALLBACK_BETA]; params.fallbacks = 'default'; }
+  if (modelo !== 'claude-haiku-5-5') { params.betas = [FALLBACK_BETA]; params.fallbacks = 'default'; }
   let res;
   try {
     res = await cliente().beta.messages.create(params);
   } catch (e) {
-    throw classificar(e, op.modelo);
+    throw classificar(e, modelo);
   }
-  const custo = registrar(res, op.modelo, motivo, lead.id);
+  const custo = registrar(res, modelo, motivo, leadId);
   if (res.stop_reason === 'refusal') {
     const cat = (res.stop_details && res.stop_details.category) || '';
-    throw erro(cat === 'reasoning_extraction' ? 'pausa' : 'empresa', `A IA recusou escrever esta mensagem${cat ? ` (${cat})` : ''}.`);
+    throw erro(cat === 'reasoning_extraction' ? 'pausa' : 'empresa', `A IA recusou escrever para esta empresa${cat ? ` (${cat})` : ''}.`);
   }
   if (res.stop_reason === 'max_tokens') throw erro('empresa', 'A resposta da IA veio cortada.');
   const bloco = (res.content || []).find(b => b.type === 'text');
   let json = null;
   try { json = JSON.parse(bloco ? bloco.text : ''); } catch (e) { /* fora do formato */ }
-  if (!json || typeof json.mensagem !== 'string') throw erro('empresa', 'A IA respondeu fora do formato combinado.');
-  return { json, custo, servidoPor: res.model || op.modelo };
+  if (!json || typeof json !== 'object') throw erro('empresa', 'A IA respondeu fora do formato combinado.');
+  return { json, custo, servidoPor: res.model || modelo };
+}
+
+/** A mensagem de prospecção de uma empresa (uma chamada). */
+async function chamar(lead, op, { motivo, anterior, problemas, comPrevia } = {}) {
+  const r = await chamarIA({
+    modelo: op.modelo,
+    system: regras.sistema(op.instrucoes),
+    schema: regras.SCHEMA,
+    user: regras.pedido(lead, { remetente: op.remetente, saudacao: messages.greeting(new Date()), anterior, problemas, comPrevia }),
+    motivo,
+    leadId: lead.id
+  });
+  if (typeof r.json.mensagem !== 'string') throw erro('empresa', 'A IA respondeu fora do formato combinado.');
+  return r;
 }
 
 /** Escreve e confere. Se a 1ª mensagem não passar, a IA reescreve uma vez, sabendo os problemas. */
-async function escrever(lead, op, motivo) {
-  let r = await chamar(lead, op, { motivo });
+async function escrever(lead, op, motivo, comPrevia = false) {
+  let r = await chamar(lead, op, { motivo, comPrevia });
   let custo = r.custo;
-  const problemas = regras.conferir(r.json, lead, op.remetente);
+  const problemas = regras.conferir(r.json, lead, op.remetente, { comPrevia });
   if (problemas.length) {
-    const r2 = await chamar(lead, op, { motivo, anterior: r.json.mensagem, problemas });
+    const r2 = await chamar(lead, op, { motivo, anterior: r.json.mensagem, problemas, comPrevia });
     custo += r2.custo;
-    const ainda = regras.conferir(r2.json, lead, op.remetente);
+    const ainda = regras.conferir(r2.json, lead, op.remetente, { comPrevia });
     if (ainda.length) throw erro('empresa', `A mensagem da IA não passou na conferência: ${ainda.join(' ')}`);
     r = r2;
   }
@@ -222,8 +259,33 @@ async function escrever(lead, op, motivo) {
     modelo: op.modelo,
     servidoPor: r.servidoPor,
     custo: Math.round(custo * 1e6) / 1e6,
-    tentativas: problemas.length ? 2 : 1
+    tentativas: problemas.length ? 2 : 1,
+    comPrevia
   };
+}
+
+/**
+ * Textos da prévia do site (src/previa.js). Confere e, se não passar, pede de novo uma vez.
+ * Devolve { textos, custo }; se não der, lança o erro (a prévia usa os textos padrão).
+ */
+async function escreverTextosPrevia(lead, { motivo = 'previa' } = {}) {
+  if (!configurada()) throw erro('config', SEM_CHAVE);
+  const op = opcoes();
+  const pedir = (extra) => chamarIA({ modelo: op.modelo, system: previaPagina.SISTEMA, schema: previaPagina.SCHEMA, user: previaPagina.pedido(lead, extra), motivo, leadId: lead.id });
+  try {
+    let r = await pedir({});
+    let custo = r.custo;
+    let c = previaPagina.conferirTextos(r.json);
+    if (c.problemas.length) {
+      r = await pedir({ anterior: r.json, problemas: c.problemas });
+      custo += r.custo;
+      c = previaPagina.conferirTextos(r.json);
+      if (c.problemas.length) throw erro('empresa', `Os textos da prévia não passaram na conferência: ${c.problemas.join(' ')}`);
+    }
+    return { textos: c.textos, custo: Math.round(custo * 1e6) / 1e6 };
+  } catch (e) {
+    throw classificar(e, op.modelo);
+  }
 }
 
 const emAndamento = new Map(); // `${id}:${chave}` → Promise
@@ -245,10 +307,11 @@ function preparar(lead, { nova = false, motivo = 'envio' } = {}) {
   if (!nova && pronta(lead)) return Promise.resolve(lead.ia);
   const k = `${lead.id}:${chave}`;
   if (emAndamento.has(k)) return emAndamento.get(k);
+  const comPrevia = comPreviaDe(lead);
   const p = (async () => {
     if (!op.remetente) throw erro('pausa', SEM_NOME);
     if (!configurada()) throw erro('config', SEM_CHAVE);
-    const r = await escrever(lead, op, motivo);
+    const r = await escrever(lead, op, motivo, comPrevia);
     // Grava só se ainda faz sentido: a empresa existe, não recebeu mensagem e você não editou no meio
     if (leads.find(lead.id) !== lead || lead.contactedAt) return { ...r, chave };
     if (lead.ia && lead.ia.editada && !nova) return lead.ia;
@@ -288,8 +351,11 @@ async function exemplo(lead, { instrucoes, modelo } = {}) {
   if (!op.remetente) throw erro('pausa', SEM_NOME);
   if (!configurada()) throw erro('config', SEM_CHAVE);
   try {
-    const r = await escrever(lead, op, 'exemplo');
-    return { ...r, mensagem: regras.ajustarSaudacao(r.mensagem, new Date()), palavras: regras.contaPalavras(r.mensagem) };
+    const comPrevia = comPreviaDe(lead);
+    const r = await escrever(lead, op, 'exemplo', comPrevia);
+    let mensagem = regras.ajustarSaudacao(r.mensagem, new Date());
+    if (comPrevia) mensagem = mensagem.split(regras.TOKEN_LINK).join(previaMod().urlDe(lead));
+    return { ...r, mensagem, palavras: regras.contaPalavras(r.mensagem.split(regras.TOKEN_LINK).join(' ')) };
   } catch (e) {
     throw classificar(e, op.modelo);
   }
@@ -311,6 +377,6 @@ const EMPRESA_EXEMPLO = {
 };
 
 module.exports = {
-  configurada, opcoes, chaveDe, pronta, bloqueada, preparar, editar, exemplo, escrevendo, gasto, limiteAtingido, classificar,
+  configurada, opcoes, chaveDe, pronta, bloqueada, preparar, editar, exemplo, escrevendo, gasto, limiteAtingido, classificar, escreverTextosPrevia, comPreviaDe,
   EMPRESA_EXEMPLO, LIMITE_DIA, LIMITE_MES_PADRAO, EFFORT
 };

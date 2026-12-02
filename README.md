@@ -27,6 +27,7 @@ Nichos: **Odontologia** (dentista, clínica odontológica), **Pizzaria** e **Lan
 - **Atualizar dados do Google** de uma empresa quando quiser (nota, fotos e avaliações novas), sem perder suas anotações.
 - **WhatsApp automático** (opcional, conectado por QR Code): envia a primeira mensagem para as empresas sem site, uma por vez, com limites. **Cada mensagem é escrita pela IA só para aquela empresa**, com os dados reais dela. Quem responde aparece para você assumir a conversa. Veja abaixo.
 - **Mensagem de prospecção na ficha**: a IA escreve a mensagem da empresa; você edita se quiser e abre o WhatsApp com ela pronta.
+- **Prévia automática do site**: cada empresa chamada recebe, na primeira mensagem, o link de uma prévia do site dela, montada pelo sistema com os dados e as fotos do Google. Você vê quem abriu.
 - O botão **WhatsApp** de cada empresa abre a conversa para você escrever do seu jeito (e tira a empresa do envio automático).
 
 ## Publicar no Railway (cerca de 10 minutos)
@@ -141,7 +142,35 @@ Não há mais modelo fixo por nicho. Para cada empresa, a IA (Claude, da Anthrop
 - Se a chave for recusada, acabarem os créditos ou a IA ficar fora do ar 3 vezes seguidas, o envio pausa sozinho e a tela diz o motivo.
 - Se o modelo recusar escrever, outro modelo da Anthropic responde no lugar (fallback automático, exceto no Haiku).
 
-As mensagens **oferecem montar a demonstração**, em vez de dizer que ela já está pronta: no envio automático, a prévia ainda não existe para cada empresa. Monte a prévia de quem responder "pode mandar".
+Com a [prévia automática](#prévia-automática-do-site) ligada (padrão), a mensagem já leva o link da prévia de cada empresa. Desligada, a mensagem **oferece montar a demonstração**, sem dizer que ela já existe.
+
+### Prévia automática do site
+
+Um pouco antes de cada envio, o sistema monta uma **prévia do site da empresa** e a mensagem já sai com o link dela, numa linha própria, por exemplo `https://<endereço do sistema>/p/pizzaria-bella-massa-7k2q9x`. A IA escreve que montou uma prévia; o link certo é colocado pelo sistema.
+
+**A página** é uma página única, bonita no celular e no computador, com as cores do nicho:
+- topo com o nome, uma frase de destaque e a nota no Google, e os botões **Pedir/Agendar pelo WhatsApp** (para o número da empresa) e **Como chegar**;
+- sobre, 3 destaques, até 6 fotos do Google (primeiro as publicadas pela própria empresa, sempre com o crédito do autor), o que os clientes elogiam (resumo, sem nomes), horário e endereço;
+- uma faixa "Prévia criada pela GBL", com o botão **Gostou? Fale com [seu nome]** para o WhatsApp do chip.
+
+Os textos são escritos pela IA só com os dados da ficha. Se a IA não conseguir, a prévia sai com textos padrão do nicho.
+
+**Na tela:**
+- **Mensagens:** caixa **Mandar junto o link com a prévia do site da empresa** (ligada por padrão).
+- **Ficha da empresa → Prévia do site:** **Criar prévia**, **Abrir prévia**, **Copiar link** e **Refazer** (refazer mantém o mesmo link).
+- **Abriu a prévia:** quando a empresa abre o link, a ficha mostra quantas vezes e quando, e a lista ganha o selo **👀 Abriu a prévia**. Você abrindo (com login) não conta, nem o robô que monta o cartão do link no WhatsApp.
+- **Últimos envios:** "Enviada (com prévia)".
+
+**Validade:** 30 dias (o mesmo prazo em que o sistema guarda as fotos do Google). Depois, o link mostra "Esta prévia expirou", com o botão para falar com você; dá para refazer na ficha, com o mesmo link.
+
+**Endereço dos links:** no Railway, o sistema usa sozinho o endereço público dele. Para usar um domínio seu (passa mais confiança), por exemplo `previa.seudominio.com.br`:
+1. No Railway: **Settings → Networking → Custom Domain**, coloque `previa.seudominio.com.br`. Ele mostra um registro **CNAME**.
+2. Onde você comprou o domínio (Registro.br, Hostinger...), no DNS, crie esse CNAME com o nome `previa`.
+3. No Railway, em **Variables**, crie `PREVIA_URL` com `https://previa.seudominio.com.br`.
+
+**Custo:** os textos da prévia são mais uma chamada à IA, cerca de US$ 0,02 por empresa (junto com a mensagem, uns US$ 0,04 a 0,05 por empresa com o Opus 5.5). As fotos contam na cota de fotos do Google Places, como as que você vê na lista.
+
+> ⚠️ Mensagem com link para quem não tem o seu número aumenta a chance de denúncia e de bloqueio do chip. Mantenha poucas por dia (como 20), o chip só de prospecção e as proteções do envio. A prévia automática é uma página simples; o site completo, sob medida, continua sendo feito para quem se interessar (veja [Sites dos clientes](#sites-dos-clientes)).
 
 ## Dicas de busca
 
@@ -178,6 +207,7 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
 | Variável | Para quê |
 |---|---|
 | `ANTHROPIC_API_KEY` | Chave da IA que escreve as mensagens (console.anthropic.com → API Keys). Sem ela, o envio automático não liga. |
+| `PREVIA_URL` | Endereço público das prévias, com um domínio seu (ex.: `https://previa.seudominio.com.br`). Sem ela, no Railway, usa o endereço público dele. |
 | `DATA_DIR` | Pasta dos dados (no Docker já é `/data`). |
 | `SESSION_SECRET` | Segredo das sessões. Sem ele, o segredo é derivado da senha, e trocar a senha desconecta todo mundo. |
 

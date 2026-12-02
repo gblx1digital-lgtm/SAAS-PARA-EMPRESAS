@@ -136,6 +136,7 @@ const REGRAS_FIXAS = `COMO ESTE SISTEMA FUNCIONA (regras fixas)
 - Inclua uma frase curta e natural em que a pessoa possa dizer que não tem interesse (por exemplo: se não fizer sentido para vocês, é só me avisar que eu não mando mais mensagens). Coloque essa frase antes da pergunta final.
 - Termine a mensagem com a pergunta de encerramento, sem nada depois dela.
 - Escreva texto simples de WhatsApp: sem asteriscos, títulos ou listas, e no máximo 2 emojis.
+- Prévia do site: se o pedido disser que a prévia do site desta empresa já está pronta, a demonstração já existe. Nesse caso, em vez de oferecer montar, conte de forma natural que você montou uma prévia de como poderia ficar o site deles e coloque a linha [[LINK_DA_PREVIA]] sozinha, numa linha própria, logo depois. O sistema troca essa linha pelo link certo: não escreva nenhum link você mesmo. Se o pedido não falar de prévia pronta, ofereça montar a demonstração e não use essa linha.
 
 FORMATO DA RESPOSTA
 Responda no formato JSON pedido:
@@ -241,11 +242,16 @@ function ficha(lead) {
   return linhas.filter(x => x !== null).join('\n');
 }
 
+const TOKEN_LINK = '[[LINK_DA_PREVIA]]';
+
 /** O pedido de cada empresa (o que muda a cada chamada fica aqui, fora do prompt de sistema). */
-function pedido(lead, { remetente, saudacao, anterior, problemas } = {}) {
+function pedido(lead, { remetente, saudacao, anterior, problemas, comPrevia } = {}) {
   const partes = [
     `<ficha>\n${ficha(lead)}\n</ficha>`,
-    `Remetente: ${remetente}, da GBL.\nSaudação deste momento: ${saudacao}.`
+    `Remetente: ${remetente}, da GBL.\nSaudação deste momento: ${saudacao}.`,
+    comPrevia
+      ? `Prévia do site: JÁ ESTÁ PRONTA. Conte que você montou uma prévia de como poderia ficar o site deles e coloque a linha ${TOKEN_LINK} sozinha, numa linha própria.`
+      : 'Prévia do site: ainda não existe. Ofereça montar a demonstração.'
   ];
   if (anterior) {
     partes.push(`A sua mensagem anterior para esta empresa não passou na conferência do sistema:\n<mensagem_anterior>\n${anterior}\n</mensagem_anterior>\nProblemas:\n${(problemas || []).map(p => `- ${p}`).join('\n')}\nEscreva uma nova mensagem para esta empresa, corrigindo esses pontos.`);
@@ -288,11 +294,20 @@ const SINAL_DE_SAIDA = /(interess|avis|sem problema|tudo bem|tranquil|nao (faca|
  * Confere a mensagem da IA. Devolve a lista de problemas (vazia = aprovada).
  * As frases servem para a IA reescrever e para você ver o motivo.
  */
-function conferir(resposta, lead, remetente) {
+function conferir(resposta, lead, remetente, { comPrevia = false } = {}) {
   const r = resposta || {};
-  const t = String(r.mensagem || '').trim();
+  const original = String(r.mensagem || '').trim();
   const p = [];
-  if (!t) return ['A mensagem veio vazia.'];
+  if (!original) return ['A mensagem veio vazia.'];
+  // A linha do link da prévia: com prévia, exatamente uma vez e sozinha; sem prévia, nunca
+  const vezes = original.split(TOKEN_LINK).length - 1;
+  if (comPrevia) {
+    if (vezes !== 1) p.push(`Coloque a linha ${TOKEN_LINK} exatamente uma vez, sozinha numa linha.`);
+    else if (!original.split('\n').some(l => l.trim() === TOKEN_LINK)) p.push(`A linha ${TOKEN_LINK} deve ficar sozinha, numa linha própria.`);
+  } else if (vezes) {
+    p.push(`Não use ${TOKEN_LINK}: esta empresa ainda não tem prévia.`);
+  }
+  const t = original.split(TOKEN_LINK).join(' ').replace(/[ \t]+\n/g, '\n').trim();
   const s = semAcento(t);
   if (!SAUDACAO.test(t)) p.push('Comece a mensagem com a saudação indicada (Bom dia, Boa tarde ou Boa noite).');
   if (/[{}]|\[[^\]]*\]/.test(t)) p.push('Há campos sem preencher, entre chaves ou colchetes.');
@@ -309,15 +324,16 @@ function conferir(resposta, lead, remetente) {
   if (!/\bgbl\b/.test(s)) p.push('Diga que você é da GBL.');
   const nome = palavrasDoNome(lead || {});
   if (nome.length && !nome.some(w => new RegExp(`(^|[^a-z0-9])${w}([^a-z0-9]|$)`).test(s))) p.push(`Cite o nome da empresa (${nomeCurto(lead.name)}).`);
-  if (!t.replace(/[\s\p{Extended_Pictographic}️‍]+$/u, '').endsWith('?')) p.push('Termine com uma pergunta simples, sem nada depois dela.');
+  if (!original.replace(/[\s\p{Extended_Pictographic}️‍]+$/u, '').endsWith('?')) p.push('Termine com uma pergunta simples, sem nada depois dela.');
   const saida = String(r.frase_saida || '').trim();
   const norm = (x) => semAcento(x).replace(/\s+/g, ' ').trim();
   if (!saida || contaPalavras(saida) < 4 || !norm(t).includes(norm(saida)) || !SINAL_DE_SAIDA.test(norm(saida))) {
     p.push('Inclua uma frase curta em que a pessoa possa dizer que não tem interesse, e copie essa frase em frase_saida.');
   }
   if (/\bnao (tem|tenha|possui|possuem|possua)\s+(um\s+|nenhum\s+)?site/.test(s)) p.push('Não afirme que a empresa não tem site; no máximo diga que não encontrou um site deles no Google.');
-  // Só formas que são passado com certeza ("preparamos" também é presente: "preparamos uma prévia para você")
-  if (/\b(preparei|montei|criei|desenvolvi)\b[^.?!]{0,30}\b(previa|demonstracao|site|modelo|layout)\b|\bja (preparamos|montamos|criamos|fizemos|fiz)\b/.test(s)) {
+  // Só formas que são passado com certeza ("preparamos" também é presente: "preparamos uma prévia para você").
+  // Com a prévia pronta, dizer que montou é verdade.
+  if (!comPrevia && /\b(preparei|montei|criei|desenvolvi)\b[^.?!]{0,30}\b(previa|demonstracao|site|modelo|layout)\b|\bja (preparamos|montamos|criamos|fizemos|fiz)\b/.test(s)) {
     p.push('Não diga que a demonstração já foi feita: ofereça fazer.');
   }
   if (/\bgarant(o|imos|ia de|ido|ida|ir)\b/.test(s)) p.push('Não garanta resultados.');
@@ -331,6 +347,6 @@ function ajustarSaudacao(texto, date = new Date()) {
 }
 
 module.exports = {
-  MODELOS, MODELO_PADRAO, PRECOS, INSTRUCOES_PADRAO, MAX_INSTRUCOES, REGRAS_FIXAS, SCHEMA,
+  MODELOS, MODELO_PADRAO, PRECOS, INSTRUCOES_PADRAO, MAX_INSTRUCOES, REGRAS_FIXAS, SCHEMA, TOKEN_LINK,
   instrucoesDe, sistema, ficha, pedido, conferir, ajustarSaudacao, nomeCurto, palavrasDoNome, contaPalavras, contaEmojis, semAcento
 };

@@ -109,7 +109,8 @@ function summary(l, i) {
     photo: (l.photos || [])[0]?.name || '', photoCount: (l.photos || []).length, reviewCount: (l.reviews || []).length,
     instagram: intel.instagramOf(l), complaintCount: intel.complaints(l).length, intel: i,
     contactedAt: l.contactedAt || null, contactedVia: l.contactedVia || '', autoSkip: Boolean(l.autoSkip),
-    lastReply: l.lastReply || null
+    lastReply: l.lastReply || null,
+    previaAberturas: (l.previa && l.previa.aberturas) || 0
   };
 }
 

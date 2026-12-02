@@ -283,3 +283,10 @@ table.log td { padding: 8px; border-bottom: 1px solid #f3f4f6; vertical-align: t
 #d-ia textarea { width: 100%; display: block; }
 #d-ia .actions { margin-top: 8px; }
 #d-ia .btn { white-space: normal; text-align: center; }
+.tag.previa-aberta { background: #dcfce7; color: #166534; }
+.m-previa { margin-top: 12px; align-items: flex-start; }
+.m-previa input { margin-top: 4px; }
+#m-previa-info { margin: 4px 0 0; }
+.previa-link { margin: 0 0 6px; overflow-wrap: anywhere; font-weight: 600; }
+#d-previa .actions { margin-top: 8px; }
+#d-previa .btn { white-space: normal; text-align: center; }

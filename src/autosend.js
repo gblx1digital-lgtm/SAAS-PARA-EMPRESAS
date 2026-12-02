@@ -14,7 +14,8 @@
  * vira "Não quer contato" e nunca mais recebe mensagem.
  *
  * A mensagem de cada empresa é escrita pela IA (src/ia.js) um pouco antes da hora do envio, em
- * segundo plano: o envio em si nunca espera a IA (nada demora entre reservar a empresa e enviar).
+ * segundo plano, junto com a prévia do site (src/previa.js), se estiver ligada: o envio em si nunca
+ * espera a IA (nada demora entre reservar a empresa e enviar).
  */
 const storage = require('./storage');
 const leads = require('./leads');
@@ -24,6 +25,7 @@ const { BY_ID } = require('./segments');
 const { STATE_NAMES } = require('./cities');
 const intel = require('./intel');
 const ia = require('./ia');
+const previa = require('./previa');
 
 // Em testes (NODE_ENV=test + AUTOSEND_FAST=1) o tempo corre 600x mais rápido
 const SCALE = process.env.NODE_ENV === 'test' && process.env.AUTOSEND_FAST === '1' ? 600 : 1;
@@ -34,7 +36,7 @@ const MAX_PER_DAY_CEILING = 500;          // evita um zero a mais digitado sem q
 const RECOMMENDED = { hour: 10, day: 30 }; // chip novo, nas primeiras semanas
 const TICK_MS = Math.max(5000 / SCALE, 5);
 const ERROR_BACKOFF_MS = 5 * 60000 / SCALE;
-const PREPARE_AHEAD_MS = 90000 / SCALE;   // a IA começa a escrever 1 minuto e meio antes do envio
+const PREPARE_AHEAD_MS = 180000 / SCALE;  // a prévia e a mensagem começam 3 minutos antes do envio
 const MAX_CONSECUTIVE_ERRORS = 3;
 
 const DEFAULTS = {
@@ -191,7 +193,8 @@ function preview(n = 8, now = Date.now()) {
       item.message = ia.pronta(l, new Date(now));
       item.editada = Boolean(item.message && l.ia.editada);
       item.argumento = item.message && !l.ia.editada ? l.ia.argumento || '' : '';
-      item.escrevendo = ia.escrevendo(l);
+      item.escrevendo = ia.escrevendo(l) || previa.criando(l);
+      item.previaUrl = previa.urlDe(l);
     }
     return item;
   });
@@ -225,14 +228,14 @@ function describe(now = Date.now()) {
     // O limite de gasto só segura mensagens novas: uma já escrita (e paga) ainda sai
     const limiteIa = ia.limiteAtingido(now);
     if (limiteIa) return { ...base, state: 'limite_ia', message: limiteIa };
-    return { ...base, state: 'preparando', message: 'A IA está escrevendo a mensagem da próxima empresa...' };
+    return { ...base, state: 'preparando', message: previa.ligada() ? 'A IA está preparando a prévia do site e a mensagem da próxima empresa...' : 'A IA está escrevendo a mensagem da próxima empresa...' };
   }
   return { ...base, state: 'pronto', message: 'Enviando...' };
 }
 
-/** A IA escreve a mensagem da próxima da fila em segundo plano (o envio não espera). */
+/** A prévia do site (se ligada) e a mensagem da próxima da fila, em segundo plano (o envio não espera). */
 function prepararProxima(lead) {
-  ia.preparar(lead, { motivo: 'envio' }).catch(e => falhaDaIA(lead, e));
+  previa.prepararTudo(lead, { motivo: 'envio' }).catch(e => falhaDaIA(lead, e));
 }
 
 /**
@@ -269,7 +272,7 @@ async function tick() {
     if (st.state === 'preparando' || (st.state === 'aguardando' && nextAt - now <= PREPARE_AHEAD_MS)) {
       const head = queue()[0];
       // Com o limite de gasto atingido, nem tenta: na hora do envio, o estado "limite_ia" explica
-      if (head && !ia.pronta(head) && !ia.escrevendo(head) && !ia.limiteAtingido(now)) prepararProxima(head);
+      if (head && !ia.pronta(head) && !ia.escrevendo(head) && !previa.criando(head) && !ia.limiteAtingido(now)) prepararProxima(head);
       return;
     }
     if (st.state !== 'pronto') return;
@@ -295,7 +298,8 @@ async function tick() {
       // Só vira "Mensagem enviada" se ainda estava "Nova" (uma resposta pode ter chegado durante o envio)
       if (lead.status === 'novo') leads.update(lead.id, { status: 'contatado' });
       else storage.save('leads');
-      addLog({ leadId: lead.id, name: lead.name, phone: lead.phone, result: 'enviada' });
+      const link = previa.urlDe(lead);
+      addLog({ leadId: lead.id, name: lead.name, phone: lead.phone, result: 'enviada', comPrevia: Boolean(link && text.includes(link)) });
     } else if (r.reason === 'no_whatsapp') {
       consecutiveErrors = 0;
       markPhone(lead.phone);
