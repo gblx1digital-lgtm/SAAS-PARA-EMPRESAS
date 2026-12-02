@@ -130,6 +130,18 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
     // Página inteira em colunas lado a lado (uma imagem legível para a revisão)
     async function folha(page, nome, { escala, coluna }) {
       if (!pasta) return;
+      // Como o visitante vê: sem o preenchimento nem os avisos deixados pelo teste do formulário
+      await page.evaluate(() => {
+        for (const f of document.querySelectorAll('form')) {
+          f.reset();
+          for (const c of f.querySelectorAll('[aria-invalid]')) c.setAttribute('aria-invalid', 'false');
+          const entrega = f.querySelector('select[name="entrega"]');
+          if (entrega) entrega.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        for (const e of document.querySelectorAll('form [id^="e-"]')) e.hidden = true;
+        if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+      }).catch(() => {});
+      await espera(400); // a borda do campo volta ao normal com uma transição
       const buf = Buffer.from(await page.screenshot({ type: 'jpeg', quality: 70, fullPage: true, captureBeyondViewport: true }));
       const { largura, altura } = await page.evaluate(() => ({ largura: document.documentElement.clientWidth, altura: document.documentElement.scrollHeight }));
       const w = Math.round(largura * escala);
