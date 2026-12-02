@@ -134,10 +134,15 @@
           <h2>Próximas da fila</h2>
           <p class="muted small">A fila começa pela prioridade mais alta. "Tirar da fila" faz a empresa não receber a mensagem automática.</p>
           <div id="as-next-list"></div>
-          <details class="msg-preview" id="as-first-msg-box" hidden>
-            <summary>Ver a mensagem que a próxima empresa vai receber</summary>
-            <div class="bubble" id="as-first-msg"></div>
-          </details>
+          <div class="prox-msg" id="as-first-msg-box" hidden>
+            <h3>Mensagem da próxima empresa</h3>
+            <div id="as-first-msg-body"></div>
+            <div class="actions">
+              <button class="btn btn-ghost btn-sm" type="button" id="btn-first-write">Escrever agora</button>
+              <button class="btn btn-ghost btn-sm" type="button" id="btn-first-edit">Editar na ficha</button>
+            </div>
+            <p class="muted small" id="as-first-msg-status" aria-live="polite"></p>
+          </div>
         </div>
         <div class="card">
           <h2>Respostas recebidas</h2>
@@ -146,17 +151,31 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="card-mensagens">
         <h2>Mensagens</h2>
-        <p class="muted">Cada nicho recebe a sua mensagem. Variáveis: <code>{saudacao}</code> (Bom dia, Boa tarde ou Boa noite, pela hora), <code>{seunome}</code>, <code>{nome}</code> (nome da empresa), <code>{cidade}</code> e <code>{elogio}</code> (parabeniza pela nota quando ela é 4,5 ou mais; com nota baixa, fica vazio). Para as mensagens não saírem todas iguais, escreva versões separadas por uma linha com <code>---</code>: cada envio sorteia uma.</p>
+        <p class="muted">A IA escreve uma mensagem diferente para cada empresa, com os dados reais dela no Google e as suas instruções. Antes de enviar, o sistema confere cada mensagem: sem preço, sem promessa, com o seu nome, o nome da empresa, uma frase para a pessoa dizer que não quer e uma pergunta no fim.</p>
+        <div class="notice small" id="ia-off" hidden>Falta a chave da IA. Crie em <strong>console.anthropic.com → API Keys</strong>, adicione créditos e coloque a chave em <code>ANTHROPIC_API_KEY</code>, nas variáveis do Railway (veja o README). Sem ela, o envio automático não liga.</div>
         <div class="row">
           <label>Seu nome <input type="text" id="m-sender" maxlength="60" placeholder="Como você se apresenta"></label>
+          <label>Modelo da IA <select id="m-modelo"></select></label>
+          <label>Limite de gasto por mês (US$) <input type="number" id="m-limite" min="1" max="1000" step="1" inputmode="decimal"></label>
         </div>
-        <div id="m-templates"></div>
+        <p class="muted small" id="m-modelo-info"></p>
+        <p class="small" id="m-gasto"></p>
+        <div class="tpl">
+          <div class="tpl-head">
+            <strong>Instruções para a IA</strong>
+            <span class="tpl-actions"><button class="btn btn-ghost btn-sm" type="button" id="m-padrao">Voltar ao padrão</button></span>
+          </div>
+          <textarea id="m-instrucoes" rows="14" maxlength="8000" aria-label="Instruções para a IA"></textarea>
+          <p class="muted small">O sistema acrescenta sozinho as regras de funcionamento: usar só os dados da empresa, a saudação do horário, a frase para a pessoa dizer que não quer e a pergunta no fim.</p>
+        </div>
         <div class="actions">
-          <button class="btn btn-primary" id="btn-save-msgs">Salvar mensagens</button>
-          <span class="muted small" id="m-save-msg"></span>
+          <button class="btn btn-primary" id="btn-save-msgs">Salvar</button>
+          <button class="btn btn-ghost" id="btn-exemplo" type="button">Escrever um exemplo</button>
+          <span class="muted small" id="m-save-msg" aria-live="polite"></span>
         </div>
+        <div class="tpl-preview" id="m-exemplo" hidden></div>
       </div>
 
       <div class="card">

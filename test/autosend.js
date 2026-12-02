@@ -1,12 +1,14 @@
 /**
- * Testes do envio automático com WhatsApp SIMULADO e tempo acelerado (600x):
- * 1 minuto = 0,1 s · 1 hora = 6 s. Rode com: npm test
+ * Testes do envio automático com WhatsApp SIMULADO, IA SIMULADA (um servidor falso no lugar da
+ * Anthropic) e tempo acelerado (600x): 1 minuto = 0,1 s · 1 hora = 6 s. Rode com: npm test
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const http = require('http');
 const { spawn } = require('child_process');
 const messages = require('../src/messages');
+const regras = require('../src/ia-regras');
 
 const ROOT = path.join(__dirname, '..');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'sites-wa-'));
@@ -29,13 +31,87 @@ for (const t of ['Pode mandar para mim', 'Bom dia! Pode mandar sim', 'Quanto cus
   check(`interesse não vira recusa: "${t}"`, !messages.isOptOut(t));
 }
 check('tira o slogan do nome', messages.shortName('Pizzaria do Zé - Delivery e Rodízio') === 'Pizzaria do Zé');
-check('elogio só com nota alta', /nota 5,0 no Google, com 176 avaliações/.test(messages.praise({ rating: 5, ratingCount: 176 })) &&
-  messages.praise({ rating: 4.2, ratingCount: 300 }) === '' && messages.praise({ rating: 5, ratingCount: 3 }) === '');
-check('variável escrita errado é detectada', messages.unknownVariables('Oi {nome}, {nomee} {Nome}').join() === 'nomee,Nome');
-for (const [id, tpl] of Object.entries(messages.DEFAULT_TEMPLATES)) {
-  const out = messages.variants(tpl).map((_, i, all) => messages.build({ name: 'X', segment: id, rating: 3 }, { senderName: 'Ana' }, new Date(), () => i / all.length));
-  check(`mensagem padrão de ${id}: 2 versões, sem chaves e sem linha sobrando`, out.length === 2 && out.every(m => !/[{}]/.test(m) && !/\n{3}/.test(m) && !/ {2}/.test(m)), JSON.stringify(out));
+
+// ─── Regras da IA (sem servidor) ────────────────────────────────────────────
+const fichaLead = { name: 'PIZZARIA BELLA MASSA - DELIVERY', segment: 'pizzaria', category: 'Pizzaria', city: 'Joinville', uf: 'SC', bairro: 'Centro',
+  phone: '47999998888', notes: 'segredo interno', rating: 4.8, ratingCount: 214, website: '', photos: [],
+  reviews: [{ author: 'Maria Souza', rating: 5, when: 'há 1 semana', text: 'Pizza ótima e entrega rápida' }] };
+const ficha = regras.ficha(fichaLead);
+check('ficha: só dados públicos (sem telefone, anotações e nome de quem avaliou)', !ficha.includes('47999998888') && !ficha.includes('segredo') &&
+  !ficha.includes('Maria Souza') && ficha.includes('Pizza ótima e entrega rápida') && ficha.includes('Nota: 4,8 no Google, com 214 avaliações'), ficha);
+check('ficha: nome em maiúsculas fica só com as iniciais e sem o slogan', ficha.includes('Como chamar a empresa: Pizzaria Bella Massa'), ficha);
+const siteNaFicha = (website) => regras.ficha({ ...fichaLead, website }).match(/Site: (.*)/)[1];
+check('ficha: cada tipo de site do jeito que o Google mostra', siteNaFicha('') === 'nenhum site cadastrado no Google' &&
+  /Instagram \(@bella\)/.test(siteNaFicha('https://instagram.com/bella')) && /perfil no iFood/.test(siteNaFicha('https://www.ifood.com.br/delivery/x')) &&
+  /site próprio .*bellamassa\.com\.br/.test(siteNaFicha('https://bellamassa.com.br')),
+  ['', 'https://instagram.com/bella', 'https://www.ifood.com.br/delivery/x', 'https://bellamassa.com.br'].map(siteNaFicha).join(' | '));
+const BOA = {
+  mensagem: 'Boa tarde! Aqui é a Ana, da GBL. Vi a Pizzaria Bella Massa no Google, com nota 4,8 e muitos elogios à pizza. Com um site, o cliente vê o cardápio e pede direto no WhatsApp, sem taxa de aplicativo. Se não fizer sentido para vocês, é só me avisar que eu não mando mais mensagens. Posso montar uma demonstração gratuita para vocês verem como ficaria?',
+  frase_saida: 'Se não fizer sentido para vocês, é só me avisar que eu não mando mais mensagens.'
+};
+const problemas = (troca) => regras.conferir({ ...BOA, mensagem: troca(BOA.mensagem) }, fichaLead, 'Ana');
+check('conferência: aprova uma mensagem boa', regras.conferir(BOA, fichaLead, 'Ana').length === 0, JSON.stringify(regras.conferir(BOA, fichaLead, 'Ana')));
+for (const [nome, troca, esperado] of [
+  ['preço', m => m.replace('sem taxa de aplicativo', 'por R$ 550'), /preço/],
+  ['campo sem preencher', m => m.replace('Ana', '{seunome} Ana'), /sem preencher/],
+  ['link', m => `${m.replace('?', '.')} Veja www.gbl.com.br?`, /links/],
+  ['saudação', m => m.replace('Boa tarde!', 'Olá!'), /saudação/],
+  ['sem pergunta no fim', m => `${m} Abraço!`, /pergunta/],
+  ['"não tem site"', m => m.replace('Vi a Pizzaria', 'Vi que vocês não têm site. A Pizzaria'), /não tem site/],
+  ['demonstração já feita', m => m.replace('Posso montar uma demonstração gratuita', 'Já preparei uma demonstração gratuita. Posso mostrar'), /já foi feita/],
+  ['longa demais', m => m.replace('Posso', `${'Muito bom. '.repeat(40)}Posso`), /longa demais/],
+  ['sem o nome da empresa', m => m.replace('Pizzaria Bella Massa', 'pizzaria de vocês'), /nome da empresa/],
+  ['promessa', m => m.replace('sem taxa de aplicativo', 'e eu garanto mais vendas'), /garanta/],
+  ['muitos emojis', m => m.replace('Boa tarde!', 'Boa tarde! 😀🍕🔥'), /emojis/]
+]) {
+  const p = problemas(troca);
+  check(`conferência recusa: ${nome}`, p.some(x => esperado.test(x)), JSON.stringify(p));
 }
+check('conferência: sem a frase para dizer que não quer, recusa', regras.conferir({ mensagem: BOA.mensagem, frase_saida: '' }, fichaLead, 'Ana').some(x => /não tem interesse/.test(x)));
+check('conferência: "fotos reais" não é preço', problemas(m => m.replace('muitos elogios à pizza', 'fotos reais das pizzas')).length === 0);
+check('conferência: "Dentista em Joinville - Dr. Carlos" é reconhecido por "Carlos"', regras.palavrasDoNome({ name: 'Dentista em Joinville - Dr. Carlos', city: 'Joinville' }).join() === 'carlos');
+check('saudação acertada na hora do envio', regras.ajustarSaudacao('Bom dia! Tudo bem?', new Date('2026-12-02T20:00:00Z')) === 'Boa tarde! Tudo bem?');
+
+// ─── IA falsa (no lugar da Anthropic) ───────────────────────────────────────
+// Por padrão escreve uma mensagem que passa na conferência, com os dados do pedido.
+// IA.queue: próximas respostas programadas ({ status, body } = erro HTTP; { json, stop_reason, usage } = resposta).
+const IA = { calls: [], queue: [], url: '' };
+const KEY = 'sk-ant-teste-chave-falsa-123';
+function mensagemFalsa(body) {
+  const user = String(body.messages?.[0]?.content || '');
+  const nome = (user.match(/Como chamar a empresa: (.+)/) || [])[1] || 'Empresa';
+  const rem = (user.match(/Remetente: (.+?), da GBL\./) || [])[1] || 'Ana';
+  const sau = (user.match(/Saudação deste momento: (.+?)\./) || [])[1] || 'Bom dia';
+  const seg = ((user.match(/Segmento: ([^\n(]+)/) || [])[1] || 'negócio').trim().toLowerCase();
+  const frase = 'Se não fizer sentido para vocês, é só me avisar que eu não mando mais mensagens.';
+  return {
+    mensagem: `${sau}! Aqui é ${rem}, da GBL. Vi a ${nome} no Google e gostei do que os clientes dizem. Um site próprio ajuda quem procura ${seg} na região a conhecer vocês e a chamar no WhatsApp com um clique. ${frase} Posso montar uma demonstração gratuita para vocês verem como ficaria?`,
+    frase_saida: frase, argumento: `facilidade de contato (${seg})`, dados_usados: [`nome: ${nome}`]
+  };
+}
+const iaServer = http.createServer((req, res) => {
+  let data = '';
+  req.on('data', c => { data += c; });
+  req.on('end', () => {
+    let body = {};
+    try { body = JSON.parse(data); } catch (e) { /* vazio */ }
+    IA.calls.push({ url: req.url, headers: req.headers, body });
+    const next = IA.queue.length ? IA.queue.shift() : null;
+    if (next && next.status) {
+      res.writeHead(next.status, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify(next.body || { type: 'error', error: { type: 'api_error', message: 'erro interno' } }));
+    }
+    const json = next && next.json ? next.json : mensagemFalsa(body);
+    res.writeHead(200, { 'content-type': 'application/json', 'request-id': 'req_teste' });
+    res.end(JSON.stringify({
+      id: 'msg_teste', type: 'message', role: 'assistant', model: body.model, stop_reason: (next && next.stop_reason) || 'end_turn',
+      stop_details: (next && next.stop_details) || null,
+      content: [{ type: 'thinking', thinking: '', signature: 'x' }, { type: 'text', text: JSON.stringify(json) }],
+      usage: (next && next.usage) || { input_tokens: 900, output_tokens: 300, cache_creation_input_tokens: 0, cache_read_input_tokens: 2000 }
+    }));
+  });
+});
+const RUIM = { ...BOA, mensagem: BOA.mensagem.replace('sem taxa de aplicativo', 'por apenas R$ 550') };
 
 // ─── Empresas de exemplo ────────────────────────────────────────────────────
 const SEGS = ['odontologia', 'pizzaria', 'lanchonete'];
@@ -81,9 +157,11 @@ const leadNow = async (id) => (await call('GET', `/api/leads/${id}`)).json;
 const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
 
 (async () => {
+  await new Promise(r => iaServer.listen(0, '127.0.0.1', r));
+  IA.url = `http://127.0.0.1:${iaServer.address().port}`;
   const app = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
-    env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA, ADMIN_PASSWORD: PASSWORD, NODE_ENV: 'test', WHATSAPP_FAKE: '1', AUTOSEND_FAST: '1' },
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA, ADMIN_PASSWORD: PASSWORD, NODE_ENV: 'test', WHATSAPP_FAKE: '1', AUTOSEND_FAST: '1', ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: IA.url },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   let appLog = ''; app.stdout.on('data', d => { appLog += d; }); app.stderr.on('data', d => { appLog += d; });
@@ -102,7 +180,10 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
     check('fila: só "Nova", celular, sem site próprio, aberta, sem anotação e sem "não enviar"', r.json.status.queue === QUEUE_ALL, r.json.status.queue);
     check('quantidade por estado e por nicho', r.json.available.byState.SC === QUEUE_ALL - 1 && r.json.available.byState.RS === 1 &&
       r.json.available.bySegment.odontologia + r.json.available.bySegment.pizzaria + r.json.available.bySegment.lanchonete === QUEUE_ALL, JSON.stringify(r.json.available));
-    check('próximo da fila é o de maior prioridade, com a mensagem', r.json.next[0].id === 'emp-109' && /Parabéns pela nota 4,9/.test(r.json.next[0].message), JSON.stringify(r.json.next[0]));
+    check('próximo da fila é o de maior prioridade (a mensagem ainda não foi escrita)', r.json.next[0].id === 'emp-109' && r.json.next[0].message === null, JSON.stringify(r.json.next[0]));
+    for (let i = 0; i < 3; i++) await call('GET', '/api/autosend');
+    await call('GET', '/api/leads/emp-109');
+    check('olhar a tela não chama a IA', IA.calls.length === 0, IA.calls.length);
 
     // Conexão
     r = await call('PUT', '/api/autosend', { enabled: true });
@@ -116,15 +197,6 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
     check('não liga sem o seu nome (a mensagem sairia "Aqui é , da GBL")', r.s === 400 && /seu nome/.test(r.json.error), JSON.stringify(r.json));
     r = await call('PUT', '/api/settings', { senderName: '  Ana\n' });
     check('nome salvo sem espaços e quebras de linha', r.json.senderName === 'Ana', JSON.stringify(r.json.senderName));
-
-    // Mensagens editáveis
-    r = await call('PUT', '/api/settings', { templates: { pizzaria: 'Oi {nomee}!' } });
-    check('variável escrita errado é recusada', r.s === 400 && /\{nomee\}/.test(r.json.error), JSON.stringify(r.json));
-    r = await call('POST', '/api/autosend/exemplo', { segment: 'odontologia' });
-    check('exemplo usa a próxima empresa do nicho e mostra as 2 versões', r.json.lead.name.startsWith('Dra. Nota Alta') && r.json.versions === 2 &&
-      r.json.messages.every(m => /Aqui é Ana, da GBL/.test(m) && /Dra\. Nota Alta /.test(m) && !/Estética/.test(m)), JSON.stringify(r.json));
-    r = await call('POST', '/api/autosend/exemplo', { segment: 'pizzaria', template: '{saudacao}, {nome}! {elogio}' });
-    check('exemplo com texto ainda não salvo (nota baixa: sem elogio)', r.json.messages.length === 1 && /^(Bom dia|Boa tarde|Boa noite), Empresa \d+!$/.test(r.json.messages[0]), JSON.stringify(r.json.messages));
 
     // Regras
     r = await call('PUT', '/api/autosend', { start: '00:00', end: '23:59', days: [0, 1, 2, 3, 4, 5, 6], hourlyLimit: 9999, dailyLimit: 9999, segments: ['xx'], cities: [] });
@@ -159,12 +231,14 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
     // Envio normal: 30 por hora durante 1h30 (a Empresa 1 não tem WhatsApp)
     await call('POST', '/api/test/wa/no-whatsapp', { phone: phone(1) });
     await call('PUT', '/api/autosend', { hourlyLimit: 30 });
+    const callsBefore = IA.calls.length;
     const t0 = Date.now();
     await call('PUT', '/api/autosend', { enabled: true });
     await sleep(HOUR * 1.5);
     await call('PUT', '/api/autosend', { enabled: false });
     await sleep(100);
     const s = await sent();
+    const callsDuring = IA.calls.length - callsBefore;
     const perHour = Math.max(...s.map(m => s.filter(x => x.at >= m.at && x.at < m.at + HOUR).length));
     check('nunca passa do máximo por hora escolhido (em qualquer intervalo de 1 hora)', perHour <= 30, perHour);
     check('em 1h30 manda perto de 45, espalhadas (sem parar no meio da hora)', s.length >= 36 && s.length <= 46, s.length);
@@ -186,14 +260,14 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
     check('maior prioridade primeiro', phones[0] === phone(109), phones[0]);
     const excluded = [100, 101, 102, 103, 104, 105, 106].map(phone).concat('4733334444');
     check('não envia para fixo, recusou, já abordada, site próprio, com anotação, marcada ou fechada', !phones.some(p => excluded.includes(p)));
-    const bySeg = (seg) => s.filter(m => seed.find(l => l.phone === m.phone)?.segment === seg);
-    check('mensagem do nicho certo', bySeg('pizzaria').every(m => /pizzarias/.test(m.text)) && bySeg('lanchonete').every(m => /lanchonetes/.test(m.text)) &&
-      bySeg('odontologia').every(m => /consultórios odontológicos|dentistas/.test(m.text)) && bySeg('pizzaria').length > 3);
-    check('mensagem com saudação, seu nome e nome da empresa', s.every(m => /^(Bom dia|Boa tarde|Boa noite)! .*Aqui é Ana, da GBL\./.test(m.text) && /Empresa \d+|Dra\. Nota Alta|Só Instagram/.test(m.text)), s[1].text.slice(0, 80));
+    check('cada empresa recebe a mensagem escrita pela IA para ela', s.every(m => m.text.includes(regras.nomeCurto(seed.find(l => l.phone === m.phone).name))), s[1].text.slice(0, 80));
+    check('mensagem com a saudação do horário e o seu nome', s.every(m => /^(Bom dia|Boa tarde|Boa noite)! Aqui é Ana, da GBL\./.test(m.text) && m.text.startsWith(messages.greeting(new Date(m.at)))), s[1].text.slice(0, 80));
     check('nenhuma mensagem sai com {variável} ou espaço sobrando', s.every(m => !/[{}]/.test(m.text) && !/ {2}/.test(m.text)));
-    check('elogio só para nota alta', /Parabéns pela nota 4,9 no Google, com 300 avaliações!/.test(s[0].text) && s.slice(1).every(m => !/Parabéns/.test(m.text)));
     check('slogan tirado do nome', !/Estética/.test(s[0].text));
-    check('as duas versões da mensagem são usadas', new Set(s.map(m => m.text.split('\n')[0].includes('Tudo bem?'))).size === 2);
+    check('cada empresa custa uma chamada à IA (sem repetir)', callsDuring >= s.length - 1 && callsDuring <= s.length + 2, `${callsDuring} chamadas para ${s.length} envios`);
+    const pedido1 = IA.calls[0].body;
+    check('o pedido à IA leva a ficha da empresa e o remetente', /<ficha>/.test(pedido1.messages[0].content) && /Dra\. Nota Alta/.test(pedido1.messages[0].content) &&
+      /Nota: 4,9 no Google, com 300 avaliações/.test(pedido1.messages[0].content) && /Remetente: Ana, da GBL\./.test(pedido1.messages[0].content), pedido1.messages[0].content.slice(0, 300));
     let one = await leadNow('emp-1');
     check('número sem WhatsApp vira "Número sem WhatsApp"', one.status === 'invalido', one.status);
     const two = await leadNow(seed.find(l => l.phone === s[1].phone).id);
@@ -270,8 +344,245 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
   } finally {
     await new Promise(r => { app.once('exit', r); app.kill('SIGTERM'); setTimeout(r, 2000); });
     if (fail) console.log('\n--- log do servidor ---\n' + appLog.slice(-3000));
+    await testesDaIA();
+    await testesSemChave();
+    iaServer.close();
     console.log(`\n${pass} ok, ${fail} falhas`);
     fs.rmSync(TMP, { recursive: true, force: true });
     process.exit(fail ? 1 : 0);
   }
 })();
+
+// ─── Mensagens escritas pela IA (servidor próprio, IA falsa programável) ─────
+async function testesDaIA() {
+  const D = path.join(TMP, 'data-ia');
+  fs.mkdirSync(D, { recursive: true });
+  const seedIA = [
+    lead(401, { name: 'Pizzaria Forno a Lenha - Delivery', segment: 'pizzaria', rating: 4.9, ratingCount: 410,
+      reviews: [{ author: 'Carlos Pereira', rating: 5, when: 'há 1 mês', text: 'Massa perfeita e entrega rápida.' }] }),
+    lead(402, { name: 'Clínica Sorriso Feliz', segment: 'odontologia', website: 'https://instagram.com/sorrisofeliz', ratingCount: 300 }),
+    lead(403, { name: 'Lanchonete do Bairro', segment: 'lanchonete', ratingCount: 250 }),
+    lead(404, { name: 'Hamburgueria Brasa', segment: 'lanchonete', ratingCount: 200 }),
+    lead(405, { name: 'Pizzaria Nonna', segment: 'pizzaria', ratingCount: 150 }),
+    lead(406, { name: 'Dra. Paula Reis', segment: 'odontologia', ratingCount: 100 }),
+    lead(407, { name: 'Reserva Um', segment: 'pizzaria', ratingCount: 90, autoSkip: true }),
+    lead(408, { name: 'Reserva Dois', segment: 'pizzaria', ratingCount: 80, autoSkip: true }),
+    lead(409, { name: 'Reserva Tres', segment: 'pizzaria', ratingCount: 70, autoSkip: true })
+  ];
+  fs.writeFileSync(path.join(D, 'leads.json'), JSON.stringify(seedIA));
+  fs.writeFileSync(path.join(D, 'settings.json'), JSON.stringify({ senderName: 'Ana' }));
+  const P = PORT + 300;
+  const app = spawn(process.execPath, ['server.js'], {
+    cwd: ROOT,
+    env: { ...process.env, PORT: String(P), DATA_DIR: D, ADMIN_PASSWORD: PASSWORD, NODE_ENV: 'test', WHATSAPP_FAKE: '1', AUTOSEND_FAST: '1', ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: IA.url },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  let log = ''; app.stdout.on('data', d => { log += d; }); app.stderr.on('data', d => { log += d; });
+  for (let i = 0; i < 80; i++) { try { await fetch(`http://localhost:${P}/api/health`); break; } catch (e) { await sleep(100); } }
+  let ck = '';
+  const c = async (method, p, body) => {
+    const res = await fetch(`http://localhost:${P}${p}`, { method, headers: { 'Content-Type': 'application/json', ...(ck ? { Cookie: ck } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const json = await res.json().catch(() => null);
+    if (!ck) ck = (res.headers.get('set-cookie') || '').split(';')[0];
+    return { s: res.status, json };
+  };
+  const enviados = async () => (await c('GET', '/api/test/wa/sent')).json;
+  const esperar = async (cond, ms = 4000) => { const fim = Date.now() + ms; while (Date.now() < fim) { if (await cond()) return true; await sleep(30); } return false; };
+  const ultima = () => IA.calls[IA.calls.length - 1];
+  const fichaDe = async (id) => (await c('GET', `/api/leads/${id}`)).json;
+
+  try {
+    await c('POST', '/api/login', { password: PASSWORD });
+    let r = await c('GET', '/api/config');
+    check('IA: configurada, com os 3 modelos e as instruções padrão da GBL', r.json.ia.configurada === true && r.json.ia.modelos.length === 3 &&
+      /PROSPECÇÃO INTELIGENTE E PERSONALIZADA/.test(r.json.ia.instrucoesPadrao), JSON.stringify(r.json.ia).slice(0, 200));
+    check('IA: padrão é o Claude Opus 5.5, com limite de US$ 50 por mês', r.json.settings.iaModelo === 'claude-opus-5-5' && r.json.settings.iaLimiteMes === 50 && r.json.settings.iaInstrucoesPadrao === true);
+
+    // Configurações
+    r = await c('PUT', '/api/settings', { iaModelo: 'gpt-4' });
+    check('IA: modelo desconhecido é recusado', r.s === 400 && /Modelo da IA inválido/.test(r.json.error));
+    r = await c('PUT', '/api/settings', { iaLimiteMes: 0 });
+    check('IA: limite de gasto fora de 1 a 1.000 é recusado', r.s === 400 && /US\$ 1 a US\$ 1.000/.test(r.json.error));
+    r = await c('PUT', '/api/settings', { iaLimiteMes: '25,5', iaModelo: 'claude-sonnet-5-5', iaInstrucoes: 'Seja breve e simpático.' });
+    check('IA: salva modelo, limite e instruções próprias', r.json.iaModelo === 'claude-sonnet-5-5' && r.json.iaLimiteMes === 25.5 &&
+      r.json.iaInstrucoes === 'Seja breve e simpático.' && r.json.iaInstrucoesPadrao === false, JSON.stringify(r.json));
+    r = await c('PUT', '/api/settings', { iaInstrucoes: '', iaModelo: 'claude-opus-5-5', iaLimiteMes: 50 });
+    check('IA: instruções vazias voltam ao padrão', r.json.iaInstrucoesPadrao === true && /PROSPECÇÃO INTELIGENTE/.test(r.json.iaInstrucoes));
+
+    // Olhar a tela não chama a IA
+    let n0 = IA.calls.length;
+    for (let i = 0; i < 3; i++) await c('GET', '/api/autosend');
+    await fichaDe('emp-401');
+    check('IA: consultas à tela fazem zero chamadas', IA.calls.length === n0);
+
+    // Exemplo (com instruções ainda não salvas): não grava na empresa
+    r = await c('POST', '/api/ia/exemplo', { instrucoes: 'INSTRUÇÃO DE RASCUNHO X\nSeja direto.' });
+    const ped = ultima();
+    check('IA: exemplo com a próxima da fila', r.s === 200 && r.json.empresa.name === 'Pizzaria Forno a Lenha - Delivery' && /Pizzaria Forno a Lenha/.test(r.json.mensagem) &&
+      r.json.palavras > 30 && r.json.custo > 0 && IA.calls.length === n0 + 1, JSON.stringify(r.json).slice(0, 300));
+    check('IA: pedido com a chave, o modelo, o formato JSON, o fallback e o cache de 1 h', ped.headers.authorization === `Bearer ${KEY}` && /\/v1\/messages/.test(ped.url) &&
+      /server-side-fallback-2026-07-01/.test(ped.headers['anthropic-beta'] || '') && ped.body.model === 'claude-opus-5-5' && ped.body.fallbacks === 'default' &&
+      ped.body.output_config.effort === 'medium' && ped.body.output_config.format.type === 'json_schema' && ped.body.system[0].cache_control.ttl === '1h',
+      JSON.stringify({ h: ped.headers['anthropic-beta'], b: { ...ped.body, system: undefined, messages: undefined } }));
+    check('IA: instruções da tela + regras fixas do sistema', /INSTRUÇÃO DE RASCUNHO X/.test(ped.body.system[0].text) && /COMO ESTE SISTEMA FUNCIONA/.test(ped.body.system[0].text));
+    const u = ped.body.messages[0].content;
+    check('IA: a ficha vai no pedido, sem telefone e sem o nome de quem avaliou', /<ficha>/.test(u) && /Nota: 4,9 no Google, com 410 avaliações/.test(u) &&
+      /Massa perfeita/.test(u) && !/Carlos Pereira/.test(u) && !u.includes(phone(401)) && /Remetente: Ana, da GBL\./.test(u), u.slice(0, 400));
+    check('IA: o exemplo não grava na empresa', (await fichaDe('emp-401')).mensagemIA.texto === null);
+
+    // Escrever, guardar e reaproveitar
+    n0 = IA.calls.length;
+    r = await c('POST', '/api/leads/emp-401/mensagem', {});
+    check('IA: escreve e guarda a mensagem da empresa', r.s === 200 && /Pizzaria Forno a Lenha/.test(r.json.mensagemIA.texto) && r.json.mensagemIA.argumento && IA.calls.length === n0 + 1, JSON.stringify(r.json.mensagemIA));
+    const sis401 = ultima().body.system[0].text;
+    const msg401 = r.json.mensagemIA.texto;
+    r = await c('POST', '/api/leads/emp-401/mensagem', {});
+    check('IA: pedir de novo reaproveita a guardada (sem pagar de novo)', IA.calls.length === n0 + 1 && r.json.mensagemIA.texto === msg401);
+    r = await c('POST', '/api/leads/emp-401/mensagem', { nova: true });
+    check('IA: "Escrever outra" chama a IA de novo', IA.calls.length === n0 + 2 && r.json.mensagemIA.texto);
+    r = await c('POST', '/api/leads/emp-402/mensagem', {});
+    check('IA: o prompt de sistema é igual para empresas diferentes (cache)', ultima().body.system[0].text === sis401 && r.json.mensagemIA.texto);
+    check('IA: site que leva ao Instagram aparece assim na ficha', /Site: o link de site cadastrado no Google leva ao Instagram \(@sorrisofeliz\)/.test(ultima().body.messages[0].content));
+
+    // Reescrita: a 1ª não passa (preço), a 2ª passa
+    n0 = IA.calls.length;
+    IA.queue.push({ json: RUIM });
+    r = await c('POST', '/api/leads/emp-403/mensagem', {});
+    const p2 = ultima().body.messages[0].content;
+    check('IA: mensagem com preço é reescrita, e a nova é usada', r.s === 200 && IA.calls.length === n0 + 2 && !/R\$/.test(r.json.mensagemIA.texto) &&
+      /<mensagem_anterior>/.test(p2) && /Não fale de preço/.test(p2), JSON.stringify(r.json).slice(0, 300));
+
+    // Duas ruins: a empresa sai da fila por 24 h
+    let fila0 = (await c('GET', '/api/autosend')).json.status.queue;
+    IA.queue.push({ json: RUIM }, { json: RUIM });
+    r = await c('POST', '/api/leads/emp-404/mensagem', {});
+    let f404 = await fichaDe('emp-404');
+    check('IA: duas mensagens ruins: erro, com o motivo, e a empresa sai da fila', r.s === 422 && /não passou na conferência/.test(r.json.error) &&
+      /preço/.test(f404.mensagemIA.erro) && (await c('GET', '/api/autosend')).json.status.queue === fila0 - 1, JSON.stringify(r.json));
+
+    // Recusa da IA (só desta empresa)
+    IA.queue.push({ json: {}, stop_reason: 'refusal', stop_details: { type: 'refusal', category: 'cyber' } });
+    r = await c('POST', '/api/leads/emp-405/mensagem', {});
+    check('IA: recusa da IA fica só nesta empresa', r.s === 422 && /recusou/.test(r.json.error), JSON.stringify(r.json));
+
+    // Edição
+    r = await c('PUT', '/api/leads/emp-402/mensagem', { mensagem: 'Oi {nome}' });
+    check('IA: edição com chaves é recusada', r.s === 400 && /chaves/.test(r.json.error));
+    const editada = 'Bom dia! Aqui é a Ana, da GBL. Escrevi esta mensagem para a Clínica Sorriso Feliz do meu jeito. Posso mostrar uma demonstração?';
+    r = await c('PUT', '/api/leads/emp-402/mensagem', { mensagem: editada });
+    check('IA: edição salva, marcada como sua', r.s === 200 && r.json.mensagemIA.editada === true && r.json.mensagemIA.texto === regras.ajustarSaudacao(editada, new Date()));
+
+    // Mudou o seu nome: a mensagem escrita antes deixa de valer (a editada continua)
+    await c('PUT', '/api/settings', { senderName: 'Ana Paula' });
+    let f = await fichaDe('emp-401');
+    check('IA: mudar o seu nome invalida a mensagem escrita antes', f.mensagemIA.texto === null && f.mensagemIA.desatualizada === true);
+    check('IA: ...mas a sua edição continua valendo', (await fichaDe('emp-402')).mensagemIA.texto !== null);
+    await c('PUT', '/api/settings', { senderName: 'Ana' });
+    check('IA: voltar o nome volta a mensagem (mesma chave)', (await fichaDe('emp-401')).mensagemIA.texto === msg401.replace(/^(Bom dia|Boa tarde|Boa noite)/, messages.greeting(new Date())) ||
+      (await fichaDe('emp-401')).mensagemIA.texto !== null);
+
+    // Envio automático: usa as guardadas, escreve só as que faltam, manda a editada como está
+    await c('POST', '/api/whatsapp/connect', {});
+    await c('POST', '/api/test/wa/pair');
+    n0 = IA.calls.length;
+    const fila = (await c('GET', '/api/autosend')).json;
+    check('IA: fila sem as empresas que deram erro', fila.status.queue === 4 && !fila.next.some(x => ['emp-404', 'emp-405'].includes(x.id)), JSON.stringify(fila.next.map(x => x.id)));
+    check('IA: a próxima da fila já mostra a mensagem guardada', fila.next[0].id === 'emp-401' && /Pizzaria Forno a Lenha/.test(fila.next[0].message || '') && fila.next[0].argumento, JSON.stringify(fila.next[0]));
+    r = await c('PUT', '/api/autosend', { start: '00:00', end: '23:59', days: [0, 1, 2, 3, 4, 5, 6], hourlyLimit: 60, dailyLimit: 500, enabled: true });
+    check('IA: o envio liga com a chave configurada', r.s === 200 && r.json.config.enabled === true, JSON.stringify(r.json.error || r.json.status));
+    await esperar(async () => (await enviados()).length >= 4, 6000);
+    await c('PUT', '/api/autosend', { enabled: false });
+    await sleep(100);
+    const env = await enviados();
+    const de = (id) => env.find(m => m.phone === seedIA.find(l => l.id === id).phone);
+    check('IA: as 4 da fila recebem', env.length === 4, env.length);
+    check('IA: a editada sai como você escreveu (só a saudação acompanha o horário)', de('emp-402') && de('emp-402').text === regras.ajustarSaudacao(editada, new Date(de('emp-402').at)), JSON.stringify(de('emp-402')));
+    check('IA: só a empresa sem mensagem custou chamada (1)', IA.calls.length - n0 === 1 && de('emp-406') && /Dra\. Paula Reis/.test(de('emp-406').text), `${IA.calls.length - n0}`);
+    f = await fichaDe('emp-401');
+    check('IA: guarda o texto exato que saiu', f.autoMessage === de('emp-401').text && f.status === 'contatado', JSON.stringify({ a: f.autoMessage, s: f.status }));
+    r = await c('POST', '/api/leads/emp-401/mensagem', { nova: true });
+    check('IA: depois de enviada, não escreve outra', r.s === 409);
+
+    // Erros da IA no envio automático
+    const liberar = async (id) => c('PATCH', `/api/leads/${id}`, { autoSkip: false });
+    const ligarEEsperarPausa = async () => {
+      await c('PUT', '/api/autosend', { enabled: true });
+      await esperar(async () => (await c('GET', '/api/autosend')).json.config.enabled === false, 5000);
+      return (await c('GET', '/api/autosend')).json;
+    };
+    await liberar('emp-407');
+    IA.queue.push({ status: 401, body: { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } } });
+    let st = await ligarEEsperarPausa();
+    check('IA: chave recusada pausa o envio na hora, com o motivo', st.config.enabled === false && /chave da IA .*recusada/.test(st.status.message) &&
+      st.log[0].result === 'erro' && /^IA:/.test(st.log[0].error), JSON.stringify(st.status));
+    IA.queue.push({ status: 400, body: { type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API.' } } });
+    st = await ligarEEsperarPausa();
+    check('IA: sem créditos pausa o envio na hora', /créditos/.test(st.status.message), st.status.message);
+    IA.queue.push({ status: 500 }, { status: 500 }, { status: 500 });
+    n0 = IA.calls.length;
+    st = await ligarEEsperarPausa();
+    check('IA: IA fora do ar 3 vezes seguidas pausa o envio', IA.calls.length - n0 === 3 && /3 erros seguidos/.test(st.status.message), `${IA.calls.length - n0} ${st.status.message}`);
+    check('IA: com a IA fora do ar, a empresa continua na fila', st.next.some(x => x.id === 'emp-407'));
+
+    // Limite de gasto: uma mensagem cara estoura o limite; ela ainda sai, a próxima espera
+    await liberar('emp-408');
+    await c('PUT', '/api/settings', { iaLimiteMes: 1 });
+    IA.queue.push({ usage: { input_tokens: 1000, output_tokens: 100000 } });
+    n0 = IA.calls.length;
+    const antes = (await enviados()).length;
+    await c('PUT', '/api/autosend', { enabled: true });
+    await esperar(async () => (await c('GET', '/api/autosend')).json.status.state === 'limite_ia', 5000);
+    await sleep(300);
+    st = (await c('GET', '/api/autosend')).json;
+    check('IA: limite de gasto do mês segura as próximas, com o motivo', st.status.state === 'limite_ia' && /limite de gasto da IA deste mês/.test(st.status.message) &&
+      st.ia.custoMes >= 1, JSON.stringify({ s: st.status, ia: st.ia }));
+    check('IA: a mensagem já escrita (e paga) ainda sai; nenhuma chamada a mais', (await enviados()).length === antes + 1 && IA.calls.length - n0 === 1, `${(await enviados()).length - antes} ${IA.calls.length - n0}`);
+    await c('PUT', '/api/autosend', { enabled: false });
+    r = await c('POST', '/api/leads/emp-409/mensagem', {});
+    check('IA: com o limite atingido, escrever na ficha também é recusado', r.s === 429 && /limite de gasto/.test(r.json.error), JSON.stringify(r.json));
+  } catch (e) {
+    fail++; console.log('FAIL erro inesperado no teste da IA:', e);
+  } finally {
+    await new Promise(r => { app.once('exit', r); app.kill('SIGTERM'); setTimeout(r, 2000); });
+    if (fail) console.log('\n--- log do servidor (IA) ---\n' + log.slice(-3000));
+  }
+}
+
+// ─── Sem a chave da IA ───────────────────────────────────────────────────────
+async function testesSemChave() {
+  const D = path.join(TMP, 'data-sem-chave');
+  fs.mkdirSync(D, { recursive: true });
+  fs.writeFileSync(path.join(D, 'leads.json'), JSON.stringify([lead(501)]));
+  fs.writeFileSync(path.join(D, 'settings.json'), JSON.stringify({ senderName: 'Ana' }));
+  const P = PORT + 400;
+  const app = spawn(process.execPath, ['server.js'], {
+    cwd: ROOT,
+    env: { ...process.env, PORT: String(P), DATA_DIR: D, ADMIN_PASSWORD: PASSWORD, NODE_ENV: 'test', WHATSAPP_FAKE: '1', AUTOSEND_FAST: '1', ANTHROPIC_API_KEY: '', ANTHROPIC_BASE_URL: IA.url },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  for (let i = 0; i < 80; i++) { try { await fetch(`http://localhost:${P}/api/health`); break; } catch (e) { await sleep(100); } }
+  let ck = '';
+  const c = async (method, p, body) => {
+    const res = await fetch(`http://localhost:${P}${p}`, { method, headers: { 'Content-Type': 'application/json', ...(ck ? { Cookie: ck } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const json = await res.json().catch(() => null);
+    if (!ck) ck = (res.headers.get('set-cookie') || '').split(';')[0];
+    return { s: res.status, json };
+  };
+  try {
+    await c('POST', '/api/login', { password: PASSWORD });
+    const n0 = IA.calls.length;
+    let r = await c('GET', '/api/config');
+    check('sem chave: a tela sabe que falta a chave da IA', r.json.ia.configurada === false);
+    await c('POST', '/api/whatsapp/connect', {});
+    await c('POST', '/api/test/wa/pair');
+    r = await c('PUT', '/api/autosend', { enabled: true });
+    check('sem chave: o envio automático não liga (e diz o motivo)', r.s === 400 && /chave da IA/.test(r.json.error), JSON.stringify(r.json));
+    r = await c('POST', '/api/leads/emp-501/mensagem', {});
+    check('sem chave: escrever na ficha diz que falta a chave', r.s === 503 && /Falta a chave da IA/.test(r.json.error), JSON.stringify(r.json));
+    check('sem chave: nenhuma chamada à IA', IA.calls.length === n0);
+  } catch (e) {
+    fail++; console.log('FAIL erro inesperado no teste sem chave:', e);
+  } finally {
+    await new Promise(r => { app.once('exit', r); app.kill('SIGTERM'); setTimeout(r, 2000); });
+  }
+}

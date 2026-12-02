@@ -12,6 +12,7 @@
     "node": ">=20.0.0"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "@whiskeysockets/baileys": "7.0.0-rc14",
     "express": "^4.22.3",
     "express-rate-limit": "^7.5.0",

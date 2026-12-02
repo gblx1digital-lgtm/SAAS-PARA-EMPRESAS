@@ -12,6 +12,9 @@
  * encontrada outra vez na busca, ou se duas empresas tiverem o mesmo celular.
  * Quem responde sai da fila (você assume a conversa); quem pede para parar
  * vira "Não quer contato" e nunca mais recebe mensagem.
+ *
+ * A mensagem de cada empresa é escrita pela IA (src/ia.js) um pouco antes da hora do envio, em
+ * segundo plano: o envio em si nunca espera a IA (nada demora entre reservar a empresa e enviar).
  */
 const storage = require('./storage');
 const leads = require('./leads');
@@ -20,6 +23,7 @@ const whatsapp = require('./whatsapp');
 const { BY_ID } = require('./segments');
 const { STATE_NAMES } = require('./cities');
 const intel = require('./intel');
+const ia = require('./ia');
 
 // Em testes (NODE_ENV=test + AUTOSEND_FAST=1) o tempo corre 600x mais rápido
 const SCALE = process.env.NODE_ENV === 'test' && process.env.AUTOSEND_FAST === '1' ? 600 : 1;
@@ -30,6 +34,7 @@ const MAX_PER_DAY_CEILING = 500;          // evita um zero a mais digitado sem q
 const RECOMMENDED = { hour: 10, day: 30 }; // chip novo, nas primeiras semanas
 const TICK_MS = Math.max(5000 / SCALE, 5);
 const ERROR_BACKOFF_MS = 5 * 60000 / SCALE;
+const PREPARE_AHEAD_MS = 90000 / SCALE;   // a IA começa a escrever 1 minuto e meio antes do envio
 const MAX_CONSECUTIVE_ERRORS = 3;
 
 const DEFAULTS = {
@@ -151,7 +156,7 @@ function eligible(l, cfg) {
 function queue(cfg = config()) {
   const cities = cfg.cities.map(norm);
   return leads.all()
-    .filter(l => eligible(l, cfg) &&
+    .filter(l => eligible(l, cfg) && !ia.bloqueada(l) &&
       (!cfg.segments.length || cfg.segments.includes(l.segment)) &&
       (!cfg.states.length || cfg.states.includes(String(l.uf || '').toUpperCase())) &&
       (!cities.length || cities.includes(norm(l.city))))
@@ -172,14 +177,24 @@ function available(cfg = config()) {
   return { byState, bySegment };
 }
 
-/** Próximas da fila, com a mensagem que cada uma vai receber (uma das versões). */
+/**
+ * Próximas da fila. A primeira vem com a mensagem que a IA já escreveu para ela (se já escreveu):
+ * olhar a tela nunca chama a IA.
+ */
 function preview(n = 8, now = Date.now()) {
-  const settings = storage.read('settings', {});
-  return queue().slice(0, n).map((l, i) => ({
-    id: l.id, name: l.name, segment: l.segment, city: l.city, uf: l.uf, phone: l.phone,
-    rating: l.rating, ratingCount: l.ratingCount, score: intel.score(l).score,
-    message: i === 0 ? messages.build(l, settings, new Date(now)) : undefined
-  }));
+  return queue().slice(0, n).map((l, i) => {
+    const item = {
+      id: l.id, name: l.name, segment: l.segment, city: l.city, uf: l.uf, phone: l.phone,
+      rating: l.rating, ratingCount: l.ratingCount, score: intel.score(l).score
+    };
+    if (i === 0) {
+      item.message = ia.pronta(l, new Date(now));
+      item.editada = Boolean(item.message && l.ia.editada);
+      item.argumento = item.message && !l.ia.editada ? l.ia.argumento || '' : '';
+      item.escrevendo = ia.escrevendo(l);
+    }
+    return item;
+  });
 }
 
 /** Situação atual (o que o robô está esperando e por quê). */
@@ -188,11 +203,13 @@ function describe(now = Date.now()) {
   const wa = whatsapp.status();
   const hourCount = sentSince(now - HOUR_MS);
   const dayCount = sentSince(brtMidnightMs(now));
-  const q = queue(cfg).length;
+  const fila = queue(cfg);
+  const q = fila.length;
   const base = { enabled: cfg.enabled, hourCount, hourLimit: cfg.hourlyLimit, dayCount, dayLimit: cfg.dailyLimit, queue: q, nextAt: null, pausedReason };
   if (!cfg.enabled) return { ...base, state: 'desligado', message: pausedReason || 'Envio automático desligado.' };
   if (wa.status !== 'connected') return { ...base, state: 'sem_conexao', message: 'Aguardando o WhatsApp conectar.' };
   if (messages.missingSenderName(storage.read('settings', {}))) return { ...base, state: 'sem_nome', message: 'Preencha seu nome em Mensagens para começar.' };
+  if (!ia.configurada()) return { ...base, state: 'sem_ia', message: 'Falta a chave da IA (ANTHROPIC_API_KEY) nas variáveis do Railway. Veja o README.' };
   if (!inWindow(cfg, now)) return { ...base, state: 'fora_horario', message: `Fora do horário de envio (${cfg.start} às ${cfg.end}, ${cfg.days.length === 7 ? 'todos os dias' : 'nos dias marcados'}).` };
   if (dayCount >= cfg.dailyLimit) return { ...base, state: 'limite_dia', message: `Limite do dia atingido (${cfg.dailyLimit}). Continua amanhã.` };
   if (hourCount >= cfg.hourlyLimit) {
@@ -204,7 +221,42 @@ function describe(now = Date.now()) {
   }
   if (!q) return { ...base, state: 'sem_fila', message: 'Nenhuma empresa na fila com esses filtros. Busque mais empresas ou mude os filtros.' };
   if (now < nextAt) return { ...base, state: 'aguardando', message: 'Aguardando o intervalo entre mensagens.', nextAt: new Date(nextAt).toISOString() };
+  if (!ia.pronta(fila[0], new Date(now))) {
+    // O limite de gasto só segura mensagens novas: uma já escrita (e paga) ainda sai
+    const limiteIa = ia.limiteAtingido(now);
+    if (limiteIa) return { ...base, state: 'limite_ia', message: limiteIa };
+    return { ...base, state: 'preparando', message: 'A IA está escrevendo a mensagem da próxima empresa...' };
+  }
   return { ...base, state: 'pronto', message: 'Enviando...' };
+}
+
+/** A IA escreve a mensagem da próxima da fila em segundo plano (o envio não espera). */
+function prepararProxima(lead) {
+  ia.preparar(lead, { motivo: 'envio' }).catch(e => falhaDaIA(lead, e));
+}
+
+/**
+ * Erro da IA ao escrever:
+ *  - chave recusada, sem créditos, modelo inexistente...: pausa na hora, com o motivo;
+ *  - limite de gasto: não tenta mais (o estado "limite_ia" explica e o envio continua quando liberar);
+ *  - IA instável, rede, ou problema só com aquela empresa: conta como erro seguido (3 seguidos pausam).
+ *    A empresa cuja mensagem não passou na conferência sai da fila por 24 h.
+ */
+function falhaDaIA(lead, e) {
+  const now = Date.now();
+  if (e.tipo === 'limite') return; // o estado "limite_ia" explica; continua sozinho quando liberar
+  addLog({ leadId: lead.id, name: lead.name, phone: lead.phone, result: 'erro', error: `IA: ${e.message}` });
+  if (e.tipo === 'pausa' || e.tipo === 'config') {
+    pausedReason = `Envio pausado: ${e.message}`;
+    saveConfig({ enabled: false });
+    return;
+  }
+  consecutiveErrors++;
+  nextAt = Math.max(nextAt, now + (e.tipo === 'empresa' ? MIN_GAP_MS : ERROR_BACKOFF_MS));
+  if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+    pausedReason = `Pausado automaticamente após ${MAX_CONSECUTIVE_ERRORS} erros seguidos (IA: ${e.message}). Confira e ligue de novo.`;
+    saveConfig({ enabled: false });
+  }
 }
 
 async function tick() {
@@ -212,12 +264,21 @@ async function tick() {
   busy = true;
   try {
     const now = Date.now();
-    if (describe(now).state !== 'pronto') return;
+    const st = describe(now);
+    // Pouco antes da hora (ou já na hora), a IA escreve a mensagem da próxima da fila, sem esperar
+    if (st.state === 'preparando' || (st.state === 'aguardando' && nextAt - now <= PREPARE_AHEAD_MS)) {
+      const head = queue()[0];
+      // Com o limite de gasto atingido, nem tenta: na hora do envio, o estado "limite_ia" explica
+      if (head && !ia.pronta(head) && !ia.escrevendo(head) && !ia.limiteAtingido(now)) prepararProxima(head);
+      return;
+    }
+    if (st.state !== 'pronto') return;
     const cfg = config();
     const lead = queue(cfg)[0];
     if (!lead) return;
+    const text = ia.pronta(lead, new Date(now)); // já escrita e conferida; só a saudação é acertada agora
+    if (!text) return;
 
-    const text = messages.build(lead, storage.read('settings', {}), new Date(now));
     // Reserva a empresa antes de enviar e grava na hora (não manda duas vezes, nem se o servidor cair)
     lead.contactedAt = new Date().toISOString();
     storage.save('leads');
@@ -228,10 +289,12 @@ async function tick() {
     if (r.ok) {
       consecutiveErrors = 0;
       lead.contactedVia = 'automatico';
-      lead.autoMessage = text;
+      lead.autoMessage = text; // o texto exato que saiu
       if (r.waPhone) lead.waPhone = r.waPhone;
       markPhone(lead.phone, r.waPhone);
-      leads.update(lead.id, { status: 'contatado' });
+      // Só vira "Mensagem enviada" se ainda estava "Nova" (uma resposta pode ter chegado durante o envio)
+      if (lead.status === 'novo') leads.update(lead.id, { status: 'contatado' });
+      else storage.save('leads');
       addLog({ leadId: lead.id, name: lead.name, phone: lead.phone, result: 'enviada' });
     } else if (r.reason === 'no_whatsapp') {
       consecutiveErrors = 0;

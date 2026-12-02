@@ -184,6 +184,34 @@ function yesNo(list) {
 
 function section(title, body) { return `<section class="d-sec"><h3>${esc(title)}</h3>${body}</section>`; }
 
+const waLink = (l, texto) => `https://wa.me/55${encodeURIComponent(l.phone)}?text=${encodeURIComponent(texto)}`;
+
+/** Mensagem de prospecção escrita pela IA para esta empresa. */
+function iaHtml(l) {
+  const m = l.mensagemIA || {};
+  if (l.contactedAt) return '<p class="muted small">Esta empresa já foi abordada. A mensagem enviada fica em "Suas anotações".</p>';
+  if (!CONFIG.ia.configurada) return '<p class="muted small">Coloque a chave da IA (ANTHROPIC_API_KEY) nas variáveis do Railway para a IA escrever as mensagens. Veja o README.</p>';
+  if (!m.texto) {
+    return `${m.erro ? `<p class="error small">A última tentativa não deu certo: ${esc(m.erro)}</p>` : ''}
+      ${m.desatualizada ? '<p class="muted small">A mensagem escrita antes é de antes de mudar as instruções, o modelo, o seu nome ou os dados da empresa. Escreva de novo.</p>' : ''}
+      <div class="actions">
+        <button class="btn btn-primary btn-sm" id="d-ia-escrever" type="button"${m.escrevendo ? ' disabled' : ''}>${m.escrevendo ? 'A IA está escrevendo...' : '✨ Escrever mensagem'}</button>
+        <span class="muted small" id="d-ia-msg" aria-live="polite"></span>
+      </div>
+      <p class="muted small">A IA lê os dados desta empresa no Google e escreve uma mensagem só para ela.</p>`;
+  }
+  return `<textarea id="d-ia-texto" rows="7" maxlength="2000" aria-label="Mensagem para ${esc(l.name)}">${esc(m.texto)}</textarea>
+    <p class="muted small">${m.editada ? 'Editada por você: é enviada como está.' : `Argumento: ${esc(m.argumento || '—')}`}${m.dadosUsados && m.dadosUsados.length ? ` · Usou: ${esc(m.dadosUsados.join('; '))}` : ''}</p>
+    <div class="actions">
+      ${l.mobile ? `<a class="btn btn-wa btn-sm" id="d-ia-wa" target="_blank" rel="noopener" data-wa-open="${esc(l.id)}" href="${esc(waLink(l, m.texto))}">Abrir no WhatsApp com a mensagem</a>` : ''}
+      <button class="btn btn-ghost btn-sm" id="d-ia-salvar" type="button">Salvar edição</button>
+      <button class="btn btn-ghost btn-sm" id="d-ia-outra" type="button">Escrever outra</button>
+      <button class="btn btn-ghost btn-sm" id="d-ia-copiar" type="button">Copiar</button>
+      <span class="muted small" id="d-ia-msg" aria-live="polite"></span>
+    </div>
+    <p class="muted small">No envio automático, é esta a mensagem que a empresa recebe (a saudação acompanha o horário). Abrir no WhatsApp por aqui tira a empresa do envio automático.</p>`;
+}
+
 function renderDetail(l) {
   CURRENT = l;
   $('#d-name').textContent = l.name;
@@ -277,6 +305,7 @@ function renderDetail(l) {
       <div class="score-num lvl-${esc(i.level)}">${i.score}<small>pontos</small></div>
       <div><strong>Prioridade ${LEVEL[i.level]}</strong><div class="muted small">${esc(i.reasons.join(' · '))}</div></div>
     </div>
+    ${section('Mensagem de prospecção', `<div id="d-ia">${iaHtml(l)}</div>`)}
     ${section(`Fotos (${photos.length})`, gallery + kitBox)}
     <div class="d-cols">
       ${section('Contato', contact)}
@@ -312,11 +341,54 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-wa-open]');
   if (a) fetch(`/api/leads/${encodeURIComponent(a.dataset.waOpen)}/whatsapp-aberto`, { method: 'POST', keepalive: true }).catch(() => {});
 });
+// O link "Abrir no WhatsApp com a mensagem" acompanha o que você está editando
+$('#d-body').addEventListener('input', (e) => {
+  if (e.target.id !== 'd-ia-texto' || !CURRENT) return;
+  const a = $('#d-ia-wa');
+  if (a) a.href = waLink(CURRENT, e.target.value);
+});
+
+/** Escreve (ou escreve outra) a mensagem desta empresa e mostra a ficha atualizada. */
+async function escreverMensagem(nova) {
+  const out = $('#d-ia-msg');
+  document.querySelectorAll('#d-ia button').forEach(b => { b.disabled = true; });
+  if (out) out.textContent = 'A IA está escrevendo (leva alguns segundos)...';
+  try {
+    const l = await api(`/api/leads/${encodeURIComponent(CURRENT.id)}/mensagem`, { method: 'POST', body: { nova } });
+    CURRENT = l;
+    $('#d-ia').innerHTML = iaHtml(l);
+  } catch (err) {
+    document.querySelectorAll('#d-ia button').forEach(b => { b.disabled = false; });
+    if ($('#d-ia-msg')) $('#d-ia-msg').textContent = err.message;
+  }
+}
+
 $('#d-body').addEventListener('click', async (e) => {
   const t = e.target.closest('button');
   if (!t || !CURRENT) return;
   const msg = (s) => { const m = $('#d-msg'); if (m) m.textContent = s; };
   if (t.dataset.photo) return openViewer(Number(t.dataset.photo));
+  if (t.id === 'd-ia-escrever') return escreverMensagem(false);
+  if (t.id === 'd-ia-outra') {
+    if (CURRENT.mensagemIA?.editada && !confirm('Escrever outra no lugar da sua edição?')) return;
+    return escreverMensagem(true);
+  }
+  if (t.id === 'd-ia-salvar') {
+    const out = $('#d-ia-msg');
+    try {
+      const l = await api(`/api/leads/${encodeURIComponent(CURRENT.id)}/mensagem`, { method: 'PUT', body: { mensagem: $('#d-ia-texto').value } });
+      CURRENT = l;
+      $('#d-ia').innerHTML = iaHtml(l);
+      $('#d-ia-msg').textContent = 'Edição salva ✓';
+    } catch (err) { out.textContent = err.message; }
+    return;
+  }
+  if (t.id === 'd-ia-copiar') {
+    const out = $('#d-ia-msg');
+    try { await navigator.clipboard.writeText($('#d-ia-texto').value); out.textContent = 'Copiada ✓'; }
+    catch (err) { out.textContent = 'Não deu para copiar: selecione o texto e copie.'; }
+    return;
+  }
   if (t.id === 'd-copy') {
     const out = $('#d-copy-msg');
     try {
@@ -565,9 +637,44 @@ function renderNext(list, total) {
       ${total > list.length ? `<p class="muted small">E mais ${total - list.length} empresa(s) na fila.</p>` : ''}`
     : '<p class="muted">Nenhuma empresa na fila com essas regras. Busque mais empresas em <strong>Buscar no Google</strong> ou mude as regras.</p>';
   const first = list[0];
-  show('#as-first-msg-box', Boolean(first && first.message));
-  if (first && first.message) $('#as-first-msg').textContent = first.message;
+  show('#as-first-msg-box', Boolean(first));
+  if (first) renderFirstMsg(first);
 }
+
+// Mensagem da próxima da fila: a IA escreve pouco antes do envio, ou agora, se você pedir
+let firstBusy = false;
+function renderFirstMsg(f) {
+  const write = $('#btn-first-write');
+  write.dataset.lead = f.id;
+  $('#btn-first-edit').dataset.lead = f.id;
+  if (firstBusy) return; // pedido em andamento: a atualização automática não mexe
+  write.dataset.nova = f.message ? '1' : '';
+  write.textContent = f.message ? 'Escrever outra' : 'Escrever agora';
+  write.disabled = Boolean(f.escrevendo) || !CONFIG.ia.configurada;
+  $('#as-first-msg-body').innerHTML = f.message
+    ? `<p class="muted small">Para <strong>${esc(f.name)}</strong>${f.editada ? ' (editada por você)' : ''}:</p>
+       <div class="bubble">${esc(f.message)}</div>
+       ${f.argumento ? `<p class="muted small">Argumento: ${esc(f.argumento)}</p>` : ''}`
+    : `<p class="muted small">${f.escrevendo ? `A IA está escrevendo a mensagem de <strong>${esc(f.name)}</strong>...`
+      : CONFIG.ia.configurada ? `A mensagem de <strong>${esc(f.name)}</strong> ainda não foi escrita. A IA escreve um pouco antes do envio, ou agora, se você quiser ver antes.`
+        : 'Coloque a chave da IA no Railway para as mensagens serem escritas (veja "Mensagens").'}</p>`;
+}
+
+$('#btn-first-write').addEventListener('click', async (e) => {
+  const b = e.currentTarget;
+  const out = $('#as-first-msg-status');
+  if (!b.dataset.lead) return;
+  firstBusy = true;
+  b.disabled = true;
+  out.textContent = 'A IA está escrevendo (leva alguns segundos)...';
+  try {
+    await api(`/api/leads/${encodeURIComponent(b.dataset.lead)}/mensagem`, { method: 'POST', body: { nova: b.dataset.nova === '1' } });
+    out.textContent = '';
+  } catch (err) { out.textContent = err.message; }
+  firstBusy = false;
+  loadAutosend();
+});
+$('#btn-first-edit').addEventListener('click', (e) => { if (e.currentTarget.dataset.lead) openDetail(e.currentTarget.dataset.lead); });
 
 function renderAutosendLists(data) {
   $('#as-log').innerHTML = data.log.length ? data.log.map(e => `
@@ -597,6 +704,7 @@ async function loadAutosend() {
     renderLimitInfo();
     renderNext(data.next, data.status.queue);
     renderAutosendLists(data);
+    renderGasto(data.ia);
     setWaiting(data.waiting);
   } catch (err) { /* tenta de novo */ }
   if (activeTab() === 'whatsapp') {
@@ -665,57 +773,61 @@ $('#tab-whatsapp').addEventListener('click', async (e) => {
   }
 });
 
-// Mensagens
+// Mensagens (escritas pela IA)
+const usd = (v) => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 function renderMessages() {
   const s = CONFIG.settings;
   $('#m-sender').value = s.senderName || '';
-  $('#m-templates').innerHTML = CONFIG.segments.map(seg => `
-    <div class="tpl">
-      <div class="tpl-head">
-        <strong>${esc(seg.label)}</strong>
-        <span class="tpl-actions">
-          <button class="btn btn-ghost btn-sm" type="button" data-exemplo="${esc(seg.id)}">Ver como fica</button>
-          <button class="btn btn-ghost btn-sm" type="button" data-padrao="${esc(seg.id)}">Voltar ao texto padrão</button>
-        </span>
-      </div>
-      <textarea rows="12" maxlength="2000" data-tpl="${esc(seg.id)}" aria-label="Mensagem para ${esc(seg.label)}">${esc(s.templates[seg.id] || '')}</textarea>
-      <div class="tpl-preview" id="prev-${esc(seg.id)}" hidden></div>
-    </div>`).join('');
+  $('#m-modelo').innerHTML = CONFIG.ia.modelos.map(m => `<option value="${esc(m.id)}">${esc(m.nome)}</option>`).join('');
+  $('#m-modelo').value = s.iaModelo;
+  $('#m-limite').value = s.iaLimiteMes;
+  $('#m-instrucoes').value = s.iaInstrucoes;
+  $('#ia-off').hidden = CONFIG.ia.configurada;
+  renderModeloInfo();
 }
 
-async function showExample(seg) {
-  const box = $(`#prev-${seg}`);
+function renderModeloInfo() {
+  const m = CONFIG.ia.modelos.find(x => x.id === $('#m-modelo').value);
+  $('#m-modelo-info').textContent = m ? `${m.resumo}. Custo: ${m.custo}.` : '';
+}
+$('#m-modelo').addEventListener('change', renderModeloInfo);
+
+function renderGasto(g) {
+  if (!g) return;
+  $('#m-gasto').textContent = `Gasto da IA neste mês: US$ ${usd(g.custoMes)} de US$ ${usd(g.limiteMes)} (estimado) · ${g.chamadasMes} chamada${g.chamadasMes === 1 ? '' : 's'} no mês, ${g.chamadasDia} hoje (máximo ${g.limiteDia} por dia).`;
+}
+
+$('#m-padrao').addEventListener('click', () => {
+  if (confirm('Trocar as instruções pelas instruções padrão da GBL?')) $('#m-instrucoes').value = CONFIG.ia.instrucoesPadrao;
+});
+
+$('#btn-exemplo').addEventListener('click', async () => {
+  const box = $('#m-exemplo');
+  const b = $('#btn-exemplo');
   box.hidden = false;
-  box.innerHTML = '<p class="muted small">Montando o exemplo...</p>';
+  b.disabled = true;
+  box.innerHTML = '<p class="muted small">A IA está escrevendo um exemplo (leva alguns segundos)...</p>';
   try {
-    const r = await api('/api/autosend/exemplo', { method: 'POST', body: { segment: seg, template: $(`[data-tpl="${seg}"]`).value, senderName: $('#m-sender').value } });
-    const who = r.lead.example ? `uma empresa de exemplo (${esc(r.lead.name)}, nota ${esc(String(r.lead.rating).replace('.', ','))})` : `a próxima da fila: <strong>${esc(r.lead.name)}</strong>`;
+    const r = await api('/api/ia/exemplo', { method: 'POST', body: { instrucoes: $('#m-instrucoes').value, modelo: $('#m-modelo').value } });
+    const who = r.empresa.ficticia ? `uma empresa fictícia (${esc(r.empresa.name)}), porque a fila está vazia` : `a próxima da fila: <strong>${esc(r.empresa.name)}</strong>`;
     box.innerHTML = `
-      ${r.unknown.length ? `<p class="error small">Variável desconhecida: {${esc(r.unknown[0])}}. Ela sairia com as chaves para o cliente.</p>` : ''}
-      ${r.missingName ? '<p class="error small">Preencha "Seu nome": sem ele a mensagem sairia "Aqui é , da GBL".</p>' : ''}
-      <p class="muted small">Exemplo com ${who}. ${r.versions > 1 ? `São ${r.versions} versões; cada envio sorteia uma.` : 'Só 1 versão: todas as mensagens vão sair iguais.'}</p>
-      ${r.messages.map((m, i) => `${r.versions > 1 ? `<div class="muted small">Versão ${i + 1}</div>` : ''}<div class="bubble">${esc(m)}</div>`).join('')}`;
+      <p class="muted small">Exemplo com ${who}. Não é enviado nem guardado.</p>
+      <div class="bubble">${esc(r.mensagem)}</div>
+      <p class="muted small">Argumento: ${esc(r.argumento || '—')} · ${r.palavras} palavras · custo estimado US$ ${usd(r.custo)}${r.tentativas > 1 ? ' (a 1ª versão não passou na conferência e a IA reescreveu)' : ''}</p>
+      ${r.dadosUsados && r.dadosUsados.length ? `<p class="muted small">Dados usados: ${esc(r.dadosUsados.join('; '))}</p>` : ''}`;
+    renderGasto(r.gasto);
   } catch (err) { box.innerHTML = `<p class="error small">${esc(err.message)}</p>`; }
-}
-
-$('#m-templates').addEventListener('click', (e) => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  if (b.dataset.exemplo) showExample(b.dataset.exemplo);
-  if (b.dataset.padrao) {
-    if (!confirm('Trocar o texto desta mensagem pelo texto padrão?')) return;
-    $(`[data-tpl="${b.dataset.padrao}"]`).value = CONFIG.defaultTemplates[b.dataset.padrao];
-    showExample(b.dataset.padrao);
-  }
+  b.disabled = false;
 });
 
 $('#btn-save-msgs').addEventListener('click', async () => {
-  const templates = {};
-  document.querySelectorAll('#m-templates textarea').forEach(t => { templates[t.dataset.tpl] = t.value; });
   try {
-    CONFIG.settings = await api('/api/settings', { method: 'PUT', body: { senderName: $('#m-sender').value, templates } });
+    CONFIG.settings = await api('/api/settings', { method: 'PUT', body: {
+      senderName: $('#m-sender').value, iaModelo: $('#m-modelo').value, iaLimiteMes: $('#m-limite').value, iaInstrucoes: $('#m-instrucoes').value
+    } });
     renderMessages();
-    $('#m-save-msg').textContent = 'Mensagens salvas ✓';
+    $('#m-save-msg').textContent = 'Salvo ✓';
     setTimeout(() => { $('#m-save-msg').textContent = ''; }, 2500);
     loadAutosend();
   } catch (err) { $('#m-save-msg').textContent = err.message; }

@@ -25,7 +25,8 @@ Nichos: **Odontologia** (dentista, clínica odontológica), **Pizzaria** e **Lan
 - **Exportar planilha** (CSV, abre no Excel e no Google Planilhas) com todas as informações.
 - **Fotos e dados para o site**: na ficha, **Baixar fotos e dados para o site (.zip)** baixa todas as fotos em 1600 px e a ficha em texto (endereço, CEP, coordenadas, horário, link do Maps, Place ID). **Copiar dados** copia só a ficha, para colar numa conversa.
 - **Atualizar dados do Google** de uma empresa quando quiser (nota, fotos e avaliações novas), sem perder suas anotações.
-- **WhatsApp automático** (opcional, conectado por QR Code): envia a primeira mensagem para as empresas sem site, uma por vez, com limites. Quem responde aparece para você assumir a conversa. Veja abaixo.
+- **WhatsApp automático** (opcional, conectado por QR Code): envia a primeira mensagem para as empresas sem site, uma por vez, com limites. **Cada mensagem é escrita pela IA só para aquela empresa**, com os dados reais dela. Quem responde aparece para você assumir a conversa. Veja abaixo.
+- **Mensagem de prospecção na ficha**: a IA escreve a mensagem da empresa; você edita se quiser e abre o WhatsApp com ela pronta.
 - O botão **WhatsApp** de cada empresa abre a conversa para você escrever do seu jeito (e tira a empresa do envio automático).
 
 ## Publicar no Railway (cerca de 10 minutos)
@@ -68,7 +69,7 @@ Se você já tem a chave do Clinova, use a mesma. Para criar uma nova:
 
 1. Aba **WhatsApp automático → Conectar WhatsApp**.
 2. No celular do chip de prospecção: **⋮ Mais opções** (Android) ou **Configurações** (iPhone) → **Aparelhos conectados → Conectar um aparelho**, e leia o QR Code.
-3. Em **Mensagens**, preencha **Seu nome** e confira o texto de cada nicho. **Ver como fica** mostra a mensagem pronta, com a próxima empresa da fila.
+3. Coloque a **chave da IA** no Railway (veja [Mensagens escritas pela IA](#mensagens-escritas-pela-ia)). Em **Mensagens**, preencha **Seu nome** e clique em **Escrever um exemplo** para ver como a IA escreve.
 4. Escolha **quantas mensagens enviar** (máximo por hora e por dia) e confira as **Regras do envio**: horário, dias da semana, nichos, estados e cidades.
 5. Clique em **Ligar envio automático**.
 
@@ -98,24 +99,49 @@ Proteção fixa: no mínimo **1 minuto entre uma mensagem e outra**. O envio só
 
 - Antes de enviar, confere se o número tem WhatsApp. Se não tiver, a empresa vira **Número sem WhatsApp**.
 - Mostra "digitando..." por alguns segundos antes de cada mensagem.
-- Cada nicho tem 2 versões da mensagem, sorteadas a cada envio, para os textos não saírem idênticos.
+- Cada empresa recebe uma mensagem escrita só para ela, e o sistema confere cada uma antes do envio (veja abaixo).
 - **Quem responde sai da fila** e aparece em **Respostas recebidas** (e com um número verde na aba). Responda pelo celular do chip.
 - **Quem recusa ou pede para parar** ("não tenho interesse", "já temos site", "pare", "me tire da lista"...) vira **Não quer contato** e nunca mais recebe.
 - 3 erros seguidos pausam o envio sozinho. Desconectar o WhatsApp também pausa.
-- Sem o seu nome preenchido, o envio não começa (a mensagem sairia "Aqui é , da GBL").
+- Sem o seu nome preenchido ou sem a chave da IA, o envio não começa.
 
-### Mensagens
+### Mensagens escritas pela IA
 
-Variáveis:
-- `{saudacao}`: Bom dia, Boa tarde ou Boa noite, pela hora de Brasília;
-- `{seunome}`: o seu nome;
-- `{nome}`: o nome da empresa, sem o "slogan" que algumas põem no nome do Google;
-- `{cidade}`: a cidade da empresa;
-- `{elogio}`: "Parabéns pela nota 4,9 no Google, com 87 avaliações!" quando a nota é 4,5 ou mais; com nota baixa, fica vazio.
+Não há mais modelo fixo por nicho. Para cada empresa, a IA (Claude, da Anthropic) lê os dados reais dela no Google e escreve uma mensagem só para ela, seguindo as **Instruções para a IA** (a metodologia "Prospecção inteligente e personalizada — GBL", editável em **Mensagens**).
 
-Para variar, escreva versões separadas por uma linha com `---`. Uma variável escrita errado (ex.: `{nomee}`) é recusada ao salvar, para não sair com chaves para o cliente.
+**Ligar (uma vez só):**
+1. Crie uma conta em <https://console.anthropic.com/> e adicione créditos em **Plans & Billing** (é pago por uso, direto para a Anthropic).
+2. Em **API Keys**, crie uma chave.
+3. No Railway, em **Variables**, crie `ANTHROPIC_API_KEY` com a chave. O Railway publica de novo sozinho.
 
-As mensagens padrão **pedem permissão para montar a prévia**, em vez de dizer que ela já está pronta: no envio automático, a prévia ainda não existe para cada empresa. Monte a prévia de quem responder "pode mandar".
+**O que a IA recebe (a ficha da empresa):** nome, segmento, cidade e bairro, nota e número de avaliações, o que o Google mostra como site (nenhum, Instagram, iFood ou site próprio), descrição, horários, serviços, pagamento, quantidade de fotos e até 5 avaliações. **Não vão** o telefone, o nome de quem avaliou, as suas anotações nem a faixa de preço.
+
+**O que o sistema confere em cada mensagem**, antes de enviar. Se algo falhar, a IA reescreve uma vez; se falhar de novo, a empresa sai da fila por 24 horas e o motivo aparece em **Últimos envios** e na ficha:
+- começa com Bom dia, Boa tarde ou Boa noite (na hora do envio, a saudação acompanha o horário);
+- tem o seu nome, a GBL e o nome da empresa;
+- termina com uma pergunta e tem uma frase para a pessoa dizer que não quer mais mensagens;
+- entre 30 e 130 palavras (o ideal é de 50 a 100), no máximo 2 emojis;
+- sem preço, sem link, sem telefone, sem campos vazios, sem "vocês não têm site", sem "já preparei a prévia", sem garantia de resultado e sem "vocês estão perdendo clientes".
+
+**Na tela:**
+- **Mensagens:** seu nome, o **modelo da IA**, o **limite de gasto por mês**, as instruções (com **Voltar ao padrão**) e **Escrever um exemplo** (com a próxima da fila, sem enviar e sem guardar). Mostra também o gasto do mês.
+- **Próximas da fila:** a mensagem que a próxima empresa vai receber, com **Escrever outra** e **Editar na ficha**. A IA escreve cerca de 1 minuto e meio antes do envio; olhar a tela não gasta nada.
+- **Ficha da empresa → Mensagem de prospecção:** **Escrever mensagem**, editar e **Salvar edição** (a sua edição é enviada como está), **Escrever outra**, **Copiar** e **Abrir no WhatsApp com a mensagem**.
+
+**Custo** (pago à Anthropic, por mensagem, valores aproximados):
+
+| Modelo | Por mensagem | A cada 1.000 mensagens |
+|---|---|---|
+| Claude Opus 5.5 (padrão, a mais caprichada) | US$ 0,02 a 0,03 | US$ 20 a 30 |
+| Claude Sonnet 5.5 | US$ 0,01 a 0,015 | US$ 10 a 15 |
+| Claude Haiku 5.5 (a mais barata) | menos de US$ 0,001 | cerca de US$ 1 |
+
+- Cada mensagem fica guardada na empresa: só é escrita de novo se você pedir outra ou se mudar algo que entra na escrita (instruções, modelo, seu nome ou os dados da empresa).
+- **Limites:** o gasto do mês (padrão US$ 50, você muda em **Mensagens**) e 300 mensagens escritas por dia. Ao chegar no limite, o envio segura as próximas e a tela explica; a mensagem que já estava escrita ainda sai.
+- Se a chave for recusada, acabarem os créditos ou a IA ficar fora do ar 3 vezes seguidas, o envio pausa sozinho e a tela diz o motivo.
+- Se o modelo recusar escrever, outro modelo da Anthropic responde no lugar (fallback automático, exceto no Haiku).
+
+As mensagens **oferecem montar a demonstração**, em vez de dizer que ela já está pronta: no envio automático, a prévia ainda não existe para cada empresa. Monte a prévia de quem responder "pode mandar".
 
 ## Dicas de busca
 
@@ -145,12 +171,13 @@ Abra <http://localhost:3000>.
 npm test
 ```
 
-O teste usa um Google e um WhatsApp **simulados**: não precisa de internet, não gasta cota e não envia mensagem de verdade. No teste do envio automático, o tempo corre 600 vezes mais rápido (1 hora = 6 segundos), para conferir os limites.
+O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de internet, não gasta cota nem créditos e não envia mensagem de verdade. No teste do envio automático, o tempo corre 600 vezes mais rápido (1 hora = 6 segundos), para conferir os limites.
 
 ## Variáveis opcionais
 
 | Variável | Para quê |
 |---|---|
+| `ANTHROPIC_API_KEY` | Chave da IA que escreve as mensagens (console.anthropic.com → API Keys). Sem ela, o envio automático não liga. |
 | `DATA_DIR` | Pasta dos dados (no Docker já é `/data`). |
 | `SESSION_SECRET` | Segredo das sessões. Sem ele, o segredo é derivado da senha, e trocar a senha desconecta todo mundo. |
 

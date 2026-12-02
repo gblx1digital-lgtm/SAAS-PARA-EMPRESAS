@@ -16,7 +16,9 @@ const messages = require('./src/messages');
 const whatsapp = require('./src/whatsapp');
 const autosend = require('./src/autosend');
 const kit = require('./src/kit');
-const { SEGMENTS, BY_ID, DEFAULT_AREAS } = require('./src/segments');
+const ia = require('./src/ia');
+const iaRegras = require('./src/ia-regras');
+const { SEGMENTS, DEFAULT_AREAS } = require('./src/segments');
 
 const app = express();
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -63,10 +65,14 @@ app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html' }))
 // ─── Configurações ────────────────────────────────────────────────────────────
 function settings() {
   const s = storage.read('settings', {});
+  const op = ia.opcoes();
   return {
     areas: Array.isArray(s.areas) && s.areas.length ? s.areas : DEFAULT_AREAS,
     senderName: s.senderName || '',
-    templates: messages.templatesOf(s)
+    iaInstrucoes: iaRegras.instrucoesDe(s),
+    iaInstrucoesPadrao: !(typeof s.iaInstrucoes === 'string' && s.iaInstrucoes.trim()),
+    iaModelo: op.modelo,
+    iaLimiteMes: op.limiteMes
   };
 }
 
@@ -77,33 +83,34 @@ app.get('/api/config', (req, res) => {
     settings: settings(),
     states: cities.states(),
     googleConfigured: google.isConfigured(),
-    defaultTemplates: messages.DEFAULT_TEMPLATES
+    ia: { configurada: ia.configurada(), modelos: iaRegras.MODELOS, instrucoesPadrao: iaRegras.INSTRUCOES_PADRAO, limiteDia: ia.LIMITE_DIA }
   });
 });
 
 app.put('/api/settings', (req, res) => {
   const b = req.body || {};
   const cur = storage.read('settings', {});
-  // Confere as mensagens antes de mudar qualquer coisa
-  let templates = null;
-  if (b.templates && typeof b.templates === 'object') {
-    templates = { ...(cur.templates || {}) };
-    for (const id of Object.keys(messages.DEFAULT_TEMPLATES)) {
-      if (typeof b.templates[id] !== 'string') continue;
-      const t = b.templates[id].replace(/\r\n/g, '\n').trim();
-      const label = BY_ID[id].label;
-      if (t.length > messages.MAX_TEMPLATE) return res.status(400).json({ error: `A mensagem de ${label} passou de ${messages.MAX_TEMPLATE} letras.` });
-      const bad = messages.unknownVariables(t);
-      if (bad.length) return res.status(400).json({ error: `Variável desconhecida na mensagem de ${label}: {${bad[0]}}. Use {saudacao}, {seunome}, {nome}, {cidade} ou {elogio}.` });
-      // Igual ao padrão (ou vazia) = segue o padrão, inclusive quando ele for melhorado
-      if (!t || t === messages.DEFAULT_TEMPLATES[id]) delete templates[id]; else templates[id] = t;
-    }
+  // Confere tudo antes de mudar qualquer coisa
+  let instrucoes;
+  if (b.iaInstrucoes !== undefined) {
+    instrucoes = String(b.iaInstrucoes || '').replace(/\r\n/g, '\n').trim();
+    if (instrucoes.length > iaRegras.MAX_INSTRUCOES) return res.status(400).json({ error: `As instruções para a IA passaram de ${iaRegras.MAX_INSTRUCOES.toLocaleString('pt-BR')} letras.` });
+  }
+  if (b.iaModelo !== undefined && !iaRegras.MODELOS.some(m => m.id === b.iaModelo)) return res.status(400).json({ error: 'Modelo da IA inválido.' });
+  let limiteMes;
+  if (b.iaLimiteMes !== undefined) {
+    limiteMes = Number(String(b.iaLimiteMes).replace(',', '.'));
+    if (!(limiteMes >= 1 && limiteMes <= 1000)) return res.status(400).json({ error: 'O limite de gasto da IA por mês vai de US$ 1 a US$ 1.000.' });
   }
   if (b.areas !== undefined) {
     cur.areas = (Array.isArray(b.areas) ? b.areas : String(b.areas || '').split('\n')).map(x => String(x).trim()).filter(Boolean).slice(0, 300);
   }
   if (b.senderName !== undefined) cur.senderName = String(b.senderName || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 60);
-  if (templates) cur.templates = templates;
+  // Vazio ou igual ao padrão = segue o padrão (inclusive quando ele for melhorado)
+  if (instrucoes !== undefined) { if (!instrucoes || instrucoes === iaRegras.INSTRUCOES_PADRAO) delete cur.iaInstrucoes; else cur.iaInstrucoes = instrucoes; }
+  if (b.iaModelo !== undefined) cur.iaModelo = b.iaModelo;
+  if (limiteMes !== undefined) cur.iaLimiteMes = Math.round(limiteMes * 100) / 100;
+  delete cur.templates; // modelos fixos antigos: não são mais usados
   storage.save('settings');
   res.json(settings());
 });
@@ -124,17 +131,81 @@ app.get('/api/leads.csv', (req, res) => {
   res.send(leads.toCsv(req.query));
 });
 
+/** A mensagem da IA desta empresa, para a ficha. */
+function mensagemIA(lead) {
+  const texto = ia.pronta(lead);
+  const recente = lead.iaErro && Date.now() - Date.parse(lead.iaErro.em) < 24 * 3600000;
+  return {
+    texto,                                                   // já escrita e ainda válida (com a saudação de agora)
+    editada: Boolean(texto && lead.ia.editada),
+    argumento: texto && !lead.ia.editada ? lead.ia.argumento || '' : '',
+    dadosUsados: texto && !lead.ia.editada ? lead.ia.dadosUsados || [] : [],
+    em: texto ? lead.ia.editadaEm || lead.ia.geradaEm || null : null,
+    desatualizada: Boolean(lead.ia && lead.ia.mensagem && !texto), // escrita antes de mudar instruções, modelo, nome ou dados
+    escrevendo: ia.escrevendo(lead),
+    erro: recente ? lead.iaErro.motivo : '',
+    enviada: lead.contactedAt ? lead.autoMessage || '' : ''
+  };
+}
+
+function fichaCompleta(id) {
+  const lead = leads.full(id);
+  return lead ? { ...lead, ia: undefined, iaErro: undefined, mensagemIA: mensagemIA(leads.find(id)) } : null;
+}
+
 app.get('/api/leads/:id', (req, res) => {
-  const lead = leads.full(req.params.id);
+  const lead = fichaCompleta(req.params.id);
   if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
   res.json(lead);
+});
+
+// ─── Mensagem escrita pela IA ─────────────────────────────────────────────────
+const iaLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: process.env.NODE_ENV === 'test' ? 1000 : 30, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Muitos pedidos à IA nesta hora (máximo 30). Aguarde um pouco.' } });
+const STATUS_IA = { config: 503, pausa: 503, limite: 429, temporario: 502, empresa: 422 };
+
+// Escreve a mensagem desta empresa ({ nova: true } escreve outra no lugar)
+app.post('/api/leads/:id/mensagem', iaLimiter, async (req, res) => {
+  const lead = leads.find(req.params.id);
+  if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
+  if (lead.contactedAt) return res.status(409).json({ error: 'Esta empresa já recebeu mensagem.' });
+  try {
+    await ia.preparar(lead, { nova: req.body?.nova === true, motivo: 'manual' });
+    res.json(fichaCompleta(lead.id));
+  } catch (e) {
+    res.status(STATUS_IA[e.tipo] || 500).json({ error: e.message, tipo: e.tipo || null });
+  }
+});
+
+// A sua edição: é enviada como está
+app.put('/api/leads/:id/mensagem', (req, res) => {
+  const lead = leads.find(req.params.id);
+  if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
+  if (lead.contactedAt) return res.status(409).json({ error: 'Esta empresa já recebeu mensagem.' });
+  try {
+    ia.editar(lead, req.body?.mensagem);
+    res.json(fichaCompleta(lead.id));
+  } catch (e) {
+    res.status(e.status || 500).json({ error: e.message });
+  }
+});
+
+// Exemplo com as instruções que estão na tela (mesmo sem salvar): a próxima da fila ou uma empresa fictícia
+app.post('/api/ia/exemplo', iaLimiter, async (req, res) => {
+  const lead = autosend.queue()[0] || ia.EMPRESA_EXEMPLO;
+  try {
+    const r = await ia.exemplo(lead, { instrucoes: req.body?.instrucoes, modelo: req.body?.modelo });
+    res.json({ empresa: { id: lead.id || null, name: lead.name, ficticia: !lead.id }, ...r, gasto: ia.gasto() });
+  } catch (e) {
+    res.status(STATUS_IA[e.tipo] || 500).json({ error: e.message, tipo: e.tipo || null });
+  }
 });
 
 app.patch('/api/leads/:id', (req, res) => {
   try {
     const lead = leads.update(req.params.id, { status: req.body?.status, notes: req.body?.notes, instagram: req.body?.instagram, autoSkip: req.body?.autoSkip });
     if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
-    res.json(leads.full(lead.id));
+    res.json(fichaCompleta(lead.id));
   } catch (e) {
     res.status(e.status || 500).json({ error: e.message });
   }
@@ -227,7 +298,8 @@ function autosendPayload() {
     log: autosend.log().slice(-60).reverse(),
     replies: autosend.replies().slice(0, 40),
     waiting: leads.stats().byStatus.respondeu || 0, // responderam e esperam você
-    whatsapp: whatsapp.status()
+    whatsapp: whatsapp.status(),
+    ia: ia.gasto()
   };
 }
 
@@ -241,32 +313,12 @@ app.put('/api/autosend', (req, res) => {
     if (messages.missingSenderName(storage.read('settings', {}))) {
       return res.status(400).json({ error: 'Preencha seu nome em Mensagens antes de ligar o envio automático.' });
     }
+    if (!ia.configurada()) {
+      return res.status(400).json({ error: 'Coloque a chave da IA (ANTHROPIC_API_KEY) nas variáveis do Railway antes de ligar o envio automático. Veja o README.' });
+    }
   }
   autosend.saveConfig(b);
   res.json(autosendPayload());
-});
-
-// Exemplo de mensagem com o texto que você está escrevendo (ainda sem salvar)
-app.post('/api/autosend/exemplo', (req, res) => {
-  const segment = String(req.body?.segment || '');
-  if (!messages.DEFAULT_TEMPLATES[segment]) return res.status(400).json({ error: 'Nicho inválido.' });
-  const s = storage.read('settings', {});
-  const draft = {
-    senderName: req.body?.senderName !== undefined ? String(req.body.senderName) : s.senderName,
-    templates: { ...(s.templates || {}), ...(typeof req.body?.template === 'string' ? { [segment]: req.body.template } : {}) }
-  };
-  const bad = messages.unknownVariables(draft.templates[segment]);
-  // Empresa de exemplo: a próxima da fila desse nicho, ou uma fictícia
-  const lead = autosend.queue({ ...autosend.config(), segments: [segment], states: [], cities: [] })[0] ||
-    { name: segment === 'odontologia' ? 'Clínica Sorriso' : segment === 'pizzaria' ? 'Pizzaria Bella Massa' : 'Lanchonete do Bairro', segment, city: 'Joinville', rating: 4.8, ratingCount: 120 };
-  const versions = messages.variants(messages.templatesOf(draft)[segment]).length;
-  res.json({
-    lead: { name: lead.name, city: lead.city, rating: lead.rating, ratingCount: lead.ratingCount, example: !lead.id },
-    versions,
-    messages: Array.from({ length: versions }, (_, i) => messages.build(lead, draft, new Date(), () => i / versions)),
-    unknown: bad,
-    missingName: messages.missingSenderName(draft)
-  });
 });
 
 // Rotas só para os testes automáticos (WhatsApp simulado)
