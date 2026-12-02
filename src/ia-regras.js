@@ -136,7 +136,7 @@ const REGRAS_FIXAS = `COMO ESTE SISTEMA FUNCIONA (regras fixas)
 - Inclua uma frase curta e natural em que a pessoa possa dizer que não tem interesse (por exemplo: se não fizer sentido para vocês, é só me avisar que eu não mando mais mensagens). Coloque essa frase antes da pergunta final.
 - Termine a mensagem com a pergunta de encerramento, sem nada depois dela.
 - Escreva texto simples de WhatsApp: sem asteriscos, títulos ou listas, e no máximo 2 emojis.
-- Prévia do site: se o pedido disser que a prévia do site desta empresa já está pronta, a demonstração já existe. Nesse caso, em vez de oferecer montar, conte de forma natural que você montou uma prévia de como poderia ficar o site deles e coloque a linha [[LINK_DA_PREVIA]] sozinha, numa linha própria, logo depois. O sistema troca essa linha pelo link certo: não escreva nenhum link você mesmo. Se o pedido não falar de prévia pronta, ofereça montar a demonstração e não use essa linha.
+- Prévia do site: se o pedido disser que a prévia do site desta empresa já está pronta, o site de demonstração já existe. Nesse caso, apresente o site em vez de oferecer montar: conte em 1 ou 2 frases que você montou o site deles, o que ele tem e o principal ganho para esse negócio; depois coloque a linha [[LINK_DA_PREVIA]] sozinha, numa linha própria, e termine perguntando o que acharam. O sistema troca essa linha pelo link certo: não escreva nenhum link você mesmo. Se o pedido não falar de prévia pronta, ofereça montar a demonstração e não use essa linha.
 
 FORMATO DA RESPOSTA
 Responda no formato JSON pedido:
@@ -245,12 +245,12 @@ function ficha(lead) {
 const TOKEN_LINK = '[[LINK_DA_PREVIA]]';
 
 /** O pedido de cada empresa (o que muda a cada chamada fica aqui, fora do prompt de sistema). */
-function pedido(lead, { remetente, saudacao, anterior, problemas, comPrevia } = {}) {
+function pedido(lead, { remetente, saudacao, anterior, problemas, comPrevia, recursosPrevia } = {}) {
   const partes = [
     `<ficha>\n${ficha(lead)}\n</ficha>`,
     `Remetente: ${remetente}, da GBL.\nSaudação deste momento: ${saudacao}.`,
     comPrevia
-      ? `Prévia do site: JÁ ESTÁ PRONTA. Conte que você montou uma prévia de como poderia ficar o site deles e coloque a linha ${TOKEN_LINK} sozinha, numa linha própria.`
+      ? `Prévia do site: JÁ ESTÁ PRONTA. É um site completo desta empresa, com ${recursosPrevia || 'as informações do negócio e contato pelo WhatsApp'}. Apresente o site em 1 ou 2 frases: que você montou o site deles, o que ele tem e o principal ganho para este negócio. Depois coloque a linha ${TOKEN_LINK} sozinha, numa linha própria, e termine perguntando o que acharam. Não pergunte se pode montar: o site já está pronto.`
       : 'Prévia do site: ainda não existe. Ofereça montar a demonstração.'
   ];
   if (anterior) {
@@ -306,6 +306,9 @@ function conferir(resposta, lead, remetente, { comPrevia = false } = {}) {
     else if (!original.split('\n').some(l => l.trim() === TOKEN_LINK)) p.push(`A linha ${TOKEN_LINK} deve ficar sozinha, numa linha própria.`);
   } else if (vezes) {
     p.push(`Não use ${TOKEN_LINK}: esta empresa ainda não tem prévia.`);
+  }
+  if (comPrevia && /\b(posso|podemos|quer que eu|gostaria que eu|topa que eu|deixa eu|que tal eu)\s+(te\s+)?(montar|preparar|criar|fazer|desenvolver|mostrar como)\b/.test(semAcento(original))) {
+    p.push('O site já está pronto: apresente o link, sem oferecer montar.');
   }
   const t = original.split(TOKEN_LINK).join(' ').replace(/[ \t]+\n/g, '\n').trim();
   const s = semAcento(t);

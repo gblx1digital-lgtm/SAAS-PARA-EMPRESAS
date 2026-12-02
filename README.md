@@ -148,12 +148,21 @@ Com a [prévia automática](#prévia-automática-do-site) ligada (padrão), a me
 
 Um pouco antes de cada envio, o sistema monta uma **prévia do site da empresa** e a mensagem já sai com o link dela, numa linha própria, por exemplo `https://<endereço do sistema>/p/pizzaria-bella-massa-7k2q9x`. A IA escreve que montou uma prévia; o link certo é colocado pelo sistema.
 
-**A página** é uma página única, bonita no celular e no computador, com as cores do nicho:
-- topo com o nome, uma frase de destaque e a nota no Google, e os botões **Pedir/Agendar pelo WhatsApp** (para o número da empresa) e **Como chegar**;
-- sobre, 3 destaques, até 6 fotos do Google (primeiro as publicadas pela própria empresa, sempre com o crédito do autor), o que os clientes elogiam (resumo, sem nomes), horário e endereço;
-- uma faixa "Prévia criada pela GBL", com o botão **Gostou? Fale com [seu nome]** para o WhatsApp do chip.
+**O site da prévia** é um site completo de uma página, no padrão dos sites feitos à mão (como o da Lepper), com as cores e o ícone do nicho e as fontes Fraunces e Plus Jakarta Sans:
+- **Topo:** faixa "Prévia criada pela GBL" (com o botão **Gostou? Fale com [seu nome]**), menu fixo (menu de celular), logo com o nome da empresa.
+- **Abertura:** foto da empresa ao fundo, título e frase escritos pela IA, nota no Google, botões **Pedir/Agendar pelo WhatsApp** e **Como chegar**, e uma faixa com os fatos (delivery, retirada, horário de hoje, cartão).
+- **O que resolve a dor do nicho:**
+  - pizzaria e lanchonete: **cardápio** por categorias, com o **pedido direto pelo WhatsApp, sem taxa de aplicativo**;
+  - odontologia: **tratamentos**, com o **agendamento pelo WhatsApp**.
+  - Itens citados nas avaliações aparecem como **"Favorito dos clientes"**; os outros são **"exemplo"**, com o aviso de que no site final entram os sabores, fotos e preços dele. A IA não inventa preço nem item como se fosse real.
+- **Como pedir / Como agendar** (3 passos), **Sobre** com foto, **Por que escolher** (4 diferenciais tirados da ficha), **Fotos** (até 8, ampliam no clique, com o crédito de cada autor), **O que os clientes elogiam** (resumo, sem nomes) e **Perguntas frequentes** (só com fatos da ficha).
+- **Faça o seu pedido / Agende sua avaliação:** formulário que monta a mensagem e abre o WhatsApp da empresa.
+- **Localização:** endereço, tabela de horário (com o dia de hoje destacado), **Como chegar**, Instagram (se houver) e o mapa do Google, que só carrega quando a pessoa pede.
+- **Chamada final, rodapé e botão flutuante do WhatsApp.**
 
-Os textos são escritos pela IA só com os dados da ficha. Se a IA não conseguir, a prévia sai com textos padrão do nicho.
+Se a IA não conseguir escrever os textos, o site sai completo com textos padrão do nicho.
+
+**A mensagem já entrega o site:** com a prévia pronta, a IA conta em 1 ou 2 frases que montou o site, o que ele tem e o ganho para aquela empresa, põe o link numa linha própria e pergunta o que acharam (não pergunta se pode montar). **Escrever um exemplo** faz igual: cria a prévia da próxima da fila (que fica guardada para o envio) e mostra a mensagem com o link e o botão **Abrir o site da prévia**.
 
 **Na tela:**
 - **Mensagens:** caixa **Mandar junto o link com a prévia do site da empresa** (ligada por padrão).
@@ -168,7 +177,7 @@ Os textos são escritos pela IA só com os dados da ficha. Se a IA não consegui
 2. Onde você comprou o domínio (Registro.br, Hostinger...), no DNS, crie esse CNAME com o nome `previa`.
 3. No Railway, em **Variables**, crie `PREVIA_URL` com `https://previa.seudominio.com.br`.
 
-**Custo:** os textos da prévia são mais uma chamada à IA, cerca de US$ 0,02 por empresa (junto com a mensagem, uns US$ 0,04 a 0,05 por empresa com o Opus 5.5). As fotos contam na cota de fotos do Google Places, como as que você vê na lista.
+**Custo:** os textos do site são mais uma chamada à IA. Junto com a mensagem, fica cerca de US$ 0,06 a 0,08 por empresa com o Opus 5.5. Com 20 empresas por dia, uns US$ 40 a 50 por mês: suba o **limite de gasto por mês** (em Mensagens e IA) para uns US$ 80. As fotos contam na cota de fotos do Google Places, como as que você vê na lista.
 
 > ⚠️ Mensagem com link para quem não tem o seu número aumenta a chance de denúncia e de bloqueio do chip. Mantenha poucas por dia (como 20), o chip só de prospecção e as proteções do envio. A prévia automática é uma página simples; o site completo, sob medida, continua sendo feito para quem se interessar (veja [Sites dos clientes](#sites-dos-clientes)).
 

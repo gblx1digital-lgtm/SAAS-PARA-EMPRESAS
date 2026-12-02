@@ -21,7 +21,7 @@ const whatsapp = require('./whatsapp');
 const google = require('./google');
 
 const VALIDADE_MS = 30 * 86400000;
-const MAX_FOTOS = 6;
+const MAX_FOTOS = 8;
 const SLUG = /^[a-z0-9-]{3,90}$/;
 
 /** Endereço público onde as prévias ficam (sem barra no fim), ou '' se não houver. */
@@ -51,7 +51,7 @@ function novoSlug(lead) {
   return `${nome}-${sorte}`;
 }
 
-/** Até 6 fotos: primeiro as publicadas pela própria empresa, depois as dos clientes. */
+/** Até 8 fotos: primeiro as publicadas pela própria empresa, depois as dos clientes. */
 function escolherFotos(lead) {
   const nomes = [regras.semAcento(lead.name), regras.semAcento(regras.nomeCurto(lead.name))];
   const fotos = (lead.photos || []).map((p, i) => {
@@ -156,5 +156,6 @@ module.exports = {
   paginaExpirada: pagina.paginaExpirada,
   paginaNaoEncontrada: pagina.paginaNaoEncontrada,
   css: pagina.css,
+  recursos: pagina.recursos,
   VALIDADE_MS
 };

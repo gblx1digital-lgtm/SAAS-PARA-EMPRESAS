@@ -60,8 +60,31 @@ app.post('/api/logout', (req, res) => { auth.clear(res); res.json({ ok: true });
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 // ─── Prévias dos sites (públicas, sem login: o link vai para a empresa) ───────
-const previaLimiter = rateLimit({ windowMs: 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false,
+const previaLimiter = rateLimit({ windowMs: 60 * 1000, max: 240, standardHeaders: true, legacyHeaders: false,
   message: 'Muitos acessos seguidos. Tente de novo em instantes.' });
+
+// As páginas das prévias podem mostrar o mapa do Google (só quando a pessoa pede); o resto continua só do sistema
+const CSP_PREVIA = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; " +
+  "frame-src https://www.google.com https://maps.google.com; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
+app.use('/p', (req, res, next) => { res.set('Content-Security-Policy', CSP_PREVIA); next(); });
+
+// CSS, script e fontes do site da prévia (iguais para todas: ficam em cache)
+const ARQUIVOS_PREVIA = {
+  'site.css': ['text/css; charset=utf-8', path.join(__dirname, 'src', 'site', 'estilo.css')],
+  'site.js': ['application/javascript; charset=utf-8', path.join(__dirname, 'src', 'site', 'site.js')],
+  'fontes/jakarta-400.woff2': ['font/woff2', require.resolve('@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-400-normal.woff2')],
+  'fontes/jakarta-600.woff2': ['font/woff2', require.resolve('@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff2')],
+  'fontes/jakarta-700.woff2': ['font/woff2', require.resolve('@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-700-normal.woff2')],
+  'fontes/jakarta-800.woff2': ['font/woff2', require.resolve('@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-800-normal.woff2')],
+  'fontes/fraunces-600.woff2': ['font/woff2', require.resolve('@fontsource/fraunces/files/fraunces-latin-600-normal.woff2')],
+  'fontes/fraunces-600-italic.woff2': ['font/woff2', require.resolve('@fontsource/fraunces/files/fraunces-latin-600-italic.woff2')]
+};
+app.get(/^\/p\/arquivos\/(.+)$/, previaLimiter, (req, res) => {
+  const a = ARQUIVOS_PREVIA[req.params[0]];
+  if (!a) return res.status(404).end();
+  res.set('Cache-Control', IS_PROD ? 'public, max-age=86400' : 'no-cache');
+  res.type(a[0]).sendFile(a[1]);
+});
 
 app.get('/p/:slug', previaLimiter, (req, res) => {
   const lead = previa.porSlug(req.params.slug);

@@ -880,13 +880,14 @@ $('#btn-exemplo').addEventListener('click', async () => {
   const b = $('#btn-exemplo');
   box.hidden = false;
   b.disabled = true;
-  box.innerHTML = '<p class="muted small">A IA está escrevendo um exemplo (leva alguns segundos)...</p>';
+  box.innerHTML = `<p class="muted small">${$('#m-previa').checked ? 'A IA está montando o site da prévia e escrevendo a mensagem (leva uns 30 segundos)...' : 'A IA está escrevendo um exemplo (leva alguns segundos)...'}</p>`;
   try {
     const r = await api('/api/ia/exemplo', { method: 'POST', body: { instrucoes: $('#m-instrucoes').value, modelo: $('#m-modelo').value } });
     const who = r.empresa.ficticia ? `uma empresa fictícia (${esc(r.empresa.name)}), porque a fila está vazia` : `a próxima da fila: <strong>${esc(r.empresa.name)}</strong>`;
     box.innerHTML = `
-      <p class="muted small">Exemplo com ${who}. Não é enviado nem guardado.</p>
+      <p class="muted small">Exemplo com ${who}. A mensagem não é enviada nem guardada${r.previaUrl ? '; a prévia do site fica pronta para o envio' : ''}.</p>
       <div class="bubble">${esc(r.mensagem)}</div>
+      ${r.previaUrl ? `<p class="small"><a class="btn btn-primary btn-sm" href="${esc(r.previaUrl)}" target="_blank" rel="noopener">Abrir o site da prévia</a></p>` : ''}
       <p class="muted small">Argumento: ${esc(r.argumento || '—')} · ${r.palavras} palavras · custo estimado US$ ${usd(r.custo)}${r.tentativas > 1 ? ' (a 1ª versão não passou na conferência e a IA reescreveu)' : ''}</p>
       ${r.dadosUsados && r.dadosUsados.length ? `<p class="muted small">Dados usados: ${esc(r.dadosUsados.join('; '))}</p>` : ''}`;
     renderGasto(r.gasto);

@@ -231,7 +231,7 @@ async function chamar(lead, op, { motivo, anterior, problemas, comPrevia } = {})
     modelo: op.modelo,
     system: regras.sistema(op.instrucoes),
     schema: regras.SCHEMA,
-    user: regras.pedido(lead, { remetente: op.remetente, saudacao: messages.greeting(new Date()), anterior, problemas, comPrevia }),
+    user: regras.pedido(lead, { remetente: op.remetente, saudacao: messages.greeting(new Date()), anterior, problemas, comPrevia, recursosPrevia: previaPagina.recursos(lead) }),
     motivo,
     leadId: lead.id
   });
@@ -275,11 +275,11 @@ async function escreverTextosPrevia(lead, { motivo = 'previa' } = {}) {
   try {
     let r = await pedir({});
     let custo = r.custo;
-    let c = previaPagina.conferirTextos(r.json);
+    let c = previaPagina.conferirTextos(r.json, lead);
     if (c.problemas.length) {
       r = await pedir({ anterior: r.json, problemas: c.problemas });
       custo += r.custo;
-      c = previaPagina.conferirTextos(r.json);
+      c = previaPagina.conferirTextos(r.json, lead);
       if (c.problemas.length) throw erro('empresa', `Os textos da prévia não passaram na conferência: ${c.problemas.join(' ')}`);
     }
     return { textos: c.textos, custo: Math.round(custo * 1e6) / 1e6 };
@@ -351,11 +351,17 @@ async function exemplo(lead, { instrucoes, modelo } = {}) {
   if (!op.remetente) throw erro('pausa', SEM_NOME);
   if (!configurada()) throw erro('config', SEM_CHAVE);
   try {
+    // Igual ao envio: com a prévia ligada, cria (ou reaproveita) o site da empresa antes de escrever.
+    // A prévia fica guardada na empresa e o envio automático usa a mesma, sem pagar de novo.
+    const pv = previaMod();
+    if (lead.id && pv.ligada() && !pv.valida(lead) && !lead.contactedAt) {
+      try { await pv.criar(lead, { motivo: 'exemplo' }); } catch (e) { if (['pausa', 'config', 'limite'].includes(e.tipo)) throw e; }
+    }
     const comPrevia = comPreviaDe(lead);
     const r = await escrever(lead, op, 'exemplo', comPrevia);
     let mensagem = regras.ajustarSaudacao(r.mensagem, new Date());
     if (comPrevia) mensagem = mensagem.split(regras.TOKEN_LINK).join(previaMod().urlDe(lead));
-    return { ...r, mensagem, palavras: regras.contaPalavras(r.mensagem.split(regras.TOKEN_LINK).join(' ')) };
+    return { ...r, mensagem, previaUrl: comPrevia ? previaMod().urlDe(lead) : '', palavras: regras.contaPalavras(r.mensagem.split(regras.TOKEN_LINK).join(' ')) };
   } catch (e) {
     throw classificar(e, op.modelo);
   }

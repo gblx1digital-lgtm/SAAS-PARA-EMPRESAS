@@ -77,9 +77,20 @@ check('prévia: com a linha do link sozinha e "montei uma prévia", passa', regr
 check('prévia: sem a linha do link, recusa', regras.conferir(BOA, fichaLead, 'Ana', { comPrevia: true }).some(x => /LINK_DA_PREVIA/.test(x)));
 check('prévia: link no meio da frase, recusa', regras.conferir({ ...COM_PREVIA, mensagem: COM_PREVIA.mensagem.replace(':\n[[LINK_DA_PREVIA]]\n', ': [[LINK_DA_PREVIA]] ') }, fichaLead, 'Ana', { comPrevia: true }).some(x => /sozinha/.test(x)));
 check('prévia: a linha do link sem ter prévia, recusa', regras.conferir(COM_PREVIA, fichaLead, 'Ana').some(x => /ainda não tem prévia/.test(x)));
-const textosRuins = previaPagina.conferirTextos({ titulo: 'A melhor pizza da cidade', subtitulo: 'Peça já por R$ 30', sobre: 'Visite www.x.com.br', destaques: [{ titulo: 'a', texto: 'b' }], elogios: [] }).problemas;
-check('textos da prévia: recusa exagero, preço, link e destaques faltando', textosRuins.length === 4, JSON.stringify(textosRuins));
-check('textos da prévia: os padrão passam na própria conferência', previaPagina.conferirTextos(previaPagina.textosPadrao(fichaLead)).problemas.length === 0, JSON.stringify(previaPagina.conferirTextos(previaPagina.textosPadrao(fichaLead))));
+check('prévia: oferecer montar quando o site já está pronto, recusa', regras.conferir({ ...COM_PREVIA, mensagem: COM_PREVIA.mensagem.replace('O que achou?', 'Posso montar o site completo para vocês?') }, fichaLead, 'Ana', { comPrevia: true }).some(x => /sem oferecer montar/.test(x)));
+const textosRuins = previaPagina.conferirTextos({ titulo: 'A melhor pizza da cidade', subtitulo: 'Peça já por R$ 30', sobreTitulo: 'Sobre', sobre: 'Visite www.x.com.br', diferenciais: [], itens: [], passos: [], perguntas: [], elogios: [], chamadaFinal: { titulo: '', texto: '' } }, fichaLead).problemas.join(' | ');
+check('textos do site: recusa exagero, preço, link e partes faltando', ['exageros', 'preço', 'links', 'diferenciais', 'itens', 'passos', 'perguntas', 'chamadaFinal'].every(w => textosRuins.includes(w)), textosRuins);
+for (const seg of ['pizzaria', 'lanchonete', 'odontologia']) {
+  const c = previaPagina.conferirTextos(previaPagina.textosPadrao({ ...fichaLead, segment: seg }), { ...fichaLead, segment: seg });
+  check(`textos do site: os padrão de ${seg} são completos e passam na conferência`, c.problemas.length === 0 && c.textos.itens.length >= 6 && c.textos.passos.length === 3 && c.textos.perguntas.length === 4, JSON.stringify(c.problemas));
+}
+const comFavorito = previaPagina.conferirTextos({ ...previaPagina.textosPadrao(fichaLead), itens: [
+  { nome: 'Pizza ótima da casa', descricao: 'A mais pedida.', categoria: 'Pizzas salgadas', icone: 'pizza', origem: 'avaliacoes' },
+  { nome: 'Pizza Marciana', descricao: 'Sabor inventado.', categoria: 'Pizzas salgadas', icone: 'pizza', origem: 'avaliacoes' },
+  { nome: 'Calabresa', descricao: 'Clássica.', categoria: 'Categoria inventada', icone: 'pizza', origem: 'exemplo' },
+  { nome: 'Chocolate', descricao: 'Doce.', categoria: 'Pizzas doces', icone: 'doce', origem: 'exemplo' }] }, fichaLead).textos.itens;
+check('textos do site: item "citado" que não está na ficha vira exemplo; categoria fora da lista é corrigida',
+  comFavorito[0].origem === 'avaliacoes' && comFavorito[1].origem === 'exemplo' && comFavorito[2].categoria === 'Pizzas salgadas', JSON.stringify(comFavorito));
 
 // ─── IA falsa (no lugar da Anthropic) ───────────────────────────────────────
 // Por padrão escreve uma mensagem que passa na conferência, com os dados do pedido.
@@ -94,11 +105,18 @@ function mensagemFalsa(body) {
   const seg = ((user.match(/Segmento: ([^\n(]+)/) || [])[1] || 'negócio').trim().toLowerCase();
   const frase = 'Se não fizer sentido para vocês, é só me avisar que eu não mando mais mensagens.';
   if (/PRÉVIA DE SITE/.test(String(body.system?.[0]?.text || ''))) {
+    const pizza = /Segmento: Pizzaria/.test(user);
+    const cat = pizza ? 'Pizzas salgadas' : /Segmento: Lanchonete/.test(user) ? 'Lanches' : 'Tratamentos';
     return {
-      titulo: `${nome}: atendimento que os clientes elogiam`, subtitulo: `Fale com a ${nome} pelo WhatsApp.`,
-      sobre: `A ${nome} atende com carinho. Aqui você encontra horários, endereço e contato.`,
-      destaques: [{ titulo: 'Atendimento', texto: 'Clientes elogiam o atendimento.' }, { titulo: 'WhatsApp', texto: 'Fale com a gente com um clique.' }, { titulo: 'Localização', texto: 'Veja como chegar.' }],
-      elogios: ['Atendimento atencioso']
+      titulo: 'Atendimento que os *clientes elogiam*', subtitulo: `Peça ou agende com a ${nome} pelo WhatsApp.`,
+      sobreTitulo: `Conheça a ${nome}`, sobre: `A ${nome} atende com carinho. Aqui você encontra horários, endereço e contato.`,
+      diferenciais: [{ icone: 'estrela', titulo: 'Bem avaliada', texto: 'Clientes elogiam o atendimento.' }, { icone: 'conversa', titulo: 'WhatsApp', texto: 'Fale com a gente com um clique.' },
+        { icone: 'local', titulo: 'Localização', texto: 'Veja como chegar.' }, { icone: 'relogio', titulo: 'Horário', texto: 'Veja quando estamos abertos.' }],
+      itens: ['Item Um', 'Item Dois', 'Item Três', 'Item Quatro', 'Item Cinco', 'Item Seis'].map(n => ({ nome: n, descricao: 'Descrição curta.', categoria: cat, icone: 'check', origem: 'exemplo' })),
+      passos: [{ titulo: 'Escolha', texto: 'Veja as opções.' }, { titulo: 'Chame', texto: 'Mande pelo WhatsApp.' }, { titulo: 'Pronto', texto: 'A gente confirma.' }],
+      perguntas: [{ pergunta: 'Qual o horário?', resposta: 'Veja aqui no site.' }, { pergunta: 'Onde fica?', resposta: 'Veja o endereço.' }, { pergunta: 'Tem entrega?', resposta: 'Chame no WhatsApp.' }, { pergunta: 'Como pago?', resposta: 'Chame no WhatsApp.' }],
+      elogios: ['Atendimento atencioso'],
+      chamadaFinal: { titulo: 'Vamos lá?', texto: 'Chame a gente no WhatsApp.' }
     };
   }
   if (/Prévia do site: JÁ ESTÁ PRONTA/.test(user)) {
@@ -667,8 +685,19 @@ async function testesDaPrevia() {
 
     // Página pública
     let pg = await publico(`/p/${slug}`);
-    check('prévia: abre sem login, com o nome e os textos da IA', pg.s === 200 && /text\/html/.test(pg.type) && /atendimento que os clientes elogiam/.test(pg.text) && /og:title/.test(pg.text), pg.text.slice(0, 200));
-    check('prévia: nome com HTML vem escapado e a página não tem script', !pg.text.includes('<b>Forno</b>') && pg.text.includes('&lt;b&gt;Forno&lt;/b&gt;') && !/<script/i.test(pg.text));
+    check('prévia: abre sem login, com o nome e os textos da IA', pg.s === 200 && /text\/html/.test(pg.type) && /Atendimento que os <em>clientes elogiam<\/em>/.test(pg.text) && /og:title/.test(pg.text), pg.text.slice(0, 200));
+    check('prévia: é um site completo (cardápio, como pedir, sobre, dúvidas, pedido pelo WhatsApp, contato)', ['id="cardapio"', 'Como pedir', 'id="sobre"', 'id="duvidas"', 'id="form-pedido"', 'id="contato"', 'class="wa-flutuante"', 'id="nav"'].every(x => pg.text.includes(x)), 'faltou seção');
+    check('prévia: itens de exemplo marcados e o aviso de que o cardápio dele entra depois', pg.text.includes('etq-ex') && /No site final entram os seus sabores, fotos e preços/.test(pg.text));
+    check('prévia: CSS, script e fontes do site, sem nada de fora', pg.text.includes('/p/arquivos/site.css') && pg.text.includes('/p/arquivos/site.js') && !/https?:\/\/(?!www\.google\.com\/maps|maps\.google\.com|wa\.me)[a-z0-9.-]+\/[^"]*\.(js|css)/i.test(pg.text));
+    let arq = await publico('/p/arquivos/site.js');
+    check('prévia: o script do site responde', arq.s === 200 && /javascript/.test(arq.type) && /form-pedido/.test(arq.text));
+    arq = await publico('/p/arquivos/fontes/fraunces-600.woff2');
+    check('prévia: as fontes respondem', arq.s === 200 && /woff2/.test(arq.type));
+    const cabec = await fetch(`${BASE}/p/${slug}`);
+    check('prévia: a segurança da página só libera o mapa do Google a mais', /frame-src https:\/\/www\.google\.com/.test(cabec.headers.get('content-security-policy') || '') && /script-src 'self'/.test(cabec.headers.get('content-security-policy') || ''));
+    const scripts = pg.text.match(/<script[^>]*>[\s\S]*?<\/script>/gi) || [];
+    check('prévia: nome com HTML vem escapado e o único script é o do próprio sistema', !pg.text.includes('<b>Forno</b>') && pg.text.includes('&lt;b&gt;Forno&lt;/b&gt;') &&
+      scripts.length === 1 && scripts[0] === '<script src="/p/arquivos/site.js" defer></script>', JSON.stringify(scripts));
     check('prévia: botão do WhatsApp da empresa e "Como chegar"', pg.text.includes(`wa.me/55${phone(601)}`) && pg.text.includes('https://maps.google.com/?cid=601'));
     check('prévia: abrir só o HTML (robô do cartão do link) não conta', (await fichaDe('emp-601')).previa.aberturas === 0);
     let css = await publico(`/p/${slug}/estilo.css`, true);
@@ -699,6 +728,16 @@ async function testesDaPrevia() {
     check('prévia: a mensagem leva o link certo numa linha própria', msg.split('\n').some(l => l.trim() === pv.url) && !msg.includes('[['), msg);
     check('prévia: a IA foi avisada de que a prévia está pronta', /JÁ ESTÁ PRONTA/.test(IA.calls[IA.calls.length - 1].body.messages[0].content) && IA.calls.length === n0 + 1);
 
+    // "Escrever um exemplo" cria a prévia da próxima da fila e já mostra a mensagem com o link
+    await c('PUT', '/api/autosend', { segments: ['lanchonete'] });
+    n0 = IA.calls.length;
+    r = await c('POST', '/api/ia/exemplo', {});
+    const f603 = await fichaDe('emp-603');
+    check('exemplo: cria o site da próxima da fila e a mensagem já vem com o link', r.s === 200 && r.json.previaUrl === f603.previa.url && f603.previa.valida &&
+      r.json.mensagem.split('\n').some(l => l.trim() === r.json.previaUrl) && IA.calls.length === n0 + 2, JSON.stringify({ r: r.json, n: IA.calls.length - n0 }));
+    check('exemplo: a mensagem não é guardada (só a prévia)', f603.mensagemIA.texto === null);
+    await c('PUT', '/api/autosend', { segments: [] });
+
     // Prévia desligada: volta a oferecer a demonstração, sem link
     await c('PUT', '/api/settings', { previaLigada: false });
     r = await c('POST', '/api/leads/emp-601/mensagem', {});
@@ -719,8 +758,8 @@ async function testesDaPrevia() {
     check('envio com prévia: as 3 recebem', env.length === 3, env.length);
     check('envio com prévia: cada uma com o link da prévia dela', de('emp-601').text.includes(await linkDe('emp-601')) && de('emp-602').text.includes(await linkDe('emp-602')) &&
       de('emp-603').text.includes(await linkDe('emp-603')) && env.every(m => !m.text.includes('[[')), JSON.stringify(env.map(m => m.text.slice(-120))));
-    // 601: mensagem nova (a guardada era da prévia desligada) · 602: só a mensagem (já tinha prévia) · 603: prévia + mensagem
-    check('envio com prévia: cada empresa só custa o que faltava (4 chamadas)', IA.calls.length - n0 === 4, `${IA.calls.length - n0}`);
+    // 601: mensagem nova (a guardada era da prévia desligada) · 602 e 603: só a mensagem (já tinham prévia)
+    check('envio com prévia: cada empresa só custa o que faltava (3 chamadas)', IA.calls.length - n0 === 3, `${IA.calls.length - n0}`);
     const st = (await c('GET', '/api/autosend')).json;
     check('envio com prévia: o histórico marca "com prévia"', st.log.filter(e => e.result === 'enviada').every(e => e.comPrevia === true), JSON.stringify(st.log));
   } catch (e) {
