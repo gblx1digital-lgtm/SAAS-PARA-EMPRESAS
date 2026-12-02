@@ -36,7 +36,7 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === `tab-${t.dataset.tab}`));
   if (t.dataset.tab === 'empresas') loadLeads();
-  else if (t.dataset.tab === 'whatsapp') { loadAutosend(); loadVoices(); }
+  else if (t.dataset.tab === 'whatsapp') { loadAutosend(); if (fonteAtual() === 'voz') loadVoices(); }
   else updatePlan();
 }));
 
@@ -444,11 +444,19 @@ const WA_LABEL = { off: 'Desconectado', starting: 'Conectando...', qr: 'Aguardan
 const DAY_LABEL = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const RESULT_LABEL = { enviada: 'Enviada', sem_whatsapp: 'Sem WhatsApp', erro: 'Erro', manual: 'Enviada pelo celular' };
 const COM_LABEL = { 'texto+audio': 'texto e áudio', audio: 'só áudio' };
-const MODE_INFO = {
-  texto: 'Cada empresa recebe a mensagem de texto do nicho dela.',
-  texto_audio: 'Cada empresa recebe um texto curto e, alguns segundos depois, um áudio de voz falando o nome dela. Se a voz falhar, vai a mensagem de texto completa.',
-  audio: 'Cada empresa recebe só um áudio de voz falando o nome dela. Se a voz falhar, a empresa volta para a fila.'
-};
+const fonteAtual = () => CONFIG?.settings?.audioFonte || 'gravacao';
+/** O que cada formato faz, conforme a fonte do áudio (a sua gravação ou a voz do computador). */
+function modeInfo(mode) {
+  if (mode === 'texto') return 'Cada empresa recebe a mensagem de texto do nicho dela.';
+  if (fonteAtual() === 'voz') {
+    return mode === 'audio'
+      ? 'Cada empresa recebe só um áudio com a voz do computador falando o nome dela. Se a voz falhar, a empresa volta para a fila.'
+      : 'Cada empresa recebe um texto curto e, alguns segundos depois, um áudio com a voz do computador falando o nome dela. Se a voz falhar, vai a mensagem de texto completa.';
+  }
+  return mode === 'audio'
+    ? 'Cada empresa recebe só a sua gravação. Como ela é a mesma para todas, o nome da empresa não aparece: "Texto curto e depois áudio" costuma funcionar melhor.'
+    : 'Cada empresa recebe um texto curto com o nome dela e, alguns segundos depois, a sua gravação, como um áudio gravado na hora.';
+}
 let modeSaving = false;
 let AS = null;            // última situação do envio automático
 let asTimer = null;
@@ -535,7 +543,7 @@ function renderLimitInfo() {
 
 function renderMode(cfg) {
   if (!modeSaving) $('#as-mode').value = cfg.mode || 'texto';
-  $('#as-mode-info').textContent = MODE_INFO[$('#as-mode').value] || '';
+  $('#as-mode-info').textContent = modeInfo($('#as-mode').value);
 }
 
 function renderLimits(cfg) {
@@ -742,7 +750,7 @@ $('#btn-save-msgs').addEventListener('click', async () => {
 $('#as-mode').addEventListener('change', async () => {
   const msg = $('#as-mode-msg');
   modeSaving = true;
-  $('#as-mode-info').textContent = MODE_INFO[$('#as-mode').value] || '';
+  $('#as-mode-info').textContent = modeInfo($('#as-mode').value);
   try {
     AS = await api('/api/autosend', { method: 'PUT', body: { mode: $('#as-mode').value } });
     msg.textContent = 'Formato salvo ✓';
@@ -757,7 +765,7 @@ $('#as-mode').addEventListener('change', async () => {
   }
 });
 
-// ─── Áudio (voz do computador) ────────────────────────────────────────────────
+// ─── Áudio: a sua gravação ou a voz do computador ─────────────────────────────
 let vozesCarregadas = false;
 
 async function loadVoices() {
@@ -780,8 +788,30 @@ async function loadVoices() {
   }
 }
 
+function renderFonte(fonte = fonteAtual()) {
+  document.querySelectorAll('input[name="audio-fonte"]').forEach(r => { r.checked = r.value === fonte; });
+  document.querySelectorAll('#card-audio .so-voz').forEach(el => { el.hidden = fonte !== 'voz'; });
+  document.querySelectorAll('#card-audio .so-gravacao').forEach(el => { el.hidden = fonte !== 'gravacao'; });
+  $('#btn-save-audio').textContent = fonte === 'voz' ? 'Salvar textos e voz' : 'Salvar texto curto';
+  $('#as-mode-info').textContent = modeInfo($('#as-mode').value);
+}
+
+function roteiro() {
+  const nome = (CONFIG.settings.senderName || '').trim() || '[seu nome]';
+  return `Oi, tudo bem? Aqui é ${nome}, da GBL. Eu crio sites para empresas, e vi que vocês ainda não têm um site próprio. ` +
+    'Um site ajuda o cliente a encontrar vocês no Google, ver os serviços e chamar no WhatsApp com um clique. ' +
+    'Se quiser, eu monto uma prévia do site de vocês, sem compromisso nenhum, para você ver como ficaria. ' +
+    'Se tiver interesse, é só me responder aqui. E se não fizer sentido, me avisa que eu não mando mais mensagem, tá bom? Um abraço!';
+}
+
+let roteiroAberto = false;
 function renderAudio() {
   const s = CONFIG.settings;
+  renderFonte();
+  $('#roteiro-texto').textContent = `🎤 ${roteiro()}`;
+  // Na primeira vez (sem gravação ainda), o roteiro já aparece aberto
+  if (!roteiroAberto) { roteiroAberto = true; $('.roteiro').open = !(s.gravacoes?.geral || []).length; }
+  renderGravacoes();
   $('#voz-off').hidden = CONFIG.vozConfigured;
   $('#v-rate').value = String(s.voz?.rate || 1);
   $('#v-intro').value = s.audioIntro || '';
@@ -835,12 +865,14 @@ $('#v-intro-padrao').addEventListener('click', () => {
 $('#btn-save-audio').addEventListener('click', async () => {
   const audioTemplates = {};
   document.querySelectorAll('#v-templates textarea').forEach(t => { audioTemplates[t.dataset.atpl] = t.value; });
+  // Sem as vozes carregadas (como na sua gravação), não mexe na voz escolhida
+  const voice = $('#v-voice').value;
   try {
     CONFIG.settings = await api('/api/settings', { method: 'PUT', body: {
-      audioTemplates, audioIntro: $('#v-intro').value, voz: { voice: $('#v-voice').value, rate: Number($('#v-rate').value) }
+      audioTemplates, audioIntro: $('#v-intro').value, ...(voice ? { voz: { voice, rate: Number($('#v-rate').value) } } : {})
     } });
     renderAudio();
-    $('#v-save-msg').textContent = 'Áudio salvo ✓';
+    $('#v-save-msg').textContent = 'Salvo ✓';
     setTimeout(() => { $('#v-save-msg').textContent = ''; }, 2500);
     loadAutosend();
   } catch (err) { $('#v-save-msg').textContent = err.message; }
@@ -856,6 +888,238 @@ $('#btn-test-send').addEventListener('click', async () => {
     out.textContent = `Teste enviado ✓ (${r.foiAudio ? (r.texto ? 'texto e áudio' : 'só áudio') : 'só texto'}, com a empresa de exemplo "${r.empresa}"). Confira no seu WhatsApp.`;
   } catch (err) { out.textContent = err.message; }
   btn.disabled = false;
+});
+
+// ─── Gravações com a sua voz ──────────────────────────────────────────────────
+const GRAV_MAX = 3;
+const GRAV_LIMITE_S = 120;
+let REC = null; // gravação em andamento ou esperando você ouvir e salvar: { espaco, recorder, stream, chunks, blob, url, ... }
+
+const fmtSeg = (s) => { const t = Math.round(Number(s) || 0); return t < 60 ? `${t} s` : `${Math.floor(t / 60)} min ${String(t % 60).padStart(2, '0')} s`; };
+const slotEl = (espaco) => document.querySelector(`#card-audio .grav[data-espaco="${espaco}"]`);
+
+function slotHtml(espaco) {
+  const lst = CONFIG.settings.gravacoes?.[espaco] || [];
+  const cheio = lst.length >= GRAV_MAX;
+  const geral = espaco === 'geral';
+  const titulo = geral ? 'Gravação geral' : `Gravação para ${segLabel(espaco)}`;
+  const sub = geral ? 'vale para todos os nichos' : '';
+  return `
+    <div class="grav" data-espaco="${esc(espaco)}">
+      <div class="grav-head"><strong>${esc(titulo)}</strong> <span class="muted small">${esc(sub)}</span></div>
+      ${lst.length ? `<ol class="grav-lista">${lst.map((g, i) => `
+        <li>
+          <span class="grav-nome">Versão ${i + 1} <span class="muted">· ${fmtSeg(g.seconds)}</span></span>
+          <audio controls preload="metadata" src="/api/gravacoes/${esc(espaco)}/${esc(g.id)}.ogg" aria-label="${esc(titulo)}, versão ${i + 1}"></audio>
+          <button class="btn btn-ghost btn-sm danger" type="button" data-apagar="${esc(g.id)}">Apagar</button>
+        </li>`).join('')}</ol>`
+        : `<p class="muted small grav-vazio">${geral ? 'Nenhuma gravação ainda. Grave a sua para usar os formatos com áudio.' : 'Sem gravação própria: as empresas deste nicho recebem a geral.'}</p>`}
+      <div class="grav-acoes">
+        <button class="btn btn-primary" type="button" data-gravar${cheio ? ' disabled' : ''}>● Gravar</button>
+        <label class="btn btn-ghost file-btn${cheio ? ' is-disabled' : ''}">Enviar arquivo de áudio
+          <input type="file" accept="audio/*,.ogg,.opus,.m4a,.mp3,.wav,.aac,.amr,.webm" data-arquivo${cheio ? ' disabled' : ''}></label>
+      </div>
+      ${cheio ? `<p class="muted small">Já tem ${GRAV_MAX} versões (o máximo): apague uma para gravar outra.</p>` : ''}
+      <div class="grav-rec" hidden>
+        <span class="rec-dot" aria-hidden="true"></span><span>Gravando</span> <strong class="rec-tempo">0:00</strong>
+        <span class="grav-rec-acoes">
+          <button class="btn btn-primary btn-sm" type="button" data-parar>■ Parar</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-descartar>Cancelar</button>
+        </span>
+      </div>
+      <div class="grav-previa" hidden>
+        <p class="small"><strong>Ouça antes de salvar:</strong></p>
+        <audio controls aria-label="Gravação nova"></audio>
+        <div class="actions">
+          <button class="btn btn-primary" type="button" data-salvar>Salvar gravação</button>
+          <button class="btn btn-ghost" type="button" data-gravar>Gravar de novo</button>
+          <button class="btn btn-ghost" type="button" data-descartar>Descartar</button>
+        </div>
+      </div>
+      <p class="small grav-msg" aria-live="polite"></p>
+    </div>`;
+}
+
+/** Desenha os espaços de gravação (sem mexer no que está gravando ou esperando você salvar). */
+function renderGravacoes() {
+  const desenhar = (box, espacos) => {
+    if (!box.children.length) { box.innerHTML = espacos.map(slotHtml).join(''); return; }
+    espacos.forEach(e => { if (!(REC && REC.espaco === e)) renderSlot(e); });
+  };
+  desenhar($('#grav-geral'), ['geral']);
+  desenhar($('#grav-nichos'), CONFIG.segments.map(sg => sg.id));
+}
+
+function renderSlot(espaco) {
+  const el = slotEl(espaco);
+  if (el) el.outerHTML = slotHtml(espaco);
+}
+
+function gravMsg(espaco, texto, erro = false) {
+  const el = slotEl(espaco)?.querySelector('.grav-msg');
+  if (!el) return;
+  el.textContent = texto;
+  el.classList.toggle('error', erro);
+}
+
+function tipoDeGravacao() {
+  if (!window.MediaRecorder) return '';
+  return ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/webm'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
+}
+
+function mostrar(espaco, parte) {
+  const slot = slotEl(espaco);
+  if (!slot) return;
+  slot.querySelector('.grav-acoes').hidden = parte !== 'acoes';
+  slot.querySelector('.grav-rec').hidden = parte !== 'gravando';
+  slot.querySelector('.grav-previa').hidden = parte !== 'previa';
+}
+
+async function iniciarGravacao(espaco) {
+  if (REC && REC.espaco !== espaco) {
+    gravMsg(espaco, `Termine primeiro a outra gravação (${REC.espaco === 'geral' ? 'a geral' : segLabel(REC.espaco)}): salve ou descarte.`, true);
+    return;
+  }
+  descartarGravacao();
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    gravMsg(espaco, 'Este navegador não grava áudio. Grave no celular (pelo gravador ou pelo próprio WhatsApp) e use "Enviar arquivo de áudio".', true);
+    return;
+  }
+  gravMsg(espaco, 'Permita o uso do microfone, se o navegador perguntar.');
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch (e) {
+    gravMsg(espaco, e.name === 'NotAllowedError' || e.name === 'SecurityError'
+      ? 'O navegador não deixou usar o microfone. Clique no cadeado ao lado do endereço do site, permita o microfone e clique em "Gravar" de novo.'
+      : e.name === 'NotFoundError' ? 'Nenhum microfone encontrado. Conecte um microfone ou grave no celular e use "Enviar arquivo de áudio".'
+        : `Não consegui usar o microfone (${e.message || e.name}).`, true);
+    return;
+  }
+  const tipo = tipoDeGravacao();
+  let recorder;
+  try {
+    recorder = new MediaRecorder(stream, tipo ? { mimeType: tipo, audioBitsPerSecond: 64000 } : undefined);
+  } catch (e) {
+    stream.getTracks().forEach(t => t.stop());
+    gravMsg(espaco, `Não consegui gravar neste navegador (${e.message}). Use "Enviar arquivo de áudio".`, true);
+    return;
+  }
+  const rec = { espaco, recorder, stream, chunks: [], inicio: Date.now(), timer: null, blob: null, url: null };
+  REC = rec;
+  recorder.ondataavailable = (e) => { if (e.data && e.data.size) rec.chunks.push(e.data); };
+  recorder.onstop = () => {
+    clearInterval(rec.timer);
+    rec.stream.getTracks().forEach(t => t.stop());
+    if (REC !== rec) return; // descartada
+    rec.blob = new Blob(rec.chunks, { type: recorder.mimeType || tipo || 'audio/webm' });
+    rec.url = URL.createObjectURL(rec.blob);
+    slotEl(espaco).querySelector('.grav-previa audio').src = rec.url;
+    mostrar(espaco, 'previa');
+    gravMsg(espaco, rec.autoParou ? 'Parei em 2 minutos, o máximo. Ouça e salve, ou grave de novo mais curto (o ideal é uns 30 segundos).' : '');
+  };
+  recorder.start(250);
+  mostrar(espaco, 'gravando');
+  gravMsg(espaco, 'Pode falar. Quando terminar, clique em "Parar".');
+  const tempo = slotEl(espaco).querySelector('.rec-tempo');
+  const passo = () => {
+    const seg = Math.floor((Date.now() - rec.inicio) / 1000);
+    tempo.textContent = `${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')}`;
+    if (seg >= GRAV_LIMITE_S && recorder.state === 'recording') { rec.autoParou = true; recorder.stop(); }
+  };
+  passo();
+  rec.timer = setInterval(passo, 250);
+}
+
+function pararGravacao() {
+  if (REC?.recorder.state === 'recording') REC.recorder.stop();
+}
+
+function descartarGravacao() {
+  if (!REC) return;
+  const rec = REC;
+  REC = null;
+  clearInterval(rec.timer);
+  if (rec.recorder.state === 'recording') rec.recorder.stop();
+  rec.stream.getTracks().forEach(t => t.stop());
+  if (rec.url) URL.revokeObjectURL(rec.url);
+  const audio = slotEl(rec.espaco)?.querySelector('.grav-previa audio');
+  if (audio) { audio.pause(); audio.removeAttribute('src'); }
+  mostrar(rec.espaco, 'acoes');
+  gravMsg(rec.espaco, '');
+}
+
+/** Manda o áudio (gravado aqui ou um arquivo) para o servidor converter e guardar. */
+async function enviarAudio(espaco, blob) {
+  const slot = slotEl(espaco);
+  const campos = [...slot.querySelectorAll('button, input')];
+  const antes = campos.map(c => c.disabled);
+  campos.forEach(c => { c.disabled = true; });
+  gravMsg(espaco, 'Convertendo e conferindo o áudio...');
+  try {
+    const res = await fetch(`/api/gravacoes/${encodeURIComponent(espaco)}`, { method: 'POST', headers: { 'Content-Type': blob.type || 'application/octet-stream' }, body: blob });
+    if (res.status === 401) { window.location.href = '/login'; return; }
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error || `Erro ${res.status}`);
+    if (REC && REC.espaco === espaco) descartarGravacao();
+    CONFIG.settings.gravacoes = json.gravacoes;
+    renderSlot(espaco);
+    const nova = json.gravacoes[espaco][json.gravacoes[espaco].length - 1];
+    gravMsg(espaco, `Gravação salva ✓ (${fmtSeg(nova.seconds)}, já sem o silêncio do começo e do fim). Agora mande um teste para o seu WhatsApp, aqui embaixo.`);
+    loadAutosend();
+  } catch (err) {
+    campos.forEach((c, i) => { c.disabled = antes[i]; });
+    gravMsg(espaco, err.message, true);
+  }
+}
+
+$('#card-audio').addEventListener('click', async (e) => {
+  const b = e.target.closest('.grav button');
+  if (!b) return;
+  const espaco = b.closest('.grav').dataset.espaco;
+  if (b.hasAttribute('data-gravar')) iniciarGravacao(espaco);
+  else if (b.hasAttribute('data-parar')) pararGravacao();
+  else if (b.hasAttribute('data-descartar')) descartarGravacao();
+  else if (b.hasAttribute('data-salvar') && REC?.blob) enviarAudio(espaco, REC.blob);
+  else if (b.dataset.apagar) {
+    if (!confirm('Apagar esta gravação?')) return;
+    try {
+      const r = await api(`/api/gravacoes/${encodeURIComponent(espaco)}/${encodeURIComponent(b.dataset.apagar)}`, { method: 'DELETE' });
+      CONFIG.settings.gravacoes = r.gravacoes;
+      if (!(REC && REC.espaco === espaco)) renderSlot(espaco);
+      gravMsg(espaco, 'Gravação apagada.');
+      loadAutosend();
+    } catch (err) { gravMsg(espaco, err.message, true); }
+  }
+});
+
+$('#card-audio').addEventListener('change', async (e) => {
+  const inp = e.target.closest('input[data-arquivo]');
+  if (inp) {
+    const espaco = inp.closest('.grav').dataset.espaco;
+    const f = inp.files && inp.files[0];
+    inp.value = '';
+    if (!f) return;
+    if (REC && REC.espaco === espaco) descartarGravacao();
+    if (f.size > 15 * 1024 * 1024) { gravMsg(espaco, 'Arquivo grande demais (máximo 15 MB). Envie um áudio menor, em mp3 ou m4a.', true); return; }
+    enviarAudio(espaco, f);
+    return;
+  }
+  if (e.target.name === 'audio-fonte') {
+    const fonte = e.target.value;
+    const msg = $('#fonte-msg');
+    try {
+      CONFIG.settings = await api('/api/settings', { method: 'PUT', body: { audioFonte: fonte } });
+      renderFonte();
+      msg.textContent = fonte === 'voz' ? 'Usando a voz do computador ✓' : 'Usando a sua gravação ✓';
+      if (fonte === 'voz') loadVoices();
+      loadAutosend();
+    } catch (err) {
+      msg.textContent = err.message;
+      renderFonte();
+    }
+    setTimeout(() => { msg.textContent = ''; }, 4000);
+  }
 });
 
 // ─── Início ───────────────────────────────────────────────────────────────────

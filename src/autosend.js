@@ -18,6 +18,7 @@ const leads = require('./leads');
 const messages = require('./messages');
 const whatsapp = require('./whatsapp');
 const voz = require('./voz');
+const gravacoes = require('./gravacoes');
 const { BY_ID } = require('./segments');
 const { STATE_NAMES } = require('./cities');
 const intel = require('./intel');
@@ -48,6 +49,15 @@ const DEFAULTS = {
 };
 const MODES = ['texto', 'texto_audio', 'audio'];
 const usaAudio = (mode) => mode === 'texto_audio' || mode === 'audio';
+
+/** De onde vem o áudio: a sua gravação (padrão) ou a voz do computador. */
+const fonteAudio = (settings = storage.read('settings', {})) => (settings.audioFonte === 'voz' ? 'voz' : 'gravacao');
+
+/** Nichos (dos filtros do envio) que ainda não têm gravação: nem a do nicho, nem a geral. */
+function faltaGravacao(cfg = config()) {
+  const nichos = cfg.segments && cfg.segments.length ? cfg.segments : Object.keys(BY_ID);
+  return nichos.filter(id => !gravacoes.tem(id));
+}
 
 /** Voz escolhida na tela (settings.voz). */
 function vozConfig(settings = storage.read('settings', {})) {
@@ -205,7 +215,9 @@ function preview(n = 8, now = Date.now()) {
     if (i === 0) {
       const c = compose(l, settings, new Date(now), cfg.mode);
       item.message = c.text || '';
-      item.audioText = c.audioText || '';
+      item.audioText = c.audioText && fonteAudio(settings) === 'gravacao'
+        ? (gravacoes.escolher(l.segment)?.descricao || 'falta gravar o seu áudio')
+        : (c.audioText || '');
     }
     return item;
   });
@@ -222,7 +234,10 @@ function describe(now = Date.now()) {
   if (!cfg.enabled) return { ...base, state: 'desligado', message: pausedReason || 'Envio automático desligado.' };
   if (wa.status !== 'connected') return { ...base, state: 'sem_conexao', message: 'Aguardando o WhatsApp conectar.' };
   if (messages.missingSenderName(storage.read('settings', {}))) return { ...base, state: 'sem_nome', message: 'Preencha seu nome em Mensagens para começar.' };
-  if (usaAudio(cfg.mode) && !voz.isConfigured()) return { ...base, state: 'sem_voz', message: 'Falta a chave do Google para a voz. Use "Só texto" ou configure a voz.' };
+  if (usaAudio(cfg.mode) && fonteAudio() === 'voz' && !voz.isConfigured()) return { ...base, state: 'sem_voz', message: 'Falta a chave do Google para a voz. Use "Só texto" ou grave o seu áudio.' };
+  if (usaAudio(cfg.mode) && fonteAudio() === 'gravacao' && faltaGravacao(cfg).length) {
+    return { ...base, state: 'sem_gravacao', message: 'Grave o seu áudio (em "Áudio") para começar.' };
+  }
   if (!inWindow(cfg, now)) return { ...base, state: 'fora_horario', message: `Fora do horário de envio (${cfg.start} às ${cfg.end}, ${cfg.days.length === 7 ? 'todos os dias' : 'nos dias marcados'}).` };
   if (dayCount >= cfg.dailyLimit) return { ...base, state: 'limite_dia', message: `Limite do dia atingido (${cfg.dailyLimit}). Continua amanhã.` };
   if (hourCount >= cfg.hourlyLimit) {
@@ -254,10 +269,22 @@ async function tick() {
     storage.save('leads');
     storage.flush();
 
-    // Áudio com a voz do computador (fica guardado: se precisar tentar de novo, não paga outra vez)
+    // Áudio: a sua gravação (sorteia uma versão) ou a voz do computador (fica guardada por 30 dias)
     let audio = null;
     let aviso = '';
-    if (audioText) {
+    if (audioText && fonteAudio(settings) === 'gravacao') {
+      const g = gravacoes.escolher(lead.segment);
+      if (g) {
+        audio = g.buffer;
+        audioText = g.descricao;
+      } else if (cfg.mode === 'audio') {
+        return falhou(lead, 'Falta gravar o seu áudio.', cfg);
+      } else {
+        aviso = 'Sem áudio (falta gravar o seu áudio)';
+        text = messages.build(lead, settings, new Date(now));
+        audioText = null;
+      }
+    } else if (audioText) {
       try {
         audio = await voz.synthesize(audioText, vozConfig(settings));
       } catch (e) {
@@ -386,6 +413,6 @@ function start() {
 
 module.exports = {
   start, tick, describe, config, saveConfig, queue, available, preview, log, replies, handleIncoming, handleOutgoing,
-  compose, vozConfig, usaAudio, MODES,
+  compose, vozConfig, usaAudio, fonteAudio, faltaGravacao, MODES,
   phoneVariants, LIMITS: { MIN_GAP_MS, HOUR_MS, MAX_PER_HOUR_CEILING, MAX_PER_DAY_CEILING, RECOMMENDED, SCALE }
 };

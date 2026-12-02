@@ -175,20 +175,56 @@
       </div>
 
       <div class="card" id="card-audio">
-        <h2>Áudio (voz do computador)</h2>
-        <p class="muted">Nos formatos com áudio, cada empresa recebe um áudio de voz falando o nome dela, gerado pela voz do Google. As variáveis são as mesmas das mensagens. Escreva do jeito que se fala: frases curtas, sem emoji e sem link.</p>
-        <div class="notice small" id="voz-off" hidden>Para usar áudio, ative a <strong>Cloud Text-to-Speech API</strong> no mesmo projeto do Google da busca e libere essa API na chave (veja o README). Enquanto isso, use "Só texto".</div>
-        <div class="row">
-          <label>Voz <select id="v-voice"><option value="">Carregando vozes...</option></select></label>
-          <label>Velocidade
-            <select id="v-rate">
-              <option value="0.9">Um pouco mais devagar</option>
-              <option value="1">Normal</option>
-              <option value="1.1">Um pouco mais rápida</option>
-            </select>
+        <h2>Áudio</h2>
+        <p class="muted">Nos formatos com áudio, cada empresa recebe um áudio de voz no WhatsApp, como se fosse gravado na hora.</p>
+        <fieldset class="fonte">
+          <legend>De onde vem o áudio</legend>
+          <label class="fonte-op">
+            <input type="radio" name="audio-fonte" value="gravacao">
+            <span><strong>Minha voz (gravação)</strong> <span class="tag-rec">Recomendado</span>
+              <span class="muted small fonte-desc">Você grava uma vez e o robô manda para todas as empresas. O nome de cada empresa vai no texto curto, antes do áudio.</span></span>
           </label>
+          <label class="fonte-op">
+            <input type="radio" name="audio-fonte" value="voz">
+            <span><strong>Voz do computador</strong>
+              <span class="muted small fonte-desc">A voz do Google fala o nome de cada empresa. Precisa da API de voz ativada no Google.</span></span>
+          </label>
+        </fieldset>
+        <p class="muted small" id="fonte-msg" aria-live="polite"></p>
+
+        <div class="so-gravacao">
+          <details class="roteiro">
+            <summary>Roteiro sugerido para gravar (uns 30 segundos)</summary>
+            <div class="bubble bubble-audio" id="roteiro-texto"></div>
+            <ul class="muted small dicas">
+              <li>Não fale o nome da empresa: a mesma gravação vai para todas. O nome vai no texto curto, logo antes do áudio.</li>
+              <li>Fale como num áudio para um conhecido: tranquilo, sem pressa e sem parecer que está lendo.</li>
+              <li>Grave num lugar silencioso, com o microfone (ou o celular) perto da boca. O silêncio do começo e do fim sai sozinho.</li>
+              <li>Grave 2 ou 3 versões: o robô sorteia uma a cada envio.</li>
+            </ul>
+          </details>
+          <div id="grav-geral"></div>
+          <details class="grav-nichos">
+            <summary>Gravação diferente para um nicho (opcional)</summary>
+            <p class="muted small">As empresas do nicho recebem a gravação dele no lugar da geral. Dá para falar do que esse tipo de negócio mais precisa, como cardápio e pedido pelo WhatsApp para pizzarias.</p>
+            <div id="grav-nichos"></div>
+          </details>
         </div>
-        <p class="error small" id="v-voices-msg" hidden></p>
+
+        <div class="so-voz" hidden>
+          <div class="notice small" id="voz-off" hidden>Para usar a voz do computador, ative a <strong>Cloud Text-to-Speech API</strong> no mesmo projeto do Google da busca e libere essa API na chave (veja o README). Enquanto isso, use a sua gravação ou "Só texto".</div>
+          <div class="row">
+            <label>Voz <select id="v-voice"><option value="">Carregando vozes...</option></select></label>
+            <label>Velocidade
+              <select id="v-rate">
+                <option value="0.9">Um pouco mais devagar</option>
+                <option value="1">Normal</option>
+                <option value="1.1">Um pouco mais rápida</option>
+              </select>
+            </label>
+          </div>
+          <p class="error small" id="v-voices-msg" hidden></p>
+        </div>
         <div class="tpl">
           <div class="tpl-head">
             <strong>Texto curto antes do áudio <span class="muted small">(só no formato "Texto curto e depois áudio")</span></strong>
@@ -196,9 +232,12 @@
           </div>
           <textarea id="v-intro" rows="4" maxlength="2000" aria-label="Texto curto antes do áudio"></textarea>
         </div>
-        <div id="v-templates"></div>
+        <div class="so-voz" hidden>
+          <p class="muted small">O que a voz do computador fala, por nicho. As variáveis são as mesmas das mensagens. Escreva do jeito que se fala: frases curtas, sem emoji e sem link.</p>
+          <div id="v-templates"></div>
+        </div>
         <div class="actions">
-          <button class="btn btn-primary" id="btn-save-audio">Salvar áudio</button>
+          <button class="btn btn-primary" id="btn-save-audio">Salvar texto curto</button>
           <span class="muted small" id="v-save-msg"></span>
         </div>
         <h3>Enviar um teste para o seu WhatsApp</h3>

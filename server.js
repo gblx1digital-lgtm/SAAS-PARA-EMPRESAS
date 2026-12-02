@@ -17,6 +17,7 @@ const whatsapp = require('./src/whatsapp');
 const autosend = require('./src/autosend');
 const kit = require('./src/kit');
 const voz = require('./src/voz');
+const gravacoes = require('./src/gravacoes');
 const { SEGMENTS, BY_ID, DEFAULT_AREAS } = require('./src/segments');
 
 const app = express();
@@ -71,7 +72,9 @@ function settings() {
     templates: messages.templatesOf(s),
     audioTemplates: messages.audioTemplatesOf(s),
     audioIntro: messages.audioIntroOf(s),
-    voz: autosend.vozConfig(s)
+    voz: autosend.vozConfig(s),
+    audioFonte: autosend.fonteAudio(s),
+    gravacoes: gravacoes.lista(s)
   };
 }
 
@@ -146,6 +149,7 @@ app.put('/api/settings', (req, res) => {
   if (audioTemplates) cur.audioTemplates = audioTemplates;
   if (audioIntro !== undefined) cur.audioIntro = audioIntro;
   if (vozNova) cur.voz = vozNova;
+  if (b.audioFonte === 'gravacao' || b.audioFonte === 'voz') cur.audioFonte = b.audioFonte;
   storage.save('settings');
   res.json(settings());
 });
@@ -285,9 +289,12 @@ app.put('/api/autosend', async (req, res) => {
     if (messages.missingSenderName(storage.read('settings', {}))) {
       return res.status(400).json({ error: 'Preencha seu nome em Mensagens antes de ligar o envio automático.' });
     }
-    // Com áudio: confere a voz antes de ligar (melhor descobrir agora do que no meio dos envios)
+    // Com áudio: confere antes de ligar (melhor descobrir agora do que no meio dos envios)
     const mode = autosend.MODES.includes(b.mode) ? b.mode : autosend.config().mode;
-    if (autosend.usaAudio(mode)) {
+    if (autosend.usaAudio(mode) && autosend.fonteAudio() === 'gravacao') {
+      const faltam = autosend.faltaGravacao({ ...autosend.config(), ...(Array.isArray(b.segments) ? { segments: b.segments.filter(id => BY_ID[id]) } : {}) });
+      if (faltam.length) return res.status(400).json({ error: `Grave o seu áudio antes de ligar (em "Áudio"). Falta para: ${faltam.map(id => BY_ID[id].label).join(', ')}.` });
+    } else if (autosend.usaAudio(mode)) {
       try { await voz.synthesize('Teste de voz.', autosend.vozConfig(), { fresh: true }); }
       catch (e) { return res.status(400).json({ error: `A voz não está funcionando: ${e.message}` }); }
     }
@@ -342,9 +349,14 @@ app.post('/api/autosend/teste', testeLimiter, async (req, res) => {
   const mode = autosend.MODES.includes(req.body?.mode) ? req.body.mode : autosend.config().mode;
   const segment = messages.DEFAULT_TEMPLATES[req.body?.segment] ? req.body.segment : 'odontologia';
   const lead = empresaExemplo(segment);
-  const { text, audioText } = autosend.compose(lead, s, new Date(), mode);
+  let { text, audioText } = autosend.compose(lead, s, new Date(), mode);
   let audio = null;
-  if (audioText) {
+  if (audioText && autosend.fonteAudio(s) === 'gravacao') {
+    const g = gravacoes.escolher(segment);
+    if (!g) return res.status(400).json({ error: 'Grave o seu áudio primeiro (em "Áudio").' });
+    audio = g.buffer;
+    audioText = g.descricao;
+  } else if (audioText) {
     try { audio = await voz.synthesize(audioText, autosend.vozConfig(s)); }
     catch (e) { return res.status(e.status || 500).json({ error: `A voz não está funcionando: ${e.message}` }); }
   }
@@ -376,6 +388,29 @@ app.post('/api/autosend/exemplo', (req, res) => {
   });
 });
 
+// ─── Gravações com a sua voz ─────────────────────────────────────────────────
+// Corpo: o áudio cru (do microfone ou de um arquivo). O servidor converte para o formato do WhatsApp.
+app.post('/api/gravacoes/:espaco', express.raw({ type: ['audio/*', 'video/*', 'application/octet-stream'], limit: gravacoes.MAX_BYTES }), async (req, res) => {
+  try {
+    res.json({ gravacoes: await gravacoes.salvar(String(req.params.espaco), Buffer.isBuffer(req.body) ? req.body : null) });
+  } catch (e) {
+    res.status(e.status || 500).json({ error: e.status ? e.message : 'Não consegui salvar a gravação.' });
+  }
+});
+
+app.get('/api/gravacoes/:espaco/:id.ogg', (req, res) => {
+  const f = gravacoes.arquivo(String(req.params.espaco), String(req.params.id));
+  if (!f) return res.status(404).json({ error: 'Gravação não encontrada.' });
+  res.set('Cache-Control', 'private, max-age=3600');
+  res.type('audio/ogg');
+  res.sendFile(f);
+});
+
+app.delete('/api/gravacoes/:espaco/:id', (req, res) => {
+  try { res.json({ gravacoes: gravacoes.apagar(String(req.params.espaco), String(req.params.id)) }); }
+  catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+
 // Rotas só para os testes automáticos (WhatsApp simulado)
 if (whatsapp.FAKE) {
   app.post('/api/test/wa/pair', (req, res) => { whatsapp.fake.pair(); res.json(whatsapp.status()); });
@@ -388,6 +423,9 @@ if (whatsapp.FAKE) {
 }
 
 app.use((err, req, res, next) => {
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Arquivo grande demais (máximo 15 MB). Grave pelo sistema ou envie um áudio em mp3/m4a.' });
+  }
   console.error('[erro]', err);
   res.status(500).json({ error: 'Erro interno.' });
 });

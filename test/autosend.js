@@ -148,9 +148,14 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
     r = await call('PUT', '/api/autosend', { segments: [] });
     check('sem filtro = todas', r.json.status.queue === QUEUE_ALL, r.json.status.queue);
 
-    // Sem a chave da voz, os modos com áudio não ligam
+    // Com áudio e sem gravação (fonte padrão), não liga
+    r = await call('PUT', '/api/autosend', { mode: 'audio', enabled: true });
+    check('com áudio e sem gravação, não liga (e diz para gravar)', r.s === 400 && /Grave o seu áudio/.test(r.json.error), JSON.stringify(r.json));
+    // Com a voz do computador e sem a chave, também não liga
+    await call('PUT', '/api/settings', { audioFonte: 'voz' });
     r = await call('PUT', '/api/autosend', { mode: 'audio', enabled: true });
     check('com áudio e sem chave da voz, não liga (e diz o motivo)', r.s === 400 && /voz não está funcionando/.test(r.json.error) && /Falta a chave/.test(r.json.error), JSON.stringify(r.json));
+    await call('PUT', '/api/settings', { audioFonte: 'gravacao' });
     r = await call('PUT', '/api/autosend', { mode: 'texto' });
     check('volta para "Só texto"', r.json.config.mode === 'texto' && r.json.config.enabled === false);
 
@@ -278,6 +283,7 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
     if (fail) console.log('\n--- log do servidor ---\n' + appLog.slice(-3000));
   }
   await testesDoAudio();
+  await testesDaGravacao();
   console.log(`\n${pass} ok, ${fail} falhas`);
   fs.rmSync(TMP, { recursive: true, force: true });
   process.exit(fail ? 1 : 0);
@@ -350,9 +356,11 @@ async function testesDoAudio() {
 
   try {
     await c2('POST', '/api/login', { password: PASSWORD });
+    let r = await c2('PUT', '/api/settings', { audioFonte: 'voz' });
+    check('áudio: escolher a voz do computador como fonte', r.json.audioFonte === 'voz', r.json.audioFonte);
 
     // Vozes
-    let r = await c2('GET', '/api/voz/vozes');
+    r = await c2('GET', '/api/voz/vozes');
     check('áudio: lista só vozes em português do Brasil, as mais naturais primeiro', r.s === 200 && r.json.vozes.length === 3 &&
       r.json.vozes[0].name === 'pt-BR-Chirp3-HD-Aoede' && /feminina · Chirp 3 HD/.test(r.json.vozes[0].label) && r.json.vozes[2].name === 'pt-BR-Standard-A', JSON.stringify(r.json));
     r = await c2('PUT', '/api/settings', { voz: { voice: 'pt-BR-Chirp3-HD-Aoede', rate: 1.1 } });
@@ -457,5 +465,152 @@ async function testesDoAudio() {
     await new Promise(r => { app2.once('exit', r); app2.kill('SIGTERM'); setTimeout(r, 2000); });
     vozFake.close();
     if (fail) console.log('\n--- log do servidor (áudio) ---\n' + log2.slice(-3000));
+  }
+}
+
+// ─── Áudio gravado com a sua voz (ffmpeg de verdade, WhatsApp simulado) ──────
+async function testesDaGravacao() {
+  const { execFileSync } = require('child_process');
+  const D3 = path.join(TMP, 'data-gravacao');
+  const AUD = path.join(TMP, 'audios');
+  fs.mkdirSync(D3, { recursive: true });
+  fs.mkdirSync(AUD, { recursive: true });
+  const gerar = (nome, filtro, ext) => {
+    const f = path.join(AUD, `${nome}.${ext}`);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', filtro, ...(ext === 'webm' ? ['-c:a', 'libopus'] : ext === 'wav' ? ['-ac', '1', '-ar', '16000'] : []), f]);
+    return fs.readFileSync(f);
+  };
+  // 1 s de silêncio + 4 s de voz (tom) + 1 s de silêncio, como uma gravação de verdade
+  const fala = (hz) => `sine=frequency=${hz}:duration=4,adelay=1000,apad=pad_dur=1`;
+  const webm = gerar('fala', fala(300), 'webm');
+  const webm2 = gerar('fala2', fala(450), 'webm');
+  const webm3 = gerar('fala3', fala(520), 'webm');
+  const pizza = gerar('pizza', fala(700), 'webm');
+  const curto = gerar('curto', 'sine=frequency=300:duration=1', 'wav');
+  const mudo = gerar('mudo', 'anullsrc=r=48000:cl=mono,atrim=duration=5', 'wav');
+  const longo = gerar('longo', 'sine=frequency=300:duration=125', 'wav');
+
+  const seed3 = [];
+  for (let i = 301; i <= 309; i++) seed3.push(lead(i, { city: 'Joinville' }));
+  fs.writeFileSync(path.join(D3, 'leads.json'), JSON.stringify(seed3));
+  fs.writeFileSync(path.join(D3, 'settings.json'), JSON.stringify({ senderName: 'Ana' }));
+  const P3 = PORT + 200;
+  const app3 = spawn(process.execPath, ['server.js'], {
+    cwd: ROOT,
+    env: { ...process.env, PORT: String(P3), DATA_DIR: D3, ADMIN_PASSWORD: PASSWORD, NODE_ENV: 'test', WHATSAPP_FAKE: '1', AUTOSEND_FAST: '1', GOOGLE_TTS_API_KEY: '', GOOGLE_PLACES_API_KEY: '' },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  let log3 = ''; app3.stdout.on('data', d => { log3 += d; }); app3.stderr.on('data', d => { log3 += d; });
+  for (let i = 0; i < 80; i++) { try { await fetch(`http://localhost:${P3}/api/health`); break; } catch (e) { await sleep(100); } }
+  let ck = '';
+  const c3 = async (method, p, body, tipo) => {
+    const raw = Buffer.isBuffer(body);
+    const res = await fetch(`http://localhost:${P3}${p}`, { method, headers: { 'Content-Type': raw ? (tipo || 'audio/webm') : 'application/json', ...(ck ? { Cookie: ck } : {}) }, body: body === undefined ? undefined : raw ? body : JSON.stringify(body) });
+    const type = res.headers.get('content-type') || '';
+    const json = type.includes('json') ? await res.json().catch(() => null) : null;
+    const bin = !type.includes('json') ? Buffer.from(await res.arrayBuffer()) : null;
+    if (!ck) ck = (res.headers.get('set-cookie') || '').split(';')[0];
+    return { s: res.status, json, bin, type };
+  };
+  const enviados = async () => (await c3('GET', '/api/test/wa/sent')).json;
+  const esperar = async (cond, ms = 3000) => { const fim = Date.now() + ms; while (Date.now() < fim) { if (await cond()) return true; await sleep(30); } return false; };
+  const desligar = async () => { await c3('PUT', '/api/autosend', { enabled: false }); await sleep(150); };
+
+  try {
+    await c3('POST', '/api/login', { password: PASSWORD });
+    let r = await c3('GET', '/api/config');
+    check('gravação: a fonte padrão do áudio é a sua gravação', r.json.settings.audioFonte === 'gravacao' && r.json.settings.gravacoes.geral.length === 0, JSON.stringify(r.json.settings.audioFonte));
+
+    // Salvar: converte para OGG/Opus e tira o silêncio
+    r = await c3('POST', '/api/gravacoes/geral', webm);
+    const g1 = r.json && r.json.gravacoes.geral[0];
+    check('gravação: áudio do navegador (webm) é salvo', r.s === 200 && g1 && g1.seconds >= 3.6 && g1.seconds <= 5, JSON.stringify(r.json));
+    r = await c3('GET', `/api/gravacoes/geral/${g1.id}.ogg`);
+    fs.writeFileSync(path.join(AUD, 'salvo.ogg'), r.bin);
+    const info = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,sample_rate,channels:format=format_name', '-of', 'json', path.join(AUD, 'salvo.ogg')]).toString());
+    check('gravação: vira OGG/Opus mono 48 kHz (o formato do WhatsApp)', r.s === 200 && /audio\/ogg/.test(r.type) && info.format.format_name === 'ogg' &&
+      info.streams[0].codec_name === 'opus' && info.streams[0].channels === 1 && info.streams[0].sample_rate === '48000', JSON.stringify(info));
+    check('gravação: o silêncio do começo e do fim sai (6 s viram uns 4 s)', g1.seconds < 5, g1.seconds);
+    r = await c3('POST', '/api/gravacoes/geral', curto, 'audio/wav');
+    check('gravação: áudio curto demais é recusado', r.s === 400 && /curto demais/.test(r.json.error), JSON.stringify(r.json));
+    r = await c3('POST', '/api/gravacoes/geral', mudo, 'audio/wav');
+    check('gravação: gravação sem voz (microfone mudo) é recusada', r.s === 400 && /Não deu para ouvir a sua voz/.test(r.json.error), JSON.stringify(r.json));
+    const t0 = Date.now();
+    r = await c3('POST', '/api/gravacoes/geral', longo, 'audio/wav');
+    check('gravação: áudio de mais de 2 minutos é recusado', r.s === 400 && /passou de 2 minutos \(125 s\)/.test(r.json.error), JSON.stringify(r.json));
+    check('gravação: e a conferência é rápida', Date.now() - t0 < 15000, `${Date.now() - t0} ms`);
+    // Como o webm do navegador: gravado "ao vivo", sem a duração no arquivo
+    const longoSemDuracao = execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=200', '-c:a', 'libopus', '-f', 'webm', 'pipe:1'], { maxBuffer: 32 * 1024 * 1024 });
+    r = await c3('POST', '/api/gravacoes/geral', longoSemDuracao);
+    check('gravação: áudio longo do navegador também é recusado', r.s === 400 && /passou de 2 minutos/.test(r.json.error), JSON.stringify(r.json));
+    r = await c3('POST', '/api/gravacoes/geral', Buffer.from('isto não é um áudio'), 'application/octet-stream');
+    check('gravação: arquivo que não é áudio é recusado', r.s === 400 && /Não consegui ler/.test(r.json.error), JSON.stringify(r.json));
+    r = await c3('POST', '/api/gravacoes/geral', Buffer.alloc(16 * 1024 * 1024, 1), 'audio/wav');
+    check('gravação: arquivo grande demais é recusado', r.s === 413 && /grande demais/.test(r.json.error), r.s);
+    r = await c3('POST', '/api/gravacoes/qualquer', webm);
+    check('gravação: espaço inválido é recusado', r.s === 400);
+
+    // Versões
+    await c3('POST', '/api/gravacoes/geral', webm2);
+    r = await c3('POST', '/api/gravacoes/geral', webm3);
+    const v3 = r.json.gravacoes.geral;
+    r = await c3('POST', '/api/gravacoes/geral', webm);
+    check('gravação: até 3 versões', v3.length === 3 && r.s === 400 && /Já tem 3 versões/.test(r.json.error), JSON.stringify(r.json));
+    r = await c3('DELETE', `/api/gravacoes/geral/${v3[2].id}`);
+    check('gravação: apagar uma versão', r.s === 200 && r.json.gravacoes.geral.length === 2 && (await c3('GET', `/api/gravacoes/geral/${v3[2].id}.ogg`)).s === 404, JSON.stringify(r.json));
+    await sleep(1300); // o servidor grava a lista em até 1 s
+    const sorteio = JSON.parse(execFileSync(process.execPath, ['-e', `const g = require('./src/gravacoes');
+      console.log(JSON.stringify([g.escolher('odontologia', () => 0), g.escolher('odontologia', () => 0.99), g.escolher('pizzaria', () => 0.5)].map(x => x && [x.espaco, x.versao, x.buffer.length])));`],
+    { cwd: ROOT, env: { ...process.env, DATA_DIR: D3 } }).toString());
+    check('gravação: o robô sorteia entre as versões (e nicho sem gravação usa a geral)', sorteio[0][1] === 1 && sorteio[1][1] === 2 && sorteio[2][0] === 'geral' && sorteio[0][2] !== sorteio[1][2], JSON.stringify(sorteio));
+    r = await c3('POST', '/api/gravacoes/pizzaria', pizza);
+    check('gravação: gravação própria de um nicho', r.s === 200 && r.json.gravacoes.pizzaria.length === 1);
+    const tamanho = {};
+    for (const [esp, lst] of Object.entries(r.json.gravacoes)) for (const g of lst) tamanho[`${esp}:${g.id}`] = (await c3('GET', `/api/gravacoes/${esp}/${g.id}.ogg`)).bin.length;
+
+    // Envio: texto curto com o nome + a sua gravação (a do nicho, ou a geral)
+    await c3('POST', '/api/whatsapp/connect', {});
+    await c3('POST', '/api/test/wa/pair');
+    r = await c3('PUT', '/api/autosend', { start: '00:00', end: '23:59', days: [0, 1, 2, 3, 4, 5, 6], hourlyLimit: 60, dailyLimit: 500, mode: 'texto_audio', enabled: true });
+    check('gravação: liga com a gravação geral', r.s === 200 && r.json.config.enabled === true, JSON.stringify(r.json.error || r.json.status));
+    check('gravação: a próxima da fila mostra que vai a sua gravação', /Sua gravação/.test(r.json.next[0].audioText || ''), JSON.stringify(r.json.next[0]));
+    await esperar(async () => (await enviados()).length >= 5);
+    await desligar();
+    const s = await enviados();
+    const doNicho = (m, seg) => seed3.find(l => l.phone === m.phone).segment === seg;
+    const pizzaBytes = Object.entries(tamanho).filter(([k]) => k.startsWith('pizzaria:')).map(([, v]) => v);
+    const geralBytes = Object.entries(tamanho).filter(([k]) => k.startsWith('geral:')).map(([, v]) => v);
+    check('gravação: cada envio tem o texto curto com o nome e a gravação', s.length >= 5 && s.every(m => /Segue um áudio rapidinho sobre Empresa \d+/.test(m.text) && m.audioBytes > 0), JSON.stringify(s));
+    check('gravação: pizzaria recebe a gravação dela; os outros, a geral', s.filter(m => doNicho(m, 'pizzaria')).every(m => pizzaBytes.includes(m.audioBytes)) &&
+      s.filter(m => !doNicho(m, 'pizzaria')).every(m => geralBytes.includes(m.audioBytes)) && s.some(m => doNicho(m, 'pizzaria')), JSON.stringify(s.map(m => m.audioBytes)));
+    r = await c3('GET', '/api/autosend');
+    const env1 = r.json.log.find(e => e.result === 'enviada');
+    const lead1 = (await c3('GET', `/api/leads/${env1.leadId}`)).json;
+    check('gravação: histórico marca "texto e áudio" e a ficha diz qual gravação foi', env1.com === 'texto+audio' && /Sua gravação \((geral|Pizzaria), versão \d/.test(lead1.autoAudioText), lead1.autoAudioText);
+
+    // Só áudio
+    let n0 = (await enviados()).length;
+    await c3('PUT', '/api/autosend', { mode: 'audio', enabled: true });
+    await esperar(async () => (await enviados()).length >= n0 + 2);
+    await desligar();
+    check('gravação: "Só áudio" manda só a gravação', (await enviados()).slice(n0).every(m => m.text === null && m.audioBytes > 0));
+
+    // Teste para o seu número
+    r = await c3('POST', '/api/autosend/teste', { phone: '(13) 99999-8888', mode: 'audio', segment: 'pizzaria' });
+    let m = (await enviados()).slice(-1)[0];
+    check('gravação: "Enviar teste" usa a sua gravação', r.s === 200 && r.json.foiAudio && m.phone === '13999998888' && pizzaBytes.includes(m.audioBytes), JSON.stringify(r.json));
+
+    // Sem gravação para algum nicho
+    for (const g of (await c3('GET', '/api/config')).json.settings.gravacoes.geral) await c3('DELETE', `/api/gravacoes/geral/${g.id}`);
+    r = await c3('PUT', '/api/autosend', { mode: 'texto_audio', enabled: true });
+    check('gravação: sem a geral, não liga e diz quais nichos faltam', r.s === 400 && /Odontologia/.test(r.json.error) && /Lanchonete/.test(r.json.error) && !/Pizzaria/.test(r.json.error), JSON.stringify(r.json));
+    r = await c3('PUT', '/api/autosend', { segments: ['pizzaria'], mode: 'texto_audio', enabled: true });
+    check('gravação: só pizzarias (que tem gravação própria) liga', r.s === 200 && r.json.config.enabled === true, JSON.stringify(r.json.error));
+    await desligar();
+  } catch (e) {
+    fail++; console.log('FAIL erro inesperado no teste da gravação:', e);
+  } finally {
+    await new Promise(r => { app3.once('exit', r); app3.kill('SIGTERM'); setTimeout(r, 2000); });
+    if (fail) console.log('\n--- log do servidor (gravação) ---\n' + log3.slice(-3000));
   }
 }
