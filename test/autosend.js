@@ -305,6 +305,11 @@ async function testesDoAudio() {
       if (req.method === 'POST' && req.url === '/v1/text:synthesize') {
         const b = JSON.parse(body);
         tts.calls.push(b);
+        if (/Acesso Negado/.test(b.input.text)) {
+          // Resposta real do Google quando a chave não está liberada para a voz
+          res.writeHead(403);
+          return res.end(JSON.stringify({ error: { code: 403, status: 'PERMISSION_DENIED', message: 'Permission denied on the service.', details: [{ reason: 'ACCESS_DENIED', metadata: { service: 'texttospeech.googleapis.com' } }] } }));
+        }
         if (tts.falharTudo || /Sem Voz/.test(b.input.text)) {
           res.writeHead(403);
           return res.end(JSON.stringify({ error: { code: 403, status: 'PERMISSION_DENIED', message: 'Cloud Text-to-Speech API has not been used in project 123 before or it is disabled.', details: [{ reason: 'SERVICE_DISABLED' }] } }));
@@ -371,6 +376,8 @@ async function testesDoAudio() {
     antes = tts.calls.length;
     await c2('POST', '/api/autosend/audio-exemplo', { segment: 'pizzaria' });
     check('áudio: o mesmo texto não é pago duas vezes (fica guardado)', tts.calls.length === antes, tts.calls.length - antes);
+    r = await c2('POST', '/api/autosend/audio-exemplo', { segment: 'odontologia', script: 'Acesso Negado para {nome}' });
+    check('áudio: chave recusada pelo Google para a voz: explica o que ativar', r.s === 400 && /recusou a chave para a voz/.test(r.json.error) && /Restrições de API/.test(r.json.error), JSON.stringify(r.json));
 
     // Conectar e regras
     await c2('POST', '/api/whatsapp/connect', {});

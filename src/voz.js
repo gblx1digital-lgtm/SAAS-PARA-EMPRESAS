@@ -36,6 +36,10 @@ function explain(status, json) {
     return 'A sua chave do Google não tem permissão para a API de voz. Em APIs e serviços → Credenciais, edite a chave e adicione a "Cloud Text-to-Speech API" nas APIs permitidas.';
   }
   if (/API key not valid|API_KEY_INVALID/i.test(all)) return 'A chave do Google é inválida. Confira a variável GOOGLE_TTS_API_KEY (ou GOOGLE_PLACES_API_KEY).';
+  // Resposta do Google real quando a chave não está liberada para a voz (mesmo com a chave valendo para a busca)
+  if (/ACCESS_DENIED|Permission denied on the service/i.test(all)) {
+    return 'O Google recusou a chave para a voz. 1) Em APIs e serviços → Biblioteca, ative a "Cloud Text-to-Speech API" no mesmo projeto da busca. 2) Em APIs e serviços → Credenciais, edite a chave e, em Restrições de API, marque também a "Cloud Text-to-Speech API". Se continuar recusando, crie uma chave nova só para a voz e coloque em GOOGLE_TTS_API_KEY.';
+  }
   if (status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(all)) return 'A cota da API de voz do Google acabou por agora. Tente de novo mais tarde.';
   if (/voice|name/i.test(msg) && status === 400) return `O Google não aceitou esta voz (${msg}). Escolha outra voz.`;
   return `A voz do Google respondeu com erro: ${msg || `HTTP ${status}`}`;
