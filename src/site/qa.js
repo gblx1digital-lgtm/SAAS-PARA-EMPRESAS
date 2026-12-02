@@ -65,7 +65,13 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
   const erros = new Set();
   const avisos = new Set();
   const tetos = { mobile: 10, funcionalidades: 10, animacoes: 10, desempenho: 10, fluidez: 10 };
-  const limitar = (criterio, nota, motivo, lista = avisos) => { tetos[criterio] = Math.min(tetos[criterio], nota); lista.add(motivo); };
+  const motivosTeto = {}; // por que cada teto baixou (vai para o motivo da nota)
+  const limitar = (criterio, nota, motivo, lista = avisos) => {
+    tetos[criterio] = Math.min(tetos[criterio], nota);
+    lista.add(motivo);
+    const m = motivosTeto[criterio] || (motivosTeto[criterio] = []);
+    if (!m.includes(motivo) && m.length < 4) m.push(motivo);
+  };
   const medidas = {};
   const interacoes = {};
   const capturas = [];
@@ -223,8 +229,8 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
     function registrar(tela, m, log) {
       medidas[tela.largura] = m;
       const onde = tela.largura === 360 ? 'no celular' : tela.largura === 768 ? 'no tablet' : 'no computador';
-      for (const e of log) { erros.add(e); tetos.funcionalidades = Math.min(tetos.funcionalidades, 4); }
-      if (m.quebradas.length) { erros.add(`Imagem quebrada: ${m.quebradas[0]}`); tetos.desempenho = Math.min(tetos.desempenho, 6); }
+      for (const e of log) limitar('funcionalidades', 4, e, erros);
+      if (m.quebradas.length) limitar('desempenho', 6, `Imagem quebrada: ${m.quebradas[0]}`, erros);
       const criterio = tela.largura === 360 ? 'mobile' : 'fluidez';
       if (m.rolagemLateral) limitar(criterio, 5, `Rolagem lateral ${onde}.`);
       if (m.fora.length) limitar(criterio, 7, `Elementos saindo da tela ${onde}: ${m.fora.slice(0, 3).join(', ')}.`);
@@ -401,7 +407,10 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
       const r = await page.evaluate(() => [...document.querySelectorAll('.rv')].filter(el => getComputedStyle(el).opacity !== '1').length);
       for (const e of log) erros.add(e);
       await page.close();
-      if (r) { tetos.animacoes = Math.min(tetos.animacoes, 6); throw new Error(`${r} bloco(s) escondidos com movimento reduzido`); }
+      if (r) {
+        limitar('animacoes', 6, `${r} bloco(s) ficaram escondidos com o movimento reduzido ligado.`, erros);
+        throw new Error(`${r} bloco(s) escondidos com movimento reduzido`);
+      }
     });
   } catch (e) {
     erros.add(`A conferência não terminou: ${String(e && e.message || e).slice(0, 160)}`);
@@ -409,7 +418,7 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
     clearTimeout(tempo);
     await browser.close().catch(() => {});
   }
-  return { disponivel: true, ok: erros.size === 0, erros: [...erros], avisos: [...avisos], tetos, medidas, interacoes, capturas, duracaoMs: Date.now() - inicio };
+  return { disponivel: true, ok: erros.size === 0, erros: [...erros], avisos: [...avisos], tetos, motivosTeto, medidas, interacoes, capturas, duracaoMs: Date.now() - inicio };
 }
 
 module.exports = { conferir, disponivel, ehConferencia, cabecalhos, caminhoChromium, CABECALHO };

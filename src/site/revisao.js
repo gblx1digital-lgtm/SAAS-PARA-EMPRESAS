@@ -135,8 +135,14 @@ function combinar(json, qa) {
     const teto = Number.isFinite(tetos[id]) ? tetos[id] : 10;
     const nota = ia === null ? null : Math.min(ia, teto);
     let motivo = n ? limpa(n.motivo) : '';
-    if (nota !== null && ia !== null && teto < ia) motivo = limpa(`${motivo ? `${motivo} ` : ''}(Limitada a ${teto} pelas medições do navegador.)`);
-    notas[id] = { nota, ia, teto, motivo, correcao: n && nota !== null && nota < META ? limpa(n.correcao) : '' };
+    let correcao = n ? limpa(n.correcao) : '';
+    if (nota !== null && ia !== null && teto < ia) {
+      // A nota caiu pelas medições: o motivo é o que o navegador mediu (a IA tinha dado mais)
+      const medido = ((qa && qa.motivosTeto && qa.motivosTeto[id]) || []).join(' ');
+      motivo = limpa(`${medido || motivo} (A IA deu ${ia}; limitada a ${teto} pelas medições do navegador.)`);
+      if (!correcao) correcao = 'Corrigir o que a conferência no navegador apontou.';
+    }
+    notas[id] = { nota, ia, teto, motivo, correcao: nota !== null && nota < META ? correcao : '' };
   }
   const validas = IDS.map(id => notas[id].nota).filter(v => v !== null);
   return {

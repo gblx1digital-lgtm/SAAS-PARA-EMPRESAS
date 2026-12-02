@@ -37,7 +37,7 @@ function redimensionar(itens, pasta) {
 
 /**
  * Baixa e prepara as fotos escolhidas ([{ i, autor, daEmpresa }], i = posição em lead.photos).
- * Devolve só as que deram certo, já com largura e altura: [{ i, name, autor, daEmpresa, w, h }].
+ * Devolve só as que deram certo, já com largura, altura e brilho: [{ i, name, autor, daEmpresa, w, h, luz }].
  * baixar(name) → { file } (padrão: google.photo em 1600 px; os testes trocam).
  */
 async function preparar(slug, lead, escolhidas, { baixar } = {}) {
@@ -59,7 +59,7 @@ async function preparar(slug, lead, escolhidas, { baixar } = {}) {
     const f = baixadas[r.k];
     const k = saida.length;
     if (k !== r.k) for (const w of [...LARGURAS, 'ia']) fs.renameSync(path.join(pasta, `${r.k}-${w}.jpg`), path.join(pasta, `${k}-${w}.jpg`));
-    saida.push({ i: f.i, name: (lead.photos || [])[f.i].name, autor: f.autor || '', daEmpresa: Boolean(f.daEmpresa), w: r.w, h: r.h });
+    saida.push({ i: f.i, name: (lead.photos || [])[f.i].name, autor: f.autor || '', daEmpresa: Boolean(f.daEmpresa), w: r.w, h: r.h, luz: r.luz });
   }
   return saida;
 }

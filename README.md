@@ -27,7 +27,7 @@ Nichos: **Odontologia** (dentista, clínica odontológica), **Pizzaria** e **Lan
 - **Atualizar dados do Google** de uma empresa quando quiser (nota, fotos e avaliações novas), sem perder suas anotações.
 - **WhatsApp automático** (opcional, conectado por QR Code): envia a primeira mensagem para as empresas sem site, uma por vez, com limites. **Cada mensagem é escrita pela IA só para aquela empresa**, com os dados reais dela. Quem responde aparece para você assumir a conversa. Veja abaixo.
 - **Mensagem de prospecção na ficha**: a IA escreve a mensagem da empresa; você edita se quiser e abre o WhatsApp com ela pronta.
-- **Prévia automática do site**: cada empresa chamada recebe, na primeira mensagem, o link de uma prévia do site dela, montada pelo sistema com os dados e as fotos do Google. Você vê quem abriu.
+- **Site de demonstração feito pela IA para cada empresa**: a IA monta um site completo, com a cara da empresa. O sistema confere o site no navegador (celular, tablet e computador) e a IA dá nota de 0 a 10 em 10 critérios e escreve a mensagem com o link. Você aprova cada empresa antes do envio, vê quem abriu e exporta o site quando a empresa fechar.
 - O botão **WhatsApp** de cada empresa abre a conversa para você escrever do seu jeito (e tira a empresa do envio automático).
 
 ## Publicar no Railway (cerca de 10 minutos)
@@ -70,7 +70,7 @@ Se você já tem a chave do Clinova, use a mesma. Para criar uma nova:
 
 1. Aba **WhatsApp automático → Conectar WhatsApp**.
 2. No celular do chip de prospecção: **⋮ Mais opções** (Android) ou **Configurações** (iPhone) → **Aparelhos conectados → Conectar um aparelho**, e leia o QR Code.
-3. Coloque a **chave da IA** no Railway (veja [Mensagens escritas pela IA](#mensagens-escritas-pela-ia)). Em **Mensagens**, preencha **Seu nome** e clique em **Escrever um exemplo** para ver como a IA escreve.
+3. Coloque a **chave da IA** no Railway (veja [Mensagens escritas pela IA](#mensagens-escritas-pela-ia)). Em **Mensagens**, preencha **Seu nome** e clique em **Escrever um exemplo**. A IA monta o site da próxima empresa da fila e escreve a mensagem, e tudo aparece na aba **Aprovar**, sem enviar.
 4. Escolha **quantas mensagens enviar** (máximo por hora e por dia) e confira as **Regras do envio**: horário, dias da semana, nichos, estados e cidades.
 5. Clique em **Ligar envio automático**.
 
@@ -125,7 +125,7 @@ Não há mais modelo fixo por nicho. Para cada empresa, a IA (Claude, da Anthrop
 - sem preço, sem link, sem telefone, sem campos vazios, sem "vocês não têm site", sem "já preparei a prévia", sem garantia de resultado e sem "vocês estão perdendo clientes".
 
 **Na tela:**
-- **Mensagens:** seu nome, o **modelo da IA**, o **limite de gasto por mês**, as instruções (com **Voltar ao padrão**) e **Escrever um exemplo** (com a próxima da fila, sem enviar e sem guardar). Mostra também o gasto do mês.
+- **Mensagens:** seu nome, o **modelo da IA**, o **limite de gasto por mês**, as instruções (com **Voltar ao padrão**) e **Escrever um exemplo**, com a próxima da fila e sem enviar. Com os sites ligados, ele monta o site dela e leva para **Aprovar**. A tela mostra também o gasto do mês.
 - **Próximas da fila:** a mensagem que a próxima empresa vai receber, com **Escrever outra** e **Editar na ficha**. A IA escreve cerca de 1 minuto e meio antes do envio; olhar a tela não gasta nada.
 - **Ficha da empresa → Mensagem de prospecção:** **Escrever mensagem**, editar e **Salvar edição** (a sua edição é enviada como está), **Escrever outra**, **Copiar** e **Abrir no WhatsApp com a mensagem**.
 
@@ -142,44 +142,130 @@ Não há mais modelo fixo por nicho. Para cada empresa, a IA (Claude, da Anthrop
 - Se a chave for recusada, acabarem os créditos ou a IA ficar fora do ar 3 vezes seguidas, o envio pausa sozinho e a tela diz o motivo.
 - Se o modelo recusar escrever, outro modelo da Anthropic responde no lugar (fallback automático, exceto no Haiku).
 
-Com a [prévia automática](#prévia-automática-do-site) ligada (padrão), a mensagem já leva o link da prévia de cada empresa. Desligada, a mensagem **oferece montar a demonstração**, sem dizer que ela já existe.
+Com os [sites montados pela IA](#sites-montados-pela-ia) ligados (padrão), a mensagem já leva o link do site de cada empresa. Desligados, a mensagem **oferece montar a demonstração**, sem dizer que ela já existe.
 
-### Prévia automática do site
+### Sites montados pela IA
 
-Um pouco antes de cada envio, o sistema monta uma **prévia do site da empresa** e a mensagem já sai com o link dela, numa linha própria, por exemplo `https://<endereço do sistema>/p/pizzaria-bella-massa-7k2q9x`. A IA escreve que montou uma prévia; o link certo é colocado pelo sistema.
+Para cada empresa da fila, a IA monta um **site de demonstração completo, com a cara dela**, confere o site num navegador de verdade, dá nota e escreve a mensagem com o link. Por padrão, **nada é enviado sem você aprovar** na aba **Aprovar**.
 
-**O site da prévia** é um site completo de uma página, no padrão dos sites feitos à mão (como o da Lepper), com as cores e o ícone do nicho e as fontes Fraunces e Plus Jakarta Sans:
-- **Topo:** faixa "Prévia criada pela GBL" (com o botão **Gostou? Fale com [seu nome]**), menu fixo (menu de celular), logo com o nome da empresa.
-- **Abertura:** foto da empresa ao fundo, título e frase escritos pela IA, nota no Google, botões **Pedir/Agendar pelo WhatsApp** e **Como chegar**, e uma faixa com os fatos (delivery, retirada, horário de hoje, cartão).
-- **O que resolve a dor do nicho:**
-  - pizzaria e lanchonete: **cardápio** por categorias, com o **pedido direto pelo WhatsApp, sem taxa de aplicativo**;
-  - odontologia: **tratamentos**, com o **agendamento pelo WhatsApp**.
-  - Itens citados nas avaliações aparecem como **"Favorito dos clientes"**; os outros são **"exemplo"**, com o aviso de que no site final entram os sabores, fotos e preços dele. A IA não inventa preço nem item como se fosse real.
-- **Como pedir / Como agendar** (3 passos), **Sobre** com foto, **Por que escolher** (4 diferenciais tirados da ficha), **Fotos** (até 8, ampliam no clique, com o crédito de cada autor), **O que os clientes elogiam** (resumo, sem nomes) e **Perguntas frequentes** (só com fatos da ficha).
-- **Faça o seu pedido / Agende sua avaliação:** formulário que monta a mensagem e abre o WhatsApp da empresa.
-- **Localização:** endereço, tabela de horário (com o dia de hoje destacado), **Como chegar**, Instagram (se houver) e o mapa do Google, que só carrega quando a pessoa pede.
-- **Chamada final, rodapé e botão flutuante do WhatsApp.**
+**Como cada site é feito** (uma empresa por vez, em segundo plano; a tela mostra a etapa):
+1. **Fotos:** o sistema baixa até 8 fotos dela no Google (uma vez só) e prepara os tamanhos para celular e computador.
+2. **Projeto:** a IA dos sites olha a ficha e as fotos e define:
+   - a **estratégia**: público, dor principal, ação principal (pedido, agendamento, orçamento, reserva) e oportunidades;
+   - a **direção de arte**: par de fontes, paleta (com a cor da marca, quando aparece nas fotos), tipo de abertura, foto de capa, ordem e variante de cada seção;
+   - os **textos**.
 
-Se a IA não conseguir escrever os textos, o site sai completo com textos padrão do nicho.
+   A IA não escreve código: o sistema monta o site com uma biblioteca de componentes testados (5 tipos de abertura, 16 paletas, 8 pares de fontes e variantes de cada seção). Para empresas parecidas não ficarem iguais, a IA recebe as combinações usadas nos últimos sites do mesmo nicho.
+3. **Conferência do projeto:** o sistema arruma o que dá sozinho (sem fotos boas, abertura sem foto; galeria só com 3 fotos boas ou mais; avaliações só se houver) e devolve para a IA reescrever o que sair das regras: preço, telefone, link, emoji, chavão ("Bem-vindo", "qualidade e excelência"...) e item "favorito" que ninguém elogiou.
+4. **Conferência no navegador:** o Chromium abre o site no celular (360 px), no tablet (768 px) e no computador (1440 px), tira as capturas e mede:
+   - rolagem lateral, texto cortado, contraste, imagens quebradas e erros;
+   - tamanho dos botões no celular;
+   - se o menu, o filtro, as fotos, as perguntas e o formulário funcionam;
+   - as animações, inclusive com movimento reduzido;
+   - o peso e a estabilidade da página.
+5. **Nota:** a IA vê as capturas e as medições e dá nota de 0 a 10 em 10 critérios: impacto visual, personalização, identidade, celular, textos, fluidez, animações, funcionalidades, desempenho e potencial comercial.
+   - Onde o navegador mediu um problema, vale a nota menor, com o motivo medido.
+   - Se algum critério ficar abaixo de 9, a IA refaz o projeto sabendo o que corrigir e o site é conferido de novo. São no máximo 2 rodadas, e fica a melhor.
+6. **Publicação:** o site vai para `/p/<código>` e o sistema abre o link público (página, estilo, script e foto de capa) para validar.
+7. **Mensagem:** a IA escreve a mensagem já com o link, contando o que o site realmente tem.
+8. **Aprovar:** a empresa aparece na aba **Aprovar**. Cada passo fica no histórico da empresa.
 
-**A mensagem já entrega o site:** com a prévia pronta, a IA conta em 1 ou 2 frases que montou o site, o que ele tem e o ganho para aquela empresa, põe o link numa linha própria e pergunta o que acharam (não pergunta se pode montar). **Escrever um exemplo** faz igual: cria a prévia da próxima da fila (que fica guardada para o envio) e mostra a mensagem com o link e o botão **Abrir o site da prévia**.
+**Situação do site:**
+- **Publicada:** nota 9 ou mais em todos os critérios e nenhum erro.
+- **Abaixo do padrão:** algum critério abaixo de 9, ou sem nota. Dá para aprovar assim mesmo (o sistema pede confirmação) ou refazer.
+- **Com erro:** erro técnico ou link que não abriu. Não pode ser aprovado nem enviado; clique em **Refazer site**.
 
-**Na tela:**
-- **Mensagens:** caixa **Mandar junto o link com a prévia do site da empresa** (ligada por padrão).
-- **Ficha da empresa → Prévia do site:** **Criar prévia**, **Abrir prévia**, **Copiar link** e **Refazer** (refazer mantém o mesmo link).
-- **Abriu a prévia:** quando a empresa abre o link, a ficha mostra quantas vezes e quando, e a lista ganha o selo **👀 Abriu a prévia**. Você abrindo (com login) não conta, nem o robô que monta o cartão do link no WhatsApp.
-- **Últimos envios:** "Enviada (com prévia)".
+**Modo demonstração:** o site é uma **demonstração não oficial**.
+- No topo há uma faixa discreta "GBL · Demonstração não oficial", com o botão **Gostou? Fale com [seu nome]**.
+- Os botões de WhatsApp e de ligar e os formulários abrem uma janela mostrando como o pedido chegaria no WhatsApp da empresa, com o aviso "Demonstração: nada foi enviado".
+  - Nenhum dado sai do navegador.
+  - O WhatsApp e o telefone da empresa nem estão na página.
+- **Como chegar**, o Instagram e o seu contato funcionam de verdade.
+- O site não aparece no Google (`noindex` e `noarchive`).
+- **Sem nada inventado:**
+  - itens do cardápio ou dos serviços que não vieram da ficha aparecem como **"exemplo"**;
+  - os elogiados nas avaliações aparecem como **"Favorito dos clientes"**;
+  - nada de preço, certificação ou resultado.
+- **Fotos:**
+  - sem foto boa, a abertura é só tipográfica;
+  - nunca é usada foto de banco de imagens nem de outra empresa;
+  - na odontologia, nada de foto de paciente nem de antes e depois.
 
-**Validade:** 30 dias (o mesmo prazo em que o sistema guarda as fotos do Google). Depois, o link mostra "Esta prévia expirou", com o botão para falar com você; dá para refazer na ficha, com o mesmo link.
+**Aba Aprovar** (em WhatsApp automático, com contador):
+- **Preparar a próxima:** monta o site da próxima empresa da fila. Com o robô ligado, ele mesmo mantém até 5 empresas prontas à frente.
+- **Cada cartão mostra:**
+  - as capturas do celular e do computador;
+  - as notas, com o motivo;
+  - a estratégia;
+  - o link;
+  - a mensagem, que você pode editar, desde que mantenha o link.
+- **Botões:**
+  - **Aprovar para envio**;
+  - **Abrir site**, **Copiar link**, **Refazer site**, **Validar link**, **Desativar** e **Exportar (.zip)**;
+  - **Ver ficha** e **Pular empresa**.
+- As aprovadas ficam embaixo, com **Desfazer aprovação**. Se você refizer o site ou editar a mensagem, precisa aprovar de novo.
+
+**Com o robô ligado:** ele só envia as aprovadas, na ordem da fila, no horário e nos limites de sempre. Logo antes de enviar, confere de novo se o link abre. Se você desligar **Aprovar cada empresa antes do envio**, o robô envia sozinho, mas só os sites **Publicada** (nota 9 ou mais em tudo).
+
+**Ficha da empresa → Site da empresa:**
+- situação, nota, capturas, notas por critério e estratégia;
+- **histórico:** criado, conferido, nota, melhorado, publicado, link validado, aprovado, enviado, primeira abertura, desativado e exportado;
+- os mesmos botões do cartão, mais aprovar e desfazer a aprovação.
+
+**Desativar:** o link passa a mostrar que a demonstração foi desativada (código 410) e a empresa não recebe a mensagem. **Reativar** volta ao normal.
+
+**Exportar (.zip):** para quando a empresa fechar. O arquivo traz:
+- a **versão oficial** do site: sem a faixa da GBL, com o WhatsApp e o telefone de verdade e liberada para o Google;
+- o estilo, o script, as fontes e as fotos;
+- um `LEIA-ME`, que explica como:
+  - subir o site na Hostinger (`public_html`);
+  - trocar as fotos do Google pelas oficiais da empresa;
+  - trocar os itens "exemplo" pelo cardápio e pelos preços reais;
+  - na odontologia, colocar o CRO do responsável técnico.
+
+**Abriu o site:** quando a empresa abre o link, a ficha mostra quantas vezes e quando, e a lista ganha o selo **👀 Abriu a prévia**. Não contam:
+- você abrindo, com login;
+- a conferência do navegador;
+- o robô que monta o cartão do link no WhatsApp.
+
+**Validade:** 30 dias, o mesmo prazo em que o sistema guarda as fotos do Google. Depois, o link mostra que expirou, com o botão para falar com você. Dá para refazer na ficha, com o mesmo link.
+
+**Configurações** (em **Mensagens e IA**):
+
+| Configuração | Padrão |
+|---|---|
+| **Mandar junto o link do site da empresa** | Ligado |
+| **IA dos sites** | Opus 5.5 |
+| **Sites novos por dia** | 20 (máximo 200) |
+| **Aprovar cada empresa antes do envio** | Ligado |
+
+**Custo** (pago à Anthropic, aproximado):
+
+| IA dos sites | Por empresa (projeto, revisão com as capturas e mensagem) |
+|---|---|
+| Opus 5.5 | US$ 0,20 a 0,30 |
+| Sonnet 5.5 | US$ 0,10 a 0,15 |
+
+- Com 20 empresas por dia em dias úteis, o Opus 5.5 fica em uns US$ 90 a 140 por mês. Suba o **limite de gasto por mês** (em Mensagens e IA) para **US$ 150**.
+- As fotos contam na cota de fotos do Google Places: até 8 por site, baixadas uma vez só.
+
+**Servidor:**
+- O `Dockerfile` instala o Chromium. A imagem fica uns 300 MB maior, e cada site usa uns 300 MB a mais de memória por alguns segundos.
+- Sem o Chromium, o site sai sem conferência e sem nota: fica **Abaixo do padrão**, e o modo automático não o envia.
+
+**Limitações:**
+- O Google não traz cardápio, preços nem logo. Por isso há os itens "exemplo" e o logo em texto, e a cor da marca é deduzida das fotos.
+- As fotos do Google valem só para a demonstração. No site definitivo, use as fotos oficiais da empresa.
+- A nota é uma avaliação da IA somada às medições do navegador. Não é garantia de resultado.
+
+**Prévias antigas:** os links já enviados continuam abrindo, com o visual novo e o modo demonstração, sem gastar IA. Na ficha elas aparecem como "Site do modelo antigo"; para ter nota e capturas, clique em **Refazer site**.
 
 **Endereço dos links:** no Railway, o sistema usa sozinho o endereço público dele. Para usar um domínio seu (passa mais confiança), por exemplo `previa.seudominio.com.br`:
 1. No Railway: **Settings → Networking → Custom Domain**, coloque `previa.seudominio.com.br`. Ele mostra um registro **CNAME**.
 2. Onde você comprou o domínio (Registro.br, Hostinger...), no DNS, crie esse CNAME com o nome `previa`.
 3. No Railway, em **Variables**, crie `PREVIA_URL` com `https://previa.seudominio.com.br`.
 
-**Custo:** os textos do site são mais uma chamada à IA. Junto com a mensagem, fica cerca de US$ 0,06 a 0,08 por empresa com o Opus 5.5. Com 20 empresas por dia, uns US$ 40 a 50 por mês: suba o **limite de gasto por mês** (em Mensagens e IA) para uns US$ 80. As fotos contam na cota de fotos do Google Places, como as que você vê na lista.
-
-> ⚠️ Mensagem com link para quem não tem o seu número aumenta a chance de denúncia e de bloqueio do chip. Mantenha poucas por dia (como 20), o chip só de prospecção e as proteções do envio. A prévia automática é uma página simples; o site completo, sob medida, continua sendo feito para quem se interessar (veja [Sites dos clientes](#sites-dos-clientes)).
+> ⚠️ Mensagem com link para quem não tem o seu número aumenta a chance de denúncia e de bloqueio do chip. Mantenha poucas por dia (como 20), o chip só de prospecção e as proteções do envio. O site de demonstração não substitui o site definitivo, feito com o material da empresa para quem se interessar (veja [Sites dos clientes](#sites-dos-clientes)).
 
 ## Dicas de busca
 
@@ -209,13 +295,21 @@ Abra <http://localhost:3000>.
 npm test
 ```
 
-O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de internet, não gasta cota nem créditos e não envia mensagem de verdade. No teste do envio automático, o tempo corre 600 vezes mais rápido (1 hora = 6 segundos), para conferir os limites.
+O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de internet, não gasta cota nem créditos e não envia mensagem de verdade.
+- No teste do envio automático, o tempo corre 600 vezes mais rápido (1 hora = 6 segundos), para conferir os limites.
+- O `test/site.js` confere a biblioteca dos sites:
+  - o contraste de todas as paletas;
+  - as regras do projeto da IA;
+  - todas as aberturas e variantes;
+  - o modo demonstração e a versão oficial;
+  - a nota.
 
 ## Variáveis opcionais
 
 | Variável | Para quê |
 |---|---|
 | `ANTHROPIC_API_KEY` | Chave da IA que escreve as mensagens (console.anthropic.com → API Keys). Sem ela, o envio automático não liga. |
+| `CHROMIUM_PATH` | Caminho do navegador que confere os sites. Não precisa: o sistema acha sozinho o Chromium do `Dockerfile`. |
 | `PREVIA_URL` | Endereço público das prévias, com um domínio seu (ex.: `https://previa.seudominio.com.br`). Sem ela, no Railway, usa o endereço público dele. |
 | `DATA_DIR` | Pasta dos dados (no Docker já é `/data`). |
 | `SESSION_SECRET` | Segredo das sessões. Sem ele, o segredo é derivado da senha, e trocar a senha desconecta todo mundo. |

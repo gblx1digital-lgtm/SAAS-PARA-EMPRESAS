@@ -199,7 +199,8 @@ const emPreparo = (l) => previa.montando(l) || ia.escrevendo(l);
 function podeEnviar(l) {
   if (!ia.pronta(l)) return false;
   if (previa.ligada() && (!previa.pronta(l) || previa.montando(l))) return false;
-  if (previa.aprovarAntes()) return previa.aprovada(l);
+  if (previa.aprovada(l)) return true; // aprovada por você (vale também no modo automático)
+  if (previa.aprovarAntes()) return false;
   if (!previa.ligada()) return true;
   return Boolean(l.previa && l.previa.versao === 2 && l.previa.situacao === 'publicada');
 }

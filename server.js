@@ -43,6 +43,8 @@ app.use(helmet({
 }));
 app.use(express.json({ limit: '200kb' }));
 app.use((req, res, next) => { res.set('X-Robots-Tag', 'noindex, nofollow'); next(); });
+// Robôs de busca: o painel fica fechado; os sites de demonstração podem ser lidos só para verem o "noindex"
+app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nAllow: /p/\nDisallow: /\n'));
 
 // ─── Login ────────────────────────────────────────────────────────────────────
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false,

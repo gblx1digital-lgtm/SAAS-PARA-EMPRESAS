@@ -647,7 +647,7 @@ ${capaPreload}
 <link rel="stylesheet" href="${esc(c.r.tema)}">
 <script src="${esc(c.r.js)}" defer></script>
 </head>
-<body data-modo="${c.oficial ? 'oficial' : 'demo'}" data-nome="${esc(c.n)}"${c.oficial && c.wa ? ` data-wa="${esc(c.wa)}"` : ''} data-previa="${esc(c.pv.slug || '')}">
+<body data-modo="${c.oficial ? 'oficial' : 'demo'}" data-nome="${esc(c.n)}"${c.oficial && c.wa ? ` data-wa="${esc(c.wa)}"` : ''}${c.oficial ? '' : ` data-previa="${esc(c.pv.slug || '')}"`}>
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
 ${faixaGbl(c)}
 ${topo(c)}
@@ -663,6 +663,19 @@ ${janelas(c)}
 }
 
 /** CSS próprio de cada site: fontes do par, cores (com contraste garantido) e ajustes do título. */
+/**
+ * Abertura imersiva com foto clara: o escurecido sobre a foto fica mais forte (o título branco
+ * precisa de contraste). luz = brilho da parte de baixo da foto, medido ao preparar as fotos.
+ */
+function veuDaAbertura(luz) {
+  const k = Math.max(0, Math.min(1, (Number(luz) - 0.3) / 0.5));
+  if (!(k > 0)) return '';
+  const a = (base, extra) => String(Math.round((base + extra * k) * 100) / 100);
+  return `.hero-midia::after{background:linear-gradient(180deg,rgba(0,0,0,${a(0.58, 0.12)}) 0%,rgba(0,0,0,${a(0.42, 0.24)}) 28%,rgba(0,0,0,${a(0.58, 0.2)}) 55%,rgba(0,0,0,.88) 100%)}
+@media (min-width:960px){.hero-midia::after{background:linear-gradient(180deg,rgba(0,0,0,${a(0.5, 0.15)}) 0%,rgba(0,0,0,${a(0.2, 0.4)}) 30%,rgba(0,0,0,${a(0.45, 0.3)}) 60%,rgba(0,0,0,.86) 100%)}}
+`;
+}
+
 function css(lead, { rotas } = {}) {
   const pv = lead.previa || {};
   const d = pv.projeto.direcao;
@@ -674,9 +687,10 @@ function css(lead, { rotas } = {}) {
   const facesOk = faces.replace(/url\("([^"]+)"\)/g, (m, a) => `url("${r.fonteCss(a)}")`);
   const cores = temas.cores(d.paleta, d.corMarca);
   const pesoTxtForte = par.txt[1].find(([p]) => p >= 600) ? par.txt[1].find(([p]) => p >= 600)[0] : 700;
+  const capa = d.abertura === 'imersiva' && d.capa ? (pv.fotos || [])[d.capa - 1] : null;
   return `${facesOk}
 :root{${temas.cssCores(cores)};--f-tit:"${famTit.css}",${famTit.reserva};--f-txt:"${famTxt.css}",${famTxt.reserva};--tit-peso:${par.peso};--tit-espaco:${par.espaco};--tit-altura:${par.altura};--tit-caixa:${par.caixa ? 'uppercase' : 'none'};--tit-escala:${par.escala};--em-estilo:${par.italico ? 'italic' : 'normal'};--txt-forte:${pesoTxtForte}}
-`;
+${capa ? veuDaAbertura(capa.luz) : ''}`;
 }
 
 /** Ícone da aba do navegador: o ícone do segmento sobre a cor principal do site. */
@@ -716,4 +730,5 @@ function paginaNaoEncontrada() {
   return aviso({ titulo: 'Demonstração não encontrada', texto: 'Confira o link que você recebeu.' });
 }
 
-module.exports = { pagina, css, contexto, rotasPrevia, ROTAS_EXPORTACAO, iconeSvg, paginaExpirada, paginaDesativada, paginaNaoEncontrada, esc, LARGURAS, linhasHorario, dataCurta };
+module.exports = {
+  veuDaAbertura, pagina, css, contexto, rotasPrevia, ROTAS_EXPORTACAO, iconeSvg, paginaExpirada, paginaDesativada, paginaNaoEncontrada, esc, LARGURAS, linhasHorario, dataCurta };

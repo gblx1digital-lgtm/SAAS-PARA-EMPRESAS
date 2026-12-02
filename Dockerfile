@@ -1,6 +1,9 @@
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production
+# Navegador para conferir os sites montados pela IA (capturas de celular, tablet e computador,
+# medições e nota). O sistema acha o Chromium sozinho; sem ele, os sites ficam sem nota.
+RUN apk add --no-cache chromium nss freetype harfbuzz ca-certificates ttf-freefont
 COPY package*.json ./
 RUN npm ci --omit=dev || npm install --omit=dev
 COPY . .

@@ -448,9 +448,11 @@ function perguntasPadrao(l, acao) {
   const horas = (l.hours || []).length ? `Nosso horário: ${l.hours.join('; ')}.` : `Para confirmar o horário, ${zap}`;
   const pagamento = sim(l.payment);
   const delivery = servico(l, 'Delivery');
+  // Sem o CEP (a conferência trata números longos como telefone) e sem ", Brasil"
+  const endereco = String(l.address || '').replace(/,?\s*\d{5}-?\d{3}\b/, '').replace(/,\s*Brasil\s*$/i, '').trim();
   const itens = [
     { pergunta: 'Qual é o horário de atendimento?', resposta: horas },
-    { pergunta: 'Onde vocês ficam?', resposta: l.address ? `Estamos em ${l.address}. Use o botão "Como chegar" para abrir o mapa.` : `Para saber o endereço, ${zap}` }
+    { pergunta: 'Onde vocês ficam?', resposta: endereco ? `Estamos em ${endereco}. Use o botão "Como chegar" para abrir o mapa.` : `Para saber o endereço, ${zap}` }
   ];
   if (acao === 'pedido') itens.push({ pergunta: 'Vocês fazem entrega?', resposta: delivery ? (delivery.value ? 'Sim, fazemos delivery. Peça pelo WhatsApp e informe o seu endereço.' : 'No momento, não fazemos entrega. Peça pelo WhatsApp e retire no local.') : `Para saber sobre entrega, ${zap}` });
   else if (acao === 'agendamento') itens.push({ pergunta: 'Como faço para agendar?', resposta: 'Pelo WhatsApp: escolha o melhor dia e período e a gente confirma o seu horário.' });

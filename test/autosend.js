@@ -828,6 +828,8 @@ async function testesDaPrevia() {
       pg.text.includes('class="gbl"') && /Demonstração não oficial/.test(pg.text) && /Sorriso Leve/.test(pg.text), pg.text.slice(0, 300));
     check('página: nenhum WhatsApp nem telefone da empresa (os botões abrem a demonstração)', !pg.text.includes(`wa.me/55${phone(601)}`) && !pg.text.includes('href="tel:') && /data-demo="whatsapp"/.test(pg.text));
     check('página: fora do Google (meta e cabeçalho noindex, nofollow, noarchive)', /<meta name="robots" content="noindex/.test(pg.text) && pg.robots === 'noindex, nofollow, noarchive', pg.robots);
+    const rb = await publico('/robots.txt');
+    check('robots.txt válido: painel fechado, sites de demonstração lidos só para verem o noindex', rb.s === 200 && /text\/plain/.test(rb.type) && /User-agent: \*\nAllow: \/p\/\nDisallow: \/\n/.test(rb.text), rb.text.slice(0, 120));
     const scripts = pg.text.match(/<script[^>]*>[\s\S]*?<\/script>/gi) || [];
     check('página: só o script do próprio sistema, sem nada em linha (CSP)', scripts.length === 1 && scripts[0] === '<script src="/p/arquivos/v2/site.js" defer></script>' &&
       /script-src 'self'/.test(pg.csp) && /style-src 'self'/.test(pg.csp) && !/ style="/.test(pg.text) && !/ on[a-z]+="/.test(pg.text), JSON.stringify(scripts));
@@ -983,6 +985,15 @@ async function testesDaPrevia() {
     check('modo automático: o "abaixo do padrão" espera você na aba Aprovar', st.status.state === 'aguardando_aprovacao' && /nota 9 ou mais/.test(st.status.message) &&
       (await c('GET', '/api/aprovar')).json.aguardando.some(x => x.id === 'emp-603'), JSON.stringify(st.status));
     await c('PUT', '/api/autosend', { enabled: false });
+    // No modo automático, aprovar um "abaixo do padrão" libera o envio dele (o robô está desligado: nada sai)
+    r = await c('POST', '/api/leads/emp-603/aprovar', {});
+    ap = (await c('GET', '/api/aprovar')).json;
+    check('modo automático: aprovar um "abaixo do padrão" libera o envio dele', r.s === 200 && r.json.aprovada === true &&
+      ap.aprovadas.some(x => x.id === 'emp-603' && x.podeEnviar) && !ap.aguardando.some(x => x.id === 'emp-603'),
+      JSON.stringify(r.json.error || ap.aprovadas.map(x => [x.id, x.podeEnviar])));
+    r = await c('POST', '/api/leads/emp-603/desaprovar');
+    ap = (await c('GET', '/api/aprovar')).json;
+    check('desfazer a aprovação: volta para "esperando a sua aprovação"', r.s === 200 && r.json.aprovada === false && ap.aguardando.some(x => x.id === 'emp-603' && !x.podeEnviar));
     await c('PUT', '/api/settings', { aprovarAntes: true });
 
     // 8. Desativar e reativar

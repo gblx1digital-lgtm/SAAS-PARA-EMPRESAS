@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/run.js && node test/autosend.js"
+    "test": "node test/run.js && node test/autosend.js && node test/site.js"
   },
   "engines": {
     "node": ">=20.0.0"

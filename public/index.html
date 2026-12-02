@@ -71,12 +71,13 @@
     <!-- ================= WHATSAPP AUTOMÁTICO ================= -->
     <section class="panel" id="tab-whatsapp">
       <nav class="subtabs" role="tablist" aria-label="Partes do WhatsApp automático">
-        <button class="subtab active" type="button" role="tab" aria-selected="true" data-sub="painel">📊 Painel</button>
-        <button class="subtab" type="button" role="tab" aria-selected="false" data-sub="fila">📋 Fila</button>
-        <button class="subtab" type="button" role="tab" aria-selected="false" data-sub="respostas">💬 Respostas <span class="tab-badge" id="sub-badge" hidden></span></button>
-        <button class="subtab" type="button" role="tab" aria-selected="false" data-sub="historico">🕘 Histórico</button>
-        <button class="subtab" type="button" role="tab" aria-selected="false" data-sub="mensagens">✨ Mensagens e IA</button>
-        <button class="subtab" type="button" role="tab" aria-selected="false" data-sub="regras">⚙️ Regras</button>
+        <button class="subtab active" type="button" role="tab" aria-selected="true" data-sub="painel"><span class="st-ic" aria-hidden="true">📊</span><span>Painel</span></button>
+        <button class="subtab" type="button" role="tab" aria-selected="false" data-sub="aprovar"><span class="st-ic" aria-hidden="true">✅</span><span>Aprovar</span> <span class="tab-badge" id="ap-badge" hidden></span></button>
+        <button class="subtab" type="button" role="tab" aria-selected="false" data-sub="fila"><span class="st-ic" aria-hidden="true">📋</span><span>Fila</span></button>
+        <button class="subtab" type="button" role="tab" aria-selected="false" data-sub="respostas"><span class="st-ic" aria-hidden="true">💬</span><span>Respostas</span> <span class="tab-badge" id="sub-badge" hidden></span></button>
+        <button class="subtab" type="button" role="tab" aria-selected="false" data-sub="historico"><span class="st-ic" aria-hidden="true">🕘</span><span>Histórico</span></button>
+        <button class="subtab" type="button" role="tab" aria-selected="false" data-sub="mensagens"><span class="st-ic" aria-hidden="true">✨</span><span>Mensagens<span class="tab-extra"> e IA</span></span></button>
+        <button class="subtab" type="button" role="tab" aria-selected="false" data-sub="regras"><span class="st-ic" aria-hidden="true">⚙️</span><span>Regras</span></button>
       </nav>
 
       <div class="subpanel active" data-sub="painel">
@@ -141,6 +142,24 @@
       </div>
       </div>
 
+      <div class="subpanel" data-sub="aprovar">
+        <div class="card">
+          <div class="card-head">
+            <h2>Aprovar sites e mensagens</h2>
+            <button class="btn btn-primary btn-sm" id="btn-ap-preparar" type="button">Preparar a próxima</button>
+          </div>
+          <p class="muted small" id="ap-resumo"></p>
+          <p class="small ap-msg" id="ap-msg" aria-live="polite"></p>
+          <div id="ap-montando"></div>
+          <div id="ap-lista"></div>
+          <p class="muted ap-vazio" id="ap-vazio" hidden></p>
+          <div id="ap-aprovadas-box" hidden>
+            <h3>Aprovadas, esperando a vez no envio</h3>
+            <div id="ap-aprovadas"></div>
+          </div>
+        </div>
+      </div>
+
       <div class="subpanel" data-sub="fila">
         <div class="card">
           <h2>Próximas da fila</h2>
@@ -178,8 +197,16 @@
         </div>
         <p class="muted small" id="m-modelo-info"></p>
         <p class="small" id="m-gasto"></p>
-        <label class="check m-previa"><input type="checkbox" id="m-previa"> <span><strong>Mandar junto o link com a prévia do site da empresa</strong> <span class="muted">(a IA monta uma página com os dados e as fotos dela no Google)</span></span></label>
+        <label class="check m-previa"><input type="checkbox" id="m-previa"> <span><strong>Mandar junto o link do site da empresa</strong> <span class="muted">(a IA monta um site completo, com os dados e as fotos dela no Google, confere no navegador e dá nota)</span></span></label>
         <p class="muted small" id="m-previa-info"></p>
+        <div class="m-sites" id="m-sites">
+          <div class="row">
+            <label>IA dos sites <select id="m-modelo-site"></select></label>
+            <label>Sites novos por dia <input type="number" id="m-sites-dia" min="1" max="200" step="1" inputmode="numeric"></label>
+          </div>
+          <p class="muted small" id="m-sites-info"></p>
+        </div>
+        <label class="check m-aprovar"><input type="checkbox" id="m-aprovar"> <span><strong>Aprovar cada empresa antes do envio</strong> <span class="muted">(recomendado: só sai o que você aprovar na aba Aprovar. Desligado, o robô envia sozinho só os sites com nota 9 ou mais em tudo)</span></span></label>
         <div class="tpl">
           <div class="tpl-head">
             <strong>Instruções para a IA</strong>

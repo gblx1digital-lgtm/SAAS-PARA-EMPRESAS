@@ -16,7 +16,7 @@ async function api(url, opts = {}) {
   });
   if (res.status === 401) { window.location.href = '/login'; throw new Error('Faça login.'); }
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.error || `Erro ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(json.error || `Erro ${res.status}`), { status: res.status, data: json });
   return json;
 }
 
@@ -36,7 +36,7 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === `tab-${t.dataset.tab}`));
   if (t.dataset.tab === 'empresas') loadLeads();
-  else if (t.dataset.tab === 'whatsapp') loadAutosend();
+  else if (t.dataset.tab === 'whatsapp') { loadAutosend(); if (SUB === 'aprovar') loadAprovar(); }
   else updatePlan();
 }));
 
@@ -81,10 +81,12 @@ function setWaiting(n) {
   }
 }
 
-// ─── Abas do WhatsApp automático (Painel, Fila, Respostas, Histórico, Mensagens e IA, Regras) ───
-const SUBS = ['painel', 'fila', 'respostas', 'historico', 'mensagens', 'regras'];
+// ─── Abas do WhatsApp automático (Painel, Aprovar, Fila, Respostas, Histórico, Mensagens e IA, Regras) ───
+const SUBS = ['painel', 'aprovar', 'fila', 'respostas', 'historico', 'mensagens', 'regras'];
+let SUB = 'painel';
 function abrirSub(sub) {
   const alvo = SUBS.includes(sub) ? sub : 'painel';
+  SUB = alvo;
   document.querySelectorAll('.subtab').forEach(b => {
     const on = b.dataset.sub === alvo;
     b.classList.toggle('active', on);
@@ -92,6 +94,7 @@ function abrirSub(sub) {
   });
   document.querySelectorAll('.subpanel').forEach(p => p.classList.toggle('active', p.dataset.sub === alvo));
   try { localStorage.setItem('wa-sub', alvo); } catch (e) { /* sem armazenamento: tudo bem */ }
+  if (alvo === 'aprovar' && CONFIG && activeTab() === 'whatsapp') loadAprovar();
 }
 document.querySelectorAll('.subtab').forEach(b => b.addEventListener('click', () => { abrirSub(b.dataset.sub); window.scrollTo({ top: 0 }); }));
 abrirSub((() => { try { return localStorage.getItem('wa-sub'); } catch (e) { return null; } })());
@@ -201,50 +204,165 @@ function yesNo(list) {
 
 function section(title, body) { return `<section class="d-sec"><h3>${esc(title)}</h3>${body}</section>`; }
 
-/** Prévia automática do site desta empresa. */
+// ─── Site da empresa (montado pela IA): situação, notas, capturas e estratégia ──
+const nota = (n) => (n == null ? '—' : String(n).replace('.', ','));
+const ACAO_LABEL = { pedido: 'Pedido', agendamento: 'Agendamento', orcamento: 'Orçamento', reserva: 'Reserva', contato: 'Contato' };
+const dataCurta = (iso) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '');
+const etapaTexto = (p) => (p && p.etapa ? `${p.etapa.texto}${p.etapa.rodada > 1 ? ` (rodada ${p.etapa.rodada})` : ''}...` : 'Na fila para montar...');
+const exportarUrl = (id) => `/api/leads/${encodeURIComponent(id)}/previa/exportar.zip`;
+
+function situacaoPill(p) {
+  if (!p || !p.existe) return '';
+  if (p.montando) return '<span class="pill sit-montando">Montando</span>';
+  if (p.desativadaEm) return '<span class="pill sit-desativada">Desativado</span>';
+  if (!p.valida) return '<span class="pill sit-desativada">Expirado</span>';
+  return `<span class="pill sit-${esc(p.situacao)}">${esc(p.situacaoTexto || p.situacao)}</span>`;
+}
+
+function notasHtml(q) {
+  if (!q) return '';
+  if (q.media == null) {
+    return `<p class="muted small">${q.semConferencia ? 'Sem conferência no navegador (o Chromium não está instalado no servidor), então sem nota.' : `Sem nota da IA${q.revisaoErro ? ` (${esc(q.revisaoErro)})` : ''}.`}</p>`;
+  }
+  const cls = (n) => (n >= 9 ? 'n-ok' : n >= 7 ? 'n-medio' : 'n-baixo');
+  const baixas = q.notas.filter(n => n.nota != null && n.nota < 9);
+  return `<div class="notas">
+      <p class="notas-resumo"><strong>Nota ${nota(q.media)}</strong> <span class="muted small">menor nota ${nota(q.minima)}${q.rodadas > 1 ? ` · ${q.rodadas} rodadas (a IA melhorou o projeto)` : ''}</span></p>
+      <ul class="notas-lista">${q.notas.map(n => `<li class="${cls(n.nota)}" title="${esc(n.motivo || '')}"><span>${esc(n.nome)}</span><strong>${nota(n.nota)}</strong></li>`).join('')}</ul>
+      ${baixas.length ? `<details class="small notas-motivos" open><summary>O que ficou abaixo de 9</summary><ul>${baixas.map(n => `<li><strong>${esc(n.nome)} (${nota(n.nota)}):</strong> ${esc(n.motivo)}${n.correcao ? ` <span class="muted">Correção: ${esc(n.correcao)}</span>` : ''}</li>`).join('')}</ul></details>` : ''}
+      ${q.resumo ? `<p class="small notas-texto">${esc(q.resumo)}</p>` : ''}
+    </div>`;
+}
+
+function capturasHtml(p) {
+  const cap = (nome) => (p.capturas || []).find(c => c.nome === nome);
+  const cel = cap('celular-topo.jpg');
+  const pc = cap('computador-topo.jpg');
+  if (!cel && !pc) return p.qualidade && p.qualidade.semConferencia ? '<p class="muted small">Sem capturas: o navegador não está instalado no servidor.</p>' : '';
+  const img = (c, cls, alt) => (c ? `<a class="cap ${cls}" href="${esc(c.url)}" target="_blank" rel="noopener" title="Abrir em tamanho real"><img loading="lazy" src="${esc(c.url)}" alt="${esc(alt)}"></a>` : '');
+  const pagina = (nome, txt) => { const c = cap(nome); return c ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${txt}</a>` : ''; };
+  const inteiras = [pagina('celular-pagina.jpg', 'celular'), pagina('computador-pagina.jpg', 'computador')].filter(Boolean);
+  return `<div class="caps">${img(cel, 'cap-cel', 'O site no celular')}${img(pc, 'cap-pc', 'O site no computador')}</div>
+    ${inteiras.length ? `<p class="muted small">Página inteira: ${inteiras.join(' · ')}</p>` : ''}`;
+}
+
+function estrategiaHtml(p) {
+  const a = p.analise;
+  if (!a) return '';
+  return `<dl class="info estrategia">
+      ${a.dor ? `<dt>Dor</dt><dd>${esc(a.dor)}</dd>` : ''}
+      ${a.acao ? `<dt>Ação principal</dt><dd>${esc(ACAO_LABEL[a.acao] || a.acao)}</dd>` : ''}
+      ${a.posicionamento ? `<dt>Posicionamento</dt><dd>${esc(a.posicionamento)}</dd>` : ''}
+      ${a.oportunidades && a.oportunidades.length ? `<dt>Oportunidades</dt><dd><ul>${a.oportunidades.map(o => `<li>${esc(o)}</li>`).join('')}</ul></dd>` : ''}
+      ${p.estilo ? `<dt>Visual</dt><dd>${esc(p.estilo)}</dd>` : ''}
+    </dl>`;
+}
+
+function historicoHtml(p) {
+  const h = p.historico || [];
+  if (!h.length) return '';
+  return `<details class="small hist"><summary>Histórico do site (${h.length})</summary>
+    <ul>${h.map(e => `<li><span class="muted">${esc(when(e.em))}</span> <strong>${esc(e.titulo)}</strong>${e.detalhe ? ` · ${esc(e.detalhe)}` : ''}</li>`).join('')}</ul></details>`;
+}
+
+/** Botões do site (ficha e aba Aprovar): data-site="..." com o id da empresa no cartão. */
+function acoesSiteHtml(l, p, { abrir = true, attr = 'data-site' } = {}) {
+  if (!p.existe) return '';
+  const botao = (acao, texto) => `<button class="btn btn-ghost btn-sm" type="button" ${attr}="${acao}">${texto}</button>`;
+  return [
+    abrir && p.valida && !p.desativadaEm ? `<a class="btn btn-ghost btn-sm" href="${esc(p.url)}" target="_blank" rel="noopener">Abrir site</a>` : '',
+    p.valida ? botao('copiar', 'Copiar link') : '',
+    !l.contactedAt ? botao('refazer', 'Refazer site') : '',
+    p.valida && !p.desativadaEm && p.versao === 2 ? botao('validar', 'Validar link') : '',
+    p.desativadaEm ? botao('reativar', 'Reativar') : botao('desativar', 'Desativar'),
+    `<a class="btn btn-ghost btn-sm" href="${esc(exportarUrl(l.id))}" download>Exportar (.zip)</a>`
+  ].join('');
+}
+
+/** O site desta empresa, na ficha. */
 function previaHtml(l) {
   const p = l.previa || {};
-  if (!CONFIG.previa.configurada) return '<p class="muted small">Para criar prévias, o sistema precisa de um endereço público (no Railway ele vem sozinho). Veja o README.</p>';
-  if (p.criando) return '<p class="muted small">A IA está montando a prévia...</p>';
-  const quando = (iso) => (iso ? when(iso) : '');
-  if (p.existe && p.valida) {
-    return `<p class="previa-link"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a></p>
-      <p class="muted small">Vale até ${esc(new Date(p.expiraEm).toLocaleDateString('pt-BR'))} · ${p.fotos} foto${p.fotos === 1 ? '' : 's'} do Google${p.origem === 'padrao' ? ' · textos padrão (a IA não conseguiu escrever)' : ''} ·
-        ${p.aberturas ? `<strong>👀 aberta ${p.aberturas} ${p.aberturas === 1 ? 'vez' : 'vezes'}</strong> (última: ${esc(quando(p.ultimaAberturaEm))})` : 'ainda não foi aberta'}</p>
-      <div class="actions">
-        <a class="btn btn-primary btn-sm" href="${esc(p.url)}" target="_blank" rel="noopener">Abrir prévia</a>
-        <button class="btn btn-ghost btn-sm" id="d-previa-copiar" type="button">Copiar link</button>
-        <button class="btn btn-ghost btn-sm" id="d-previa-criar" type="button">Refazer</button>
+  if (!CONFIG.previa.configurada) return '<p class="muted small">Para criar os sites, o sistema precisa de um endereço público (no Railway ele vem sozinho). Veja o README.</p>';
+  if (p.montando) {
+    return `<div class="montando"><span class="spin" aria-hidden="true"></span><div><strong>Montando o site</strong><div class="muted small">${esc(etapaTexto(p))}</div></div></div>
+      <p class="muted small">Leva alguns minutos: fotos, projeto da IA, conferência no navegador, nota, link validado e a mensagem. Pode fechar a ficha: o site aparece na aba Aprovar.</p>`;
+  }
+  if (!p.existe) {
+    return `<div class="actions">
+        <button class="btn btn-primary btn-sm" type="button" data-site="refazer">Criar o site</button>
         <span class="muted small" id="d-previa-msg" aria-live="polite"></span>
       </div>
-      <p class="muted small">Você abrindo por aqui não conta como abertura. Refazer mantém o mesmo link.</p>`;
+      <p class="muted small">A IA analisa a ficha e as fotos desta empresa no Google, monta um site completo e personalizado (em modo demonstração), confere no navegador e dá nota de 0 a 10. Custa cerca de US$ 0,20 a 0,30.</p>`;
   }
-  return `${p.existe ? `<p class="muted small">A prévia expirou em ${esc(new Date(p.expiraEm).toLocaleDateString('pt-BR'))}. Refazer mantém o mesmo link.</p>` : ''}
-    <div class="actions">
-      <button class="btn btn-primary btn-sm" id="d-previa-criar" type="button">${p.existe ? 'Refazer prévia' : '✨ Criar prévia do site'}</button>
-      <span class="muted small" id="d-previa-msg" aria-live="polite"></span>
+  const antiga = p.situacao === 'antiga';
+  const status = p.desativadaEm ? `Desativado em ${esc(dataCurta(p.desativadaEm))}: a página mostra "demonstração indisponível".`
+    : !p.valida ? `Expirou em ${esc(dataCurta(p.expiraEm))}. Refazer mantém o mesmo link.`
+      : `Vale até ${esc(dataCurta(p.expiraEm))} · ${p.fotos} foto${p.fotos === 1 ? '' : 's'} do Google · ${p.aberturas ? `<strong>aberto ${p.aberturas} ${p.aberturas === 1 ? 'vez' : 'vezes'}</strong> (última: ${esc(when(p.ultimaAberturaEm))})` : 'ainda não foi aberto pela empresa'}`;
+  return `<div class="site-head">${situacaoPill(p)} ${p.qualidade && p.qualidade.media != null ? `<strong>Nota ${nota(p.qualidade.media)}</strong>` : ''} ${p.combinacao ? `<span class="muted small">${esc(p.combinacao.split(', seções')[0])}</span>` : ''}</div>
+    ${p.valida ? `<p class="previa-link"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a></p>` : ''}
+    <p class="muted small">${status}</p>
+    ${antiga ? '<p class="notice small">Site do modelo antigo (sem projeto da IA, conferência e nota). Clique em <strong>Refazer site</strong> para ganhar o visual novo; o link continua o mesmo.</p>' : ''}
+    ${p.aviso ? `<p class="ap-aviso small">${esc(p.aviso)}</p>` : ''}
+    ${p.linkErro ? `<p class="ap-erro small">${esc(p.linkErro)}</p>` : ''}
+    ${p.origem === 'padrao' && !antiga ? '<p class="muted small">Projeto padrão do nicho (a IA não conseguiu montar o projeto).</p>' : ''}
+    <div class="site-cols">
+      <div>${capturasHtml(p)}</div>
+      <div>${notasHtml(p.qualidade)}${estrategiaHtml(p)}</div>
     </div>
-    <p class="muted small">A IA monta uma página com os dados, as fotos e as avaliações desta empresa no Google, com link próprio, para mandar junto da mensagem.</p>`;
+    <div class="actions">${acoesSiteHtml(l, p)}<span class="muted small" id="d-previa-msg" aria-live="polite"></span></div>
+    <p class="muted small">Você abrindo por aqui não conta como abertura. Refazer mantém o mesmo link (e pede aprovação de novo).</p>
+    ${historicoHtml(p)}`;
 }
 
 const waLink = (l, texto) => `https://wa.me/55${encodeURIComponent(l.phone)}?text=${encodeURIComponent(texto)}`;
 
+/** Aprovar cada site antes do envio? (Mensagens; padrão: sim) */
+const aprovarAntes = () => !CONFIG.settings || CONFIG.settings.aprovarAntes !== false;
+
+/** Por que este site ainda não pode ser aprovado ('' = pode). */
+function bloqueioAprovar(p) {
+  if (!p.ligada) return '';
+  if (p.montando) return 'O site ainda está sendo montado.';
+  if (!p.existe || p.versao !== 2) return 'Esta empresa ainda não tem o site novo: clique em Refazer site.';
+  if (p.desativadaEm) return 'O site está desativado: reative para aprovar.';
+  if (p.situacao === 'com_erro') return 'O site está com erro e não pode ser enviado: refaça o site.';
+  if (!p.pronta) return p.valida ? 'O link do site não foi validado: clique em Validar link ou refaça o site.' : 'O site expirou: refaça o site (o link continua o mesmo).';
+  return '';
+}
+
+/** Aprovação do site e da mensagem (ficha): com "Aprovar antes" ligado, o robô só envia o que você aprovou. */
+function aprovacaoHtml(l) {
+  const p = l.previa || {};
+  if (l.aprovada) {
+    return `<p class="ap-ok small"><strong>Aprovada</strong>${p.aprovadaEm ? ` em ${esc(when(p.aprovadaEm))}` : ''}: sai no envio automático, na vez dela. Mudar a mensagem ou refazer o site pede aprovação de novo.</p>
+      <div class="actions"><button class="btn btn-ghost btn-sm" type="button" data-site="desaprovar">Desfazer aprovação</button></div>`;
+  }
+  if (!aprovarAntes()) return '';
+  const bloqueio = bloqueioAprovar(p);
+  if (bloqueio) return `<p class="ap-erro small">${esc(bloqueio)}</p>`;
+  return `<div class="actions"><button class="btn btn-primary btn-sm" type="button" data-site="aprovar">Aprovar ${p.ligada ? 'site e mensagem' : 'mensagem'}</button>
+      <span class="muted small">${p.situacao === 'abaixo_do_padrao' ? 'O site ficou abaixo de 9 em algum critério (veja as notas).' : 'O texto da caixa vai como está.'}</span></div>`;
+}
+
 /** Mensagem de prospecção escrita pela IA para esta empresa. */
 function iaHtml(l) {
   const m = l.mensagemIA || {};
+  const p = l.previa || {};
   if (l.contactedAt) return '<p class="muted small">Esta empresa já foi abordada. A mensagem enviada fica em "Suas anotações".</p>';
   if (!CONFIG.ia.configurada) return '<p class="muted small">Coloque a chave da IA (ANTHROPIC_API_KEY) nas variáveis do Railway para a IA escrever as mensagens. Veja o README.</p>';
+  if (p.montando && !m.texto) return '<p class="muted small">A IA escreve a mensagem no fim da montagem do site, já com o link (veja o andamento em "Site da empresa").</p>';
   if (!m.texto) {
     return `${m.erro ? `<p class="error small">A última tentativa não deu certo: ${esc(m.erro)}</p>` : ''}
-      ${m.desatualizada ? '<p class="muted small">A mensagem escrita antes é de antes de mudar as instruções, o modelo, o seu nome ou os dados da empresa. Escreva de novo.</p>' : ''}
+      ${m.desatualizada ? '<p class="muted small">A mensagem escrita antes é de antes de mudar as instruções, o modelo, o seu nome, os dados da empresa ou o site. Escreva de novo.</p>' : ''}
       <div class="actions">
-        <button class="btn btn-primary btn-sm" id="d-ia-escrever" type="button"${m.escrevendo ? ' disabled' : ''}>${m.escrevendo ? 'A IA está escrevendo...' : '✨ Escrever mensagem'}</button>
+        <button class="btn btn-primary btn-sm" id="d-ia-escrever" type="button"${m.escrevendo ? ' disabled' : ''}>${m.escrevendo ? 'A IA está escrevendo...' : (p.ligada && !(p.existe && p.versao === 2 && p.valida) ? 'Montar o site e escrever a mensagem' : 'Escrever mensagem')}</button>
         <span class="muted small" id="d-ia-msg" aria-live="polite"></span>
       </div>
-      <p class="muted small">A IA lê os dados desta empresa no Google e escreve uma mensagem só para ela.</p>`;
+      <p class="muted small">A IA lê os dados desta empresa no Google e escreve uma mensagem só para ela${p.ligada ? ', com o link do site' : ''}.</p>`;
   }
-  return `<textarea id="d-ia-texto" rows="7" maxlength="2000" aria-label="Mensagem para ${esc(l.name)}">${esc(m.texto)}</textarea>
+  return `<textarea id="d-ia-texto" rows="8" maxlength="2000" aria-label="Mensagem para ${esc(l.name)}">${esc(m.texto)}</textarea>
     <p class="muted small">${m.editada ? 'Editada por você: é enviada como está.' : `Argumento: ${esc(m.argumento || '—')}`}${m.dadosUsados && m.dadosUsados.length ? ` · Usou: ${esc(m.dadosUsados.join('; '))}` : ''}</p>
+    ${p.montando ? '<p class="muted small">O site está sendo refeito: a mensagem nova sai no fim da montagem.</p>' : aprovacaoHtml(l)}
     <div class="actions">
       ${l.mobile ? `<a class="btn btn-wa btn-sm" id="d-ia-wa" target="_blank" rel="noopener" data-wa-open="${esc(l.id)}" href="${esc(waLink(l, m.texto))}">Abrir no WhatsApp com a mensagem</a>` : ''}
       <button class="btn btn-ghost btn-sm" id="d-ia-salvar" type="button">Salvar edição</button>
@@ -349,7 +467,7 @@ function renderDetail(l) {
       <div><strong>Prioridade ${LEVEL[i.level]}</strong><div class="muted small">${esc(i.reasons.join(' · '))}</div></div>
     </div>
     ${section('Mensagem de prospecção', `<div id="d-ia">${iaHtml(l)}</div>`)}
-    ${section('Prévia do site', `<div id="d-previa">${previaHtml(l)}</div>`)}
+    ${section('Site da empresa', `<div id="d-previa">${previaHtml(l)}</div>`)}
     ${section(`Fotos (${photos.length})`, gallery + kitBox)}
     <div class="d-cols">
       ${section('Contato', contact)}
@@ -374,11 +492,12 @@ async function openDetail(id) {
     renderDetail(await api(`/api/leads/${encodeURIComponent(id)}`));
     $('#detail').showModal();
     $('#d-body').scrollTop = 0;
+    acompanharFicha();
   } catch (e) { alert(e.message); }
 }
 
 $('#d-close').addEventListener('click', () => $('#detail').close());
-$('#detail').addEventListener('close', () => { loadLeads(); if (activeTab() === 'whatsapp') loadAutosend(); });
+$('#detail').addEventListener('close', () => { clearTimeout(fichaTimer); loadLeads(); if (activeTab() === 'whatsapp') { loadAutosend(); if (SUB === 'aprovar') loadAprovar(); } });
 
 // Abriu o WhatsApp de uma empresa por aqui: ela sai do envio automático (para não receber duas mensagens)
 document.addEventListener('click', (e) => {
@@ -388,9 +507,68 @@ document.addEventListener('click', (e) => {
 // O link "Abrir no WhatsApp com a mensagem" acompanha o que você está editando
 $('#d-body').addEventListener('input', (e) => {
   if (e.target.id !== 'd-ia-texto' || !CURRENT) return;
+  e.target.dataset.dirty = '1';
   const a = $('#d-ia-wa');
   if (a) a.href = waLink(CURRENT, e.target.value);
 });
+
+/**
+ * Mostra a ficha atualizada (site e mensagem) sem perder o que você está digitando na mensagem.
+ * Enquanto o site é montado, a ficha se atualiza sozinha a cada 2,5 s.
+ */
+let fichaTimer = null;
+function atualizarFicha(l, { forcar = false } = {}) {
+  CURRENT = l;
+  if ($('#d-previa')) $('#d-previa').innerHTML = previaHtml(l);
+  const ta = $('#d-ia-texto');
+  if (forcar || !ta || !ta.dataset.dirty) { if ($('#d-ia')) $('#d-ia').innerHTML = iaHtml(l); }
+  acompanharFicha();
+}
+function acompanharFicha() {
+  clearTimeout(fichaTimer);
+  const l = CURRENT;
+  if (!l || !l.previa || !(l.previa.montando || (l.mensagemIA && l.mensagemIA.escrevendo))) return;
+  fichaTimer = setTimeout(async () => {
+    if (!$('#detail').open || CURRENT !== l) return;
+    try {
+      const novo = await api(`/api/leads/${encodeURIComponent(l.id)}`);
+      if ($('#detail').open && CURRENT === l) atualizarFicha(novo);
+    } catch (e) { acompanharFicha(); }
+  }, 2500);
+}
+
+/** Botões do site e da aprovação (ficha). */
+async function acaoSite(t, acao) {
+  const l = CURRENT;
+  const id = encodeURIComponent(l.id);
+  const p = l.previa || {};
+  const out = (s) => { const m = acao === 'aprovar' || acao === 'desaprovar' ? $('#d-ia-msg') : $('#d-previa-msg'); if (m) m.textContent = s; };
+  if (acao === 'copiar') {
+    try { await navigator.clipboard.writeText(p.url); out('Link copiado ✓'); }
+    catch (err) { out('Não deu para copiar: selecione o link e copie.'); }
+    return;
+  }
+  if (acao === 'refazer' && p.existe && !confirm(`Refazer o site da ${l.name}? A IA monta de novo (cerca de US$ 0,20 a 0,30), o link continua o mesmo e a mensagem precisa ser aprovada de novo.`)) return;
+  if (acao === 'desativar' && !confirm('Desativar o site? O link passa a mostrar "demonstração indisponível" e a empresa sai do envio até você reativar.')) return;
+  if (acao === 'aprovar' && p.situacao === 'abaixo_do_padrao' && !confirm('Este site ficou abaixo de 9 em algum critério. Aprovar mesmo assim?')) return;
+  const rotas = {
+    refazer: `/api/leads/${id}/previa`, validar: `/api/leads/${id}/previa/validar`, desativar: `/api/leads/${id}/previa/desativar`,
+    reativar: `/api/leads/${id}/previa/reativar`, aprovar: `/api/leads/${id}/aprovar`, desaprovar: `/api/leads/${id}/desaprovar`
+  };
+  if (!rotas[acao]) return;
+  t.disabled = true;
+  out({ refazer: 'Começando...', validar: 'Conferindo o link...' }[acao] || '');
+  try {
+    const body = acao === 'aprovar' && $('#d-ia-texto') ? { mensagem: $('#d-ia-texto').value } : undefined;
+    const novo = await api(rotas[acao], { method: 'POST', body });
+    atualizarFicha(novo, { forcar: acao === 'aprovar' || acao === 'desaprovar' || acao === 'refazer' });
+    out({ validar: 'Link funcionando ✓', aprovar: 'Aprovada ✓', desativar: 'Site desativado.', reativar: 'Site no ar de novo ✓' }[acao] || '');
+  } catch (err) {
+    t.disabled = false;
+    if (err.data && err.data.ficha) atualizarFicha(err.data.ficha);
+    out(err.message);
+  }
+}
 
 /** Escreve (ou escreve outra) a mensagem desta empresa e mostra a ficha atualizada. */
 async function escreverMensagem(nova) {
@@ -399,9 +577,7 @@ async function escreverMensagem(nova) {
   if (out) out.textContent = 'A IA está escrevendo (leva alguns segundos)...';
   try {
     const l = await api(`/api/leads/${encodeURIComponent(CURRENT.id)}/mensagem`, { method: 'POST', body: { nova } });
-    CURRENT = l;
-    $('#d-ia').innerHTML = iaHtml(l);
-    $('#d-previa').innerHTML = previaHtml(l); // escrever a mensagem também cria a prévia, se estiver ligada
+    atualizarFicha(l, { forcar: true }); // com a prévia ligada, escrever a mensagem monta o site antes
   } catch (err) {
     document.querySelectorAll('#d-ia button').forEach(b => { b.disabled = false; });
     if ($('#d-ia-msg')) $('#d-ia-msg').textContent = err.message;
@@ -414,25 +590,7 @@ $('#d-body').addEventListener('click', async (e) => {
   const msg = (s) => { const m = $('#d-msg'); if (m) m.textContent = s; };
   if (t.dataset.photo) return openViewer(Number(t.dataset.photo));
   if (t.id === 'd-ia-escrever') return escreverMensagem(false);
-  if (t.id === 'd-previa-criar') {
-    const out = $('#d-previa-msg');
-    t.disabled = true;
-    if (out) out.textContent = 'A IA está montando a prévia (leva alguns segundos)...';
-    try {
-      const l = await api(`/api/leads/${encodeURIComponent(CURRENT.id)}/previa`, { method: 'POST' });
-      CURRENT = l;
-      $('#d-previa').innerHTML = previaHtml(l);
-      $('#d-ia').innerHTML = iaHtml(l);
-      if ($('#d-previa-msg')) $('#d-previa-msg').textContent = 'Prévia pronta ✓';
-    } catch (err) { t.disabled = false; if (out) out.textContent = err.message; }
-    return;
-  }
-  if (t.id === 'd-previa-copiar') {
-    const out = $('#d-previa-msg');
-    try { await navigator.clipboard.writeText(CURRENT.previa.url); out.textContent = 'Link copiado ✓'; }
-    catch (err) { out.textContent = 'Não deu para copiar: selecione o link e copie.'; }
-    return;
-  }
+  if (t.dataset.site) return acaoSite(t, t.dataset.site);
   if (t.id === 'd-ia-outra') {
     if (CURRENT.mensagemIA?.editada && !confirm('Escrever outra no lugar da sua edição?')) return;
     return escreverMensagem(true);
@@ -441,9 +599,8 @@ $('#d-body').addEventListener('click', async (e) => {
     const out = $('#d-ia-msg');
     try {
       const l = await api(`/api/leads/${encodeURIComponent(CURRENT.id)}/mensagem`, { method: 'PUT', body: { mensagem: $('#d-ia-texto').value } });
-      CURRENT = l;
-      $('#d-ia').innerHTML = iaHtml(l);
-      $('#d-ia-msg').textContent = 'Edição salva ✓';
+      atualizarFicha(l, { forcar: true });
+      $('#d-ia-msg').textContent = l.aprovada || !aprovarAntes() ? 'Edição salva ✓' : 'Edição salva ✓ Aprove de novo para enviar.';
     } catch (err) { out.textContent = err.message; }
     return;
   }
@@ -604,8 +761,13 @@ function renderWhatsapp(wa) {
 
 function renderAutosendStatus(st) {
   $('#as-message').textContent = st.message;
-  // Falta algo que se resolve em "Mensagens e IA": atalho direto
-  $('#as-goto').hidden = !['sem_nome', 'sem_ia', 'limite_ia'].includes(st.state);
+  // Falta algo que se resolve em outra aba: atalho direto
+  const ir = st.state === 'aguardando_aprovacao' || ((st.state === 'preparando' || st.state === 'limite_sites' || st.state === 'limite_ia') && /aprovação/.test(st.message)) ? 'aprovar'
+    : ['sem_nome', 'sem_ia', 'limite_ia', 'limite_sites'].includes(st.state) ? 'mensagens' : '';
+  const goto = $('#as-goto');
+  goto.hidden = !ir;
+  goto.dataset.ir = ir;
+  goto.textContent = ir === 'aprovar' ? 'Abrir Aprovar' : 'Abrir Mensagens e IA';
   $('#as-status').className = `as-status st-${st.state}`;
   $('#as-hour').textContent = `${st.hourCount} / ${st.hourLimit}`;
   $('#as-day').textContent = `${st.dayCount} / ${st.dayLimit}`;
@@ -687,13 +849,29 @@ function renderAutosendForm(cfg, available) {
     : '<p class="muted small">Os estados aparecem aqui quando houver empresas que podem receber mensagem.</p>';
 }
 
+/** Onde a empresa está: pronta para sair, montando, esperando a sua aprovação ou ainda não preparada. */
+function situacaoFila(n) {
+  const p = n.previa || {};
+  if (p.montando) return `<span class="tag t-info"><span class="spin spin-sm" aria-hidden="true"></span> ${esc(etapaTexto(p))}</span>`;
+  if (n.escrevendo) return '<span class="tag t-info">A IA está escrevendo...</span>';
+  if (n.podeEnviar) return '<span class="tag t-ok">Pronta para sair</span>';
+  if (n.mensagemErro) return `<span class="tag t-aviso" title="${esc(n.mensagemErro)}">Não deu certo: tenta de novo depois</span>`;
+  if (n.preparada && n.message) {
+    if (p.ligada && p.situacao === 'com_erro') return '<span class="tag t-aviso">Site com erro: refaça</span>';
+    if (p.ligada && p.existe && !p.pronta) return '<span class="tag t-aviso">Link do site não validado</span>';
+    if (aprovarAntes()) return '<span class="tag t-aviso">Esperando a sua aprovação</span>';
+    return '<span class="tag t-aviso">Abaixo de 9: não sai sozinha</span>';
+  }
+  return '<span class="tag">Ainda não preparada</span>';
+}
+
 function renderNext(list, total) {
   $('#as-next-list').innerHTML = list.length
     ? `<ol class="next-list">${list.map(n => `
         <li>
           <div class="next-info">
-            <strong>${esc(n.name)}</strong> <span class="tag seg-${esc(n.segment)}">${esc(segLabel(n.segment))}</span>
-            <div class="muted small">${esc([n.city, n.uf].filter(Boolean).join(' - '))} · ${n.rating ? `${stars(n.rating)}${n.ratingCount ? ` (${n.ratingCount})` : ''}` : 'sem nota'} · ${n.score} pontos</div>
+            <strong>${esc(n.name)}</strong> <span class="tag seg-${esc(n.segment)}">${esc(segLabel(n.segment))}</span> ${situacaoFila(n)}
+            <div class="muted small">${esc([n.city, n.uf].filter(Boolean).join(' - '))} · ${n.rating ? `${stars(n.rating)}${n.ratingCount ? ` (${n.ratingCount})` : ''}` : 'sem nota'} · ${n.score} pontos${n.previa && n.previa.qualidade && n.previa.qualidade.media != null ? ` · site nota ${nota(n.previa.qualidade.media)}` : ''}</div>
           </div>
           <span class="next-actions">
             <button class="btn btn-ghost btn-sm" data-ver="${esc(n.id)}">Ver</button>
@@ -721,8 +899,10 @@ function renderFirstMsg(f) {
     ? `<p class="muted small">Para <strong>${esc(f.name)}</strong>${f.editada ? ' (editada por você)' : ''}:</p>
        <div class="bubble">${esc(f.message)}</div>
        ${f.argumento ? `<p class="muted small">Argumento: ${esc(f.argumento)}</p>` : ''}
-       ${f.previaUrl ? `<p class="small"><a href="${esc(f.previaUrl)}" target="_blank" rel="noopener">Ver a prévia do site ›</a></p>` : ''}`
-    : `<p class="muted small">${f.escrevendo ? `A IA está escrevendo a mensagem de <strong>${esc(f.name)}</strong>...`
+       ${f.previaUrl ? `<p class="small"><a href="${esc(f.previaUrl)}" target="_blank" rel="noopener">Ver o site ›</a></p>` : ''}
+       ${!f.podeEnviar && aprovarAntes() && !f.aprovada ? '<p class="muted small">Só sai depois que você aprovar (aba <strong>Aprovar</strong>).</p>' : ''}`
+    : `<p class="muted small">${f.previa && f.previa.montando ? `Montando o site de <strong>${esc(f.name)}</strong> (${esc(etapaTexto(f.previa).toLowerCase())}). A mensagem sai no fim, com o link.`
+      : f.escrevendo ? `A IA está escrevendo a mensagem de <strong>${esc(f.name)}</strong>...`
       : CONFIG.ia.configurada ? `A mensagem de <strong>${esc(f.name)}</strong> ainda não foi escrita. A IA escreve um pouco antes do envio, ou agora, se você quiser ver antes.`
         : 'Coloque a chave da IA no Railway para as mensagens serem escritas (veja "Mensagens").'}</p>`;
 }
@@ -741,13 +921,13 @@ $('#btn-first-write').addEventListener('click', async (e) => {
   firstBusy = false;
   loadAutosend();
 });
-$('#as-goto').addEventListener('click', () => abrirSub('mensagens'));
+$('#as-goto').addEventListener('click', (e) => abrirSub(e.currentTarget.dataset.ir || 'mensagens'));
 $('#btn-first-edit').addEventListener('click', (e) => { if (e.currentTarget.dataset.lead) openDetail(e.currentTarget.dataset.lead); });
 
 function renderAutosendLists(data) {
   $('#as-log').innerHTML = data.log.length ? data.log.map(e => `
     <tr><td>${esc(when(e.at))}</td><td>${esc(e.name)}<div class="muted small">${esc(formatPhone(e.phone))}</div></td>
-    <td><span class="badge res-${esc(e.result)}">${esc(RESULT_LABEL[e.result] || e.result)}${e.comPrevia ? ' (com prévia)' : ''}</span>${e.error ? `<div class="muted small">${esc(e.error)}</div>` : ''}</td></tr>`).join('')
+    <td><span class="badge res-${esc(e.result)}">${esc(RESULT_LABEL[e.result] || e.result)}${e.comPrevia ? ' (com site)' : ''}</span>${e.aprovada ? ' <span class="muted small">aprovada por você</span>' : ''}${e.error ? `<div class="muted small">${esc(e.error)}</div>` : ''}</td></tr>`).join('')
     : '<tr><td colspan="3" class="muted">Nenhum envio ainda.</td></tr>';
   $('#as-replies').innerHTML = data.replies.length ? data.replies.map(r => `
     <div class="reply${r.optOut ? ' optout' : ''}">
@@ -774,6 +954,8 @@ async function loadAutosend() {
     renderAutosendLists(data);
     renderGasto(data.ia);
     setWaiting(data.waiting);
+    setAprovarBadge(data.aprovar);
+    renderSitesInfo();
   } catch (err) { /* tenta de novo */ }
   if (activeTab() === 'whatsapp') {
     const fast = AS && ['starting', 'qr', 'reconnecting'].includes(AS.whatsapp.status);
@@ -855,10 +1037,27 @@ function renderMessages() {
   $('#m-previa').checked = s.previaLigada !== false;
   $('#m-previa').disabled = !CONFIG.previa.configurada;
   $('#m-previa-info').textContent = CONFIG.previa.configurada
-    ? `As prévias ficam em ${CONFIG.previa.base}/p/... e valem 30 dias. Custo: cerca de US$ 0,02 a mais por empresa (os textos do site).`
-    : 'Para mandar a prévia, o sistema precisa de um endereço público: no Railway ele já vem sozinho; no seu computador, use a variável PREVIA_URL (veja o README).';
+    ? `Os sites ficam em ${CONFIG.previa.base}/p/... (fora do Google, em modo demonstração: nada vira pedido de verdade) e valem 30 dias. A mensagem só sai com o site publicado e o link validado.`
+    : 'Para mandar o site, o sistema precisa de um endereço público: no Railway ele já vem sozinho; no seu computador, use a variável PREVIA_URL (veja o README).';
+  $('#m-modelo-site').innerHTML = CONFIG.ia.modelos.map(m => `<option value="${esc(m.id)}">${esc(m.nome)}</option>`).join('');
+  $('#m-modelo-site').value = s.iaModeloSite || CONFIG.previa.modeloSitePadrao;
+  $('#m-sites-dia').value = s.sitesPorDia;
+  $('#m-sites-dia').max = CONFIG.previa.sitesPorDiaMax;
+  $('#m-aprovar').checked = s.aprovarAntes !== false;
+  renderSitesInfo();
   renderModeloInfo();
 }
+
+const CUSTO_SITE = { 'claude-opus-5-5': 'cerca de US$ 0,20 a 0,30', 'claude-sonnet-5-5': 'cerca de US$ 0,10 a 0,15', 'claude-haiku-5-5': 'menos de US$ 0,01' };
+function renderSitesInfo() {
+  $('#m-sites').hidden = !$('#m-previa').checked || !CONFIG.previa.configurada;
+  const custo = CUSTO_SITE[$('#m-modelo-site').value] || '';
+  const hoje = AS && AS.aprovar ? ` Hoje: ${AS.aprovar.sitesHoje} de ${AS.aprovar.sitesPorDia} sites montados.` : '';
+  $('#m-sites-info').textContent = `${custo ? `Cada site custa ${custo} (projeto, conferência com nota e mensagem; até 2 rodadas).` : ''}${hoje} ${CONFIG.previa.navegador
+    ? 'Conferência no navegador: instalada (capturas de celular, tablet e computador).'
+    : 'Conferência no navegador: o Chromium não está instalado neste servidor, então os sites ficam sem capturas e sem nota.'}`;
+}
+['#m-previa', '#m-modelo-site', '#m-sites-dia'].forEach(sel => $(sel).addEventListener('change', renderSitesInfo));
 
 function renderModeloInfo() {
   const m = CONFIG.ia.modelos.find(x => x.id === $('#m-modelo').value);
@@ -880,14 +1079,22 @@ $('#btn-exemplo').addEventListener('click', async () => {
   const b = $('#btn-exemplo');
   box.hidden = false;
   b.disabled = true;
-  box.innerHTML = `<p class="muted small">${$('#m-previa').checked ? 'A IA está montando o site da prévia e escrevendo a mensagem (leva uns 30 segundos)...' : 'A IA está escrevendo um exemplo (leva alguns segundos)...'}</p>`;
+  box.innerHTML = `<p class="muted small">${$('#m-previa').checked ? 'Começando (se a próxima da fila ainda não tem site, a IA monta o site dela primeiro)...' : 'A IA está escrevendo um exemplo (leva alguns segundos)...'}</p>`;
   try {
     const r = await api('/api/ia/exemplo', { method: 'POST', body: { instrucoes: $('#m-instrucoes').value, modelo: $('#m-modelo').value } });
     const who = r.empresa.ficticia ? `uma empresa fictícia (${esc(r.empresa.name)}), porque a fila está vazia` : `a próxima da fila: <strong>${esc(r.empresa.name)}</strong>`;
+    if (r.montando) {
+      box.innerHTML = `
+        <p class="small">A IA está montando o site da ${who.replace('a próxima da fila: ', '')} (${esc(etapaTexto({ etapa: r.etapa }).toLowerCase())}). Leva alguns minutos: análise, projeto, conferência no navegador, nota, link validado e a mensagem. Nada é enviado.</p>
+        <p class="small"><button class="btn btn-primary btn-sm" type="button" id="m-ir-aprovar">Acompanhar em Aprovar</button></p>`;
+      $('#m-ir-aprovar').addEventListener('click', () => { abrirSub('aprovar'); window.scrollTo({ top: 0 }); });
+      b.disabled = false;
+      return;
+    }
     box.innerHTML = `
-      <p class="muted small">Exemplo com ${who}. A mensagem não é enviada nem guardada${r.previaUrl ? '; a prévia do site fica pronta para o envio' : ''}.</p>
+      <p class="muted small">Exemplo com ${who}. Esta mensagem não é enviada nem guardada${r.previaUrl ? ' (o site é o mesmo que vai no envio)' : ''}.</p>
       <div class="bubble">${esc(r.mensagem)}</div>
-      ${r.previaUrl ? `<p class="small"><a class="btn btn-primary btn-sm" href="${esc(r.previaUrl)}" target="_blank" rel="noopener">Abrir o site da prévia</a></p>` : ''}
+      ${r.previaUrl ? `<p class="small"><a class="btn btn-primary btn-sm" href="${esc(r.previaUrl)}" target="_blank" rel="noopener">Abrir o site</a></p>` : ''}
       <p class="muted small">Argumento: ${esc(r.argumento || '—')} · ${r.palavras} palavras · custo estimado US$ ${usd(r.custo)}${r.tentativas > 1 ? ' (a 1ª versão não passou na conferência e a IA reescreveu)' : ''}</p>
       ${r.dadosUsados && r.dadosUsados.length ? `<p class="muted small">Dados usados: ${esc(r.dadosUsados.join('; '))}</p>` : ''}`;
     renderGasto(r.gasto);
@@ -899,13 +1106,253 @@ $('#btn-save-msgs').addEventListener('click', async () => {
   try {
     CONFIG.settings = await api('/api/settings', { method: 'PUT', body: {
       senderName: $('#m-sender').value, iaModelo: $('#m-modelo').value, iaLimiteMes: $('#m-limite').value, iaInstrucoes: $('#m-instrucoes').value,
-      previaLigada: $('#m-previa').checked
+      previaLigada: $('#m-previa').checked, aprovarAntes: $('#m-aprovar').checked,
+      iaModeloSite: $('#m-modelo-site').value, sitesPorDia: $('#m-sites-dia').value
     } });
     renderMessages();
     $('#m-save-msg').textContent = 'Salvo ✓';
     setTimeout(() => { $('#m-save-msg').textContent = ''; }, 2500);
     loadAutosend();
+    if (!CONFIG.settings.aprovarAntes) $('#m-save-msg').textContent = 'Salvo ✓ Atenção: sem "Aprovar antes", o robô envia sozinho os sites com nota 9 ou mais.';
   } catch (err) { $('#m-save-msg').textContent = err.message; }
+});
+
+// ─── Aba Aprovar: um cartão por empresa (site, notas, estratégia e mensagem) ──
+let AP = null;        // último painel da aba Aprovar
+let apTimer = null;
+let apAcompanha = null; // empresa que você mandou montar agora (o aviso muda quando o site fica pronto)
+const ETAPAS_ORDEM = [['fotos', 'Fotos'], ['projeto', 'Projeto'], ['conferindo', 'Conferência'], ['revisando', 'Nota'], ['publicando', 'Publicação'], ['mensagem', 'Mensagem']];
+
+function setAprovarBadge(a) {
+  const b = $('#ap-badge');
+  const n = a ? (Array.isArray(a.aguardando) ? a.aguardando.length : a.aguardando) || 0 : 0;
+  b.hidden = !n;
+  b.textContent = n;
+  b.title = `${n} empresa(s) esperam a sua aprovação`;
+}
+
+function passosHtml(p) {
+  const atual = p.etapa ? (p.etapa.id === 'melhorando' ? 'projeto' : p.etapa.id) : 'fila';
+  const i = ETAPAS_ORDEM.findIndex(([id]) => id === atual);
+  return `<ol class="passos" aria-label="Etapas da montagem">${ETAPAS_ORDEM.map(([id, nome], k) => `<li class="${k < i ? 'feito' : k === i ? 'agora' : ''}"${k === i ? ' aria-current="step"' : ''}>${esc(nome)}</li>`).join('')}</ol>`;
+}
+
+function cardMontando(n) {
+  const p = n.previa || {};
+  return `<article class="ap-card ap-montando" data-id="${esc(n.id)}">
+    <div class="montando"><span class="spin" aria-hidden="true"></span>
+      <div><strong>${esc(n.name)}</strong> <span class="tag seg-${esc(n.segment)}">${esc(segLabel(n.segment))}</span>
+        <div class="muted small">${esc(etapaTexto(p))}</div></div>
+    </div>
+    ${passosHtml(p)}
+  </article>`;
+}
+
+function cardAprovar(n) {
+  const p = n.previa || {};
+  const q = p.qualidade;
+  const bloqueio = bloqueioAprovar(p);
+  const local = [n.bairro, [n.city, n.uf].filter(Boolean).join(' - ')].filter(Boolean).join(', ');
+  const fila = n.naFila ? `${n.posicao}ª da fila` : 'fora da fila atual (o robô só envia as empresas da fila)';
+  const notaCls = q && q.minima != null ? (q.minima >= 9 ? 'n-ok' : q.minima >= 7 ? 'n-medio' : 'n-baixo') : '';
+  return `<article class="ap-card" data-id="${esc(n.id)}">
+    <header class="ap-head">
+      <div class="ap-titulo">
+        <h3>${esc(n.name)}</h3>
+        <div class="ap-tags"><span class="tag seg-${esc(n.segment)}">${esc(segLabel(n.segment))}</span> ${situacaoPill(p)}</div>
+        <p class="muted small">${esc(local)} · ${n.rating ? `${stars(n.rating)}${n.ratingCount ? ` (${n.ratingCount})` : ''}` : 'sem nota no Google'} · ${esc(fila)}</p>
+      </div>
+      ${q && q.media != null ? `<div class="ap-nota ${notaCls}"><strong>${nota(q.media)}</strong><span>nota do site</span></div>` : ''}
+    </header>
+    ${p.ligada && p.existe ? `<div class="ap-grid">
+      <div class="ap-site">
+        ${capturasHtml(p)}
+        ${p.valida ? `<p class="previa-link small"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a></p>` : ''}
+        ${p.aviso ? `<p class="ap-aviso small">${esc(p.aviso)}</p>` : ''}
+        ${p.linkErro ? `<p class="ap-erro small">${esc(p.linkErro)}</p>` : ''}
+        <div class="actions">${acoesSiteHtml(n, p, { attr: 'data-ap' })}</div>
+      </div>
+      <div class="ap-info">${notasHtml(q)}${estrategiaHtml(p)}</div>
+    </div>` : ''}
+    <div class="ap-mensagem">
+      ${n.message ? `<label class="block"><strong>Mensagem para a empresa</strong>
+          <textarea data-ap-texto rows="9" maxlength="2000">${esc(n.message)}</textarea></label>
+        <p class="muted small">${n.editada ? 'Editada por você. ' : n.argumento ? `Argumento: ${esc(n.argumento)}. ` : ''}Pode editar aqui: o texto da caixa é o que vai${p.ligada ? ' (o link precisa ficar numa linha própria)' : ''}.</p>`
+      : bloqueio ? '' // a mensagem só aparece com o site no ar (o aviso abaixo diz o que fazer)
+        : `<p class="muted small">${n.escrevendo ? 'A IA está escrevendo a mensagem...' : n.mensagemErro ? `A mensagem não foi escrita: ${esc(n.mensagemErro)}` : 'A mensagem desta empresa ainda não foi escrita.'}</p>`}
+      ${bloqueio ? `<p class="ap-erro small">${esc(bloqueio)}</p>` : ''}
+      <div class="actions">
+        ${n.message ? `<button class="btn btn-primary" type="button" data-ap="aprovar"${bloqueio ? ' disabled' : ''}>Aprovar para envio</button>`
+          : bloqueio ? '' : `<button class="btn btn-primary" type="button" data-ap="escrever"${n.escrevendo ? ' disabled' : ''}>Escrever a mensagem</button>`}
+        <button class="btn btn-ghost" type="button" data-ver="${esc(n.id)}">Ver ficha</button>
+        <button class="btn btn-ghost danger" type="button" data-ap="pular">Pular empresa</button>
+        <span class="muted small" data-ap-out aria-live="polite"></span>
+      </div>
+    </div>
+    ${historicoHtml(p)}
+  </article>`;
+}
+
+function cardAprovada(n) {
+  const p = n.previa || {};
+  const q = p.qualidade;
+  return `<article class="ap-linha" data-id="${esc(n.id)}">
+    <div>
+      <strong>${esc(n.name)}</strong> ${q && q.media != null ? `<span class="muted small">site nota ${nota(q.media)}</span>` : ''}
+      <div class="muted small">${n.naFila ? `${n.posicao}ª da fila` : 'fora da fila atual'}${p.aprovadaEm ? ` · aprovada em ${esc(when(p.aprovadaEm))}` : ''}</div>
+    </div>
+    <span class="next-actions">
+      ${p.valida && p.url && !p.desativadaEm ? `<a class="btn btn-ghost btn-sm" href="${esc(p.url)}" target="_blank" rel="noopener">Abrir site</a>` : ''}
+      <button class="btn btn-ghost btn-sm" type="button" data-ver="${esc(n.id)}">Ver</button>
+      <button class="btn btn-ghost btn-sm" type="button" data-ap="desaprovar">Desfazer aprovação</button>
+      <span class="muted small" data-ap-out aria-live="polite"></span>
+    </span>
+  </article>`;
+}
+
+/** O que muda o cartão (aberturas e horário da etapa não contam: não refaz o cartão à toa). */
+function assinatura(n) {
+  const p = n.previa || {};
+  return JSON.stringify({ ...n, previa: { ...p, aberturas: 0, primeiraAberturaEm: 0, ultimaAberturaEm: 0, etapa: p.etapa ? [p.etapa.id, p.etapa.rodada] : 0 } });
+}
+
+/**
+ * Atualiza a lista sem refazer os cartões que não mudaram: não perde a rolagem nem o que você
+ * está digitando. Um cartão com a mensagem em edição (e o cursor nele) só é refeito por uma ação nele.
+ */
+function reconciliar(box, itens, html, forcar = '') {
+  const antigos = new Map([...box.children].map(e => [e.dataset.id, e]));
+  let anterior = null;
+  for (const n of itens) {
+    const sig = assinatura(n);
+    let el = antigos.get(n.id);
+    antigos.delete(n.id);
+    const ta = el && el.querySelector('textarea[data-dirty]');
+    const ocupado = ta && el.contains(document.activeElement);
+    if (!el || (el.dataset.sig !== sig && (!ocupado || forcar === n.id))) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html(n).trim();
+      const novo = tmp.firstElementChild;
+      novo.dataset.sig = sig;
+      const ta2 = novo.querySelector('textarea[data-ap-texto]');
+      if (ta && ta2) { ta2.value = ta.value; ta2.dataset.dirty = '1'; } // a sua edição continua
+      if (el) {
+        // Mantém abertos os detalhes que você abriu
+        const abertos = new Set([...el.querySelectorAll('details[open] > summary')].map(x => x.textContent));
+        novo.querySelectorAll('details > summary').forEach(x => { if (abertos.has(x.textContent)) x.parentElement.open = true; });
+        el.replaceWith(novo);
+      }
+      el = novo;
+    }
+    const esperado = anterior ? anterior.nextElementSibling : box.firstElementChild;
+    if (esperado !== el) box.insertBefore(el, esperado);
+    anterior = el;
+  }
+  for (const el of antigos.values()) el.remove();
+}
+
+function renderAprovar(d, forcar = '') {
+  AP = d;
+  const total = d.aguardando.length;
+  if (apAcompanha && !d.montando.some(x => x.id === apAcompanha.id)) {
+    const pronto = d.aguardando.find(x => x.id === apAcompanha.id);
+    $('#ap-msg').textContent = pronto ? `Site da ${apAcompanha.name} pronto: confira abaixo.` : '';
+    apAcompanha = null;
+  }
+  setAprovarBadge(d);
+  $('#ap-resumo').innerHTML = [
+    d.aprovarAntes ? 'Com <strong>Aprovar antes</strong> ligado, o robô só envia as empresas que você aprovar aqui.' : '<strong>Aprovar antes</strong> está desligado: o robô envia sozinho só os sites com nota 9 ou mais em tudo (e os que você aprovar aqui).',
+    d.ligada ? `Sites montados hoje: <strong>${d.sitesHoje} de ${d.sitesPorDia}</strong>. Com o robô ligado, ele deixa até ${d.aFrente} empresas preparadas à frente.` : 'O link do site está desligado (em Mensagens e IA): aqui aparecem só as mensagens.'
+  ].join(' ');
+  reconciliar($('#ap-montando'), d.montando, cardMontando, forcar);
+  reconciliar($('#ap-lista'), d.aguardando, cardAprovar, forcar);
+  const vazio = !d.montando.length && !total;
+  $('#ap-vazio').hidden = !vazio;
+  $('#ap-vazio').textContent = vazio ? (d.aprovadas.length
+    ? 'Nada novo esperando a sua aprovação. As aprovadas estão abaixo, esperando a vez no envio.'
+    : 'Nada esperando a sua aprovação. Clique em "Preparar a próxima" para a IA montar o site da próxima empresa da fila (ou ligue o robô: ele prepara até 5 à frente).') : '';
+  $('#ap-aprovadas-box').hidden = !d.aprovadas.length;
+  reconciliar($('#ap-aprovadas'), d.aprovadas, cardAprovada, forcar);
+}
+
+async function loadAprovar(forcar = '') {
+  clearTimeout(apTimer);
+  try {
+    renderAprovar(await api('/api/aprovar'), forcar);
+  } catch (err) { $('#ap-msg').textContent = err.message; }
+  if (activeTab() === 'whatsapp' && SUB === 'aprovar') {
+    apTimer = setTimeout(loadAprovar, document.hidden ? 15000 : AP && AP.montando.length ? 2500 : 8000);
+  }
+}
+
+$('#btn-ap-preparar').addEventListener('click', async (e) => {
+  const b = e.currentTarget;
+  b.disabled = true;
+  $('#ap-msg').textContent = 'Começando...';
+  try {
+    const r = await api('/api/aprovar/preparar', { method: 'POST' });
+    $('#ap-msg').textContent = r.ligada ? `Montando o site da ${r.empresa.name}: leva alguns minutos. Acompanhe aqui.` : `A IA está escrevendo a mensagem da ${r.empresa.name}.`;
+    if (r.ligada) apAcompanha = r.empresa;
+    renderAprovar(r);
+  } catch (err) { $('#ap-msg').textContent = err.message; }
+  b.disabled = false;
+  loadAprovar();
+});
+
+document.querySelector('.subpanel[data-sub="aprovar"]').addEventListener('input', (e) => {
+  if (e.target.matches('textarea[data-ap-texto]')) e.target.dataset.dirty = '1';
+});
+
+document.querySelector('.subpanel[data-sub="aprovar"]').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-ap]');
+  const card = b && b.closest('[data-id]');
+  if (!card) return;
+  const acao = b.dataset.ap;
+  const id = card.dataset.id;
+  const n = AP && [...AP.aguardando, ...AP.aprovadas, ...AP.montando].find(x => x.id === id);
+  if (!n) return;
+  const p = n.previa || {};
+  const out = (t) => { const o = card.querySelector('[data-ap-out]'); if (o) o.textContent = t; };
+  if (acao === 'copiar') {
+    try { await navigator.clipboard.writeText(p.url); out('Link copiado ✓'); }
+    catch (err) { out('Não deu para copiar: selecione o link e copie.'); }
+    return;
+  }
+  const confirmar = {
+    refazer: `Refazer o site da ${n.name}? A IA monta de novo (cerca de US$ 0,20 a 0,30) e o link continua o mesmo.`,
+    desativar: 'Desativar o site? O link passa a mostrar "demonstração indisponível" e a empresa não é enviada até você reativar.',
+    pular: `Pular a ${n.name}? Ela sai do envio automático (dá para voltar na ficha, em "Suas anotações").`,
+    aprovar: p.situacao === 'abaixo_do_padrao' ? 'Este site ficou abaixo de 9 em algum critério (veja as notas). Aprovar mesmo assim?' : ''
+  }[acao];
+  if (confirmar && !confirm(confirmar)) return;
+  const enc = encodeURIComponent(id);
+  const rotas = {
+    aprovar: `/api/leads/${enc}/aprovar`, desaprovar: `/api/leads/${enc}/desaprovar`, pular: `/api/leads/${enc}/pular`,
+    refazer: `/api/leads/${enc}/previa`, validar: `/api/leads/${enc}/previa/validar`, desativar: `/api/leads/${enc}/previa/desativar`,
+    reativar: `/api/leads/${enc}/previa/reativar`, escrever: `/api/leads/${enc}/mensagem`
+  };
+  if (!rotas[acao]) return;
+  const botoes = [...card.querySelectorAll('button')].map(x => [x, x.disabled]);
+  botoes.forEach(([x]) => { x.disabled = true; });
+  out({ aprovar: 'Aprovando...', validar: 'Conferindo o link...', escrever: 'A IA está escrevendo (leva alguns segundos)...', refazer: 'Começando...' }[acao] || '');
+  try {
+    const ta = card.querySelector('textarea[data-ap-texto]');
+    await api(rotas[acao], { method: 'POST', body: acao === 'aprovar' && ta ? { mensagem: ta.value } : acao === 'escrever' ? { nova: false } : undefined });
+    if (acao === 'refazer') apAcompanha = { id, name: n.name };
+    $('#ap-msg').textContent = {
+      aprovar: `${n.name}: aprovada ✓ Sai no envio automático, na vez dela.`, desaprovar: `${n.name}: aprovação desfeita.`,
+      pular: `${n.name} saiu do envio automático.`, refazer: `Refazendo o site da ${n.name}...`, validar: `${n.name}: link funcionando ✓`,
+      desativar: `Site da ${n.name} desativado.`, reativar: `Site da ${n.name} no ar de novo ✓`, escrever: `Mensagem da ${n.name} escrita ✓`
+    }[acao];
+    await loadAprovar(id);
+    loadAutosend();
+  } catch (err) {
+    botoes.forEach(([x, antes]) => { x.disabled = antes; });
+    if (err.data && err.data.ficha) await loadAprovar(id); // o link falhou: o cartão mostra o erro
+    const atual = [...document.querySelectorAll('.subpanel[data-sub="aprovar"] [data-id]')].find(x => x.dataset.id === id) || card;
+    const o = atual.querySelector('[data-ap-out]');
+    if (o) o.textContent = err.message;
+  }
 });
 
 // ─── Início ───────────────────────────────────────────────────────────────────

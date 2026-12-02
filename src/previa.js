@@ -457,7 +457,10 @@ function limparVencidas(now = Date.now()) {
  */
 async function prepararTudo(lead, opts = {}) {
   if (ligada() && !lead.contactedAt && !desativada(lead) && !(lead.previa && lead.previa.versao === 2 && valida(lead))) {
-    preparar(lead, { motivo: opts.motivo || 'manual' }).catch(e => console.error('[prévia]', lead.id, e.message));
+    // Erros na hora (chave, limite do dia) aparecem já; a montagem segue sozinha
+    const montagem = preparar(lead, { motivo: opts.motivo || 'manual' });
+    await Promise.race([montagem, new Promise(r => setTimeout(r, 300))]);
+    montagem.catch(e => console.error('[prévia]', lead.id, e.message));
     return { montando: true };
   }
   return ia.preparar(lead, opts);
