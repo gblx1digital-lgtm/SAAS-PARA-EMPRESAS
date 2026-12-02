@@ -17,8 +17,6 @@ const storage = require('./storage');
 const leads = require('./leads');
 const messages = require('./messages');
 const whatsapp = require('./whatsapp');
-const voz = require('./voz');
-const gravacoes = require('./gravacoes');
 const { BY_ID } = require('./segments');
 const { STATE_NAMES } = require('./cities');
 const intel = require('./intel');
@@ -44,36 +42,8 @@ const DEFAULTS = {
   segments: [],            // vazio = todos os nichos
   states: [],              // siglas (vazio = todos)
   cities: [],              // vazio = todas
-  onlyWithoutSite: true,   // só quem não tem site próprio
-  mode: 'texto'            // texto | texto_audio (texto curto e depois áudio) | audio (só áudio)
+  onlyWithoutSite: true    // só quem não tem site próprio
 };
-const MODES = ['texto', 'texto_audio', 'audio'];
-const usaAudio = (mode) => mode === 'texto_audio' || mode === 'audio';
-
-/** De onde vem o áudio: a sua gravação (padrão) ou a voz do computador. */
-const fonteAudio = (settings = storage.read('settings', {})) => (settings.audioFonte === 'voz' ? 'voz' : 'gravacao');
-
-/** Nichos (dos filtros do envio) que ainda não têm gravação: nem a do nicho, nem a geral. */
-function faltaGravacao(cfg = config()) {
-  const nichos = cfg.segments && cfg.segments.length ? cfg.segments : Object.keys(BY_ID);
-  return nichos.filter(id => !gravacoes.tem(id));
-}
-
-/** Voz escolhida na tela (settings.voz). */
-function vozConfig(settings = storage.read('settings', {})) {
-  const v = settings.voz || {};
-  return { voice: v.voice || voz.DEFAULT_VOICE, rate: Number(v.rate) || 1 };
-}
-
-/**
- * O que vai para uma empresa, conforme o modo: { text, audioText }.
- * Texto e depois áudio: um texto curto de abertura + o áudio com a apresentação.
- */
-function compose(lead, settings, date, mode) {
-  if (mode === 'audio') return { text: null, audioText: messages.buildAudio(lead, settings, date) };
-  if (mode === 'texto_audio') return { text: messages.buildAudioIntro(lead, settings, date), audioText: messages.buildAudio(lead, settings, date) };
-  return { text: messages.build(lead, settings, date), audioText: null };
-}
 
 let nextAt = 0;
 let busy = false;
@@ -114,7 +84,6 @@ function saveConfig(changes = {}) {
   if (Array.isArray(changes.states)) cur.states = [...new Set(changes.states.map(x => String(x).toUpperCase()).filter(x => STATE_NAMES[x]))];
   if (Array.isArray(changes.cities)) cur.cities = [...new Set(changes.cities.map(c => String(c).trim()).filter(Boolean))].slice(0, 100);
   if (changes.onlyWithoutSite !== undefined) cur.onlyWithoutSite = Boolean(changes.onlyWithoutSite);
-  if (changes.mode !== undefined && MODES.includes(changes.mode)) cur.mode = changes.mode;
   s.autosend = cur;
   storage.save('settings');
   return cur;
@@ -203,24 +172,14 @@ function available(cfg = config()) {
   return { byState, bySegment };
 }
 
-/** Próximas da fila; a primeira vem com o que vai receber (texto e/ou o que o áudio fala). */
+/** Próximas da fila, com a mensagem que cada uma vai receber (uma das versões). */
 function preview(n = 8, now = Date.now()) {
   const settings = storage.read('settings', {});
-  const cfg = config();
-  return queue(cfg).slice(0, n).map((l, i) => {
-    const item = {
-      id: l.id, name: l.name, segment: l.segment, city: l.city, uf: l.uf, phone: l.phone,
-      rating: l.rating, ratingCount: l.ratingCount, score: intel.score(l).score
-    };
-    if (i === 0) {
-      const c = compose(l, settings, new Date(now), cfg.mode);
-      item.message = c.text || '';
-      item.audioText = c.audioText && fonteAudio(settings) === 'gravacao'
-        ? (gravacoes.escolher(l.segment)?.descricao || 'falta gravar o seu áudio')
-        : (c.audioText || '');
-    }
-    return item;
-  });
+  return queue().slice(0, n).map((l, i) => ({
+    id: l.id, name: l.name, segment: l.segment, city: l.city, uf: l.uf, phone: l.phone,
+    rating: l.rating, ratingCount: l.ratingCount, score: intel.score(l).score,
+    message: i === 0 ? messages.build(l, settings, new Date(now)) : undefined
+  }));
 }
 
 /** Situação atual (o que o robô está esperando e por quê). */
@@ -234,10 +193,6 @@ function describe(now = Date.now()) {
   if (!cfg.enabled) return { ...base, state: 'desligado', message: pausedReason || 'Envio automático desligado.' };
   if (wa.status !== 'connected') return { ...base, state: 'sem_conexao', message: 'Aguardando o WhatsApp conectar.' };
   if (messages.missingSenderName(storage.read('settings', {}))) return { ...base, state: 'sem_nome', message: 'Preencha seu nome em Mensagens para começar.' };
-  if (usaAudio(cfg.mode) && fonteAudio() === 'voz' && !voz.isConfigured()) return { ...base, state: 'sem_voz', message: 'Falta a chave do Google para a voz. Use "Só texto" ou grave o seu áudio.' };
-  if (usaAudio(cfg.mode) && fonteAudio() === 'gravacao' && faltaGravacao(cfg).length) {
-    return { ...base, state: 'sem_gravacao', message: 'Grave o seu áudio (em "Áudio") para começar.' };
-  }
   if (!inWindow(cfg, now)) return { ...base, state: 'fora_horario', message: `Fora do horário de envio (${cfg.start} às ${cfg.end}, ${cfg.days.length === 7 ? 'todos os dias' : 'nos dias marcados'}).` };
   if (dayCount >= cfg.dailyLimit) return { ...base, state: 'limite_dia', message: `Limite do dia atingido (${cfg.dailyLimit}). Continua amanhã.` };
   if (hourCount >= cfg.hourlyLimit) {
@@ -262,82 +217,42 @@ async function tick() {
     const lead = queue(cfg)[0];
     if (!lead) return;
 
-    const settings = storage.read('settings', {});
-    let { text, audioText } = compose(lead, settings, new Date(now), cfg.mode);
+    const text = messages.build(lead, storage.read('settings', {}), new Date(now));
     // Reserva a empresa antes de enviar e grava na hora (não manda duas vezes, nem se o servidor cair)
     lead.contactedAt = new Date().toISOString();
     storage.save('leads');
     storage.flush();
-
-    // Áudio: a sua gravação (sorteia uma versão) ou a voz do computador (fica guardada por 30 dias)
-    let audio = null;
-    let aviso = '';
-    if (audioText && fonteAudio(settings) === 'gravacao') {
-      const g = gravacoes.escolher(lead.segment);
-      if (g) {
-        audio = g.buffer;
-        audioText = g.descricao;
-      } else if (cfg.mode === 'audio') {
-        return falhou(lead, 'Falta gravar o seu áudio.', cfg);
-      } else {
-        aviso = 'Sem áudio (falta gravar o seu áudio)';
-        text = messages.build(lead, settings, new Date(now));
-        audioText = null;
-      }
-    } else if (audioText) {
-      try {
-        audio = await voz.synthesize(audioText, vozConfig(settings));
-      } catch (e) {
-        if (cfg.mode === 'audio') {
-          // Só áudio e a voz falhou: conta como erro de envio (volta para a fila)
-          return falhou(lead, `Voz: ${e.message}`, cfg);
-        }
-        // Texto e depois áudio: manda a mensagem de texto completa no lugar (o texto curto anuncia um áudio)
-        aviso = `Sem áudio (erro na voz: ${e.message})`;
-        text = messages.build(lead, settings, new Date(now));
-        audioText = null;
-      }
-    }
-
-    const r = await whatsapp.send(lead.phone, { text, audio });
+    const r = await whatsapp.sendText(lead.phone, text);
     nextAt = Date.now() + gapMs(cfg);
 
     if (r.ok) {
       consecutiveErrors = 0;
-      const foiAudio = Boolean(audio) && r.sentAudio !== false;
-      if (audio && !foiAudio) aviso = `O áudio não foi (${r.audioError || 'erro'}); o texto foi.`;
       lead.contactedVia = 'automatico';
-      lead.autoMessage = text || '';
-      lead.autoAudioText = foiAudio ? audioText : '';
+      lead.autoMessage = text;
       if (r.waPhone) lead.waPhone = r.waPhone;
       markPhone(lead.phone, r.waPhone);
       leads.update(lead.id, { status: 'contatado' });
-      addLog({ leadId: lead.id, name: lead.name, phone: lead.phone, result: 'enviada', com: text && foiAudio ? 'texto+audio' : foiAudio ? 'audio' : 'texto', ...(aviso ? { aviso } : {}) });
+      addLog({ leadId: lead.id, name: lead.name, phone: lead.phone, result: 'enviada' });
     } else if (r.reason === 'no_whatsapp') {
       consecutiveErrors = 0;
       markPhone(lead.phone);
       leads.update(lead.id, { status: 'invalido' });
       addLog({ leadId: lead.id, name: lead.name, phone: lead.phone, result: 'sem_whatsapp' });
     } else {
-      falhou(lead, r.error || r.reason, cfg);
+      lead.contactedAt = null; // devolve para a fila
+      storage.save('leads');
+      consecutiveErrors++;
+      nextAt = Date.now() + ERROR_BACKOFF_MS;
+      addLog({ leadId: lead.id, name: lead.name, phone: lead.phone, result: 'erro', error: r.error || r.reason });
+      if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+        pausedReason = `Pausado automaticamente após ${MAX_CONSECUTIVE_ERRORS} erros seguidos (${r.error || r.reason}). Confira a conexão e ligue de novo.`;
+        saveConfig({ enabled: false });
+      }
     }
   } catch (e) {
     console.error('[envio automático]', e.message);
   } finally {
     busy = false;
-  }
-}
-
-/** Envio que não saiu: a empresa volta para a fila; 3 erros seguidos pausam o envio. */
-function falhou(lead, motivo, cfg) {
-  lead.contactedAt = null;
-  storage.save('leads');
-  consecutiveErrors++;
-  nextAt = Date.now() + ERROR_BACKOFF_MS;
-  addLog({ leadId: lead.id, name: lead.name, phone: lead.phone, result: 'erro', error: motivo });
-  if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
-    pausedReason = `Pausado automaticamente após ${MAX_CONSECUTIVE_ERRORS} erros seguidos (${motivo}). Confira e ligue de novo.`;
-    saveConfig({ enabled: false });
   }
 }
 
@@ -413,6 +328,5 @@ function start() {
 
 module.exports = {
   start, tick, describe, config, saveConfig, queue, available, preview, log, replies, handleIncoming, handleOutgoing,
-  compose, vozConfig, usaAudio, fonteAudio, faltaGravacao, MODES,
   phoneVariants, LIMITS: { MIN_GAP_MS, HOUR_MS, MAX_PER_HOUR_CEILING, MAX_PER_DAY_CEILING, RECOMMENDED, SCALE }
 };

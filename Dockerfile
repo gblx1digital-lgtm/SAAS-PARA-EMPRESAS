@@ -1,6 +1,4 @@
 FROM node:22-alpine
-# ffmpeg: converte as gravações com a sua voz para o formato dos áudios do WhatsApp
-RUN apk add --no-cache ffmpeg
 WORKDIR /app
 ENV NODE_ENV=production
 COPY package*.json ./
