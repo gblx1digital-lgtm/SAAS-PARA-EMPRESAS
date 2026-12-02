@@ -37,7 +37,33 @@ const ICONES = {
   doce: '<path d="M5 13a7 7 0 0 1 14 0z"/><path d="M4 13h16l-1.5 6.5h-13z"/><path d="M12 4.5v1.5"/>',
   entrega: '<circle cx="6.5" cy="17" r="2.5"/><circle cx="17.5" cy="17" r="2.5"/><path d="M9 17h6M14.5 7.5h3l2 5.5"/><path d="M3.5 13.5l2-4h6l1.5 4"/><path d="M15 12.5h-3.5"/>',
   sacola: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
-  fogo: '<path d="M12 21c-3.6 0-6-2.4-6-5.7 0-3.5 2.6-5.1 3.4-8.3 1.9 1.3 2.5 3.1 2.6 4.4 1-1 1.5-2.4 1.5-3.7 2.6 1.8 4.5 4.5 4.5 7.6 0 3.3-2.4 5.7-6 5.7z"/>'
+  fogo: '<path d="M12 21c-3.6 0-6-2.4-6-5.7 0-3.5 2.6-5.1 3.4-8.3 1.9 1.3 2.5 3.1 2.6 4.4 1-1 1.5-2.4 1.5-3.7 2.6 1.8 4.5 4.5 4.5 7.6 0 3.3-2.4 5.7-6 5.7z"/>',
+  hamburguer: '<path d="M4.5 10.5c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6z"/><path d="M3.5 13.5h17"/><path d="M5 16.5h14a2 2 0 0 1-2 2.5H7a2 2 0 0 1-2-2.5z"/><path d="M9 7.6h.01M12 6.8h.01M15 7.6h.01"/>',
+  moto: '<circle cx="6" cy="16.5" r="3"/><circle cx="18" cy="16.5" r="3"/><path d="M9 16.5h5.5l2-5h-4l-1.5-3H8.5"/><path d="M14.5 11.5L18 16.5M4.5 11.5h4.5l2 3"/>',
+  garfo: '<path d="M7 3.5v6a2 2 0 0 0 2 2v9M11 3.5v6a2 2 0 0 1-2 2M9 3.5v5"/><path d="M17 20.5V3.5c-2 .8-3 3-3 6v3.5h3"/>',
+  cafe: '<path d="M4.5 9.5h12v5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z"/><path d="M16.5 10.5h1.5a2.5 2.5 0 0 1 0 5h-1.8"/><path d="M8.5 3.5c-.6.8-.6 1.7 0 2.5M12 3.5c-.6.8-.6 1.7 0 2.5"/>',
+  pao: '<path d="M4 13.5c0-4.2 3.6-7.5 8-7.5s8 3.3 8 7.5c0 2.8-1.5 4-3.5 4h-9C5.5 17.5 4 16.3 4 13.5z"/><path d="M9 9.5l1.5 2.5M12.5 8.5l1.5 2.5M16 10l1 2"/>',
+  sorvete: '<path d="M8 10.5l4 10 4-10"/><path d="M7.2 10.5a4.8 4.8 0 1 1 9.6 0z"/>',
+  tesoura: '<circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.4L20 17M8.6 15.6L20 7"/>',
+  chave: '<path d="M14.7 6.3a4.5 4.5 0 0 0-5.9 5.9L3.5 17.5v3h3l5.3-5.3a4.5 4.5 0 0 0 5.9-5.9l-2.6 2.6-2.4-.6-.6-2.4z"/>',
+  pincel: '<path d="M19.5 4.5l-8.8 8.8"/><path d="M10.7 13.3c-2.4-.5-4.2 1-4.2 3.2 0 1.6-1 2.6-2 3 3 1 7.5.2 7.6-3.3z"/><path d="M14 8l2 2"/>',
+  haltere: '<path d="M7 8v8M17 8v8M4 10v4M20 10v4M7 12h10"/>',
+  pata: '<circle cx="7" cy="10" r="1.8"/><circle cx="10.5" cy="6.5" r="1.8"/><circle cx="13.5" cy="6.5" r="1.8"/><circle cx="17" cy="10" r="1.8"/><path d="M12 12c-2.6 0-5 3-5 5.2 0 1.5 1.2 2.3 2.6 2.3 1 0 1.6-.5 2.4-.5s1.4.5 2.4.5c1.4 0 2.6-.8 2.6-2.3 0-2.2-2.4-5.2-5-5.2z"/>',
+  folha: '<path d="M19.5 4.5C10 4.5 4.5 9 4.5 15.5c0 1.6.4 3 1 4 1-.1 2.4-.5 4-1 6.5-1.9 10-7 10-14z"/><path d="M5.5 19.5c2.5-4 6-7 9-9"/>',
+  casa: '<path d="M4 11l8-6.5 8 6.5"/><path d="M6 9.5v10h12v-10"/><path d="M10 19.5v-5h4v5"/>',
+  pessoas: '<circle cx="9" cy="8" r="3"/><path d="M3.5 19.5c0-3 2.5-5.5 5.5-5.5s5.5 2.5 5.5 5.5"/><path d="M15.5 5.3a3 3 0 0 1 0 5.4M17 14.2c2 .6 3.5 2.7 3.5 5.3"/>',
+  presente: '<rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3.5 9h17v3.5h-17zM12 9v11"/><path d="M12 9c-1-3-5-4-5-1.5C7 9 12 9 12 9zM12 9c1-3 5-4 5-1.5C17 9 12 9 12 9z"/>',
+  raio: '<path d="M13.5 3L5.5 13.5h6l-1 7.5 8-10.5h-6z"/>',
+  gota: '<path d="M12 3.5s-6 6.7-6 10.8a6 6 0 0 0 12 0c0-4.1-6-10.8-6-10.8z"/>',
+  mesa: '<path d="M4 9.5h16M6 9.5l-1.5 10M18 9.5l1.5 10M8 9.5V6.5h8v3"/>',
+  anterior: '<path d="M15 5l-7 7 7 7"/>',
+  proxima: '<path d="M9 5l7 7-7 7"/>',
+  aspas: '<path d="M9.5 7.5C6.5 8.5 5 10.7 5 13.6V17h4.5v-4.5H7.3c.2-1.6 1.1-2.7 2.7-3.3zM18.5 7.5c-3 1-4.5 3.2-4.5 6.1V17h4.5v-4.5h-2.2c.2-1.6 1.1-2.7 2.7-3.3z"/>',
+  mais: '<path d="M12 5v14M5 12h14"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8h.01"/>',
+  cadeado: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2.5"/>',
+  estetoscopio: '<path d="M6 3.5v5a4 4 0 0 0 8 0v-5"/><path d="M10 12.5v2a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="10.5" r="2"/>',
+  olho: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'
 };
 
 /** <svg> de um ícone (ou do ícone padrão, se o nome não existir). */
@@ -46,4 +72,9 @@ function icone(nome, cls = 'ico') {
   return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${corpo}</svg>`;
 }
 
-module.exports = { icone, NOMES: Object.keys(ICONES) };
+// Ícones de interface (não servem para itens e benefícios)
+const INTERFACE = new Set(['seta', 'menu', 'fechar', 'ampliar', 'anterior', 'proxima', 'aspas', 'mais', 'info', 'navegar', 'whatsapp', 'instagram']);
+/** Ícones que a IA pode escolher para itens, benefícios e provas. */
+const CONTEUDO = Object.keys(ICONES).filter(n => !INTERFACE.has(n));
+
+module.exports = { icone, NOMES: Object.keys(ICONES), CONTEUDO };

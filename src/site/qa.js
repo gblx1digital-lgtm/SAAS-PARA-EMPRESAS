@@ -1,0 +1,415 @@
+/**
+ * Conferência do site no navegador (o Chromium do sistema, via puppeteer-core), antes de publicar:
+ * abre a prévia em 360, 768 e 1440 px, mede problemas, testa os cliques e tira as capturas.
+ *
+ * - Só acessa o próprio sistema (todo o resto é bloqueado) e manda o cabeçalho interno da conferência,
+ *   para a visita não contar como abertura da empresa.
+ * - Um navegador por vez, fechado no fim de cada site (memória do Railway).
+ * - Sem Chromium (CHROMIUM_PATH ou os caminhos comuns), devolve { disponivel: false } e o site fica
+ *   marcado como "sem conferência visual".
+ *
+ * Devolve { ok, erros, avisos, tetos, medidas, interacoes, capturas, duracaoMs }:
+ * - erros: problemas técnicos (o site não pode ser aprovado nem enviado);
+ * - avisos: problemas de qualidade (entram na revisão e limitam a nota pelos "tetos").
+ */
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const CAMINHOS = ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/lib/chromium/chromium', '/opt/pw-browsers/chromium'];
+const TOKEN = crypto.randomBytes(18).toString('hex');
+const CABECALHO = 'x-gbl-conferencia';
+const TELAS = [
+  { nome: 'celular', largura: 360, altura: 780, movel: true },
+  { nome: 'tablet', largura: 768, altura: 1024, movel: true },
+  { nome: 'computador', largura: 1440, altura: 900, movel: false }
+];
+
+function caminhoChromium() {
+  const env = String(process.env.CHROMIUM_PATH || '').trim();
+  if (env) return fs.existsSync(env) ? env : '';
+  return CAMINHOS.find(p => fs.existsSync(p)) || '';
+}
+const disponivel = () => Boolean(caminhoChromium());
+/** A visita é da própria conferência? (o servidor não conta como abertura) */
+const ehConferencia = (req) => Boolean(req && req.get && req.get(CABECALHO) === TOKEN);
+/** Cabeçalho para os acessos internos do sistema (validação do link): também não contam como abertura. */
+const cabecalhos = () => ({ [CABECALHO]: TOKEN });
+
+let fila = Promise.resolve();
+/** Confere um site (um por vez). url: endereço local da prévia; pasta: onde salvar as capturas. */
+function conferir(url, opts = {}) {
+  const r = fila.then(() => rodar(url, opts));
+  fila = r.catch(() => {});
+  return r;
+}
+
+const espera = (ms) => new Promise(r => setTimeout(r, ms));
+
+// Nos testes do robô (QA_FALSO=1): só confere que a página abre, sem navegador (rápido)
+async function falsa(url) {
+  const inicio = Date.now();
+  const r = await fetch(url, { headers: cabecalhos() });
+  const html = await r.text();
+  const ok = r.status === 200 && html.includes('data-previa');
+  return { disponivel: true, falsa: true, ok, erros: ok ? [] : [`A página respondeu ${r.status}.`], avisos: [], tetos: { mobile: 10, funcionalidades: 10, animacoes: 10, desempenho: 10, fluidez: 10 }, medidas: {}, interacoes: {}, capturas: [], duracaoMs: Date.now() - inicio };
+}
+
+async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
+  if (process.env.NODE_ENV === 'test' && process.env.QA_FALSO === '1') return falsa(url);
+  const executavel = caminhoChromium();
+  if (!executavel) return { disponivel: false, ok: true, erros: [], avisos: ['Sem conferência visual: o Chromium não está instalado no servidor.'], tetos: {}, medidas: {}, interacoes: {}, capturas: [] };
+  const puppeteer = require('puppeteer-core');
+  const inicio = Date.now();
+  const origem = new URL(url).origin;
+  const erros = new Set();
+  const avisos = new Set();
+  const tetos = { mobile: 10, funcionalidades: 10, animacoes: 10, desempenho: 10, fluidez: 10 };
+  const limitar = (criterio, nota, motivo, lista = avisos) => { tetos[criterio] = Math.min(tetos[criterio], nota); lista.add(motivo); };
+  const medidas = {};
+  const interacoes = {};
+  const capturas = [];
+  if (pasta) fs.mkdirSync(pasta, { recursive: true });
+
+  const browser = await puppeteer.launch({
+    executablePath: executavel, headless: true,
+    args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--no-first-run', '--no-zygote', '--hide-scrollbars', '--mute-audio', '--font-render-hinting=none', '--disable-extensions']
+  });
+  const tempo = setTimeout(() => { browser.close().catch(() => {}); }, tempoMax);
+  try {
+    // Página nova, presa ao próprio sistema, com o registro de erros
+    async function abrir(tela, { escala = 1, reduzido = false } = {}) {
+      const page = await browser.newPage();
+      const log = [];
+      await page.setViewport({ width: tela.largura, height: tela.altura, deviceScaleFactor: escala, isMobile: tela.movel, hasTouch: tela.movel });
+      if (reduzido) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+      await page.setRequestInterception(true);
+      page.on('request', (req) => {
+        const u = req.url();
+        if (u.startsWith('data:') || u.startsWith('about:')) return req.continue();
+        if (u.startsWith(origem)) return req.continue({ headers: { ...req.headers(), [CABECALHO]: TOKEN } });
+        return req.abort('blockedbyclient');
+      });
+      page.on('pageerror', (e) => log.push(`Erro de script: ${String(e && e.message || e).slice(0, 160)}`));
+      page.on('console', (m) => { if (m.type() === 'error' && !/blocked|ERR_BLOCKED|Failed to load resource/i.test(m.text())) log.push(`Erro no console: ${m.text().slice(0, 160)}`); });
+      page.on('requestfailed', (req) => { if (req.url().startsWith(origem)) log.push(`Arquivo não carregou: ${req.url().replace(origem, '')}`); });
+      page.on('response', (res) => { if (res.url().startsWith(origem) && res.status() >= 400) log.push(`Arquivo com erro ${res.status()}: ${res.url().replace(origem, '')}`); });
+      await page.evaluateOnNewDocument(() => {
+        window.__cls = 0; window.__lcp = 0;
+        try {
+          new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true });
+          new PerformanceObserver((l) => { const e = l.getEntries(); if (e.length) window.__lcp = e[e.length - 1].startTime; }).observe({ type: 'largest-contentful-paint', buffered: true });
+        } catch (e) { /* navegador sem suporte */ }
+      });
+      const res = await page.goto(url, { waitUntil: 'networkidle0', timeout: 30000 });
+      if (!res || res.status() !== 200) throw new Error(`A página respondeu ${res ? res.status() : 'nada'}.`);
+      const marca = await page.evaluate(() => document.body && document.body.hasAttribute('data-previa'));
+      if (!marca) throw new Error('A página abriu, mas não é o site da prévia.');
+      await espera(1300); // animações da abertura
+      return { page, log };
+    }
+    async function rolarAteOFim(page) {
+      const altura = await page.evaluate(() => document.documentElement.scrollHeight);
+      const passo = await page.evaluate(() => Math.round(window.innerHeight * 0.7));
+      for (let y = 0; y < altura; y += passo) { await page.evaluate((yy) => window.scrollTo(0, yy), y); await espera(90); }
+      await espera(1000);
+    }
+    async function salvar(page, nome, opts = {}) {
+      if (!pasta) return null;
+      const buf = Buffer.from(await page.screenshot({ type: 'jpeg', quality: 72, ...opts }));
+      fs.writeFileSync(path.join(pasta, nome), buf);
+      capturas.push(nome);
+      return buf;
+    }
+    // Página inteira em colunas lado a lado (uma imagem legível para a revisão)
+    async function folha(page, nome, { escala, coluna }) {
+      if (!pasta) return;
+      const buf = Buffer.from(await page.screenshot({ type: 'jpeg', quality: 70, fullPage: true, captureBeyondViewport: true }));
+      const { largura, altura } = await page.evaluate(() => ({ largura: document.documentElement.clientWidth, altura: document.documentElement.scrollHeight }));
+      const w = Math.round(largura * escala);
+      const h = Math.round(altura * escala);
+      const n = Math.max(1, Math.ceil(h / coluna));
+      const alt = Math.min(coluna, h);
+      const p2 = await browser.newPage();
+      await p2.setViewport({ width: n * w + (n - 1) * 14, height: alt, deviceScaleFactor: 1 });
+      const src = `data:image/jpeg;base64,${buf.toString('base64')}`;
+      const colunas = Array.from({ length: n }, (_, i) => `<div style="position:relative;width:${w}px;height:${alt}px;overflow:hidden;flex:none"><img src="${src}" style="position:absolute;left:0;top:${-i * coluna}px;width:${w}px;height:${h}px"></div>`).join('');
+      await p2.setContent(`<body style="margin:0;background:#555;display:flex;gap:14px;align-items:flex-start">${colunas}</body>`, { waitUntil: 'load' });
+      fs.writeFileSync(path.join(pasta, nome), Buffer.from(await p2.screenshot({ type: 'jpeg', quality: 70 })));
+      capturas.push(nome);
+      await p2.close();
+    }
+    // Contraste do título sobre a foto da abertura (o texto some e mede-se o fundo atrás dele)
+    async function contrasteDaAbertura(page) {
+      const caixa = await page.evaluate(() => {
+        const t = document.querySelector('.hero-imersiva .hero-tit');
+        if (!t) return null;
+        const r = t.getBoundingClientRect();
+        document.querySelector('.hero-imersiva .hero-txt').style.visibility = 'hidden';
+        return { x: Math.max(0, r.left), y: Math.max(0, r.top + window.scrollY), width: Math.min(r.width, document.documentElement.clientWidth), height: r.height };
+      });
+      if (!caixa || caixa.width < 10 || caixa.height < 10) return null;
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await espera(250);
+      const buf = Buffer.from(await page.screenshot({ type: 'png', clip: caixa, captureBeyondViewport: true }));
+      await page.evaluate(() => { document.querySelector('.hero-imersiva .hero-txt').style.visibility = ''; });
+      const p2 = await browser.newPage();
+      await p2.setContent('<body></body>');
+      const lum = await p2.evaluate(async (src) => {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = img.width; c.height = img.height;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const d = ctx.getImageData(0, 0, c.width, c.height).data;
+        const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+        const ls = [];
+        for (let i = 0; i < d.length; i += 16) ls.push(0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin(d[i + 2]));
+        ls.sort((a, b) => a - b);
+        return ls[Math.floor(ls.length * 0.85)] || 0;
+      }, `data:image/png;base64,${buf.toString('base64')}`);
+      await p2.close();
+      return 1.05 / (lum + 0.05);
+    }
+    // Medidas de layout depois de rolar a página
+    async function medirLayout(page) {
+      return page.evaluate(() => {
+        const vw = document.documentElement.clientWidth;
+        const nome = (el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${typeof el.className === 'string' && el.className.trim() ? `.${el.className.trim().split(/\s+/)[0]}` : ''}`;
+        const ignorar = (el) => el.closest('.galeria-carrossel, .filtro, dialog, .hero-deco, .sr, .nav, .pular, .hero-midia, .faixa-midia');
+        const visivel = (el) => { const cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && !el.closest('[hidden], .escondido, dialog:not([open])'); };
+        const fora = new Set();
+        const cortados = new Set();
+        for (const el of document.querySelectorAll('main *, header *, footer *, .gbl')) {
+          if (ignorar(el) || !visivel(el)) continue;
+          const r = el.getBoundingClientRect();
+          if (!r.width) continue;
+          if (r.right > vw + 1 || r.left < -1) fora.add(nome(el));
+          if (/^(H1|H2|H3|H4|P|A|BUTTON|SPAN|LI|SUMMARY|LABEL|STRONG)$/.test(el.tagName) && el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflow !== 'visible' && !el.classList.contains('logo-nome')) cortados.add(nome(el));
+        }
+        // Peças da primeira dobra que não podem se sobrepor
+        const chave = ['.gbl', '.topo .logo', '.menu-btn', '.hero-rotulo', '.hero-tit', '.hero-sub', '.hero .acoes', '.hero .selo'].map(s => document.querySelector(s)).filter(el => el && visivel(el));
+        const sobrepostos = [];
+        for (let i = 0; i < chave.length; i++) {
+          for (let j = i + 1; j < chave.length; j++) {
+            const a = chave[i].getBoundingClientRect(); const b = chave[j].getBoundingClientRect();
+            if (chave[i].contains(chave[j]) || chave[j].contains(chave[i])) continue;
+            const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+            const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+            if (x > 4 && y > 4) sobrepostos.push(`${nome(chave[i])} e ${nome(chave[j])}`);
+          }
+        }
+        const pequenos = new Set();
+        for (const el of document.querySelectorAll('a, button, summary, select, input, textarea')) {
+          if (!visivel(el) || el.closest('.sr, .pular') || el.type === 'hidden') continue;
+          if (el.tagName === 'A' && !el.classList.contains('btn') && el.closest('p, li') && !el.closest('nav')) continue; // link dentro do texto
+          const r = el.getBoundingClientRect();
+          if (!r.width) continue;
+          if (r.height < 24 || r.width < 24 || (el.classList.contains('btn') && r.height < 40)) pequenos.add(`${nome(el)} (${Math.round(r.width)}x${Math.round(r.height)})`);
+        }
+        const invisiveis = [...document.querySelectorAll('.rv')].filter(el => visivel(el) && getComputedStyle(el).opacity !== '1').length;
+        const quebradas = [...document.images].filter(i => i.src && i.complete && i.naturalWidth === 0).map(i => i.getAttribute('src'));
+        const recursos = performance.getEntriesByType('resource').concat(performance.getEntriesByType('navigation'));
+        return {
+          rolagemLateral: document.documentElement.scrollWidth > vw + 1, fora: [...fora].slice(0, 8), cortados: [...cortados].slice(0, 8),
+          sobrepostos, pequenos: [...pequenos].slice(0, 8), invisiveis, quebradas,
+          altura: document.documentElement.scrollHeight, pesoKb: Math.round(recursos.reduce((s, r) => s + (r.transferSize || 0), 0) / 1024),
+          cls: Math.round((window.__cls || 0) * 1000) / 1000, lcpMs: Math.round(window.__lcp || 0)
+        };
+      });
+    }
+    function registrar(tela, m, log) {
+      medidas[tela.largura] = m;
+      const onde = tela.largura === 360 ? 'no celular' : tela.largura === 768 ? 'no tablet' : 'no computador';
+      for (const e of log) { erros.add(e); tetos.funcionalidades = Math.min(tetos.funcionalidades, 4); }
+      if (m.quebradas.length) { erros.add(`Imagem quebrada: ${m.quebradas[0]}`); tetos.desempenho = Math.min(tetos.desempenho, 6); }
+      const criterio = tela.largura === 360 ? 'mobile' : 'fluidez';
+      if (m.rolagemLateral) limitar(criterio, 5, `Rolagem lateral ${onde}.`);
+      if (m.fora.length) limitar(criterio, 7, `Elementos saindo da tela ${onde}: ${m.fora.slice(0, 3).join(', ')}.`);
+      if (m.cortados.length) limitar(criterio, 7, `Texto cortado ${onde}: ${m.cortados.slice(0, 3).join(', ')}.`);
+      if (m.sobrepostos.length) limitar(criterio, 6, `Elementos sobrepostos na abertura ${onde}: ${m.sobrepostos.slice(0, 2).join('; ')}.`);
+      if (tela.largura === 360 && m.pequenos.length) limitar('mobile', 8, `Alvos de toque pequenos no celular: ${m.pequenos.slice(0, 3).join(', ')}.`);
+      if (m.invisiveis) limitar('animacoes', 5, `${m.invisiveis} bloco(s) continuam invisíveis depois de rolar ${onde}.`);
+      if (m.cls > 0.25) limitar('desempenho', 5, `A página pula ao carregar ${onde} (CLS ${m.cls}).`);
+      else if (m.cls > 0.1) limitar('desempenho', 7, `A página pula um pouco ao carregar ${onde} (CLS ${m.cls}).`);
+    }
+    async function tentar(nome, fn) {
+      try { const r = await fn(); interacoes[nome] = r === undefined ? 'ok' : r; } catch (e) {
+        interacoes[nome] = `falhou: ${String(e && e.message || e).slice(0, 120)}`;
+        limitar('funcionalidades', 5, `Não funcionou: ${nome} (${String(e && e.message || e).slice(0, 80)}).`, erros);
+      }
+    }
+    const confirmar = (cond, msg) => { if (!cond) throw new Error(msg); };
+
+    // ── Celular: primeira dobra, cliques, rolagem e página inteira ──
+    {
+      const tela = TELAS[0];
+      const { page, log } = await abrir(tela, { escala: 2 });
+      await salvar(page, 'celular-topo.jpg');
+      await page.setViewport({ width: tela.largura, height: tela.altura, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+      const contraste = await contrasteDaAbertura(page);
+      if (contraste !== null && contraste < 3) limitar('mobile', 6, `Título da abertura com pouco contraste sobre a foto no celular (${contraste.toFixed(1)}:1).`);
+      const tem = async (sel) => Boolean(await page.$(sel));
+      await tentar('menu', async () => {
+        if (!(await page.$('#menu-btn')) || !(await page.evaluate(() => getComputedStyle(document.getElementById('menu-btn')).display !== 'none'))) return 'não se aplica';
+        await page.click('#menu-btn');
+        await espera(350);
+        confirmar(await page.evaluate(() => document.getElementById('nav').classList.contains('aberto') && document.getElementById('nav').getBoundingClientRect().height > 40), 'o menu não abriu');
+        await page.evaluate(() => { const a = document.querySelector('#nav a[href^="#"]'); if (a) a.click(); });
+        await espera(350);
+        confirmar(await page.evaluate(() => !document.getElementById('nav').classList.contains('aberto')), 'o menu não fechou depois do clique');
+        await page.evaluate(() => window.scrollTo(0, 0));
+      });
+      await rolarAteOFim(page);
+      await tentar('botão flutuante', async () => {
+        if (!(await tem('.flutuante'))) return 'não se aplica';
+        await page.evaluate(() => { const h = document.querySelector('.hero'); window.scrollTo(0, (h ? h.offsetTop + h.offsetHeight : 600) + 300); });
+        await espera(500);
+        confirmar(await page.evaluate(() => document.querySelector('.flutuante').classList.contains('visivel')), 'o botão do WhatsApp não apareceu depois da abertura');
+      });
+      registrar(tela, await medirLayout(page), log);
+      await tentar('filtro do catálogo', async () => {
+        if (!(await tem('.filtro-btn[data-cat]:not([data-cat="*"])'))) return 'não se aplica';
+        const r = await page.evaluate(async () => {
+          const b = document.querySelector('.filtro-btn[data-cat]:not([data-cat="*"])');
+          b.scrollIntoView({ block: 'center' });
+          b.click();
+          await new Promise(res => setTimeout(res, 300));
+          const sec = b.closest('section');
+          const itens = [...sec.querySelectorAll('[data-cat]:not(.filtro-btn)')];
+          const escondidos = itens.filter(i => i.classList.contains('escondido')).length;
+          const certos = itens.filter(i => !i.classList.contains('escondido')).every(i => i.getAttribute('data-cat') === b.getAttribute('data-cat'));
+          sec.querySelector('.filtro-btn[data-cat="*"]').click();
+          await new Promise(res => setTimeout(res, 200));
+          return { escondidos, certos, todos: itens.every(i => !i.classList.contains('escondido')) };
+        });
+        confirmar(r.escondidos > 0 && r.certos, 'o filtro não separou as categorias');
+        confirmar(r.todos, 'o botão "Tudo" não mostrou tudo de novo');
+      });
+      await tentar('fotos ampliadas', async () => {
+        if (!(await tem('.foto'))) return 'não se aplica';
+        await page.evaluate(() => { const f = document.querySelector('.foto'); f.scrollIntoView({ block: 'center' }); f.click(); });
+        await page.waitForFunction(() => { const lb = document.getElementById('lightbox'); const im = document.getElementById('lb-img'); return lb.open && im.complete && im.naturalWidth > 0; }, { timeout: 8000 });
+        const antes = await page.evaluate(() => document.getElementById('lb-img').getAttribute('src'));
+        await page.keyboard.press('ArrowRight');
+        await espera(200);
+        confirmar(await page.evaluate((a) => document.getElementById('lb-img').getAttribute('src') !== a, antes), 'a seta não trocou a foto');
+        await page.keyboard.press('Escape');
+        await espera(200);
+        confirmar(await page.evaluate(() => !document.getElementById('lightbox').open), 'a foto ampliada não fechou');
+      });
+      const demo = await page.evaluate(() => document.body.getAttribute('data-modo') !== 'oficial');
+      await tentar('janela de demonstração', async () => {
+        if (!demo) return 'não se aplica';
+        confirmar(await page.evaluate(() => !document.querySelector('a[href^="https://wa.me/"]:not(.gbl a), a[href^="tel:"]')), 'há link real de WhatsApp ou telefone da empresa na demonstração');
+        await page.evaluate(() => { const b = document.querySelector('main [data-demo="whatsapp"]'); b.scrollIntoView({ block: 'center' }); b.click(); });
+        await espera(400);
+        const r = await page.evaluate(() => ({ aberta: document.getElementById('demo').open, msg: document.getElementById('demo-msg').textContent.trim() }));
+        confirmar(r.aberta && r.msg.length > 5, 'o botão do WhatsApp não abriu a demonstração');
+        await page.click('#demo-ok');
+        await espera(300);
+        confirmar(await page.evaluate(() => !document.getElementById('demo').open), 'a demonstração não fechou');
+      });
+      await tentar('perguntas', async () => {
+        if (!(await tem('.faq details:nth-of-type(2) summary'))) return 'não se aplica';
+        await page.evaluate(() => { const s = document.querySelector('.faq details:nth-of-type(2) summary'); s.scrollIntoView({ block: 'center' }); s.click(); });
+        await espera(250);
+        confirmar(await page.evaluate(() => document.querySelector('.faq details:nth-of-type(2)').open), 'a pergunta não abriu');
+      });
+      await tentar('formulário', async () => {
+        if (!(await tem('#form-acao'))) return 'não se aplica';
+        await page.evaluate(() => { const b = document.querySelector('#form-acao [type="submit"]'); b.scrollIntoView({ block: 'center' }); b.click(); });
+        await espera(250);
+        confirmar(await page.evaluate(() => document.querySelectorAll('#form-acao [aria-invalid="true"]').length > 0 && [...document.querySelectorAll('#form-acao .erro')].some(e => !e.hidden)), 'o formulário vazio não mostrou os erros');
+        const nome = 'Teste da Conferência';
+        await page.evaluate((n) => {
+          for (const c of document.querySelectorAll('#form-acao [data-obrigatorio]')) {
+            if (c.closest('[hidden]')) continue;
+            if (c.tagName === 'SELECT') c.value = c.options[c.options.length > 1 ? 1 : 0].value;
+            else if (c.type === 'date') c.value = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+            else c.value = c.name === 'nome' ? n : 'Teste';
+            c.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          document.querySelector('#form-acao [type="submit"]').click();
+        }, nome);
+        await espera(400);
+        if (demo) {
+          const r = await page.evaluate(() => ({ aberta: document.getElementById('demo').open, msg: document.getElementById('demo-msg').textContent }));
+          confirmar(r.aberta && r.msg.includes(nome), 'o formulário preenchido não mostrou a mensagem na demonstração');
+          await page.click('#demo-ok');
+        }
+      });
+      await tentar('mapa', async () => {
+        if (!(await tem('#mapa-carregar'))) return 'não se aplica';
+        await page.evaluate(() => { const b = document.getElementById('mapa-carregar'); b.scrollIntoView({ block: 'center' }); b.click(); });
+        await espera(250);
+        confirmar(await page.evaluate(() => Boolean(document.querySelector('#mapa iframe'))), 'o botão não carregou o mapa');
+      });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await espera(600);
+      await folha(page, 'celular-pagina.jpg', { escala: 1, coluna: 2000 });
+      await page.close();
+    }
+
+    // ── Tablet ──
+    {
+      const tela = TELAS[1];
+      const { page, log } = await abrir(tela);
+      await salvar(page, 'tablet-topo.jpg');
+      await rolarAteOFim(page);
+      registrar(tela, await medirLayout(page), log);
+      await page.close();
+    }
+
+    // ── Computador ──
+    {
+      const tela = TELAS[2];
+      const { page, log } = await abrir(tela);
+      await salvar(page, 'computador-topo.jpg');
+      const contraste = await contrasteDaAbertura(page);
+      if (contraste !== null && contraste < 3) limitar('fluidez', 6, `Título da abertura com pouco contraste sobre a foto no computador (${contraste.toFixed(1)}:1).`);
+      await rolarAteOFim(page);
+      const m = await medirLayout(page);
+      registrar(tela, m, log);
+      const inicial = await page.evaluate(() => performance.getEntriesByType('resource').filter(r => r.startTime < 1500).concat(performance.getEntriesByType('navigation')).reduce((s, r) => s + (r.transferSize || 0), 0));
+      m.pesoInicialKb = Math.round(inicial / 1024);
+      if (m.pesoInicialKb > 2500) limitar('desempenho', 7, `Página pesada na abertura (${m.pesoInicialKb} KB).`);
+      else if (m.pesoInicialKb > 1500) limitar('desempenho', 8, `Página um pouco pesada na abertura (${m.pesoInicialKb} KB).`);
+      await tentar('carrossel', async () => {
+        if (!(await page.$('#carrossel'))) return 'não se aplica';
+        const r = await page.evaluate(async () => {
+          const c = document.getElementById('carrossel');
+          c.scrollIntoView({ block: 'center' });
+          const antes = c.scrollLeft;
+          document.querySelector('[data-carrossel="1"]').click();
+          await new Promise(res => setTimeout(res, 900));
+          return c.scrollWidth > c.clientWidth + 4 ? c.scrollLeft > antes : true;
+        });
+        confirmar(r, 'a seta do carrossel não passou as fotos');
+      });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await espera(600);
+      await folha(page, 'computador-pagina.jpg', { escala: 0.5, coluna: 1900 });
+      await page.close();
+    }
+
+    // ── Movimento reduzido: tudo aparece sem rolar e sem animação ──
+    await tentar('movimento reduzido', async () => {
+      const { page, log } = await abrir(TELAS[0], { reduzido: true });
+      const r = await page.evaluate(() => [...document.querySelectorAll('.rv')].filter(el => getComputedStyle(el).opacity !== '1').length);
+      for (const e of log) erros.add(e);
+      await page.close();
+      if (r) { tetos.animacoes = Math.min(tetos.animacoes, 6); throw new Error(`${r} bloco(s) escondidos com movimento reduzido`); }
+    });
+  } catch (e) {
+    erros.add(`A conferência não terminou: ${String(e && e.message || e).slice(0, 160)}`);
+  } finally {
+    clearTimeout(tempo);
+    await browser.close().catch(() => {});
+  }
+  return { disponivel: true, ok: erros.size === 0, erros: [...erros], avisos: [...avisos], tetos, medidas, interacoes, capturas, duracaoMs: Date.now() - inicio };
+}
+
+module.exports = { conferir, disponivel, ehConferencia, cabecalhos, caminhoChromium, CABECALHO };

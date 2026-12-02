@@ -1,0 +1,182 @@
+/**
+ * Revisão do site com nota de 0 a 10 em 10 critérios (item 16 da metodologia GBL).
+ *
+ * A IA dos sites olha 4 capturas (celular e computador: primeira dobra e página inteira), o projeto
+ * e as medições do navegador (src/site/qa.js), e dá uma nota por critério. Toda nota abaixo de 9
+ * precisa dizer o problema e a correção (em termos do projeto, que é o que a IA pode refazer).
+ *
+ * Nota final de cada critério = a menor entre a da IA e o teto das medições (mobile,
+ * funcionalidades, animações, desempenho e fluidez têm medição: a IA não sobe uma nota que o
+ * navegador derrubou).
+ *
+ * Situação do site:
+ *  - publicada:        tudo com 9 ou mais e nenhum erro técnico;
+ *  - abaixo_do_padrao: alguma nota abaixo de 9 (dá para aprovar com aviso, ou refazer);
+ *  - com_erro:         erro técnico (não pode ser aprovado nem enviado).
+ */
+const fs = require('fs');
+const path = require('path');
+const regras = require('../ia-regras');
+
+const META = 9;
+const CRITERIOS = [
+  { id: 'impacto', nome: 'Impacto visual', o: 'A primeira dobra prende a atenção? Foto ou tipografia forte, hierarquia clara, cara de agência (e não de modelo pronto).' },
+  { id: 'personalizacao', nome: 'Personalização', o: 'O site foi claramente pensado para ESTE negócio (textos, seções, fotos, o que os clientes elogiam), e não um modelo com o nome trocado?' },
+  { id: 'identidade', nome: 'Identidade visual', o: 'Paleta, fontes e fotos combinam entre si e com o negócio (cor da marca, clima da casa)? O visual é coerente do topo ao rodapé?' },
+  { id: 'mobile', nome: 'Celular', o: 'No celular (360 px): leitura fácil, botões grandes, nada cortado ou sobreposto, botão principal visível na primeira dobra.' },
+  { id: 'textos', nome: 'Textos', o: 'Textos claros, curtos, específicos e persuasivos, sem chavões, sem erro de português e sem nada inventado.' },
+  { id: 'fluidez', nome: 'Fluidez', o: 'A ordem das seções conduz até a ação? Ritmo, respiro entre seções, contraste e legibilidade, no celular e no computador.' },
+  { id: 'animacoes', nome: 'Animações', o: 'Não aparecem nas capturas: use as medições (revelação ao rolar, movimento reduzido). Medições ok = 9 ou 10.' },
+  { id: 'funcionalidades', nome: 'Funcionalidades', o: 'Use as medições: menu, filtro, fotos ampliadas, janela de demonstração, formulário, perguntas, mapa e carrossel funcionando.' },
+  { id: 'desempenho', nome: 'Desempenho', o: 'Use as medições: peso da página, tempo do maior elemento (LCP) e pulos de layout (CLS).' },
+  { id: 'comercial', nome: 'Potencial comercial', o: 'O dono teria vontade de contratar ao ver? O site deixa fácil pedir, agendar ou falar?' }
+];
+const IDS = CRITERIOS.map(c => c.id);
+const NOMES = Object.fromEntries(CRITERIOS.map(c => [c.id, c.nome]));
+// Capturas que a IA vê (as outras ficam só para o painel)
+const CAPTURAS = [
+  { arquivo: 'celular-topo.jpg', legenda: 'Celular (360 px), primeira dobra' },
+  { arquivo: 'celular-pagina.jpg', legenda: 'Celular (360 px), página inteira em colunas (leia de cima para baixo, da coluna da esquerda para a da direita)' },
+  { arquivo: 'computador-topo.jpg', legenda: 'Computador (1440 px), primeira dobra' },
+  { arquivo: 'computador-pagina.jpg', legenda: 'Computador (1440 px), página inteira em colunas, reduzida' }
+];
+
+const SISTEMA = `Você é o diretor de criação da GBL, uma agência que cria sites premium para negócios locais. Você revisa o site de demonstração que a equipe montou para uma empresa, antes de ele ser mostrado ao dono, e dá uma nota de 0 a 10 em cada critério. A meta da agência é 9 em todos.
+
+Você recebe:
+- capturas do site no celular e no computador (primeira dobra e página inteira);
+- a ficha da empresa (dados públicos do Google) e o projeto do site (análise, direção de arte, seções e textos);
+- as medições automáticas do navegador (rolagem lateral, textos cortados, alvos de toque, cliques testados, peso, LCP, CLS). As medições são confiáveis: não contradiga o que elas mediram.
+
+Critérios:
+${CRITERIOS.map(c => `- ${c.id} (${c.nome}): ${c.o}`).join('\n')}
+
+Como dar as notas:
+- 10: excepcional. 9: nível de agência, pronto para mostrar ao dono. 7 a 8: bom, mas com problema visível. 5 a 6: fraco. Abaixo de 5: ruim.
+- Seja exigente e justo. Só aponte problemas que você vê nas capturas ou nas medições.
+- Toda nota abaixo de 9 precisa de "motivo" (o problema concreto) e "correcao" (o que mudar no projeto: abertura, foto de capa e foco, uso das fotos, paleta, fontes, cantos, seções e variantes, ordem das seções ou textos específicos). Com nota 9 ou 10, "correcao" fica vazia.
+- Não desconte: as etiquetas "exemplo" no cardápio ou nos serviços (o dono troca pelos dele), a faixa "Demonstração não oficial GBL", a falta de preços e de logo (o Google não traz), o modo demonstração dos botões (é proposital) e fotos tiradas por clientes (são as que existem).
+- Desconte: título genérico, textos que serviriam para qualquer empresa, foto ruim em destaque, contraste fraco, seções repetitivas, muito espaço vazio, visual de modelo pronto, botão principal escondido, informação inventada.
+- resumo: 1 a 2 frases com a impressão geral. pontosFortes: até 3 itens curtos.`;
+
+// ─── Schema ───────────────────────────────────────────────────────────────────
+const obj = (props) => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false });
+const str = { type: 'string' };
+const NOTA = obj({ nota: { type: 'integer' }, motivo: str, correcao: str });
+const SCHEMA = obj({
+  notas: obj(Object.fromEntries(IDS.map(id => [id, NOTA]))),
+  resumo: str,
+  pontosFortes: { type: 'array', items: str }
+});
+
+// ─── Pedido ───────────────────────────────────────────────────────────────────
+const sim = (b) => (b ? 'sim' : 'não');
+/** As medições do navegador, em texto curto (para a IA e para o histórico). */
+function resumoDaConferencia(qa) {
+  if (!qa || !qa.disponivel) return 'Sem conferência no navegador (Chromium não instalado): avalie só pelas capturas que houver.';
+  const linhas = [];
+  for (const [largura, m] of Object.entries(qa.medidas || {})) {
+    linhas.push(`${largura} px: rolagem lateral ${sim(m.rolagemLateral)}; saindo da tela ${m.fora.length}; textos cortados ${m.cortados.length}; sobrepostos na abertura ${m.sobrepostos.length}; alvos de toque pequenos ${m.pequenos.length}; blocos invisíveis ${m.invisiveis}; imagens quebradas ${m.quebradas.length}; altura ${m.altura} px; peso ${m.pesoKb} KB${m.pesoInicialKb ? ` (${m.pesoInicialKb} KB na abertura)` : ''}; LCP ${m.lcpMs} ms; CLS ${m.cls}.`);
+  }
+  const it = Object.entries(qa.interacoes || {}).map(([k, v]) => `${k}: ${v}`).join('; ');
+  if (it) linhas.push(`Cliques testados: ${it}.`);
+  if ((qa.erros || []).length) linhas.push(`Erros técnicos: ${qa.erros.join(' | ')}`);
+  if ((qa.avisos || []).length) linhas.push(`Avisos: ${qa.avisos.join(' | ')}`);
+  const tetos = Object.entries(qa.tetos || {}).filter(([, v]) => v < 10).map(([k, v]) => `${k} no máximo ${v}`);
+  linhas.push(tetos.length ? `Tetos pelas medições: ${tetos.join(', ')}.` : 'Nenhum teto pelas medições.');
+  return linhas.join('\n');
+}
+
+/** Capturas da rodada (as 4 da revisão, as que existirem), em base64. */
+function capturasParaIA(pasta) {
+  const lista = [];
+  for (const c of CAPTURAS) {
+    const f = path.join(pasta, c.arquivo);
+    if (fs.existsSync(f)) lista.push({ ...c, base64: fs.readFileSync(f).toString('base64') });
+  }
+  return lista;
+}
+
+/** Conteúdo do pedido de revisão: as capturas (com legenda) e o texto. */
+function pedido(lead, projeto, qa, capturas) {
+  const blocos = [];
+  capturas.forEach((c, i) => {
+    blocos.push({ type: 'text', text: `Captura ${i + 1}: ${c.legenda}` });
+    blocos.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: c.base64 } });
+  });
+  const proj = { analise: projeto.analise, direcao: projeto.direcao, secoes: projeto.secoes, textos: projeto.textos };
+  blocos.push({
+    type: 'text',
+    text: [
+      `<ficha>\n${regras.ficha(lead)}\n</ficha>`,
+      `<projeto>\n${JSON.stringify(proj)}\n</projeto>`,
+      `<medicoes>\n${resumoDaConferencia(qa)}\n</medicoes>`,
+      capturas.length ? 'Revise o site e dê as notas.' : 'Não há capturas: avalie pelo projeto e pelas medições, com mais cautela nas notas visuais.'
+    ].join('\n\n')
+  });
+  return blocos;
+}
+
+// ─── Notas ────────────────────────────────────────────────────────────────────
+const limpa = (s, max = 300) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, max);
+const nota0a10 = (v) => Math.max(0, Math.min(10, Math.round(Number(v)) || 0));
+
+/**
+ * Junta as notas da IA com os tetos das medições. Sem a revisão da IA (falhou ou sem Chromium),
+ * as notas visuais ficam vazias (null) e o site não passa como "publicada".
+ * Devolve { notas: { id: { nota, ia, teto, motivo, correcao } }, media, minima, abaixo: [ids], resumo, pontosFortes }.
+ */
+function combinar(json, qa) {
+  const tetos = (qa && qa.tetos) || {};
+  const notas = {};
+  for (const id of IDS) {
+    const n = json && json.notas && json.notas[id];
+    const ia = n ? nota0a10(n.nota) : null;
+    const teto = Number.isFinite(tetos[id]) ? tetos[id] : 10;
+    const nota = ia === null ? null : Math.min(ia, teto);
+    let motivo = n ? limpa(n.motivo) : '';
+    if (nota !== null && ia !== null && teto < ia) motivo = limpa(`${motivo ? `${motivo} ` : ''}(Limitada a ${teto} pelas medições do navegador.)`);
+    notas[id] = { nota, ia, teto, motivo, correcao: n && nota !== null && nota < META ? limpa(n.correcao) : '' };
+  }
+  const validas = IDS.map(id => notas[id].nota).filter(v => v !== null);
+  return {
+    notas,
+    media: validas.length ? Math.round(validas.reduce((s, v) => s + v, 0) / validas.length * 10) / 10 : null,
+    minima: validas.length ? Math.min(...validas) : null,
+    abaixo: IDS.filter(id => notas[id].nota !== null && notas[id].nota < META),
+    completa: validas.length === IDS.length,
+    resumo: json ? limpa(json.resumo, 400) : '',
+    pontosFortes: json && Array.isArray(json.pontosFortes) ? json.pontosFortes.map(p => limpa(p, 120)).filter(Boolean).slice(0, 3) : []
+  };
+}
+
+/** Situação do site pela conferência e pela nota. */
+function situacao(qa, q) {
+  if (qa && qa.disponivel && !qa.ok) return 'com_erro';
+  if (!q || !q.completa || q.abaixo.length || !(qa && qa.disponivel)) return 'abaixo_do_padrao';
+  return 'publicada';
+}
+
+/** Problemas para a IA refazer o projeto (notas abaixo de 9 e erros técnicos). */
+function problemasParaRefazer(q, qa) {
+  const lista = [];
+  for (const e of (qa && qa.erros) || []) lista.push(`Erro técnico: ${e}`);
+  for (const a of (qa && qa.avisos) || []) lista.push(`Medição: ${a}`);
+  for (const id of (q && q.abaixo) || []) {
+    const n = q.notas[id];
+    lista.push(`${NOMES[id]} (nota ${n.nota}): ${n.motivo}${n.correcao ? ` Correção: ${n.correcao}` : ''}`);
+  }
+  return lista.slice(0, 16);
+}
+
+/** Melhor de duas rodadas: menos erros, depois a menor nota maior, depois a média. */
+function melhor(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  const chave = (r) => [r.situacao === 'com_erro' ? 0 : 1, r.qualidade.minima ?? -1, r.qualidade.media ?? -1];
+  const [x, y] = [chave(a), chave(b)];
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i] ? a : b;
+  return b; // empate: fica a mais nova (já corrigida)
+}
+
+module.exports = { SISTEMA, SCHEMA, CRITERIOS, IDS, NOMES, META, CAPTURAS, pedido, capturasParaIA, resumoDaConferencia, combinar, situacao, problemasParaRefazer, melhor };

@@ -13,9 +13,13 @@
  * Quem responde sai da fila (você assume a conversa); quem pede para parar
  * vira "Não quer contato" e nunca mais recebe mensagem.
  *
- * A mensagem de cada empresa é escrita pela IA (src/ia.js) um pouco antes da hora do envio, em
- * segundo plano, junto com a prévia do site (src/previa.js), se estiver ligada: o envio em si nunca
- * espera a IA (nada demora entre reservar a empresa e enviar).
+ * Preparação (em segundo plano, com o robô ligado): até 5 empresas da fila ficam prontas à frente,
+ * uma por vez: o site (src/previa.js: projeto da IA, conferência no navegador, nota, link validado)
+ * e a mensagem com o link (src/ia.js). O envio em si nunca espera a IA.
+ *
+ * Aprovação (padrão: ligada): só sai a empresa que você aprovou na aba Aprovar (o site e a mensagem
+ * daquela versão), na ordem da fila. Sem a aprovação, só saem sites com nota 9 ou mais em tudo.
+ * O link do site é aberto de novo logo antes de cada envio: se não abrir, a mensagem não sai.
  */
 const storage = require('./storage');
 const leads = require('./leads');
@@ -36,7 +40,7 @@ const MAX_PER_DAY_CEILING = 500;          // evita um zero a mais digitado sem q
 const RECOMMENDED = { hour: 10, day: 30 }; // chip novo, nas primeiras semanas
 const TICK_MS = Math.max(5000 / SCALE, 5);
 const ERROR_BACKOFF_MS = 5 * 60000 / SCALE;
-const PREPARE_AHEAD_MS = 180000 / SCALE;  // a prévia e a mensagem começam 3 minutos antes do envio
+const PREPARAR_A_FRENTE = 5;              // empresas com site e mensagem prontos à frente do envio
 const MAX_CONSECUTIVE_ERRORS = 3;
 
 const DEFAULTS = {
@@ -53,6 +57,7 @@ const DEFAULTS = {
 };
 
 let nextAt = 0;
+let prepararDepois = 0; // depois de um erro da IA, a preparação espera um pouco (não insiste na hora)
 let busy = false;
 let consecutiveErrors = 0;
 let pausedReason = '';
@@ -78,7 +83,7 @@ function saveConfig(changes = {}) {
   const hhmm = (v, fb) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v)) ? String(v) : fb);
   if (changes.enabled !== undefined) {
     cur.enabled = Boolean(changes.enabled);
-    if (cur.enabled) { pausedReason = ''; consecutiveErrors = 0; }
+    if (cur.enabled) { pausedReason = ''; consecutiveErrors = 0; prepararDepois = 0; }
   }
   if (changes.hourlyLimit !== undefined) cur.hourlyLimit = limit(changes.hourlyLimit, DEFAULTS.hourlyLimit, MAX_PER_HOUR_CEILING);
   if (changes.dailyLimit !== undefined) cur.dailyLimit = limit(changes.dailyLimit, DEFAULTS.dailyLimit, MAX_PER_DAY_CEILING);
@@ -179,25 +184,91 @@ function available(cfg = config()) {
   return { byState, bySegment };
 }
 
+// ─── Preparação e aprovação ───────────────────────────────────────────────────
+/** Já preparada: site novo montado (ou só a mensagem, com a prévia desligada). */
+function preparada(l) {
+  if (previa.ligada()) return Boolean(l.previa && l.previa.versao === 2 && previa.valida(l) && l.previa.situacao !== 'montando' && !previa.montando(l));
+  return Boolean(ia.pronta(l));
+}
+const emPreparo = (l) => previa.montando(l) || ia.escrevendo(l);
+
 /**
- * Próximas da fila. A primeira vem com a mensagem que a IA já escreveu para ela (se já escreveu):
- * olhar a tela nunca chama a IA.
+ * Pode sair agora: mensagem pronta, site pronto (montado, sem erro, link validado, ativo) e aprovado
+ * por você. Sem a aprovação ligada, só site com nota 9 ou mais em tudo ("publicada").
  */
+function podeEnviar(l) {
+  if (!ia.pronta(l)) return false;
+  if (previa.ligada() && (!previa.pronta(l) || previa.montando(l))) return false;
+  if (previa.aprovarAntes()) return previa.aprovada(l);
+  if (!previa.ligada()) return true;
+  return Boolean(l.previa && l.previa.versao === 2 && l.previa.situacao === 'publicada');
+}
+
+/**
+ * Mantém até 5 empresas preparadas à frente, uma por vez (só com o robô ligado):
+ * primeiro a mensagem que faltou num site pronto; depois o site da próxima empresa da fila.
+ */
+function prepararAFrente(cfg, now = Date.now()) {
+  if (!cfg.enabled || now < prepararDepois || !ia.configurada() || messages.missingSenderName(storage.read('settings', {})) || ia.limiteAtingido(now)) return;
+  const fila = queue(cfg);
+  if (fila.some(emPreparo)) return;
+  const semMensagem = fila.find(l => preparada(l) && previa.pronta(l) && !ia.pronta(l) && !l.contactedAt);
+  if (previa.ligada() && semMensagem) {
+    ia.preparar(semMensagem, { motivo: 'envio' }).catch(e => falhaDaIA(semMensagem, e));
+    return;
+  }
+  if (fila.filter(preparada).length >= PREPARAR_A_FRENTE) return;
+  const proxima = fila.find(l => !preparada(l) && !previa.desativada(l));
+  if (!proxima) return;
+  if (previa.ligada()) {
+    if (previa.limiteDoDia(now)) return;
+    previa.preparar(proxima, { motivo: 'envio' }).catch(e => falhaDaIA(proxima, e));
+  } else {
+    ia.preparar(proxima, { motivo: 'envio' }).catch(e => falhaDaIA(proxima, e));
+  }
+}
+
+/** Resumo de uma empresa para a fila e para a aba Aprovar (olhar a tela nunca chama a IA). */
+function resumo(l, pos, now = Date.now()) {
+  const p = previa.info(l);
+  const message = ia.pronta(l, new Date(now));
+  const recente = l.iaErro && now - Date.parse(l.iaErro.em) < 24 * 3600000;
+  return {
+    id: l.id, name: l.name, segment: l.segment, category: l.category || '', city: l.city, uf: l.uf, bairro: l.bairro || '', phone: l.phone,
+    rating: l.rating, ratingCount: l.ratingCount, score: intel.score(l).score, naFila: pos.has(l.id), posicao: pos.get(l.id) || null,
+    previa: p, previaUrl: previa.urlDe(l), message, editada: Boolean(message && l.ia.editada),
+    argumento: message && !l.ia.editada ? l.ia.argumento || '' : '', mensagemErro: recente ? l.iaErro.motivo : '',
+    escrevendo: emPreparo(l), preparada: preparada(l), aprovada: previa.aprovada(l), podeEnviar: podeEnviar(l)
+  };
+}
+
+/** Próximas da fila, com a situação de cada uma. */
 function preview(n = 8, now = Date.now()) {
-  return queue().slice(0, n).map((l, i) => {
-    const item = {
-      id: l.id, name: l.name, segment: l.segment, city: l.city, uf: l.uf, phone: l.phone,
-      rating: l.rating, ratingCount: l.ratingCount, score: intel.score(l).score
-    };
-    if (i === 0) {
-      item.message = ia.pronta(l, new Date(now));
-      item.editada = Boolean(item.message && l.ia.editada);
-      item.argumento = item.message && !l.ia.editada ? l.ia.argumento || '' : '';
-      item.escrevendo = ia.escrevendo(l) || previa.criando(l);
-      item.previaUrl = previa.urlDe(l);
-    }
-    return item;
-  });
+  const fila = queue();
+  const pos = new Map(fila.map((l, i) => [l.id, i + 1]));
+  return fila.slice(0, n).map(l => resumo(l, pos, now));
+}
+
+/**
+ * Aba Aprovar: sites montando, esperando a sua aprovação e aprovados esperando o envio (na ordem
+ * da fila). Empresas fora da fila atual (outro filtro) também aparecem, marcadas.
+ */
+function painelAprovar(now = Date.now()) {
+  const cfg = config();
+  const fila = queue(cfg);
+  const pos = new Map(fila.map((l, i) => [l.id, i + 1]));
+  const comSite = (l) => l.previa && l.previa.versao === 2 && (previa.valida(l, now) || previa.montando(l));
+  const candidatas = leads.all().filter(l => !l.contactedAt && !l.autoSkip && l.status === 'novo' &&
+    (previa.montando(l) || comSite(l) || (!previa.ligada() && ia.pronta(l))));
+  const ordem = (a, b) => (pos.get(a.id) || 1e9) - (pos.get(b.id) || 1e9) || String(a.previa && a.previa.criadaEm).localeCompare(String(b.previa && b.previa.criadaEm));
+  const lista = (f) => candidatas.filter(f).sort(ordem).map(l => resumo(l, pos, now));
+  return {
+    aprovarAntes: previa.aprovarAntes(), ligada: previa.ligada(), aFrente: PREPARAR_A_FRENTE,
+    sitesHoje: previa.sitesHoje(now), sitesPorDia: previa.sitesPorDia(),
+    montando: lista(l => previa.montando(l)),
+    aguardando: lista(l => !previa.montando(l) && !previa.aprovada(l)),
+    aprovadas: lista(l => !previa.montando(l) && previa.aprovada(l))
+  };
 }
 
 /** Situação atual (o que o robô está esperando e por quê). */
@@ -224,18 +295,24 @@ function describe(now = Date.now()) {
   }
   if (!q) return { ...base, state: 'sem_fila', message: 'Nenhuma empresa na fila com esses filtros. Busque mais empresas ou mude os filtros.' };
   if (now < nextAt) return { ...base, state: 'aguardando', message: 'Aguardando o intervalo entre mensagens.', nextAt: new Date(nextAt).toISOString() };
-  if (!ia.pronta(fila[0], new Date(now))) {
-    // O limite de gasto só segura mensagens novas: uma já escrita (e paga) ainda sai
-    const limiteIa = ia.limiteAtingido(now);
-    if (limiteIa) return { ...base, state: 'limite_ia', message: limiteIa };
-    return { ...base, state: 'preparando', message: previa.ligada() ? 'A IA está preparando a prévia do site e a mensagem da próxima empresa...' : 'A IA está escrevendo a mensagem da próxima empresa...' };
+  // Sai a primeira da fila que já pode sair (aprovada); as outras continuam sendo preparadas
+  if (fila.some(podeEnviar)) return { ...base, state: 'pronto', message: 'Enviando...' };
+  const esperando = fila.filter(l => preparada(l) && !podeEnviar(l)).length;
+  const aprovar = esperando ? ` ${esperando === 1 ? '1 empresa espera' : `${esperando} empresas esperam`} a sua aprovação na aba Aprovar.` : '';
+  const agora = fila.find(emPreparo);
+  if (agora) {
+    const et = previa.info(agora).etapa;
+    return { ...base, state: 'preparando', message: `Preparando ${previa.ligada() ? 'o site' : 'a mensagem'} da ${agora.name}${et ? ` (${et.texto.charAt(0).toLowerCase()}${et.texto.slice(1)})` : ''}...${aprovar}` };
   }
-  return { ...base, state: 'pronto', message: 'Enviando...' };
-}
-
-/** A prévia do site (se ligada) e a mensagem da próxima da fila, em segundo plano (o envio não espera). */
-function prepararProxima(lead) {
-  previa.prepararTudo(lead, { motivo: 'envio' }).catch(e => falhaDaIA(lead, e));
+  if (esperando && (esperando >= PREPARAR_A_FRENTE || !fila.some(l => !preparada(l) && !previa.desativada(l)))) {
+    return { ...base, state: 'aguardando_aprovacao', message: previa.aprovarAntes() ? aprovar.trim() : `Nenhum site com nota 9 ou mais para enviar sozinho.${aprovar}` };
+  }
+  // O limite de gasto só segura sites e mensagens novos: um já pronto (e pago) ainda sai
+  const limiteIa = ia.limiteAtingido(now);
+  if (limiteIa) return { ...base, state: 'limite_ia', message: `${limiteIa}${aprovar}` };
+  const limiteSites = previa.ligada() ? previa.limiteDoDia(now) : '';
+  if (limiteSites) return { ...base, state: 'limite_sites', message: `${limiteSites}${aprovar}` };
+  return { ...base, state: 'preparando', message: `A IA vai preparar ${previa.ligada() ? 'o site e a mensagem' : 'a mensagem'} da próxima empresa...${aprovar}` };
 }
 
 /**
@@ -255,7 +332,8 @@ function falhaDaIA(lead, e) {
     return;
   }
   consecutiveErrors++;
-  nextAt = Math.max(nextAt, now + (e.tipo === 'empresa' ? MIN_GAP_MS : ERROR_BACKOFF_MS));
+  prepararDepois = now + (e.tipo === 'empresa' ? MIN_GAP_MS : ERROR_BACKOFF_MS);
+  nextAt = Math.max(nextAt, prepararDepois);
   if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
     pausedReason = `Pausado automaticamente após ${MAX_CONSECUTIVE_ERRORS} erros seguidos (IA: ${e.message}). Confira e ligue de novo.`;
     saveConfig({ enabled: false });
@@ -267,19 +345,28 @@ async function tick() {
   busy = true;
   try {
     const now = Date.now();
-    const st = describe(now);
-    // Pouco antes da hora (ou já na hora), a IA escreve a mensagem da próxima da fila, sem esperar
-    if (st.state === 'preparando' || (st.state === 'aguardando' && nextAt - now <= PREPARE_AHEAD_MS)) {
-      const head = queue()[0];
-      // Com o limite de gasto atingido, nem tenta: na hora do envio, o estado "limite_ia" explica
-      if (head && !ia.pronta(head) && !ia.escrevendo(head) && !previa.criando(head) && !ia.limiteAtingido(now)) prepararProxima(head);
-      return;
-    }
-    if (st.state !== 'pronto') return;
     const cfg = config();
-    const lead = queue(cfg)[0];
+    prepararAFrente(cfg, now); // em segundo plano (o envio não espera)
+    const st = describe(now);
+    if (st.state !== 'pronto') return;
+    const lead = queue(cfg).find(podeEnviar);
     if (!lead) return;
-    const text = ia.pronta(lead, new Date(now)); // já escrita e conferida; só a saudação é acertada agora
+    // O link do site precisa abrir agora, pelo endereço público (a mensagem nunca sai com link quebrado)
+    if (previa.ligada() && lead.previa) {
+      const v = await previa.revalidar(lead);
+      if (!v.ok) {
+        consecutiveErrors++;
+        nextAt = Date.now() + MIN_GAP_MS;
+        addLog({ leadId: lead.id, name: lead.name, phone: lead.phone, result: 'erro', error: `Não enviada: ${v.erro}` });
+        if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+          pausedReason = `Pausado automaticamente após ${MAX_CONSECUTIVE_ERRORS} erros seguidos (${v.erro}). Confira o endereço dos sites e ligue de novo.`;
+          saveConfig({ enabled: false });
+        }
+        return;
+      }
+      if (!podeEnviar(lead)) return;
+    }
+    const text = ia.pronta(lead, new Date()); // já escrita, conferida e aprovada; só a saudação é acertada agora
     if (!text) return;
 
     // Reserva a empresa antes de enviar e grava na hora (não manda duas vezes, nem se o servidor cair)
@@ -299,7 +386,8 @@ async function tick() {
       if (lead.status === 'novo') leads.update(lead.id, { status: 'contatado' });
       else storage.save('leads');
       const link = previa.urlDe(lead);
-      addLog({ leadId: lead.id, name: lead.name, phone: lead.phone, result: 'enviada', comPrevia: Boolean(link && text.includes(link)) });
+      previa.registrarEnvio(lead);
+      addLog({ leadId: lead.id, name: lead.name, phone: lead.phone, result: 'enviada', comPrevia: Boolean(link && text.includes(link)), aprovada: Boolean(lead.aprovacao) });
     } else if (r.reason === 'no_whatsapp') {
       consecutiveErrors = 0;
       markPhone(lead.phone);
@@ -394,6 +482,6 @@ function start() {
 }
 
 module.exports = {
-  start, tick, describe, config, saveConfig, queue, available, preview, log, replies, handleIncoming, handleOutgoing,
-  phoneVariants, LIMITS: { MIN_GAP_MS, HOUR_MS, MAX_PER_HOUR_CEILING, MAX_PER_DAY_CEILING, RECOMMENDED, SCALE }
+  start, tick, describe, config, saveConfig, queue, available, preview, painelAprovar, preparada, podeEnviar, log, replies, handleIncoming, handleOutgoing,
+  phoneVariants, LIMITS: { MIN_GAP_MS, HOUR_MS, MAX_PER_HOUR_CEILING, MAX_PER_DAY_CEILING, RECOMMENDED, SCALE, PREPARAR_A_FRENTE }
 };

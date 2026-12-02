@@ -1,28 +1,69 @@
 /**
- * Prévia automática do site de cada empresa: uma página no próprio sistema, com link próprio
- * (ex.: https://<endereço>/p/pizzaria-bella-massa-7k2q9x), feita para ir junto da 1ª mensagem.
+ * Site de demonstração de cada empresa (a "prévia"): uma página no próprio sistema, com link
+ * próprio (ex.: https://<endereço>/p/pizzaria-bella-massa-7k2q9x), feita para ir junto da 1ª mensagem.
  *
- * - Textos escritos pela IA a partir da ficha do Google (se a IA falhar, entram textos padrão do nicho).
- * - Fotos do Google (primeiro as publicadas pela própria empresa), com o crédito do autor.
- * - Vale 30 dias (o mesmo prazo em que as fotos ficam guardadas). Depois, a página avisa que expirou.
+ * Como cada site é feito (uma empresa por vez, em segundo plano), pela metodologia da GBL:
+ *  1. fotos: até 8 fotos do Google (primeiro as da própria empresa), em 480, 800 e 1200 px;
+ *  2. projeto: a IA dos sites analisa a ficha e as fotos e devolve o PROJETO do site (análise,
+ *     direção de arte, seções e textos). O sistema confere; se a IA falhar, entra o projeto padrão;
+ *  3. montagem com os componentes testados (src/site/pagina.js);
+ *  4. conferência no navegador (src/site/qa.js) e 5. revisão com nota de 0 a 10 (src/site/revisao.js).
+ *     Com nota abaixo de 9 ou erro técnico, a IA refaz o projeto uma vez (no máximo 2 rodadas);
+ *  6. publicação e validação do link público (a página, o CSS, o script, a capa);
+ *  7. a IA escreve a mensagem, já com o link;
+ *  8. o site espera a sua aprovação (aba Aprovar). Tudo fica no histórico da empresa.
+ *
+ * - Vale 30 dias. Depois, a página avisa que expirou e os arquivos (fotos e capturas) são apagados.
+ * - Desativada, a página mostra "demonstração indisponível" e o site não é enviado nem refeito sozinho.
  * - Aberturas contadas pelo pedido do CSS da página: robôs que só leem o HTML (como o do cartão do
- *   link no WhatsApp) e você mesmo, com login, não contam.
+ *   link no WhatsApp), você (com login) e a conferência do sistema não contam.
  *
  * Endereço dos links: PREVIA_URL (ex.: https://previa.seudominio.com.br) ou, sem ela, o domínio
  * público que o Railway cria (RAILWAY_PUBLIC_DOMAIN).
  */
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const storage = require('./storage');
 const leads = require('./leads');
+const messages = require('./messages');
 const ia = require('./ia');
 const regras = require('./ia-regras');
-const pagina = require('./previa-pagina');
 const whatsapp = require('./whatsapp');
-const google = require('./google');
+const pj = require('./site/projeto');
+const pagina = require('./site/pagina');
+const fotos = require('./site/fotos');
+const qa = require('./site/qa');
+const revisao = require('./site/revisao');
+const exportador = require('./site/exportar');
 
 const VALIDADE_MS = 30 * 86400000;
 const MAX_FOTOS = 8;
+const MAX_RODADAS = 2;
+const SITES_POR_DIA_PADRAO = 20;
+const SITES_POR_DIA_MAX = 200;
 const SLUG = /^[a-z0-9-]{3,90}$/;
+const FATAIS = ['pausa', 'config', 'limite'];  // erros da IA que param tudo (os outros viram projeto padrão)
+const ENVIAVEIS = ['publicada', 'abaixo_do_padrao'];
+
+const ETAPAS = {
+  fila: 'Na fila para montar',
+  fotos: 'Preparando as fotos',
+  projeto: 'A IA está analisando a empresa e criando o projeto do site',
+  conferindo: 'Conferindo o site no navegador (celular, tablet e computador)',
+  revisando: 'A IA está revisando as capturas e dando a nota',
+  melhorando: 'A IA está melhorando o projeto com o que a revisão apontou',
+  publicando: 'Publicando e validando o link',
+  mensagem: 'A IA está escrevendo a mensagem com o link'
+};
+const SITUACOES = {
+  montando: 'Montando',
+  publicada: 'Publicada (nota 9 ou mais)',
+  abaixo_do_padrao: 'Abaixo do padrão',
+  com_erro: 'Com erro'
+};
+
+function erro(tipo, message, status) { return Object.assign(new Error(message), { tipo, status }); }
 
 /** Endereço público onde as prévias ficam (sem barra no fim), ou '' se não houver. */
 function base() {
@@ -34,11 +75,33 @@ function base() {
 function configurada() { return Boolean(base()); }
 /** Mandar o link da prévia junto da mensagem? (você escolhe em Mensagens; padrão: sim) */
 function ligada() { return storage.read('settings', {}).previaLigada !== false && configurada(); }
+/** Aprovar cada site antes de enviar? (padrão: sim) */
+function aprovarAntes() { return storage.read('settings', {}).aprovarAntes !== false; }
+function sitesPorDia() {
+  const v = Math.round(Number(storage.read('settings', {}).sitesPorDia));
+  return v >= 1 && v <= SITES_POR_DIA_MAX ? v : SITES_POR_DIA_PADRAO;
+}
+
+/** A página existe e está dentro da validade (pode ser aberta). */
 function valida(lead, now = Date.now()) {
   const p = lead && lead.previa;
-  return Boolean(p && p.slug && Date.parse(p.expiraEm) > now);
+  return Boolean(p && p.slug && p.projeto && Date.parse(p.expiraEm) > now);
 }
-function urlDe(lead) { return valida(lead) && base() ? `${base()}/p/${lead.previa.slug}` : ''; }
+const desativada = (lead) => Boolean(lead && lead.previa && lead.previa.desativadaEm);
+/** Pode ir na mensagem: válida, ativa, montada, sem erro e com o link validado (as antigas, só válidas e ativas). */
+function pronta(lead, now = Date.now()) {
+  // Ao refazer, o site novo só entra no lugar no passo 3 (situação "montando"); o envio espera a montagem acabar (autosend)
+  if (!valida(lead, now) || desativada(lead)) return false;
+  const p = lead.previa;
+  if (p.versao !== 2) return true; // prévia antiga, já aprovada no sistema anterior
+  return ENVIAVEIS.includes(p.situacao) && Boolean(p.validadaEm);
+}
+const urlPublica = (lead) => (base() && lead && lead.previa ? `${base()}/p/${lead.previa.slug}` : '');
+/** Link para abrir (enquanto vale). */
+function urlDe(lead) { return valida(lead) ? urlPublica(lead) : ''; }
+/** Link para ir na mensagem (só com o site pronto). */
+function urlEnviavel(lead) { return pronta(lead) ? urlPublica(lead) : ''; }
+const urlLocal = (slug) => `http://127.0.0.1:${process.env.PORT || 3000}/p/${slug}`;
 
 function porSlug(slug) {
   if (!SLUG.test(String(slug || ''))) return null;
@@ -54,12 +117,12 @@ function novoSlug(lead) {
 /** Até 8 fotos: primeiro as publicadas pela própria empresa, depois as dos clientes. */
 function escolherFotos(lead) {
   const nomes = [regras.semAcento(lead.name), regras.semAcento(regras.nomeCurto(lead.name))];
-  const fotos = (lead.photos || []).map((p, i) => {
+  const lista = (lead.photos || []).map((p, i) => {
     const autor = (p.authors || []).map(a => a.name).filter(Boolean).join(', ');
     const daEmpresa = (p.authors || []).some(a => a.name && nomes.includes(regras.semAcento(a.name)));
     return { i, autor, daEmpresa };
   });
-  return [...fotos.filter(f => f.daEmpresa), ...fotos.filter(f => !f.daEmpresa)].slice(0, MAX_FOTOS).map(({ i, autor }) => ({ i, autor }));
+  return [...lista.filter(f => f.daEmpresa), ...lista.filter(f => !f.daEmpresa)].slice(0, MAX_FOTOS);
 }
 
 /** Quem prospecta (para o botão "Gostou? Fale com..."): seu nome e o número do chip conectado. */
@@ -69,93 +132,465 @@ function contato() {
   return { nome: String(s.senderName || '').trim(), wa: digits.length >= 10 && digits.length <= 11 ? `55${digits}` : '' };
 }
 
+// ─── Histórico e etapas ───────────────────────────────────────────────────────
+const EVENTOS = {
+  criado: 'Site criado', refeito: 'Site refeito', conferido: 'Conferido no navegador', nota: 'Nota da revisão',
+  melhorado: 'Projeto melhorado', publicado: 'Publicado', link: 'Link validado', link_erro: 'Link com erro',
+  mensagem: 'Mensagem escrita', mensagem_erro: 'Mensagem com erro', aprovado: 'Aprovado', enviado: 'Enviado',
+  aberto: 'Primeira abertura', desativado: 'Desativado', reativado: 'Reativado', exportado: 'Exportado',
+  pulado: 'Empresa pulada', interrompido: 'Montagem interrompida', erro: 'Erro'
+};
+function evento(lead, tipo, detalhe = '') {
+  if (!lead.previa) return;
+  const h = lead.previa.historico || (lead.previa.historico = []);
+  h.push({ em: new Date().toISOString(), tipo, detalhe: String(detalhe || '').slice(0, 300) });
+  if (h.length > 80) h.splice(0, h.length - 80);
+  storage.save('leads');
+}
+
+const etapas = new Map(); // id → { etapa, rodada, desde } (só em memória: um reinício marca a montagem como interrompida)
+function etapa(lead, nome, rodada = 0) {
+  if (nome) etapas.set(lead.id, { etapa: nome, rodada, desde: new Date().toISOString() });
+  else etapas.delete(lead.id);
+}
+
+// ─── Sites por dia ────────────────────────────────────────────────────────────
+function inicioDoDia(now = Date.now()) {
+  const b = messages.brt(new Date(now));
+  return Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate()) + 3 * 3600000;
+}
+function sitesHoje(now = Date.now()) {
+  const ini = inicioDoDia(now);
+  return storage.read('previas-log', []).filter(e => Date.parse(e.at) >= ini).length;
+}
+function limiteDoDia(now = Date.now()) {
+  const max = sitesPorDia();
+  return sitesHoje(now) >= max ? `Chegou no limite de ${max} sites montados hoje. Continua amanhã (ou aumente em Mensagens).` : '';
+}
+function registrarDia(lead, motivo) {
+  const log = storage.read('previas-log', []);
+  log.push({ at: new Date().toISOString(), leadId: lead.id, motivo });
+  const corte = Date.now() - 40 * 86400000;
+  while (log.length && Date.parse(log[0].at) < corte) log.shift();
+  storage.save('previas-log');
+}
+
+/** Combinações usadas nos últimos sites do mesmo segmento (para a IA variar). */
+function recentes(lead, n = 6) {
+  return leads.all()
+    .filter(l => l !== lead && l.segment === lead.segment && l.previa && l.previa.versao === 2 && l.previa.projeto)
+    .sort((a, b) => String(b.previa.criadaEm).localeCompare(String(a.previa.criadaEm)))
+    .slice(0, n).map(l => pj.combinacao(l.previa.projeto));
+}
+
+// ─── Validação do link público ────────────────────────────────────────────────
+/**
+ * Abre o link público como a empresa vai abrir: a página (200 e a marca da prévia) e os arquivos
+ * dela (CSS, script, ícone, fonte e a foto da capa). Devolve { ok, erro }.
+ */
+async function validarLink(lead) {
+  const url = urlPublica(lead);
+  if (!url) return { ok: false, erro: 'Falta o endereço público do sistema (PREVIA_URL).' };
+  const cab = qa.cabecalhos();
+  const pegar = async (u, texto = false) => {
+    let r;
+    try {
+      r = await fetch(u, { headers: cab, signal: AbortSignal.timeout(20000) });
+    } catch (e) {
+      throw new Error(`${u.replace(base(), '') || '/'} não respondeu (${e.cause && e.cause.code ? e.cause.code : e.name === 'TimeoutError' ? 'demorou demais' : e.message})`);
+    }
+    if (r.status !== 200) throw new Error(`${u.replace(base(), '')} respondeu ${r.status}`);
+    return texto ? r.text() : r.arrayBuffer();
+  };
+  try {
+    const html = await pegar(url, true);
+    if (!html.includes(`data-previa="${lead.previa.slug}"`)) throw new Error('a página abriu, mas não é o site desta empresa');
+    const arquivos = [...new Set([...html.matchAll(/(?:href|src)="(\/p\/[^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&')))];
+    const essenciais = arquivos.filter(a => /\.(css|js|svg|woff2)$/.test(a));
+    const capa = arquivos.find(a => /\/foto\/\d+\/\d+$/.test(a));
+    for (const a of [...essenciais, ...(capa ? [capa] : [])]) await pegar(`${base()}${a}`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, erro: `O link público não abriu direito: ${String(e.message || e).slice(0, 200)}.` };
+  }
+}
+
+/** Valida o link de novo (antes de enviar ou pelo botão) e grava o resultado. */
+async function revalidar(lead) {
+  const v = await validarLink(lead);
+  if (!lead.previa) return v;
+  if (v.ok) {
+    lead.previa.validadaEm = new Date().toISOString();
+    lead.previa.linkErro = '';
+  } else {
+    lead.previa.linkErro = v.erro;
+    if (lead.previa.versao === 2) lead.previa.validadaEm = null;
+    evento(lead, 'link_erro', v.erro);
+  }
+  storage.save('leads');
+  return v;
+}
+
+// ─── Montagem ─────────────────────────────────────────────────────────────────
+let fila = Promise.resolve();
 const emAndamento = new Map(); // id → Promise
-function criando(lead) { return Boolean(lead && emAndamento.has(lead.id)); }
+function montando(lead) { return Boolean(lead && emAndamento.has(lead.id)); }
 
 /**
- * Cria (ou refaz) a prévia da empresa. Ao refazer, o link continua o mesmo (quem já recebeu
- * continua abrindo). Erros da IA de chave, créditos ou limite sobem; outros viram textos padrão.
+ * Monta (ou refaz) o site da empresa, em segundo plano e um por vez. Ao refazer, o link continua
+ * o mesmo. Devolve a Promise da montagem (a tela acompanha pela etapa).
+ * Erros da IA de chave, créditos ou limite sobem (o robô pausa ou espera); os outros viram o
+ * projeto padrão, sem nota da IA.
  */
-function criar(lead, { motivo = 'previa' } = {}) {
+function preparar(lead, { motivo = 'site' } = {}) {
   if (emAndamento.has(lead.id)) return emAndamento.get(lead.id);
-  const p = (async () => {
-    let textos;
-    let origem = 'ia';
-    let custo = 0;
-    let aviso = '';
-    try {
-      const r = await ia.escreverTextosPrevia(lead, { motivo });
-      textos = r.textos;
-      custo = r.custo;
-    } catch (e) {
-      if (['pausa', 'config', 'limite'].includes(e.tipo)) throw e;
-      textos = pagina.textosPadrao(lead);
-      origem = 'padrao';
-      aviso = e.message;
-    }
-    if (leads.find(lead.id) !== lead) return null; // excluída no meio
-    const antes = lead.previa || {};
-    const agora = new Date();
-    lead.previa = {
-      slug: antes.slug || novoSlug(lead),
-      criadaEm: agora.toISOString(),
-      expiraEm: new Date(agora.getTime() + VALIDADE_MS).toISOString(),
-      textos, origem, aviso, custo,
-      fotos: escolherFotos(lead),
-      contato: contato(),
-      aberturas: antes.aberturas || 0,
-      primeiraAberturaEm: antes.primeiraAberturaEm || null,
-      ultimaAberturaEm: antes.ultimaAberturaEm || null
-    };
-    storage.save('leads');
-    // Já deixa a 1ª foto guardada: é a imagem do cartão do link no WhatsApp (precisa sair rápido)
-    const capa = lead.previa.fotos[0] && (lead.photos || [])[lead.previa.fotos[0].i];
-    if (capa) google.photo(capa.name, 1200).catch(() => {});
-    return lead.previa;
-  })().finally(() => emAndamento.delete(lead.id));
+  if (!ia.configurada()) return Promise.reject(erro('config', 'Falta a chave da IA (ANTHROPIC_API_KEY) nas variáveis do Railway. Veja o README.'));
+  if (!configurada()) return Promise.reject(erro('config', 'Falta o endereço público do sistema para os links dos sites (PREVIA_URL). Veja o README.'));
+  const limite = limiteDoDia();
+  if (limite) return Promise.reject(erro('limite', limite));
+  etapa(lead, 'fila');
+  const p = fila.then(() => montar(lead, { motivo })).finally(() => { emAndamento.delete(lead.id); etapa(lead, null); });
+  fila = p.catch(() => {});
   emAndamento.set(lead.id, p);
   return p;
 }
 
-/**
- * Prévia (se estiver ligada e a empresa ainda não tiver uma válida) e depois a mensagem.
- * Se a prévia não sair, a mensagem sai sem o link (oferecendo a demonstração, como antes).
- */
-async function prepararTudo(lead, opts = {}) {
-  if (ligada() && !valida(lead) && !lead.contactedAt) {
-    try { await criar(lead, { motivo: opts.motivo }); } catch (e) {
-      if (['pausa', 'config', 'limite'].includes(e.tipo)) throw e;
+async function montar(lead, { motivo }) {
+  if (leads.find(lead.id) !== lead) return null; // excluída enquanto esperava
+  const limite = limiteDoDia();
+  if (limite) throw erro('limite', limite);
+  registrarDia(lead, motivo);
+  const antes = lead.previa || null;
+  const v2 = antes && antes.versao === 2 ? antes : null;
+  const slug = (antes && antes.slug) || novoSlug(lead);
+  let custo = 0;
+  const avisos = [];
+
+  // 1. Fotos (as já preparadas são reaproveitadas ao refazer)
+  etapa(lead, 'fotos');
+  let prontas = v2 && fotos.aindaValem(slug, lead, v2.fotos) ? v2.fotos : null;
+  if (!prontas) {
+    const escolhidas = escolherFotos(lead);
+    try { prontas = escolhidas.length ? await fotos.preparar(slug, lead, escolhidas) : []; } catch (e) {
+      prontas = [];
+      avisos.push(`As fotos não ficaram prontas (${String(e.message || e).slice(0, 120)}).`);
+    }
+    if (escolhidas.length && prontas.length < escolhidas.length) avisos.push(`${escolhidas.length - prontas.length} foto(s) do Google não puderam ser baixadas.`);
+  }
+  const imagens = fotos.miniaturas(slug, prontas.length);
+
+  // 2. Projeto da IA (ou o padrão do nicho)
+  etapa(lead, 'projeto');
+  let projeto;
+  let origem = 'ia';
+  try {
+    const r = await ia.projetarSite(lead, { fotos: prontas, imagens, recentes: recentes(lead), motivo });
+    projeto = r.projeto;
+    custo += r.custo;
+  } catch (e) {
+    if (FATAIS.includes(e.tipo)) { if (!antes) fotos.apagar(slug); throw e; }
+    projeto = pj.projetoPadrao(lead, { totalFotos: prontas.length });
+    origem = 'padrao';
+    avisos.push(`A IA não montou o projeto (${String(e.message || e).slice(0, 160)}). Entrou o projeto padrão do nicho.`);
+  }
+  if (leads.find(lead.id) !== lead) { if (!antes) fotos.apagar(slug); return null; }
+
+  // 3. Montagem: o projeto vai para a página (o link continua o mesmo ao refazer)
+  const agora = new Date();
+  lead.previa = {
+    versao: 2, slug, criadaEm: agora.toISOString(), expiraEm: new Date(agora.getTime() + VALIDADE_MS).toISOString(),
+    versaoSite: ((antes && antes.versaoSite) || 0) + 1,
+    fotos: prontas, contato: contato(), projeto, origem, aviso: avisos.join(' '), custo: 0,
+    situacao: 'montando', qualidade: null, conferencia: null, capturas: [], validadaEm: null, linkErro: '', desativadaEm: null,
+    historico: (antes && antes.historico) || [],
+    aberturas: (antes && antes.aberturas) || 0,
+    primeiraAberturaEm: (antes && antes.primeiraAberturaEm) || null,
+    ultimaAberturaEm: (antes && antes.ultimaAberturaEm) || null
+  };
+  delete lead.aprovacao; // site novo: precisa de aprovação de novo
+  evento(lead, antes ? 'refeito' : 'criado', `${origem === 'ia' ? 'Projeto da IA' : 'Projeto padrão'}: ${pj.combinacao(projeto)}`);
+
+  // 4 e 5. Conferência no navegador e revisão com nota (até 2 rodadas)
+  const rodadas = [];
+  let fatal = null;
+  let atual = projeto;
+  for (let n = 1; n <= MAX_RODADAS; n++) {
+    lead.previa.projeto = atual;
+    storage.save('leads');
+    etapa(lead, 'conferindo', n);
+    const pasta = path.join(fotos.pastaDaPrevia(slug), `rodada-${n}`);
+    fs.rmSync(pasta, { recursive: true, force: true });
+    const conf = await qa.conferir(urlLocal(slug), { pasta });
+    let rev = null;
+    let revErro = '';
+    if (conf.disponivel) {
+      etapa(lead, 'revisando', n);
+      try {
+        const r = await ia.revisarSite(lead, { projeto: atual, qa: conf, capturas: revisao.capturasParaIA(pasta) });
+        rev = r.json;
+        custo += r.custo;
+      } catch (e) {
+        if (FATAIS.includes(e.tipo)) fatal = e;
+        revErro = String(e.message || e).slice(0, 200);
+      }
+    }
+    const qualidade = revisao.combinar(rev, conf);
+    const situacao = revisao.situacao(conf, qualidade);
+    rodadas.push({ n, projeto: atual, qa: conf, qualidade, situacao, pasta, revErro });
+    evento(lead, 'conferido', `Rodada ${n}: ${conf.disponivel ? (conf.ok ? 'sem erros técnicos' : `${conf.erros.length} erro(s) técnico(s)`) : 'sem navegador no servidor'}${conf.avisos.length ? `, ${conf.avisos.length} aviso(s)` : ''}.`);
+    if (qualidade.media !== null) evento(lead, 'nota', `Rodada ${n}: média ${String(qualidade.media).replace('.', ',')}, menor ${qualidade.minima}${qualidade.abaixo.length ? ` (abaixo de 9: ${qualidade.abaixo.map(id => revisao.NOMES[id]).join(', ')})` : ''}.`);
+    else if (revErro) evento(lead, 'erro', `Revisão da IA: ${revErro}`);
+    if (situacao === 'publicada' || n === MAX_RODADAS || fatal || !conf.disponivel || leads.find(lead.id) !== lead) break;
+    const problemas = revisao.problemasParaRefazer(qualidade, conf);
+    if (!problemas.length || (origem === 'padrao' && !rev)) break;
+    etapa(lead, 'melhorando', n);
+    try {
+      const r = await ia.projetarSite(lead, { fotos: prontas, imagens, anterior: atual, problemas, revisao: rev ? rev.resumo : '', motivo: 'melhoria' });
+      custo += r.custo;
+      atual = r.projeto;
+      origem = 'ia';
+      evento(lead, 'melhorado', `${problemas.length} ponto(s) para corrigir: ${problemas.slice(0, 3).join(' | ').slice(0, 240)}`);
+    } catch (e) {
+      if (FATAIS.includes(e.tipo)) fatal = e;
+      avisos.push(`A melhoria do projeto falhou (${String(e.message || e).slice(0, 120)}).`);
+      break;
     }
   }
+  if (leads.find(lead.id) !== lead) return null;
+
+  // A melhor rodada fica (com as capturas dela)
+  const escolhida = rodadas.reduce((m, r) => revisao.melhor(m, r), null);
+  const dirCapturas = path.join(fotos.pastaDaPrevia(slug), 'capturas');
+  fs.rmSync(dirCapturas, { recursive: true, force: true });
+  if (fs.existsSync(escolhida.pasta)) fs.renameSync(escolhida.pasta, dirCapturas);
+  for (const r of rodadas) fs.rmSync(r.pasta, { recursive: true, force: true });
+  const c = escolhida.qa;
+  Object.assign(lead.previa, {
+    projeto: escolhida.projeto,
+    origem: escolhida.projeto === projeto ? lead.previa.origem : 'ia',
+    situacao: escolhida.situacao,
+    qualidade: { ...escolhida.qualidade, rodadas: rodadas.length, rodada: escolhida.n, semConferencia: !c.disponivel, revisaoErro: escolhida.revErro },
+    conferencia: {
+      disponivel: c.disponivel, ok: c.ok, erros: c.erros, avisos: c.avisos, interacoes: c.interacoes, duracaoMs: c.duracaoMs || 0,
+      medidas: Object.fromEntries(Object.entries(c.medidas || {}).map(([w, m]) => [w, { pesoKb: m.pesoKb, pesoInicialKb: m.pesoInicialKb, lcpMs: m.lcpMs, cls: m.cls, altura: m.altura }])),
+      em: new Date().toISOString()
+    },
+    capturas: c.capturas || [],
+    aviso: avisos.join(' '),
+    custo: Math.round(custo * 1e6) / 1e6
+  });
+  storage.save('leads');
+
+  // 6. Publicação: o link público precisa abrir de verdade
+  etapa(lead, 'publicando');
+  const v = await validarLink(lead);
+  if (v.ok) {
+    lead.previa.validadaEm = new Date().toISOString();
+    evento(lead, 'publicado', `${SITUACOES[lead.previa.situacao]}. Link: ${urlPublica(lead)}`);
+    evento(lead, 'link', 'A página, o estilo, o script e a capa abriram pelo link público.');
+  } else {
+    lead.previa.situacao = 'com_erro';
+    lead.previa.linkErro = v.erro;
+    evento(lead, 'link_erro', v.erro);
+  }
+  storage.save('leads');
+  if (fatal) throw fatal;
+
+  // 7. Mensagem, já com o link
+  if (lead.previa.situacao !== 'com_erro' && !lead.contactedAt) {
+    etapa(lead, 'mensagem');
+    try {
+      await ia.preparar(lead, { nova: true, motivo });
+      evento(lead, 'mensagem', 'Mensagem escrita com o link do site.');
+    } catch (e) {
+      evento(lead, 'mensagem_erro', String(e.message || e).slice(0, 200));
+      if (FATAIS.includes(e.tipo)) throw e;
+    }
+  }
+  return lead.previa;
+}
+
+/** Ao iniciar: prévias antigas ganham projeto (sem IA) e montagens interrompidas viram erro. */
+function iniciar() {
+  let mudou = false;
+  for (const l of leads.all()) {
+    const p = l.previa;
+    if (!p) continue;
+    if (!p.projeto) {
+      try {
+        p.projeto = pj.projetoDeTextos(l, p.textos, { totalFotos: (p.fotos || []).length });
+        p.versao = 1;
+        mudou = true;
+      } catch (e) { console.error('[prévia] não consegui adaptar a prévia antiga de', l.id, e.message); }
+    }
+    if (p.situacao === 'montando') {
+      p.situacao = 'com_erro';
+      p.aviso = 'A montagem foi interrompida (o sistema reiniciou). Clique em Refazer site.';
+      (p.historico || (p.historico = [])).push({ em: new Date().toISOString(), tipo: 'interrompido', detalhe: p.aviso });
+      mudou = true;
+    }
+  }
+  if (mudou) storage.save('leads');
+  limparVencidas();
+  const t = setInterval(limparVencidas, 6 * 3600000);
+  if (t.unref) t.unref();
+}
+
+/** Apaga fotos e capturas das prévias vencidas há mais de 1 dia (a página só mostra o aviso). */
+function limparVencidas(now = Date.now()) {
+  let mudou = false;
+  for (const l of leads.all()) {
+    const p = l.previa;
+    if (!p || p.arquivosApagados || Date.parse(p.expiraEm) > now - 86400000) continue;
+    if (montando(l)) continue;
+    fotos.apagar(p.slug);
+    p.arquivosApagados = true;
+    mudou = true;
+  }
+  if (mudou) storage.save('leads');
+}
+
+// ─── Mensagem, aprovação e ações ──────────────────────────────────────────────
+/**
+ * Botão "Escrever a mensagem" da ficha: com a prévia ligada e sem site pronto, monta o site
+ * (em segundo plano: a mensagem sai no fim); com o site pronto, escreve só a mensagem.
+ */
+async function prepararTudo(lead, opts = {}) {
+  if (ligada() && !lead.contactedAt && !desativada(lead) && !(lead.previa && lead.previa.versao === 2 && valida(lead))) {
+    preparar(lead, { motivo: opts.motivo || 'manual' }).catch(e => console.error('[prévia]', lead.id, e.message));
+    return { montando: true };
+  }
   return ia.preparar(lead, opts);
+}
+
+const hash = (s) => crypto.createHash('sha1').update(String(s || '')).digest('hex').slice(0, 16);
+
+/** Aprovado e ainda vale (mesmo site e mesma mensagem da aprovação, site pronto). */
+function aprovada(lead) {
+  const a = lead && lead.aprovacao;
+  if (!a || !lead.ia || !lead.ia.mensagem || a.mensagem !== hash(lead.ia.mensagem)) return false;
+  if (!ia.pronta(lead)) return false;
+  if (ligada()) return a.versaoSite !== null && Boolean(lead.previa) && lead.previa.versaoSite === a.versaoSite && pronta(lead);
+  return true;
+}
+
+/** Você aprova o site e a mensagem (texto editado na tela vira a mensagem, como está). */
+function aprovar(lead, { mensagem } = {}) {
+  if (lead.contactedAt) throw erro('', 'Esta empresa já recebeu mensagem.', 409);
+  if (montando(lead)) throw erro('', 'O site desta empresa ainda está sendo montado.', 409);
+  if (ligada()) {
+    if (!lead.previa || lead.previa.versao !== 2) throw erro('', 'Esta empresa ainda não tem o site novo. Clique em Refazer site.', 409);
+    if (desativada(lead)) throw erro('', 'O site desta empresa está desativado. Reative antes de aprovar.', 409);
+    if (lead.previa.situacao === 'com_erro') throw erro('', 'O site está com erro e não pode ser enviado. Refaça o site.', 409);
+    if (!pronta(lead)) throw erro('', 'O site desta empresa não está pronto (link não validado ou vencido). Valide o link ou refaça o site.', 409);
+  }
+  const atual = ia.pronta(lead);
+  const texto = typeof mensagem === 'string' ? mensagem.replace(/\r\n/g, '\n').trim() : '';
+  if (texto && texto !== String(atual || '').trim()) {
+    // A mensagem editada precisa levar o link do site (é ele que a empresa vai abrir)
+    if (ligada() && !texto.includes(urlPublica(lead)) && !texto.includes(regras.TOKEN_LINK)) throw erro('', `A mensagem precisa ter o link do site, numa linha própria: ${urlPublica(lead)}`, 400);
+    ia.editar(lead, texto);
+  } else if (!atual) throw erro('', 'A mensagem desta empresa ainda não foi escrita.', 409);
+  lead.aprovacao = { em: new Date().toISOString(), versaoSite: ligada() ? lead.previa.versaoSite : null, mensagem: hash(lead.ia.mensagem) };
+  if (lead.previa) evento(lead, 'aprovado', `Site versão ${lead.previa.versaoSite || 1} e mensagem aprovados.`);
+  storage.save('leads');
+  return lead.aprovacao;
+}
+
+function desaprovar(lead) {
+  delete lead.aprovacao;
+  storage.save('leads');
+}
+
+function desativar(lead) {
+  if (!lead.previa) throw erro('', 'Esta empresa não tem site.', 404);
+  if (montando(lead)) throw erro('', 'O site ainda está sendo montado.', 409);
+  lead.previa.desativadaEm = new Date().toISOString();
+  delete lead.aprovacao;
+  evento(lead, 'desativado', 'A página passa a mostrar "demonstração indisponível".');
+  return lead.previa;
+}
+
+function reativar(lead) {
+  if (!lead.previa) throw erro('', 'Esta empresa não tem site.', 404);
+  lead.previa.desativadaEm = null;
+  evento(lead, 'reativado', 'A página voltou ao ar.');
+  return lead.previa;
+}
+
+async function exportar(lead) {
+  if (!lead.previa || !lead.previa.projeto) throw erro('', 'Esta empresa ainda não tem site.', 404);
+  const r = await exportador.exportar(lead);
+  evento(lead, 'exportado', `${r.nome} (${r.arquivos.length} arquivos).`);
+  return r;
 }
 
 function registrarAbertura(lead) {
   const p = lead.previa;
   const agora = new Date().toISOString();
   p.aberturas = (p.aberturas || 0) + 1;
-  if (!p.primeiraAberturaEm) p.primeiraAberturaEm = agora;
+  if (!p.primeiraAberturaEm) {
+    p.primeiraAberturaEm = agora;
+    if (lead.contactedAt) evento(lead, 'aberto', 'A empresa abriu o site pela primeira vez.');
+  }
   p.ultimaAberturaEm = agora;
   storage.save('leads');
 }
 
-/** Resumo para a ficha e para a lista. */
+/** Envio feito: entra no histórico do site. */
+function registrarEnvio(lead) {
+  if (lead.previa) evento(lead, 'enviado', `Mensagem enviada com o link ${urlPublica(lead)}.`);
+}
+
+const capturaUrl = (lead, nome) => `/api/leads/${encodeURIComponent(lead.id)}/previa/captura/${encodeURIComponent(nome)}?v=${(lead.previa && lead.previa.versaoSite) || 0}`;
+/** Arquivo de uma captura (só as da lista da prévia). */
+function arquivoCaptura(lead, nome) {
+  const p = lead && lead.previa;
+  if (!p || !(p.capturas || []).includes(nome) || !/^[a-z-]+\.jpg$/.test(nome)) return '';
+  const f = path.join(fotos.pastaDaPrevia(p.slug), 'capturas', nome);
+  return fs.existsSync(f) ? f : '';
+}
+
+/** Resumo para a ficha, para a lista e para a aba Aprovar. */
 function info(lead) {
   const p = lead && lead.previa;
-  if (!p) return { existe: false, valida: false, criando: criando(lead), configurada: configurada() };
+  const em = lead && etapas.get(lead.id);
+  const comum = {
+    configurada: configurada(), ligada: ligada(), montando: montando(lead),
+    etapa: em ? { id: em.etapa, texto: ETAPAS[em.etapa], rodada: em.rodada, desde: em.desde } : null
+  };
+  if (!p) return { existe: false, valida: false, criando: comum.montando, ...comum };
+  const pr = p.projeto || {};
   return {
-    existe: true, valida: valida(lead), url: base() ? `${base()}/p/${p.slug}` : '', criadaEm: p.criadaEm, expiraEm: p.expiraEm,
-    aberturas: p.aberturas || 0, primeiraAberturaEm: p.primeiraAberturaEm, ultimaAberturaEm: p.ultimaAberturaEm,
-    origem: p.origem, fotos: (p.fotos || []).length, criando: criando(lead), configurada: configurada()
+    existe: true, ...comum, criando: comum.montando, versao: p.versao || 1, versaoSite: p.versaoSite || 1,
+    valida: valida(lead), pronta: pronta(lead), url: urlPublica(lead), criadaEm: p.criadaEm, expiraEm: p.expiraEm,
+    aberturas: p.aberturas || 0, primeiraAberturaEm: p.primeiraAberturaEm || null, ultimaAberturaEm: p.ultimaAberturaEm || null,
+    origem: p.origem || 'ia', aviso: p.aviso || '', fotos: (p.fotos || []).length, custo: p.custo || 0,
+    situacao: p.versao === 2 ? p.situacao : 'antiga', situacaoTexto: p.versao === 2 ? SITUACOES[p.situacao] || '' : 'Site do modelo antigo',
+    qualidade: p.qualidade ? {
+      media: p.qualidade.media, minima: p.qualidade.minima, abaixo: p.qualidade.abaixo, resumo: p.qualidade.resumo, pontosFortes: p.qualidade.pontosFortes,
+      rodadas: p.qualidade.rodadas, semConferencia: p.qualidade.semConferencia, revisaoErro: p.qualidade.revisaoErro || '',
+      notas: revisao.CRITERIOS.map(c => ({ id: c.id, nome: c.nome, ...(p.qualidade.notas[c.id] || {}) }))
+    } : null,
+    conferencia: p.conferencia ? { disponivel: p.conferencia.disponivel, ok: p.conferencia.ok, erros: p.conferencia.erros, avisos: p.conferencia.avisos, interacoes: p.conferencia.interacoes, medidas: p.conferencia.medidas } : null,
+    capturas: (p.capturas || []).map(nome => ({ nome, url: capturaUrl(lead, nome) })),
+    validadaEm: p.validadaEm || null, linkErro: p.linkErro || '', desativadaEm: p.desativadaEm || null,
+    analise: pr.analise ? { segmento: pr.analise.segmento, publico: pr.analise.publico, dor: pr.analise.dor, acao: pr.analise.acao, posicionamento: pr.analise.posicionamento, oportunidades: pr.analise.oportunidades } : null,
+    estilo: pr.direcao ? pr.direcao.estilo : '', combinacao: pj.combinacao(pr),
+    aprovada: aprovada(lead), aprovadaEm: lead.aprovacao ? lead.aprovacao.em : null,
+    historico: (p.historico || []).slice(-40).reverse().map(h => ({ ...h, titulo: EVENTOS[h.tipo] || h.tipo }))
   };
 }
 
 module.exports = {
-  base, configurada, ligada, valida, urlDe, porSlug, criar, criando, prepararTudo, registrarAbertura, info, escolherFotos,
+  base, configurada, ligada, aprovarAntes, sitesPorDia, sitesHoje, limiteDoDia, valida, pronta, desativada, urlPublica, urlDe, urlEnviavel, porSlug, escolherFotos,
+  preparar, montando, criando: montando, prepararTudo, validarLink, revalidar, iniciar, limparVencidas,
+  aprovada, aprovar, desaprovar, desativar, reativar, exportar, registrarAbertura, registrarEnvio, arquivoCaptura, info, evento,
   pagina: (lead) => pagina.pagina(lead, { base: base() }),
+  css: (lead) => pagina.css(lead),
+  icone: (lead) => pagina.iconeSvg(lead),
   paginaExpirada: pagina.paginaExpirada,
+  paginaDesativada: pagina.paginaDesativada,
   paginaNaoEncontrada: pagina.paginaNaoEncontrada,
-  css: pagina.css,
-  recursos: pagina.recursos,
-  VALIDADE_MS
+  ETAPAS, SITUACOES, VALIDADE_MS, SITES_POR_DIA_PADRAO, SITES_POR_DIA_MAX
 };

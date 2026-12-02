@@ -1,56 +1,157 @@
-/* Site da prévia: menu do celular, fotos ampliadas, mapa no clique e formulário que abre o WhatsApp. */
+/* Sites da GBL: menu, rolagem (revelação, topo inteligente, parallax), filtro do catálogo, fotos ampliadas,
+   carrossel, mapa no clique, formulário e, na demonstração, a janela que mostra como a mensagem chegaria
+   (nada sai do navegador). Sem JS, todo o conteúdo continua visível. */
 (function () {
   'use strict';
+  var doc = document.documentElement;
   var corpo = document.body;
-  var nicho = corpo.getAttribute('data-nicho') || '';
-  var wa = corpo.getAttribute('data-wa') || '';
+  var oficial = corpo.getAttribute('data-modo') === 'oficial';
   var nome = corpo.getAttribute('data-nome') || '';
+  var wa = corpo.getAttribute('data-wa') || '';
+  var reduzido = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var todos = function (sel, raiz) { return Array.prototype.slice.call((raiz || document).querySelectorAll(sel)); };
 
-  // Menu do celular
+  // ── Revelação ao rolar: o que já está na tela aparece na hora (sem piscar) ──
+  var rvs = todos('.rv');
+  var alturaTela = window.innerHeight || 800;
+  rvs.forEach(function (el) { if (el.getBoundingClientRect().top < alturaTela * 0.92) el.classList.add('visivel'); });
+  doc.classList.add('js');
+  if ('IntersectionObserver' in window && !reduzido) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('visivel'); io.unobserve(e.target); } });
+    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.06 });
+    rvs.forEach(function (el) { if (!el.classList.contains('visivel')) io.observe(el); });
+  } else {
+    rvs.forEach(function (el) { el.classList.add('visivel'); });
+  }
+
+  // ── Menu do celular ──
+  var topo = document.getElementById('topo');
   var btn = document.getElementById('menu-btn');
   var nav = document.getElementById('nav');
+  function fecharMenu() {
+    if (!nav || !nav.classList.contains('aberto')) return;
+    nav.classList.remove('aberto');
+    if (topo) topo.classList.remove('aberto');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-label', 'Abrir menu');
+  }
   if (btn && nav) {
     btn.addEventListener('click', function () {
       var aberto = nav.classList.toggle('aberto');
+      if (topo) topo.classList.toggle('aberto', aberto);
       btn.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+      btn.setAttribute('aria-label', aberto ? 'Fechar menu' : 'Abrir menu');
     });
-    nav.addEventListener('click', function (e) {
-      if (e.target.closest('a')) { nav.classList.remove('aberto'); btn.setAttribute('aria-expanded', 'false'); }
-    });
+    nav.addEventListener('click', function (e) { if (e.target.closest('a')) fecharMenu(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fecharMenu(); });
   }
 
-  // Fotos ampliadas
-  var fotos = Array.prototype.slice.call(document.querySelectorAll('.foto'));
+  // ── Topo inteligente, botão flutuante e parallax da abertura ──
+  var transparente = topo && topo.classList.contains('topo-transparente');
+  var hero = document.querySelector('.hero');
+  var final = document.getElementById('final');
+  var flutuante = document.querySelector('.flutuante');
+  var midia = document.querySelector('.hero-midia');
+  var ultimo = window.pageYOffset || 0;
+  var agendado = false;
+  function aoRolar() {
+    agendado = false;
+    var y = window.pageYOffset || 0;
+    var fimHero = hero ? hero.offsetTop + hero.offsetHeight * 0.6 : 400;
+    if (topo) {
+      if (transparente) topo.classList.toggle('fixo', y > 60);
+      var menuAberto = nav && nav.classList.contains('aberto');
+      if (y > ultimo + 6 && y > fimHero && !menuAberto) topo.classList.add('oculto');
+      else if (y < ultimo - 6 || y <= fimHero) topo.classList.remove('oculto');
+    }
+    if (flutuante) {
+      var mostra = y > fimHero;
+      if (mostra && final && final.getBoundingClientRect().top < window.innerHeight * 0.9) mostra = false;
+      flutuante.classList.toggle('visivel', mostra);
+    }
+    if (midia && !reduzido && window.innerWidth >= 768 && y < window.innerHeight * 1.2) {
+      midia.style.transform = 'translate3d(0,' + (y * 0.22).toFixed(1) + 'px,0)';
+    }
+    ultimo = y;
+  }
+  window.addEventListener('scroll', function () {
+    if (!agendado) { agendado = true; window.requestAnimationFrame(aoRolar); }
+  }, { passive: true });
+  aoRolar();
+
+  // ── Filtro do catálogo ──
+  todos('.filtro').forEach(function (f) {
+    var secao = f.closest('section');
+    f.addEventListener('click', function (e) {
+      var b = e.target.closest('.filtro-btn');
+      if (!b) return;
+      var cat = b.getAttribute('data-cat');
+      todos('.filtro-btn', f).forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      todos('[data-cat]', secao).forEach(function (el) {
+        if (el.classList.contains('filtro-btn')) return;
+        var mostra = cat === '*' || el.getAttribute('data-cat') === cat;
+        el.classList.toggle('escondido', !mostra);
+        if (mostra) {
+          el.classList.remove('entrando');
+          void el.offsetWidth;
+          el.classList.add('entrando', 'visivel');
+          todos('.rv', el).forEach(function (r) { r.classList.add('visivel'); });
+        }
+      });
+    });
+  });
+
+  // ── Fotos ampliadas (setas, teclado e deslize) ──
+  var fotos = todos('.foto');
   var lb = document.getElementById('lightbox');
   var atual = 0;
-  function mostrar(i) {
+  function mostrarFoto(i) {
     if (!lb || !fotos.length) return;
     atual = (i + fotos.length) % fotos.length;
-    document.getElementById('lb-img').src = fotos[atual].getAttribute('data-src');
-    document.getElementById('lb-img').alt = fotos[atual].querySelector('img').alt;
-    document.getElementById('lb-leg').textContent = fotos[atual].getAttribute('data-leg') || '';
+    var f = fotos[atual];
+    var im = document.getElementById('lb-img');
+    im.src = f.getAttribute('data-full');
+    im.alt = (f.querySelector('img') || {}).alt || '';
+    document.getElementById('lb-leg').textContent = f.getAttribute('data-leg') || '';
   }
   if (lb && typeof lb.showModal === 'function') {
-    fotos.forEach(function (f, i) { f.addEventListener('click', function () { mostrar(i); lb.showModal(); }); });
-    document.getElementById('lb-ant').addEventListener('click', function () { mostrar(atual - 1); });
-    document.getElementById('lb-prox').addEventListener('click', function () { mostrar(atual + 1); });
+    fotos.forEach(function (f, i) { f.addEventListener('click', function () { mostrarFoto(i); lb.showModal(); }); });
+    document.getElementById('lb-ant').addEventListener('click', function () { mostrarFoto(atual - 1); });
+    document.getElementById('lb-prox').addEventListener('click', function () { mostrarFoto(atual + 1); });
     document.getElementById('lb-fechar').addEventListener('click', function () { lb.close(); });
     lb.addEventListener('click', function (e) { if (e.target === lb) lb.close(); });
-    document.addEventListener('keydown', function (e) {
-      if (!lb.open) return;
-      if (e.key === 'ArrowLeft') mostrar(atual - 1);
-      if (e.key === 'ArrowRight') mostrar(atual + 1);
+    lb.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft') mostrarFoto(atual - 1);
+      if (e.key === 'ArrowRight') mostrarFoto(atual + 1);
     });
+    var x0 = null;
+    lb.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+    lb.addEventListener('touchend', function (e) {
+      if (x0 === null) return;
+      var dx = e.changedTouches[0].clientX - x0;
+      if (Math.abs(dx) > 40) mostrarFoto(atual + (dx < 0 ? 1 : -1));
+      x0 = null;
+    }, { passive: true });
   }
 
-  // Mapa: só carrega quando a pessoa pede
+  // ── Carrossel ──
+  var carrossel = document.getElementById('carrossel');
+  todos('[data-carrossel]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (!carrossel) return;
+      carrossel.scrollBy({ left: Number(b.getAttribute('data-carrossel')) * carrossel.clientWidth * 0.8, behavior: reduzido ? 'auto' : 'smooth' });
+    });
+  });
+
+  // ── Mapa: só carrega quando a pessoa pede ──
   var mapa = document.getElementById('mapa');
   var carregar = document.getElementById('mapa-carregar');
   if (mapa && carregar) {
     carregar.addEventListener('click', function () {
       var f = document.createElement('iframe');
       f.src = mapa.getAttribute('data-src');
-      f.title = 'Mapa de ' + nome;
+      f.title = mapa.getAttribute('data-titulo') || 'Mapa';
       f.loading = 'lazy';
       f.referrerPolicy = 'no-referrer-when-downgrade';
       mapa.innerHTML = '';
@@ -58,41 +159,109 @@
     });
   }
 
-  // Formulário: monta a mensagem e abre o WhatsApp da empresa
-  var form = document.getElementById('form-pedido');
-  if (form && wa) {
+  // ── Janela de demonstração (nada é enviado) ──
+  var demo = document.getElementById('demo');
+  var demoTit = document.getElementById('demo-tit');
+  var tituloPadrao = demoTit ? demoTit.textContent : '';
+  var notaEl = document.getElementById('demo-nota');
+  var notaPadrao = notaEl ? notaEl.textContent : '';
+  var quemAbriu = null;
+  function hora() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function abrirDemo(op) {
+    if (!demo) return;
+    quemAbriu = document.activeElement;
+    demo.classList.toggle('ligar', !!op.ligar);
+    demoTit.textContent = op.titulo || tituloPadrao;
+    document.getElementById('demo-msg').textContent = op.msg || '';
+    document.getElementById('demo-hora').textContent = hora();
+    notaEl.textContent = op.nota || notaPadrao;
+    if (typeof demo.showModal === 'function') demo.showModal(); else demo.setAttribute('open', '');
+  }
+  function fecharDemo() {
+    if (!demo) return;
+    if (typeof demo.close === 'function') demo.close(); else demo.removeAttribute('open');
+  }
+  if (demo) {
+    document.getElementById('demo-fechar').addEventListener('click', fecharDemo);
+    document.getElementById('demo-ok').addEventListener('click', fecharDemo);
+    demo.addEventListener('click', function (e) { if (e.target === demo) fecharDemo(); });
+    demo.addEventListener('close', function () { if (quemAbriu && quemAbriu.focus) quemAbriu.focus(); });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-demo]');
+    if (!b || oficial) return;
+    e.preventDefault();
+    if (b.getAttribute('data-demo') === 'ligar') {
+      abrirDemo({ ligar: true, titulo: 'No site oficial, este botão liga para a ' + nome, nota: 'Telefone: ' + (b.getAttribute('data-tel') || '') + '. Nada foi feito: é só uma demonstração.' });
+    } else {
+      abrirDemo({ titulo: 'Assim o cliente fala com a ' + nome + ' pelo WhatsApp', msg: b.getAttribute('data-msg') || ('Olá! Vim pelo site da ' + nome + '.') });
+    }
+  });
+
+  // ── Formulário: monta a mensagem (demonstração: mostra; oficial: abre o WhatsApp) ──
+  var form = document.getElementById('form-acao');
+  if (form) {
     var entrega = form.querySelector('[name="entrega"]');
     var campoEnd = document.getElementById('campo-endereco');
-    if (entrega && campoEnd) {
+    if (entrega && campoEnd && entrega.tagName === 'SELECT') {
       var atualizar = function () { campoEnd.hidden = entrega.value !== 'Entrega'; };
       entrega.addEventListener('change', atualizar);
       atualizar();
     }
+    var v = function (n) { var c = form.querySelector('[name="' + n + '"]'); return c ? String(c.value || '').trim() : ''; };
+    var MSG = {
+      pedido: function () {
+        var l = ['Olá! Quero fazer um pedido.', 'Nome: ' + v('nome'), 'Pedido: ' + v('pedido')];
+        l.push(v('entrega') === 'Entrega' ? 'Entrega no endereço: ' + v('endereco') : 'Vou retirar no local.');
+        return l;
+      },
+      agendamento: function () {
+        var l = ['Olá! Gostaria de agendar um horário.', 'Nome: ' + v('nome'), 'Motivo: ' + v('motivo')];
+        if (v('dia')) l.push('Melhor dia: ' + v('dia'));
+        if (v('periodo')) l.push('Período: ' + v('periodo'));
+        return l;
+      },
+      orcamento: function () { return ['Olá! Gostaria de um orçamento.', 'Nome: ' + v('nome'), 'Serviço: ' + v('servico'), 'Detalhes: ' + v('detalhes')]; },
+      reserva: function () {
+        var d = v('data');
+        var dataBr = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(8, 10) + '/' + d.slice(5, 7) : d;
+        var l = ['Olá! Gostaria de fazer uma reserva.', 'Nome: ' + v('nome'), 'Data: ' + dataBr];
+        if (v('horario')) l.push('Horário: ' + v('horario'));
+        l.push('Pessoas: ' + v('pessoas'));
+        return l;
+      },
+      contato: function () {
+        var l = ['Olá! Vim pelo site.', 'Nome: ' + v('nome')];
+        if (v('assunto')) l.push('Assunto: ' + v('assunto'));
+        l.push(v('mensagem'));
+        return l;
+      }
+    };
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      var ok = true;
-      Array.prototype.forEach.call(form.querySelectorAll('[data-obrigatorio]'), function (c) {
+      var primeiro = null;
+      todos('[data-obrigatorio]', form).forEach(function (c) {
         var vazio = !String(c.value || '').trim() && !c.closest('[hidden]');
         var erro = document.getElementById('e-' + c.name);
         if (erro) erro.hidden = !vazio;
-        if (vazio) ok = false;
+        c.setAttribute('aria-invalid', vazio ? 'true' : 'false');
+        if (vazio && !primeiro) primeiro = c;
       });
-      if (!ok) return;
-      var v = function (n) { var c = form.querySelector('[name="' + n + '"]'); return c ? String(c.value || '').trim() : ''; };
-      var linhas;
-      if (nicho === 'odontologia') {
-        linhas = ['Olá! Gostaria de agendar um horário.', 'Nome: ' + v('nome'), 'Motivo: ' + v('motivo')];
-        if (v('dia')) linhas.push('Melhor dia: ' + v('dia'));
-        if (v('periodo')) linhas.push('Período: ' + v('periodo'));
-      } else {
-        linhas = ['Olá! Quero fazer um pedido.', 'Nome: ' + v('nome'), 'Pedido: ' + v('pedido'), v('entrega') === 'Entrega' ? 'Entrega no endereço: ' + v('endereco') : 'Vou retirar no local.'];
-      }
+      if (primeiro) { primeiro.focus(); return; }
+      var acao = form.getAttribute('data-acao') || 'contato';
+      var linhas = (MSG[acao] || MSG.contato)();
       if (v('obs')) linhas.push('Observação: ' + v('obs'));
-      var url = 'https://wa.me/' + wa + '?text=' + encodeURIComponent(linhas.join('\n'));
-      var okMsg = document.getElementById('form-ok');
+      var texto = linhas.join('\n');
+      if (!oficial) { abrirDemo({ msg: texto }); return; }
+      var ok = document.getElementById('form-ok');
+      if (!wa) {
+        if (ok) { ok.textContent = 'Falta configurar o número de WhatsApp da empresa (atributo data-wa no <body>).'; ok.hidden = false; }
+        return;
+      }
+      var url = 'https://wa.me/' + wa + '?text=' + encodeURIComponent(texto);
       var link = document.getElementById('form-link');
       if (link) link.href = url;
-      if (okMsg) okMsg.hidden = false;
+      if (ok) ok.hidden = false;
       window.open(url, '_blank', 'noopener');
     });
   }

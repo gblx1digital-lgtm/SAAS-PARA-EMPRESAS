@@ -6,6 +6,7 @@
 const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
+const compression = require('compression');
 const rateLimit = require('express-rate-limit');
 const auth = require('./src/auth');
 const storage = require('./src/storage');
@@ -19,6 +20,9 @@ const kit = require('./src/kit');
 const ia = require('./src/ia');
 const previa = require('./src/previa');
 const iaRegras = require('./src/ia-regras');
+const qa = require('./src/site/qa');
+const temas = require('./src/site/temas');
+const fotosSite = require('./src/site/fotos');
 const { SEGMENTS, DEFAULT_AREAS } = require('./src/segments');
 
 const app = express();
@@ -59,25 +63,28 @@ app.post('/api/login', loginLimiter, (req, res) => {
 app.post('/api/logout', (req, res) => { auth.clear(res); res.json({ ok: true }); });
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
-// ─── Prévias dos sites (públicas, sem login: o link vai para a empresa) ───────
+// ─── Sites das empresas (públicos, sem login: o link vai para a empresa) ──────
+// A conferência do próprio sistema (navegador e validação do link) não entra no limite de acessos
 const previaLimiter = rateLimit({ windowMs: 60 * 1000, max: 240, standardHeaders: true, legacyHeaders: false,
-  message: 'Muitos acessos seguidos. Tente de novo em instantes.' });
+  skip: (req) => qa.ehConferencia(req), message: 'Muitos acessos seguidos. Tente de novo em instantes.' });
 
-// As páginas das prévias podem mostrar o mapa do Google (só quando a pessoa pede); o resto continua só do sistema
+// As páginas dos sites podem mostrar o mapa do Google (só quando a pessoa pede); o resto continua só do sistema
 const CSP_PREVIA = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; " +
   "frame-src https://www.google.com https://maps.google.com; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
-app.use('/p', (req, res, next) => { res.set('Content-Security-Policy', CSP_PREVIA); next(); });
+app.use('/p', compression(), (req, res, next) => {
+  res.set('Content-Security-Policy', CSP_PREVIA);
+  res.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  next();
+});
 
-// CSS, script e fontes do site da prévia (iguais para todas: ficam em cache)
+// CSS, script e fontes dos sites (iguais para todos: ficam em cache)
 const ARQUIVOS_PREVIA = {
+  'v2/site.css': ['text/css; charset=utf-8', path.join(__dirname, 'src', 'site', 'estilo.css')],
+  'v2/site.js': ['application/javascript; charset=utf-8', path.join(__dirname, 'src', 'site', 'site.js')],
+  // nomes antigos (páginas abertas antes da atualização)
   'site.css': ['text/css; charset=utf-8', path.join(__dirname, 'src', 'site', 'estilo.css')],
   'site.js': ['application/javascript; charset=utf-8', path.join(__dirname, 'src', 'site', 'site.js')],
-  'fontes/jakarta-400.woff2': ['font/woff2', require.resolve('@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-400-normal.woff2')],
-  'fontes/jakarta-600.woff2': ['font/woff2', require.resolve('@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff2')],
-  'fontes/jakarta-700.woff2': ['font/woff2', require.resolve('@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-700-normal.woff2')],
-  'fontes/jakarta-800.woff2': ['font/woff2', require.resolve('@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-800-normal.woff2')],
-  'fontes/fraunces-600.woff2': ['font/woff2', require.resolve('@fontsource/fraunces/files/fraunces-latin-600-normal.woff2')],
-  'fontes/fraunces-600-italic.woff2': ['font/woff2', require.resolve('@fontsource/fraunces/files/fraunces-latin-600-italic.woff2')]
+  ...Object.fromEntries(Object.entries(temas.arquivosDeFontes()).map(([nome, arq]) => [nome, ['font/woff2', arq]]))
 };
 app.get(/^\/p\/arquivos\/(.+)$/, previaLimiter, (req, res) => {
   const a = ARQUIVOS_PREVIA[req.params[0]];
@@ -89,26 +96,40 @@ app.get(/^\/p\/arquivos\/(.+)$/, previaLimiter, (req, res) => {
 app.get('/p/:slug', previaLimiter, (req, res) => {
   const lead = previa.porSlug(req.params.slug);
   res.set('Cache-Control', 'no-store');
-  if (!lead) return res.status(404).type('html').send(previa.paginaNaoEncontrada());
+  if (!lead || !lead.previa.projeto) return res.status(404).type('html').send(previa.paginaNaoEncontrada());
   if (!previa.valida(lead)) return res.status(410).type('html').send(previa.paginaExpirada(lead));
+  if (previa.desativada(lead)) return res.status(410).type('html').send(previa.paginaDesativada(lead));
   res.type('html').send(previa.pagina(lead));
 });
 
-// O CSS da página também conta a abertura: robôs que só leem o HTML e você (com login) não contam
+// O CSS da página também conta a abertura: robôs que só leem o HTML, você (com login) e a conferência não contam
 app.get('/p/:slug/estilo.css', previaLimiter, (req, res) => {
   const lead = previa.porSlug(req.params.slug);
-  if (!lead) return res.status(404).type('text/css').send('');
-  if (previa.valida(lead) && !auth.isLoggedIn(req)) previa.registrarAbertura(lead);
+  if (!lead || !lead.previa.projeto) return res.status(404).type('text/css').send('');
+  if (previa.valida(lead) && !previa.desativada(lead) && !auth.isLoggedIn(req) && !qa.ehConferencia(req)) previa.registrarAbertura(lead);
   res.set('Cache-Control', 'no-store');
   res.type('text/css').send(previa.css(lead));
 });
 
-// Só as fotos escolhidas para aquela prévia, enquanto ela vale
-app.get('/p/:slug/foto/:n', previaLimiter, async (req, res) => {
+app.get('/p/:slug/icone.svg', previaLimiter, (req, res) => {
   const lead = previa.porSlug(req.params.slug);
-  const n = Number(req.params.n);
-  const escolhida = lead && previa.valida(lead) && Number.isInteger(n) && n >= 0 ? (lead.previa.fotos || [])[n] : null;
-  const foto = escolhida ? (lead.photos || [])[escolhida.i] : null;
+  if (!lead || !lead.previa.projeto) return res.status(404).end();
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.type('image/svg+xml').send(previa.icone(lead));
+});
+
+// Só as fotos escolhidas para aquele site, enquanto ele vale e está ativo (preparadas em 480/800/1200 px)
+async function enviarFoto(req, res, k, largura) {
+  const lead = previa.porSlug(req.params.slug);
+  const escolhida = lead && previa.valida(lead) && !previa.desativada(lead) && Number.isInteger(k) && k >= 0 ? (lead.previa.fotos || [])[k] : null;
+  if (!escolhida) return res.status(404).end();
+  const local = fotosSite.arquivo(lead.previa.slug, k, largura);
+  if (local) {
+    res.set('Cache-Control', 'public, max-age=86400');
+    return res.type('image/jpeg').sendFile(local);
+  }
+  // Sites antigos (antes das fotos preparadas): a foto do Google, do cache
+  const foto = (lead.photos || [])[escolhida.i];
   if (!foto) return res.status(404).end();
   try {
     const { file, type } = await google.photo(foto.name, 1200);
@@ -117,7 +138,9 @@ app.get('/p/:slug/foto/:n', previaLimiter, async (req, res) => {
   } catch (e) {
     res.status(404).end();
   }
-});
+}
+app.get('/p/:slug/foto/:k/:w', previaLimiter, (req, res) => enviarFoto(req, res, Number(req.params.k), Number(req.params.w)));
+app.get('/p/:slug/foto/:n', previaLimiter, (req, res) => enviarFoto(req, res, Number(req.params.n), 1200));
 
 // Daqui para baixo, só com login
 app.use(auth.requireLogin);
@@ -134,7 +157,10 @@ function settings() {
     iaInstrucoesPadrao: !(typeof s.iaInstrucoes === 'string' && s.iaInstrucoes.trim()),
     iaModelo: op.modelo,
     iaLimiteMes: op.limiteMes,
-    previaLigada: s.previaLigada !== false
+    iaModeloSite: ia.modeloSite(),
+    previaLigada: s.previaLigada !== false,
+    aprovarAntes: previa.aprovarAntes(),
+    sitesPorDia: previa.sitesPorDia()
   };
 }
 
@@ -146,7 +172,7 @@ app.get('/api/config', (req, res) => {
     states: cities.states(),
     googleConfigured: google.isConfigured(),
     ia: { configurada: ia.configurada(), modelos: iaRegras.MODELOS, instrucoesPadrao: iaRegras.INSTRUCOES_PADRAO, limiteDia: ia.LIMITE_DIA },
-    previa: { configurada: previa.configurada(), base: previa.base() }
+    previa: { configurada: previa.configurada(), base: previa.base(), navegador: qa.disponivel(), sitesPorDiaMax: previa.SITES_POR_DIA_MAX, modeloSitePadrao: ia.MODELO_SITE_PADRAO }
   });
 });
 
@@ -160,6 +186,12 @@ app.put('/api/settings', (req, res) => {
     if (instrucoes.length > iaRegras.MAX_INSTRUCOES) return res.status(400).json({ error: `As instruções para a IA passaram de ${iaRegras.MAX_INSTRUCOES.toLocaleString('pt-BR')} letras.` });
   }
   if (b.iaModelo !== undefined && !iaRegras.MODELOS.some(m => m.id === b.iaModelo)) return res.status(400).json({ error: 'Modelo da IA inválido.' });
+  if (b.iaModeloSite !== undefined && !iaRegras.MODELOS.some(m => m.id === b.iaModeloSite)) return res.status(400).json({ error: 'Modelo da IA dos sites inválido.' });
+  let sitesPorDia;
+  if (b.sitesPorDia !== undefined) {
+    sitesPorDia = Math.round(Number(b.sitesPorDia));
+    if (!(sitesPorDia >= 1 && sitesPorDia <= previa.SITES_POR_DIA_MAX)) return res.status(400).json({ error: `Sites por dia vai de 1 a ${previa.SITES_POR_DIA_MAX}.` });
+  }
   let limiteMes;
   if (b.iaLimiteMes !== undefined) {
     limiteMes = Number(String(b.iaLimiteMes).replace(',', '.'));
@@ -174,6 +206,9 @@ app.put('/api/settings', (req, res) => {
   if (b.iaModelo !== undefined) cur.iaModelo = b.iaModelo;
   if (limiteMes !== undefined) cur.iaLimiteMes = Math.round(limiteMes * 100) / 100;
   if (typeof b.previaLigada === 'boolean') cur.previaLigada = b.previaLigada;
+  if (b.iaModeloSite !== undefined) cur.iaModeloSite = b.iaModeloSite;
+  if (sitesPorDia !== undefined) cur.sitesPorDia = sitesPorDia;
+  if (typeof b.aprovarAntes === 'boolean') cur.aprovarAntes = b.aprovarAntes;
   delete cur.templates; // modelos fixos antigos: não são mais usados
   storage.save('settings');
   res.json(settings());
@@ -216,7 +251,7 @@ function fichaCompleta(id) {
   const lead = leads.full(id);
   if (!lead) return null;
   const raw = leads.find(id);
-  return { ...lead, ia: undefined, iaErro: undefined, previa: previa.info(raw), mensagemIA: mensagemIA(raw) };
+  return { ...lead, ia: undefined, iaErro: undefined, aprovacao: undefined, previa: previa.info(raw), mensagemIA: mensagemIA(raw), aprovada: previa.aprovada(raw) };
 }
 
 app.get('/api/leads/:id', (req, res) => {
@@ -237,22 +272,108 @@ app.post('/api/leads/:id/mensagem', iaLimiter, async (req, res) => {
   if (lead.contactedAt) return res.status(409).json({ error: 'Esta empresa já recebeu mensagem.' });
   try {
     await previa.prepararTudo(lead, { nova: req.body?.nova === true, motivo: 'manual' });
-    res.json(fichaCompleta(lead.id));
+    res.json(fichaCompleta(lead.id)); // com o site sendo montado, a tela acompanha pela etapa
   } catch (e) {
     res.status(STATUS_IA[e.tipo] || 500).json({ error: e.message, tipo: e.tipo || null });
   }
 });
 
-// Cria (ou refaz) a prévia do site desta empresa. Ao refazer, o link continua o mesmo.
+// Monta (ou refaz) o site desta empresa, em segundo plano. Ao refazer, o link continua o mesmo.
 app.post('/api/leads/:id/previa', iaLimiter, async (req, res) => {
   const lead = leads.find(req.params.id);
   if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
-  if (!previa.configurada()) return res.status(503).json({ error: 'Falta o endereço público do sistema para os links das prévias (PREVIA_URL). Veja o README.' });
+  if (!previa.configurada()) return res.status(503).json({ error: 'Falta o endereço público do sistema para os links dos sites (PREVIA_URL). Veja o README.' });
   try {
-    await previa.criar(lead, { motivo: 'manual' });
+    const montagem = previa.preparar(lead, { motivo: 'manual' });
+    // Erros na hora (chave, limite do dia) aparecem já; a montagem segue sozinha (a tela acompanha)
+    await Promise.race([montagem, new Promise(r => setTimeout(r, 300))]);
+    montagem.catch(e => console.error('[site]', lead.id, e.message));
     res.json(fichaCompleta(lead.id));
   } catch (e) {
-    res.status(STATUS_IA[e.tipo] || 500).json({ error: e.message, tipo: e.tipo || null });
+    res.status(STATUS_IA[e.tipo] || e.status || 500).json({ error: e.message, tipo: e.tipo || null });
+  }
+});
+
+// Aba Aprovar: sites montando, esperando aprovação e aprovados esperando o envio
+app.get('/api/aprovar', (req, res) => res.json(autosend.painelAprovar()));
+
+// Prepara (monta) o site da próxima empresa da fila que ainda não tem, mesmo com o robô desligado
+app.post('/api/aprovar/preparar', iaLimiter, async (req, res) => {
+  const lead = autosend.queue().find(l => !autosend.preparada(l) && !previa.montando(l) && !previa.desativada(l));
+  if (!lead) return res.status(409).json({ error: 'Todas as empresas da fila já estão preparadas (ou a fila está vazia).' });
+  try {
+    const p = previa.ligada() ? previa.preparar(lead, { motivo: 'manual' }) : ia.preparar(lead, { motivo: 'manual' });
+    await Promise.race([p, new Promise(r => setTimeout(r, 300))]);
+    p.catch(e => console.error('[preparar]', lead.id, e.message));
+    res.json({ empresa: { id: lead.id, name: lead.name }, ...autosend.painelAprovar() });
+  } catch (e) {
+    res.status(STATUS_IA[e.tipo] || e.status || 500).json({ error: e.message, tipo: e.tipo || null });
+  }
+});
+
+// Capturas da conferência no navegador
+app.get('/api/leads/:id/previa/captura/:nome', (req, res) => {
+  const f = previa.arquivoCaptura(leads.find(req.params.id), req.params.nome);
+  if (!f) return res.status(404).end();
+  res.set('Cache-Control', 'private, max-age=86400');
+  res.type('image/jpeg').sendFile(f);
+});
+
+// Você aprova o site e a mensagem (o texto da tela vai como está)
+app.post('/api/leads/:id/aprovar', (req, res) => {
+  const lead = leads.find(req.params.id);
+  if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
+  try {
+    previa.aprovar(lead, { mensagem: req.body?.mensagem });
+    res.json(fichaCompleta(lead.id));
+  } catch (e) {
+    res.status(e.status || 500).json({ error: e.message });
+  }
+});
+app.post('/api/leads/:id/desaprovar', (req, res) => {
+  const lead = leads.find(req.params.id);
+  if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
+  previa.desaprovar(lead);
+  res.json(fichaCompleta(lead.id));
+});
+
+// Pular: a empresa sai do envio automático (dá para voltar na ficha)
+app.post('/api/leads/:id/pular', (req, res) => {
+  const lead = leads.update(req.params.id, { autoSkip: true });
+  if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
+  previa.desaprovar(lead);
+  if (lead.previa) previa.evento(lead, 'pulado', 'Fora do envio automático.');
+  res.json(fichaCompleta(lead.id));
+});
+
+app.post('/api/leads/:id/previa/:acao(desativar|reativar|validar)', async (req, res) => {
+  const lead = leads.find(req.params.id);
+  if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
+  try {
+    if (req.params.acao === 'desativar') previa.desativar(lead);
+    else if (req.params.acao === 'reativar') previa.reativar(lead);
+    else {
+      if (!lead.previa) return res.status(404).json({ error: 'Esta empresa não tem site.' });
+      const v = await previa.revalidar(lead);
+      if (!v.ok) return res.status(502).json({ error: v.erro, ficha: fichaCompleta(lead.id) });
+    }
+    res.json(fichaCompleta(lead.id));
+  } catch (e) {
+    res.status(e.status || 500).json({ error: e.message });
+  }
+});
+
+// O site em modo oficial (.zip) para publicar no domínio definitivo da empresa
+app.get('/api/leads/:id/previa/exportar.zip', async (req, res) => {
+  const lead = leads.find(req.params.id);
+  if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
+  try {
+    const r = await previa.exportar(lead);
+    res.set('Content-Type', 'application/zip');
+    res.set('Content-Disposition', `attachment; filename="${r.nome}"`);
+    res.send(r.zip);
+  } catch (e) {
+    res.status(e.status || 500).json({ error: e.message });
   }
 });
 
@@ -274,7 +395,7 @@ app.post('/api/ia/exemplo', iaLimiter, async (req, res) => {
   const lead = autosend.queue()[0] || ia.EMPRESA_EXEMPLO;
   try {
     const r = await ia.exemplo(lead, { instrucoes: req.body?.instrucoes, modelo: req.body?.modelo });
-    res.json({ empresa: { id: lead.id || null, name: lead.name, ficticia: !lead.id }, ...r, gasto: ia.gasto() });
+    res.json({ empresa: { id: lead.id || null, name: lead.name, ficticia: !lead.id }, ...r, gasto: ia.gasto() }); // montando: o site vai para Aprovar
   } catch (e) {
     res.status(STATUS_IA[e.tipo] || 500).json({ error: e.message, tipo: e.tipo || null });
   }
@@ -378,8 +499,13 @@ function autosendPayload() {
     replies: autosend.replies().slice(0, 40),
     waiting: leads.stats().byStatus.respondeu || 0, // responderam e esperam você
     whatsapp: whatsapp.status(),
-    ia: ia.gasto()
+    ia: ia.gasto(),
+    aprovar: contagemAprovar()
   };
+}
+function contagemAprovar() {
+  const p = autosend.painelAprovar();
+  return { aguardando: p.aguardando.length, aprovadas: p.aprovadas.length, montando: p.montando.length, aprovarAntes: p.aprovarAntes, sitesHoje: p.sitesHoje, sitesPorDia: p.sitesPorDia };
 }
 
 app.get('/api/autosend', (req, res) => res.json(autosendPayload()));
@@ -420,6 +546,7 @@ app.listen(PORT, () => {
   console.log(`🔎 Prospecção de Sites rodando na porta ${PORT}`);
   if (!process.env.ADMIN_PASSWORD) console.warn('⚠️  Defina ADMIN_PASSWORD para conseguir entrar.');
   if (!google.isConfigured()) console.warn('⚠️  Defina GOOGLE_PLACES_API_KEY para buscar empresas no Google.');
+  previa.iniciar();      // prévias antigas ganham o visual novo; montagens interrompidas viram erro
   whatsapp.autoStart();  // reconecta se já leu o QR antes
   autosend.start();      // motor de envio (só envia se estiver ligado na tela)
 });

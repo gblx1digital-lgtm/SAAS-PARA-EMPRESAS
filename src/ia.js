@@ -16,14 +16,15 @@ const storage = require('./storage');
 const leads = require('./leads');
 const messages = require('./messages');
 const regras = require('./ia-regras');
-const previaPagina = require('./previa-pagina');
+const pj = require('./site/projeto');
+const revisao = require('./site/revisao');
 
 // A prévia do site (src/previa.js) usa este módulo; aqui ela é lida só na hora (evita o ciclo de require)
 const previaMod = () => require('./previa');
-/** A mensagem desta empresa vai com o link da prévia? (prévia ligada e válida) */
+/** A mensagem desta empresa vai com o link do site? (prévia ligada e site pronto: montado, sem erro, link validado) */
 function comPreviaDe(lead) {
   const pv = previaMod();
-  return Boolean(lead && lead.id && pv.ligada() && pv.valida(lead));
+  return Boolean(lead && lead.id && pv.ligada() && pv.pronta(lead));
 }
 
 const VERSAO = 2;                    // muda quando o jeito de pedir muda (as mensagens guardadas deixam de valer)
@@ -32,6 +33,7 @@ const LIMITE_DIA = 300;              // chamadas à IA por dia
 const LIMITE_MES_PADRAO = 50;        // US$ por mês
 const BLOQUEIO_MS = 24 * 3600000;    // empresa cuja mensagem não passou na conferência: fora da fila por 24 h
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
+const MODELO_SITE_PADRAO = 'claude-opus-5-5';
 const TESTE = process.env.NODE_ENV === 'test';
 
 /**
@@ -45,6 +47,12 @@ const TESTE = process.env.NODE_ENV === 'test';
 function erro(tipo, message) { return Object.assign(new Error(message), { tipo }); }
 
 function configurada() { return String(process.env.ANTHROPIC_API_KEY || '').trim().length > 10; }
+
+/** Modelo da IA dos sites (projeto e revisão): você escolhe em Mensagens; padrão: Opus 5.5. */
+function modeloSite() {
+  const s = storage.read('settings', {});
+  return regras.MODELOS.some(m => m.id === s.iaModeloSite) ? s.iaModeloSite : MODELO_SITE_PADRAO;
+}
 
 const SEM_CHAVE = 'Falta a chave da IA (ANTHROPIC_API_KEY) nas variáveis do Railway. Veja o README.';
 const SEM_NOME = 'Preencha seu nome em Mensagens: a IA precisa saber quem se apresenta.';
@@ -77,7 +85,8 @@ function cliente() {
 
 /** Chave da mensagem guardada: muda quando qualquer coisa que entra na escrita muda. */
 function chaveDe(lead, op = opcoes()) {
-  const previa = comPreviaDe(lead) ? lead.previa.slug : '';
+  // Com o site pronto, a mensagem descreve o site: refazer o site pede mensagem nova
+  const previa = comPreviaDe(lead) ? `${lead.previa.slug}:${lead.previa.versaoSite || 0}` : '';
   return crypto.createHash('sha1')
     .update(JSON.stringify([VERSAO, op.modelo, EFFORT, regras.sistema(op.instrucoes), regras.ficha(lead), op.remetente, previa]))
     .digest('hex').slice(0, 20);
@@ -93,8 +102,8 @@ function pronta(lead, agora = new Date()) {
   if (!ia.editada && ia.chave !== chaveDe(lead)) return null;
   let texto = regras.ajustarSaudacao(ia.mensagem, agora);
   if (texto.includes(regras.TOKEN_LINK)) {
-    const url = comPreviaDe(lead) ? previaMod().urlDe(lead) : '';
-    if (!url) return null; // prévia vencida ou desligada: a mensagem precisa ser escrita de novo
+    const url = comPreviaDe(lead) ? previaMod().urlEnviavel(lead) : '';
+    if (!url) return null; // site vencido, desativado ou com erro: a mensagem não sai
     texto = texto.split(regras.TOKEN_LINK).join(url);
   }
   return texto;
@@ -192,14 +201,16 @@ function classificar(e, modelo) {
 
 /**
  * Uma chamada à IA com resposta em JSON. O prompt de sistema fica guardado em cache por 1 hora
- * (é igual para todas as empresas). Devolve { json, custo, servidoPor }.
+ * (é igual para todas as empresas). user: texto ou blocos (texto e imagens).
+ * stream: para respostas grandes (o projeto do site), recebe aos poucos e junta no fim.
+ * Devolve { json, custo, servidoPor }.
  */
-async function chamarIA({ modelo, system, schema, user, motivo, leadId }) {
+async function chamarIA({ modelo, system, schema, user, motivo, leadId, maxTokens = 16000, stream = false }) {
   const limite = limiteAtingido();
   if (limite) throw erro('limite', limite);
   const params = {
     model: modelo,
-    max_tokens: 16000,
+    max_tokens: maxTokens,
     output_config: { effort: EFFORT, format: { type: 'json_schema', schema } },
     system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral', ttl: '1h' } }],
     messages: [{ role: 'user', content: user }]
@@ -208,7 +219,7 @@ async function chamarIA({ modelo, system, schema, user, motivo, leadId }) {
   if (modelo !== 'claude-haiku-5-5') { params.betas = [FALLBACK_BETA]; params.fallbacks = 'default'; }
   let res;
   try {
-    res = await cliente().beta.messages.create(params);
+    res = stream ? await cliente().beta.messages.stream(params).finalMessage() : await cliente().beta.messages.create(params);
   } catch (e) {
     throw classificar(e, modelo);
   }
@@ -227,11 +238,15 @@ async function chamarIA({ modelo, system, schema, user, motivo, leadId }) {
 
 /** A mensagem de prospecção de uma empresa (uma chamada). */
 async function chamar(lead, op, { motivo, anterior, problemas, comPrevia } = {}) {
+  const projeto = comPrevia && lead.previa ? lead.previa.projeto : null;
   const r = await chamarIA({
     modelo: op.modelo,
     system: regras.sistema(op.instrucoes),
     schema: regras.SCHEMA,
-    user: regras.pedido(lead, { remetente: op.remetente, saudacao: messages.greeting(new Date()), anterior, problemas, comPrevia, recursosPrevia: previaPagina.recursos(lead) }),
+    user: regras.pedido(lead, {
+      remetente: op.remetente, saudacao: messages.greeting(new Date()), anterior, problemas, comPrevia,
+      recursosPrevia: projeto ? pj.recursos(projeto, lead) : '', argumentoSite: projeto && projeto.analise ? projeto.analise.argumento : ''
+    }),
     motivo,
     leadId: lead.id
   });
@@ -264,27 +279,61 @@ async function escrever(lead, op, motivo, comPrevia = false) {
   };
 }
 
+// ─── IA dos sites ─────────────────────────────────────────────────────────────
+/** Blocos do pedido do projeto: cada foto (miniatura de 768 px) com o número dela, e o texto. */
+function blocosDoProjeto(lead, { fotos = [], imagens = [], recentes = [], anterior, problemas, revisao: rev } = {}) {
+  const blocos = [];
+  for (const im of imagens) {
+    blocos.push({ type: 'text', text: `Foto ${im.k + 1}` });
+    blocos.push({ type: 'image', source: { type: 'base64', media_type: im.tipo || 'image/jpeg', data: im.base64 } });
+  }
+  blocos.push({ type: 'text', text: pj.pedido(lead, { fotos, recentes, anterior, problemas, revisao: rev }) });
+  return blocos;
+}
+
 /**
- * Textos da prévia do site (src/previa.js). Confere e, se não passar, pede de novo uma vez.
- * Devolve { textos, custo }; se não der, lança o erro (a prévia usa os textos padrão).
+ * Projeto do site (src/site/projeto.js): a IA analisa a ficha e as fotos e devolve análise, direção
+ * de arte, seções e textos. O sistema confere; se não passar, a IA refaz uma vez sabendo os problemas.
+ * Com anterior/problemas/revisao, é a rodada de melhoria. Devolve { projeto, custo, tentativas }.
  */
-async function escreverTextosPrevia(lead, { motivo = 'previa' } = {}) {
+async function projetarSite(lead, { fotos = [], imagens = [], recentes = [], anterior, problemas, revisao: rev, motivo = 'site' } = {}) {
   if (!configurada()) throw erro('config', SEM_CHAVE);
-  const op = opcoes();
-  const pedir = (extra) => chamarIA({ modelo: op.modelo, system: previaPagina.SISTEMA, schema: previaPagina.SCHEMA, user: previaPagina.pedido(lead, extra), motivo, leadId: lead.id });
+  const modelo = modeloSite();
+  const pedir = (extra) => chamarIA({
+    modelo, system: pj.SISTEMA, schema: pj.SCHEMA, user: blocosDoProjeto(lead, { fotos, imagens, recentes, ...extra }),
+    motivo, leadId: lead.id, maxTokens: 32000, stream: true
+  });
   try {
-    let r = await pedir({});
+    let r = await pedir({ anterior, problemas, revisao: rev });
     let custo = r.custo;
-    let c = previaPagina.conferirTextos(r.json, lead);
+    let c = pj.conferir(r.json, lead, { totalFotos: fotos.length });
+    let tentativas = 1;
     if (c.problemas.length) {
       r = await pedir({ anterior: r.json, problemas: c.problemas });
       custo += r.custo;
-      c = previaPagina.conferirTextos(r.json, lead);
-      if (c.problemas.length) throw erro('empresa', `Os textos da prévia não passaram na conferência: ${c.problemas.join(' ')}`);
+      tentativas++;
+      c = pj.conferir(r.json, lead, { totalFotos: fotos.length });
+      if (c.problemas.length) throw erro('empresa', `O projeto do site não passou na conferência: ${c.problemas.join(' ')}`);
     }
-    return { textos: c.textos, custo: Math.round(custo * 1e6) / 1e6 };
+    return { projeto: c.projeto, custo: Math.round(custo * 1e6) / 1e6, tentativas, servidoPor: r.servidoPor };
   } catch (e) {
-    throw classificar(e, op.modelo);
+    throw classificar(e, modelo);
+  }
+}
+
+/** Revisão do site com nota (src/site/revisao.js): capturas, projeto e medições do navegador. */
+async function revisarSite(lead, { projeto, qa, capturas = [] } = {}) {
+  if (!configurada()) throw erro('config', SEM_CHAVE);
+  const modelo = modeloSite();
+  try {
+    const r = await chamarIA({
+      modelo, system: revisao.SISTEMA, schema: revisao.SCHEMA, user: revisao.pedido(lead, projeto, qa, capturas),
+      motivo: 'revisao', leadId: lead.id, maxTokens: 12000, stream: true
+    });
+    if (!r.json.notas || typeof r.json.notas !== 'object') throw erro('empresa', 'A revisão da IA veio fora do formato combinado.');
+    return r;
+  } catch (e) {
+    throw classificar(e, modelo);
   }
 }
 
@@ -337,7 +386,9 @@ function editar(lead, texto) {
   if (!t) throw Object.assign(new Error('A mensagem está vazia.'), { status: 400 });
   if (t.length > 2000) throw Object.assign(new Error('A mensagem passou de 2.000 letras.'), { status: 400 });
   if (/[{}]/.test(t)) throw Object.assign(new Error('Tire as chaves { } da mensagem: elas sairiam assim para a empresa.'), { status: 400 });
-  lead.ia = { ...(lead.ia || {}), mensagem: t, editada: true, editadaEm: new Date().toISOString() };
+  // O link do site volta a ser a marca: na hora do envio ele só entra se o site estiver pronto e validado
+  const url = lead.previa ? previaMod().urlPublica(lead) : '';
+  lead.ia = { ...(lead.ia || {}), mensagem: url ? t.split(url).join(regras.TOKEN_LINK) : t, editada: true, editadaEm: new Date().toISOString() };
   delete lead.iaErro;
   storage.save('leads');
   return lead.ia;
@@ -351,17 +402,22 @@ async function exemplo(lead, { instrucoes, modelo } = {}) {
   if (!op.remetente) throw erro('pausa', SEM_NOME);
   if (!configurada()) throw erro('config', SEM_CHAVE);
   try {
-    // Igual ao envio: com a prévia ligada, cria (ou reaproveita) o site da empresa antes de escrever.
-    // A prévia fica guardada na empresa e o envio automático usa a mesma, sem pagar de novo.
+    // Com a prévia ligada e sem o site pronto, monta o site da empresa (em segundo plano: leva alguns
+    // minutos) e ele vai para a aba Aprovar, com a mensagem. O envio automático usa o mesmo site.
     const pv = previaMod();
-    if (lead.id && pv.ligada() && !pv.valida(lead) && !lead.contactedAt) {
-      try { await pv.criar(lead, { motivo: 'exemplo' }); } catch (e) { if (['pausa', 'config', 'limite'].includes(e.tipo)) throw e; }
+    if (lead.id && pv.montando(lead)) return { montando: true, etapa: pv.info(lead).etapa };
+    if (lead.id && pv.ligada() && !lead.contactedAt && !pv.desativada(lead) && !(lead.previa && lead.previa.versao === 2 && pv.valida(lead))) {
+      // Erros na hora (chave, limite do dia) aparecem já; a montagem segue sozinha
+      const montagem = pv.preparar(lead, { motivo: 'exemplo' });
+      await Promise.race([montagem, new Promise(r => setTimeout(r, 300))]);
+      montagem.catch(e => console.error('[site]', lead.id, e.message));
+      return { montando: true, etapa: pv.info(lead).etapa };
     }
     const comPrevia = comPreviaDe(lead);
     const r = await escrever(lead, op, 'exemplo', comPrevia);
     let mensagem = regras.ajustarSaudacao(r.mensagem, new Date());
-    if (comPrevia) mensagem = mensagem.split(regras.TOKEN_LINK).join(previaMod().urlDe(lead));
-    return { ...r, mensagem, previaUrl: comPrevia ? previaMod().urlDe(lead) : '', palavras: regras.contaPalavras(r.mensagem.split(regras.TOKEN_LINK).join(' ')) };
+    if (comPrevia) mensagem = mensagem.split(regras.TOKEN_LINK).join(previaMod().urlEnviavel(lead));
+    return { ...r, mensagem, previaUrl: comPrevia ? previaMod().urlEnviavel(lead) : '', palavras: regras.contaPalavras(r.mensagem.split(regras.TOKEN_LINK).join(' ')) };
   } catch (e) {
     throw classificar(e, op.modelo);
   }
@@ -383,6 +439,6 @@ const EMPRESA_EXEMPLO = {
 };
 
 module.exports = {
-  configurada, opcoes, chaveDe, pronta, bloqueada, preparar, editar, exemplo, escrevendo, gasto, limiteAtingido, classificar, escreverTextosPrevia, comPreviaDe,
-  EMPRESA_EXEMPLO, LIMITE_DIA, LIMITE_MES_PADRAO, EFFORT
+  configurada, opcoes, modeloSite, chaveDe, pronta, bloqueada, preparar, editar, exemplo, escrevendo, gasto, limiteAtingido, classificar,
+  projetarSite, revisarSite, comPreviaDe, EMPRESA_EXEMPLO, LIMITE_DIA, LIMITE_MES_PADRAO, MODELO_SITE_PADRAO, EFFORT
 };

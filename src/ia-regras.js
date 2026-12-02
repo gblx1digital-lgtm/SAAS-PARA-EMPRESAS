@@ -245,12 +245,12 @@ function ficha(lead) {
 const TOKEN_LINK = '[[LINK_DA_PREVIA]]';
 
 /** O pedido de cada empresa (o que muda a cada chamada fica aqui, fora do prompt de sistema). */
-function pedido(lead, { remetente, saudacao, anterior, problemas, comPrevia, recursosPrevia } = {}) {
+function pedido(lead, { remetente, saudacao, anterior, problemas, comPrevia, recursosPrevia, argumentoSite } = {}) {
   const partes = [
     `<ficha>\n${ficha(lead)}\n</ficha>`,
     `Remetente: ${remetente}, da GBL.\nSaudação deste momento: ${saudacao}.`,
     comPrevia
-      ? `Prévia do site: JÁ ESTÁ PRONTA. É um site completo desta empresa, com ${recursosPrevia || 'as informações do negócio e contato pelo WhatsApp'}. Apresente o site em 1 ou 2 frases: que você montou o site deles, o que ele tem e o principal ganho para este negócio. Depois coloque a linha ${TOKEN_LINK} sozinha, numa linha própria, e termine perguntando o que acharam. Não pergunte se pode montar: o site já está pronto.`
+      ? `Prévia do site: JÁ ESTÁ PRONTA. É um site completo desta empresa, com ${recursosPrevia || 'as informações do negócio e contato pelo WhatsApp'}. Apresente o site em 1 ou 2 frases: que você montou o site deles, o que ele tem e o principal ganho para este negócio. Depois coloque a linha ${TOKEN_LINK} sozinha, numa linha própria, e termine perguntando o que acharam. Não pergunte se pode montar: o site já está pronto.${argumentoSite ? `\nArgumento sugerido pela análise do site (use se fizer sentido, sem exagero): ${umaLinha(argumentoSite, 240)}` : ''}`
       : 'Prévia do site: ainda não existe. Ofereça montar a demonstração.'
   ];
   if (anterior) {
