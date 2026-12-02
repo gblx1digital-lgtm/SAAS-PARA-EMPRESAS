@@ -9,11 +9,11 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">P</span> Prospecção <span class="brand-sub">de Sites</span></div>
+    <div class="brand"><span class="brand-mark">P</span> <span class="brand-name">Prospecção</span> <span class="brand-sub">de Sites</span></div>
     <nav class="tabs" role="tablist">
       <button class="tab active" data-tab="empresas" role="tab">Empresas</button>
-      <button class="tab" data-tab="whatsapp" role="tab">WhatsApp automático <span class="tab-badge" id="wa-badge" hidden></span></button>
-      <button class="tab" data-tab="buscar" role="tab">Buscar no Google</button>
+      <button class="tab" data-tab="whatsapp" role="tab">WhatsApp<span class="tab-extra"> automático</span> <span class="tab-badge" id="wa-badge" hidden></span></button>
+      <button class="tab" data-tab="buscar" role="tab">Buscar<span class="tab-extra"> no Google</span></button>
     </nav>
     <button class="btn btn-ghost btn-sm" id="btn-logout">Sair</button>
   </header>
@@ -70,6 +70,16 @@
 
     <!-- ================= WHATSAPP AUTOMÁTICO ================= -->
     <section class="panel" id="tab-whatsapp">
+      <nav class="subtabs" role="tablist" aria-label="Partes do WhatsApp automático">
+        <button class="subtab active" type="button" role="tab" aria-selected="true" data-sub="painel">📊 Painel</button>
+        <button class="subtab" type="button" role="tab" aria-selected="false" data-sub="fila">📋 Fila</button>
+        <button class="subtab" type="button" role="tab" aria-selected="false" data-sub="respostas">💬 Respostas <span class="tab-badge" id="sub-badge" hidden></span></button>
+        <button class="subtab" type="button" role="tab" aria-selected="false" data-sub="historico">🕘 Histórico</button>
+        <button class="subtab" type="button" role="tab" aria-selected="false" data-sub="mensagens">✨ Mensagens e IA</button>
+        <button class="subtab" type="button" role="tab" aria-selected="false" data-sub="regras">⚙️ Regras</button>
+      </nav>
+
+      <div class="subpanel active" data-sub="painel">
       <div class="wa-grid">
         <div class="card">
           <div class="card-head">
@@ -107,6 +117,7 @@
             <div>
               <strong id="as-message">—</strong>
               <div class="muted small" id="as-next"></div>
+              <button class="btn btn-ghost btn-sm as-goto" id="as-goto" type="button" hidden>Abrir Mensagens e IA</button>
             </div>
           </div>
           <div class="meters">
@@ -125,11 +136,12 @@
             <p class="limit-warn" id="as-limit-warn" hidden></p>
             <p class="muted small" id="as-limits-msg" aria-live="polite"></p>
           </div>
-          <p class="fixed-limits">🔒 Proteção fixa: <strong>no mínimo 1 minuto entre uma mensagem e outra</strong>, e as mensagens da hora saem espalhadas, com intervalos variados. Quem responder sai da fila e aparece em "Respostas recebidas"; quem pedir para parar nunca mais recebe.</p>
+          <p class="fixed-limits">🔒 Proteção fixa: <strong>no mínimo 1 minuto entre uma mensagem e outra</strong>, e as mensagens da hora saem espalhadas, com intervalos variados. Quem responder sai da fila e aparece em "Respostas"; quem pedir para parar nunca mais recebe.</p>
         </div>
       </div>
+      </div>
 
-      <div class="wa-grid">
+      <div class="subpanel" data-sub="fila">
         <div class="card">
           <h2>Próximas da fila</h2>
           <p class="muted small">A fila começa pela prioridade mais alta. "Tirar da fila" faz a empresa não receber a mensagem automática.</p>
@@ -144,6 +156,9 @@
             <p class="muted small" id="as-first-msg-status" aria-live="polite"></p>
           </div>
         </div>
+      </div>
+
+      <div class="subpanel" data-sub="respostas">
         <div class="card">
           <h2>Respostas recebidas</h2>
           <p class="muted small">Responda pelo celular do chip de prospecção, o mesmo número que enviou a mensagem.</p>
@@ -151,6 +166,7 @@
         </div>
       </div>
 
+      <div class="subpanel" data-sub="mensagens">
       <div class="card" id="card-mensagens">
         <h2>Mensagens</h2>
         <p class="muted">A IA escreve uma mensagem diferente para cada empresa, com os dados reais dela no Google e as suas instruções. Antes de enviar, o sistema confere cada mensagem: sem preço, sem promessa, com o seu nome, o nome da empresa, uma frase para a pessoa dizer que não quer e uma pergunta no fim.</p>
@@ -180,6 +196,9 @@
         <div class="tpl-preview" id="m-exemplo" hidden></div>
       </div>
 
+      </div>
+
+      <div class="subpanel" data-sub="regras">
       <div class="card">
         <h2>Regras do envio</h2>
         <div class="row">
@@ -203,6 +222,9 @@
         <p class="muted small">Ficam fora do envio automático: empresas que não estão como "Nova", sem celular, com anotações suas, marcadas com "Não enviar mensagem automática", as que você abriu no WhatsApp por aqui e as que já receberam mensagem deste número (pelo sistema ou pelo celular).</p>
       </div>
 
+      </div>
+
+      <div class="subpanel" data-sub="historico">
       <div class="card">
         <h2>Últimos envios</h2>
         <div class="table-wrap">
@@ -211,6 +233,7 @@
             <tbody id="as-log"></tbody>
           </table>
         </div>
+      </div>
       </div>
     </section>
 

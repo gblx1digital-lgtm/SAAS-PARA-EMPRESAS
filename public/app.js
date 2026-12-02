@@ -74,11 +74,27 @@ function renderKpis(s) {
 
 /** Número de empresas que responderam e esperam você, na aba do WhatsApp. */
 function setWaiting(n) {
-  const b = $('#wa-badge');
-  b.hidden = !n;
-  b.textContent = n;
-  b.title = `${n} empresa(s) responderam e esperam você`;
+  for (const b of [$('#wa-badge'), $('#sub-badge')]) {
+    b.hidden = !n;
+    b.textContent = n;
+    b.title = `${n} empresa(s) responderam e esperam você`;
+  }
 }
+
+// ─── Abas do WhatsApp automático (Painel, Fila, Respostas, Histórico, Mensagens e IA, Regras) ───
+const SUBS = ['painel', 'fila', 'respostas', 'historico', 'mensagens', 'regras'];
+function abrirSub(sub) {
+  const alvo = SUBS.includes(sub) ? sub : 'painel';
+  document.querySelectorAll('.subtab').forEach(b => {
+    const on = b.dataset.sub === alvo;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+  document.querySelectorAll('.subpanel').forEach(p => p.classList.toggle('active', p.dataset.sub === alvo));
+  try { localStorage.setItem('wa-sub', alvo); } catch (e) { /* sem armazenamento: tudo bem */ }
+}
+document.querySelectorAll('.subtab').forEach(b => b.addEventListener('click', () => { abrirSub(b.dataset.sub); window.scrollTo({ top: 0 }); }));
+abrirSub((() => { try { return localStorage.getItem('wa-sub'); } catch (e) { return null; } })());
 
 function fillStateCity(s) {
   const st = $('#f-state'), ct = $('#f-city');
@@ -588,6 +604,8 @@ function renderWhatsapp(wa) {
 
 function renderAutosendStatus(st) {
   $('#as-message').textContent = st.message;
+  // Falta algo que se resolve em "Mensagens e IA": atalho direto
+  $('#as-goto').hidden = !['sem_nome', 'sem_ia', 'limite_ia'].includes(st.state);
   $('#as-status').className = `as-status st-${st.state}`;
   $('#as-hour').textContent = `${st.hourCount} / ${st.hourLimit}`;
   $('#as-day').textContent = `${st.dayCount} / ${st.dayLimit}`;
@@ -723,6 +741,7 @@ $('#btn-first-write').addEventListener('click', async (e) => {
   firstBusy = false;
   loadAutosend();
 });
+$('#as-goto').addEventListener('click', () => abrirSub('mensagens'));
 $('#btn-first-edit').addEventListener('click', (e) => { if (e.currentTarget.dataset.lead) openDetail(e.currentTarget.dataset.lead); });
 
 function renderAutosendLists(data) {

@@ -290,3 +290,30 @@ table.log td { padding: 8px; border-bottom: 1px solid #f3f4f6; vertical-align: t
 .previa-link { margin: 0 0 6px; overflow-wrap: anywhere; font-weight: 600; }
 #d-previa .actions { margin-top: 8px; }
 #d-previa .btn { white-space: normal; text-align: center; }
+
+/* ── Abas do WhatsApp automático ── */
+.subtabs { display: flex; gap: 6px; overflow-x: auto; padding: 5px; margin: 0 0 16px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; max-width: 100%; }
+.subtab { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 10px 14px; border-radius: 9px;
+  font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.subtab:hover { background: #f3f4f6; color: var(--text); }
+.subtab.active { background: var(--navy); color: #fff; }
+.subtab:focus-visible { outline: 2px solid #fed7aa; outline-offset: 2px; }
+.subpanel { display: none; }
+.subpanel.active { display: block; }
+.subpanel > .card + .card { margin-top: 16px; }
+.as-goto { margin-top: 8px; }
+
+/* Celular: as 6 abas em duas linhas, todas à vista; abas de cima com nomes curtos */
+@media (max-width: 640px) {
+  .subtabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; overflow: visible; }
+  .subtab { justify-content: center; text-align: center; white-space: normal; padding: 9px 4px; font-size: 0.86rem; line-height: 1.2; }
+  .tab-extra { display: none; }
+  .tab { padding: 8px 10px; }
+}
+@media (max-width: 480px) {
+  .brand-name { display: none; }
+}
+@media (max-width: 420px) {
+  .brand { display: none; }
+  .tab { padding: 8px 8px; }
+}
