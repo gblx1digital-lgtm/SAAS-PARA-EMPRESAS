@@ -840,7 +840,9 @@
       (ehCombo ? '<fieldset class="pn-grupo"><legend>O combo inclui</legend><div class="pn-marcas">' + simples.map(function (x) { return marcar('itens', x.id, esc(x.nome) + ' <small>' + esc(M.textoDuracao(x.duracao)) + '</small>', (s.itens || []).indexOf(x.id) >= 0); }).join('') + '</div>' +
         '<p class="ag-ajuda">Quem faz todos os serviços incluídos também faz o combo.</p></fieldset>' :
         '<fieldset class="pn-grupo"><legend>Quem faz</legend><div class="pn-marcas">' + quem + '</div></fieldset>') +
-      marcar('ativo', '1', 'Ativo: aparece no agendamento online', s.ativo !== false) +
+      // Versão oficial: o serviço "a revisar" (veio do site, desligado) abre com "Ativo" marcado: conferir e salvar liga
+      (OFICIAL && s.revisar ? '<p class="of-aviso">' + ico('info') + '<span>Veio do site e está desligado. Confira a duração e o preço: ao salvar com "Ativo" marcado, ele aparece no agendamento online.</span></p>' : '') +
+      marcar('ativo', '1', 'Ativo: aparece no agendamento online', s.ativo !== false || Boolean(OFICIAL && s.revisar)) +
       '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Voltar</button><button type="submit" class="btn btn-cor">' + ico('check') + '<span>Salvar</span></button></div></form>');
     var f = document.querySelector('form[data-form="serv"]');
     if (f) f.setAttribute('data-combo', ehCombo ? '1' : '');
