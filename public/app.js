@@ -465,7 +465,7 @@ function renderDetail(l) {
     ? [...l.reviews].sort((a, b) => Number(b.complaint) - Number(a.complaint)).map(r => `<blockquote class="review${r.complaint ? ' complaint' : ''}">
         <div><strong>${esc(r.author)}</strong> <span class="rating">${r.rating ? '★'.repeat(Math.round(r.rating)) : ''}</span> <span class="muted small">${esc(r.when)}</span>${r.complaint ? ' <span class="tag complaint">reclamação</span>' : ''}</div>
         <p>${esc(r.text) || '<span class="muted">(sem texto)</span>'}</p>
-      </blockquote>`).join('') + '<p class="muted small">O Google mostra no máximo 5 avaliações por empresa (as mais relevantes), então pode haver outras reclamações no Google Maps. Use as boas como depoimentos no site e as reclamações como argumento na conversa.</p>'
+      </blockquote>`).join('') + '<p class="muted small">O Google mostra no máximo 5 avaliações por empresa (as mais relevantes), então pode haver outras reclamações no Google Maps. Use as reclamações como argumento na conversa (o site não mostra avaliações).</p>'
     : '<p class="muted">Sem avaliações com texto.</p>';
 
   const via = { automatico: ' pelo envio automático', celular: ' pelo celular' };

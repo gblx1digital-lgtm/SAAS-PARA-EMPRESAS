@@ -5,7 +5,7 @@
 .item-agendar .ico { width: 16px; height: 16px; transition: transform .25s var(--suave-mov); }
 .item-agendar:hover { border-color: var(--cor); background: var(--cor); color: var(--sobre-cor); }
 .item-agendar:hover .ico { transform: translateX(3px); }
-/* rodapé do item: etiqueta ("exemplo", "elogiado") e o "Agendar" lado a lado */
+/* rodapé do item: a etiqueta "exemplo" e o "Agendar" lado a lado */
 .item-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
 .item-pe .item-agendar { margin-top: 0; }
 .cartao .item-pe { margin-top: auto; padding-top: 4px; }

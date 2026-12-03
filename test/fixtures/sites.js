@@ -1,6 +1,8 @@
 /**
  * Empresas FICTÍCIAS e projetos escritos como a IA escreveria (para os testes e para a IA falsa).
  * Nada aqui é uma empresa real: nomes, endereços, telefones e avaliações são inventados para teste.
+ * Os projetos seguem as regras do site: nada sobre avaliações e o horário só no cartão de localização
+ * (os testes montam a versão antiga, com avaliações, para conferir a limpeza dos projetos guardados).
  */
 const dias = (abre, fecha, folga = []) => ['segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado', 'domingo']
   .map(d => `${d}: ${folga.includes(d) ? 'Fechado' : `${abre} – ${fecha}`}`);
@@ -30,31 +32,31 @@ const PROJETO_PIZZARIA = {
     dor: 'Não achar o cardápio com facilidade e precisar de aplicativo, com taxa, para fazer o pedido.',
     acao: 'pedido',
     posicionamento: 'A pizzaria do bairro com massa fininha no forno a lenha e pedido direto pelo WhatsApp.',
-    oportunidades: ['Sem site: o cliente só encontra o perfil do Google, sem cardápio.', 'Os elogios das avaliações (massa e borda) não aparecem em lugar nenhum.'],
-    argumento: 'Um site com o cardápio e o pedido direto pelo WhatsApp, sem taxa de aplicativo, que mostra a massa fininha que os clientes elogiam.'
+    oportunidades: ['Sem site: o cliente só encontra o perfil do Google, sem cardápio.', 'A massa fininha e o forno a lenha, que fazem a fama da casa, não aparecem em lugar nenhum.'],
+    argumento: 'Um site com o cardápio e o pedido direto pelo WhatsApp, sem taxa de aplicativo, que mostra a massa fininha do forno a lenha.'
   },
   direcao: {
     estilo: 'Pizzaria artesanal acolhedora, tons de terracota e creme, tipografia simpática.',
     fontes: 'artesanal', paleta: 'forno', corMarca: '', cantos: 'retos', abertura: 'tipografica', topo: 'solido', capa: 0, foco: 'centro', fotos: []
   },
   secoes: [
-    { tipo: 'provas', variante: 'faixa' }, { tipo: 'catalogo', variante: 'cardapio' }, { tipo: 'avaliacoes', variante: 'destaque' },
+    { tipo: 'provas', variante: 'faixa' }, { tipo: 'catalogo', variante: 'cardapio' },
     { tipo: 'passos', variante: 'numeros' }, { tipo: 'beneficios', variante: 'faixa' }, { tipo: 'sobre', variante: 'citacao' },
     { tipo: 'perguntas', variante: 'acordeao' }, { tipo: 'formulario', variante: 'cartao' }, { tipo: 'localizacao', variante: 'cartao' },
     { tipo: 'final', variante: 'cor' }
   ],
   textos: {
-    abertura: { rotulo: 'Forno a lenha · Vila Mariana', titulo: 'Massa fininha e *borda crocante*, saindo do forno a lenha', subtitulo: 'Delivery e retirada de terça a domingo, a partir das 18h. Monte o pedido aqui e mande direto pelo WhatsApp.', cta: 'Montar meu pedido' },
+    abertura: { rotulo: 'Forno a lenha · Vila Mariana', titulo: 'Massa fininha e *borda crocante*, saindo do forno a lenha', subtitulo: 'Delivery, retirada ou salão na Vila Mariana. Monte o pedido aqui e mande direto pelo WhatsApp.', cta: 'Montar meu pedido' },
     catalogo: {
       rotulo: 'Cardápio', titulo: 'Os sabores da casa', texto: 'Escolha os sabores e mande o pedido pronto pelo WhatsApp, sem taxa de aplicativo.',
       categorias: ['Salgadas', 'Doces', 'Bebidas'],
       itens: [
-        { nome: 'Calabresa', descricao: 'Calabresa fatiada, cebola e azeitonas, na massa fininha.', categoria: 'Salgadas', icone: 'pizza', origem: 'elogiado' },
-        { nome: 'Quatro queijos', descricao: 'Mussarela, provolone, parmesão e gorgonzola.', categoria: 'Salgadas', icone: 'pizza', origem: 'elogiado' },
-        { nome: 'Margherita', descricao: 'Molho de tomate, mussarela, tomate e manjericão.', categoria: 'Salgadas', icone: 'pizza', origem: 'elogiado' },
-        { nome: 'Portuguesa', descricao: 'Presunto, ovos, cebola, ervilha e mussarela, bem recheada.', categoria: 'Salgadas', icone: 'pizza', origem: 'elogiado' },
+        { nome: 'Calabresa', descricao: 'Calabresa fatiada, cebola e azeitonas, na massa fininha.', categoria: 'Salgadas', icone: 'pizza', origem: 'citado' },
+        { nome: 'Quatro queijos', descricao: 'Mussarela, provolone, parmesão e gorgonzola.', categoria: 'Salgadas', icone: 'pizza', origem: 'citado' },
+        { nome: 'Margherita', descricao: 'Molho de tomate, mussarela, tomate e manjericão.', categoria: 'Salgadas', icone: 'pizza', origem: 'citado' },
+        { nome: 'Portuguesa', descricao: 'Presunto, ovos, cebola, ervilha e mussarela, bem recheada.', categoria: 'Salgadas', icone: 'pizza', origem: 'citado' },
         { nome: 'Frango com catupiry', descricao: 'Frango desfiado e temperado com catupiry.', categoria: 'Salgadas', icone: 'pizza', origem: 'exemplo' },
-        { nome: 'Banana com canela', descricao: 'Banana, açúcar e canela, com borda crocante.', categoria: 'Doces', icone: 'doce', origem: 'elogiado' },
+        { nome: 'Banana com canela', descricao: 'Banana, açúcar e canela, com borda crocante.', categoria: 'Doces', icone: 'doce', origem: 'citado' },
         { nome: 'Chocolate', descricao: 'Chocolate ao leite cremoso.', categoria: 'Doces', icone: 'doce', origem: 'exemplo' },
         { nome: 'Refrigerantes', descricao: 'Lata e 2 litros.', categoria: 'Bebidas', icone: 'bebida', origem: 'exemplo' },
         { nome: 'Sucos', descricao: 'Sabores do dia.', categoria: 'Bebidas', icone: 'bebida', origem: 'exemplo' }
@@ -64,8 +66,8 @@ const PROJETO_PIZZARIA = {
       rotulo: 'Por que pedir aqui', titulo: 'Do forno a lenha direto para a sua mesa',
       itens: [
         { icone: 'fogo', titulo: 'Forno a lenha', texto: 'A pizza assa no forno a lenha, que fica à vista no salão.' },
-        { icone: 'moto', titulo: 'Delivery e retirada', texto: 'Receba em casa ou passe para retirar, de terça a domingo.' },
-        { icone: 'estrela', titulo: 'Nota 4,7 no Google', texto: 'Avaliada por 312 clientes no Google.' },
+        { icone: 'moto', titulo: 'Delivery e retirada', texto: 'Receba em casa ou passe para retirar no balcão.' },
+        { icone: 'conversa', titulo: 'Pedido sem taxa', texto: 'O pedido vai direto pelo WhatsApp, sem taxa de aplicativo.' },
         { icone: 'cartao', titulo: 'Cartão e Pix', texto: 'Aceita cartão de crédito, cartão de débito e Pix.' }
       ]
     },
@@ -79,19 +81,14 @@ const PROJETO_PIZZARIA = {
     },
     sobre: {
       rotulo: 'A casa', titulo: 'Pizzaria de bairro, com salão e forno à vista',
-      texto: 'A Dom Bastião fica na Vila Mariana e atende de terça a domingo, das 18h às 23h30. Dá para pedir delivery, retirar no balcão ou comer no salão, ao lado do forno a lenha.',
+      texto: 'A Dom Bastião fica na Vila Mariana, com salão e forno a lenha à vista. Dá para pedir delivery, retirar no balcão ou comer no salão, ao lado do forno.',
       destaque: 'Pizza boa é a que chega quentinha, com a borda ainda crocante.'
     },
     galeria: { rotulo: '', titulo: '' },
-    avaliacoes: {
-      rotulo: 'Avaliações', titulo: 'O que os clientes mais elogiam',
-      elogios: ['Massa fininha e borda crocante, que chega quentinha', 'Sabores bem recheados, como a portuguesa', 'Atendimento rápido pelo WhatsApp']
-    },
     perguntas: {
       rotulo: 'Dúvidas', titulo: 'Perguntas frequentes',
       itens: [
         { pergunta: 'Vocês fazem entrega?', resposta: 'Sim. Faça o pedido aqui no site ou pelo WhatsApp e informe o endereço de entrega.' },
-        { pergunta: 'Qual é o horário?', resposta: 'De terça a domingo, das 18h às 23h30. Às segundas a pizzaria fica fechada.' },
         { pergunta: 'Quais formas de pagamento vocês aceitam?', resposta: 'Cartão de crédito, cartão de débito e Pix.' },
         { pergunta: 'Dá para comer no local?', resposta: 'Sim, a pizzaria tem salão. Para combinar mesa para um grupo, chame no WhatsApp.' }
       ]
@@ -127,29 +124,29 @@ const PROJETO_HAMBURGUERIA = {
     dor: 'Ficar preso ao aplicativo de entrega, com taxa, ou não achar o cardápio atualizado.',
     acao: 'pedido',
     posicionamento: 'Smash burger com carne bem selada e pedido direto pelo WhatsApp, sem taxa de aplicativo.',
-    oportunidades: ['O perfil do Google tem 1.240 avaliações, mas não tem cardápio.', 'Sem um caminho direto para pedir sem aplicativo.'],
-    argumento: 'Um site com o cardápio e o pedido direto pelo WhatsApp, que aproveita a nota 4,8 e tira o cliente da taxa do aplicativo.'
+    oportunidades: ['O perfil do Google não tem cardápio.', 'Sem um caminho direto para pedir sem aplicativo.'],
+    argumento: 'Um site com o cardápio e o pedido direto pelo WhatsApp, que tira o cliente da taxa do aplicativo.'
   },
   direcao: {
     estilo: 'Urbano e noturno, preto com amarelo mostarda e títulos condensados em maiúsculas.',
     fontes: 'urbano', paleta: 'mostarda', corMarca: '', cantos: 'retos', abertura: 'tipografica', topo: 'solido', capa: 0, foco: 'centro', fotos: []
   },
   secoes: [
-    { tipo: 'provas', variante: 'numeros' }, { tipo: 'catalogo', variante: 'cartoes' }, { tipo: 'avaliacoes', variante: 'cartoes' },
+    { tipo: 'provas', variante: 'faixa' }, { tipo: 'catalogo', variante: 'cartoes' },
     { tipo: 'beneficios', variante: 'icones' }, { tipo: 'passos', variante: 'linha' }, { tipo: 'sobre', variante: 'citacao' },
     { tipo: 'formulario', variante: 'lado' }, { tipo: 'perguntas', variante: 'acordeao' }, { tipo: 'localizacao', variante: 'mapa' },
     { tipo: 'final', variante: 'cor' }
   ],
   textos: {
-    abertura: { rotulo: 'Smash burger · Centro', titulo: 'Smash na chapa, *cheddar escorrendo*', subtitulo: 'De terça a domingo, a partir das 18h. Peça pelo WhatsApp para entrega ou retirada, sem taxa de aplicativo.', cta: 'Pedir meu burger' },
+    abertura: { rotulo: 'Smash burger · Centro', titulo: 'Smash na chapa, *cheddar escorrendo*', subtitulo: 'Peça pelo WhatsApp para entrega ou retirada no Centro, sem taxa de aplicativo.', cta: 'Pedir meu burger' },
     catalogo: {
-      rotulo: 'Cardápio', titulo: 'Escolha o seu smash', texto: 'Os destaques citados nas avaliações estão marcados. Monte o pedido e mande pelo WhatsApp.',
+      rotulo: 'Cardápio', titulo: 'Escolha o seu smash', texto: 'Escolha o burger e o acompanhamento e mande o pedido pelo WhatsApp.',
       categorias: ['Burgers', 'Acompanhamentos', 'Bebidas'],
       itens: [
-        { nome: 'Smash duplo com cheddar', descricao: 'Duas carnes seladas na chapa, cheddar e pão macio.', categoria: 'Burgers', icone: 'hamburguer', origem: 'elogiado' },
+        { nome: 'Smash duplo com cheddar', descricao: 'Duas carnes seladas na chapa, cheddar e pão macio.', categoria: 'Burgers', icone: 'hamburguer', origem: 'citado' },
         { nome: 'Smash bacon', descricao: 'Carne selada, queijo e bacon crocante.', categoria: 'Burgers', icone: 'hamburguer', origem: 'exemplo' },
         { nome: 'Smash salada', descricao: 'Carne, queijo, alface, tomate e molho da casa.', categoria: 'Burgers', icone: 'hamburguer', origem: 'exemplo' },
-        { nome: 'Batata rústica', descricao: 'Porção crocante, com o molho da casa.', categoria: 'Acompanhamentos', icone: 'fogo', origem: 'elogiado' },
+        { nome: 'Batata rústica', descricao: 'Porção crocante, com o molho da casa.', categoria: 'Acompanhamentos', icone: 'fogo', origem: 'citado' },
         { nome: 'Onion rings', descricao: 'Anéis de cebola empanados.', categoria: 'Acompanhamentos', icone: 'fogo', origem: 'exemplo' },
         { nome: 'Refrigerantes', descricao: 'Lata e 600 ml.', categoria: 'Bebidas', icone: 'bebida', origem: 'exemplo' },
         { nome: 'Milk-shake', descricao: 'Chocolate, morango ou baunilha.', categoria: 'Bebidas', icone: 'sorvete', origem: 'exemplo' }
@@ -158,9 +155,9 @@ const PROJETO_HAMBURGUERIA = {
     beneficios: {
       rotulo: 'Por que pedir aqui', titulo: 'Feito na chapa, pedido sem taxa',
       itens: [
-        { icone: 'fogo', titulo: 'Carne selada na chapa', texto: 'A técnica smash deixa a carne crocante por fora, como os clientes elogiam.' },
-        { icone: 'moto', titulo: 'Delivery e retirada', texto: 'Receba em casa ou retire no Centro, de terça a domingo.' },
-        { icone: 'estrela', titulo: 'Nota 4,8 no Google', texto: 'Avaliada por 1.240 clientes no Google.' },
+        { icone: 'fogo', titulo: 'Carne selada na chapa', texto: 'A técnica smash deixa a carne bem selada, com a crosta crocante.' },
+        { icone: 'moto', titulo: 'Delivery e retirada', texto: 'Receba em casa ou retire no balcão, no Centro.' },
+        { icone: 'conversa', titulo: 'Sem taxa de aplicativo', texto: 'O pedido vai direto pelo WhatsApp, sem taxa de aplicativo.' },
         { icone: 'acessivel', titulo: 'Entrada acessível', texto: 'Entrada acessível para cadeirantes na retirada.' }
       ]
     },
@@ -174,20 +171,15 @@ const PROJETO_HAMBURGUERIA = {
     },
     sobre: {
       rotulo: 'A casa', titulo: 'Smash burger no Centro de Curitiba',
-      texto: 'A Brasa Smash Burger fica na Rua XV de Novembro e funciona de terça a domingo, a partir das 18h, com delivery e retirada no balcão.',
+      texto: 'A Brasa Smash Burger fica na Rua XV de Novembro, no Centro, e trabalha com delivery e retirada no balcão.',
       destaque: 'A carne vai para a chapa bem quente e sai com a crosta que dá nome à casa.'
     },
     galeria: { rotulo: '', titulo: '' },
-    avaliacoes: {
-      rotulo: 'Avaliações', titulo: 'Quem pede, volta',
-      elogios: ['Carne bem selada e pão macio', 'Batata rústica crocante e molho da casa', 'Entrega rápida, com o lanche ainda quente']
-    },
     perguntas: {
       rotulo: 'Dúvidas', titulo: 'Antes de pedir',
       itens: [
         { pergunta: 'Vocês entregam no meu bairro?', resposta: 'Fazemos delivery. Para confirmar o seu bairro e o tempo de entrega, chame no WhatsApp.' },
         { pergunta: 'Dá para comer no local?', resposta: 'Não. Trabalhamos com delivery e retirada no balcão.' },
-        { pergunta: 'Qual é o horário?', resposta: 'De terça a domingo, das 18h às 23h59. Às segundas a casa fica fechada.' },
         { pergunta: 'Quais formas de pagamento vocês aceitam?', resposta: 'Cartão de crédito, cartão de débito e Pix.' }
       ]
     },
@@ -237,19 +229,19 @@ const PROJETO_CLINICA = {
   },
   secoes: [
     { tipo: 'provas', variante: 'faixa' }, { tipo: 'catalogo', variante: 'grade' }, { tipo: 'sobre', variante: 'lado' },
-    { tipo: 'galeria', variante: 'mosaico' }, { tipo: 'avaliacoes', variante: 'destaque' }, { tipo: 'beneficios', variante: 'numerada' },
+    { tipo: 'galeria', variante: 'mosaico' }, { tipo: 'beneficios', variante: 'numerada' },
     { tipo: 'passos', variante: 'linha' }, { tipo: 'perguntas', variante: 'acordeao' }, { tipo: 'formulario', variante: 'cartao' },
     { tipo: 'localizacao', variante: 'mapa' }, { tipo: 'final', variante: 'foto' }
   ],
   textos: {
-    abertura: { rotulo: 'Odontologia · Funcionários', titulo: 'Tratamento explicado com calma, *do primeiro dia*', subtitulo: 'Clínica no bairro Funcionários, com atendimento de segunda a sexta. Peça o seu horário pelo site.', cta: 'Agendar avaliação' },
+    abertura: { rotulo: 'Odontologia · Funcionários', titulo: 'Tratamento explicado com calma, *do primeiro dia*', subtitulo: 'Clínica no bairro Funcionários, com hora marcada. Peça o seu horário pelo site.', cta: 'Agendar avaliação' },
     catalogo: {
       rotulo: 'Tratamentos', titulo: 'O que a clínica faz', texto: 'Tudo começa com uma avaliação, para entender o que você precisa.',
       categorias: ['Tratamentos'],
       itens: [
         { nome: 'Avaliação', descricao: 'Primeira consulta para entender o que você precisa.', categoria: 'Tratamentos', icone: 'dente', origem: 'exemplo' },
-        { nome: 'Limpeza', descricao: 'Remoção de tártaro e prevenção, sem pressa.', categoria: 'Tratamentos', icone: 'brilho', origem: 'elogiado' },
-        { nome: 'Clareamento', descricao: 'Dentes mais claros, com acompanhamento.', categoria: 'Tratamentos', icone: 'sorriso', origem: 'elogiado' },
+        { nome: 'Limpeza', descricao: 'Remoção de tártaro e prevenção, sem pressa.', categoria: 'Tratamentos', icone: 'brilho', origem: 'citado' },
+        { nome: 'Clareamento', descricao: 'Dentes mais claros, com acompanhamento.', categoria: 'Tratamentos', icone: 'sorriso', origem: 'citado' },
         { nome: 'Restauração', descricao: 'Recupera a forma e a função do dente.', categoria: 'Tratamentos', icone: 'dente', origem: 'exemplo' },
         { nome: 'Tratamento de canal', descricao: 'Para aliviar a dor e salvar o dente.', categoria: 'Tratamentos', icone: 'escudo', origem: 'exemplo' },
         { nome: 'Aparelho ortodôntico', descricao: 'Alinhamento dos dentes e da mordida.', categoria: 'Tratamentos', icone: 'aparelho', origem: 'exemplo' }
@@ -258,9 +250,9 @@ const PROJETO_CLINICA = {
     beneficios: {
       rotulo: 'Por que a Sorriso Leve', titulo: 'Consulta sem surpresa',
       itens: [
-        { icone: 'conversa', titulo: 'Tudo explicado', texto: 'Os pacientes elogiam a explicação calma de cada etapa.' },
-        { icone: 'relogio', titulo: 'Atendimento pontual', texto: 'De segunda a sexta, das 8h às 18h, com hora marcada.' },
-        { icone: 'estrela', titulo: 'Nota 4,9 no Google', texto: 'Avaliada por 86 pacientes no Google.' },
+        { icone: 'conversa', titulo: 'Tudo explicado', texto: 'Cada etapa do tratamento é explicada com calma, antes de começar.' },
+        { icone: 'relogio', titulo: 'Atendimento pontual', texto: 'Consulta com hora marcada e atendimento no horário combinado.' },
+        { icone: 'brilho', titulo: 'Consultório organizado', texto: 'Consultório limpo e organizado, no bairro Funcionários.' },
         { icone: 'carro', titulo: 'Estacionamento', texto: 'Estacionamento pago no local.' }
       ]
     },
@@ -274,17 +266,16 @@ const PROJETO_CLINICA = {
     },
     sobre: {
       rotulo: 'A clínica', titulo: 'Um consultório organizado, no Funcionários',
-      texto: 'A Sorriso Leve fica na Avenida do Contorno, no bairro Funcionários, e atende de segunda a sexta, das 8h às 18h. Os pacientes elogiam a limpeza do consultório e a pontualidade.',
+      texto: 'A Sorriso Leve fica na Avenida do Contorno, no bairro Funcionários, com consultório limpo e organizado e atendimento com hora marcada.',
       destaque: 'Cada etapa explicada antes de começar.'
     },
     galeria: { rotulo: 'A clínica', titulo: 'Por dentro da Sorriso Leve' },
-    avaliacoes: { rotulo: 'Avaliações', titulo: 'O que os pacientes elogiam', elogios: ['Explicação calma de cada etapa', 'Consultório limpo e atendimento pontual', 'Limpeza tranquila, sem dor'] },
     perguntas: {
       rotulo: 'Dúvidas', titulo: 'Perguntas frequentes',
       itens: [
         { pergunta: 'Como faço para agendar?', resposta: 'Pelo formulário do site: escolha o motivo e o melhor período, e a clínica confirma o horário.' },
-        { pergunta: 'Qual é o horário de atendimento?', resposta: 'De segunda a sexta, das 8h às 18h.' },
-        { pergunta: 'Tem estacionamento?', resposta: 'Sim, há estacionamento pago no local.' }
+        { pergunta: 'Tem estacionamento?', resposta: 'Sim, há estacionamento pago no local.' },
+        { pergunta: 'Quais formas de pagamento a clínica aceita?', resposta: 'Cartão de crédito e cartão de débito.' }
       ]
     },
     formulario: { rotulo: 'Agendamento', titulo: 'Agende a sua avaliação', texto: 'Escolha o motivo e o melhor horário. A mensagem vai pronta.', botao: 'Pedir horário' },
@@ -317,30 +308,30 @@ const PROJETO_BARBEARIA = {
     publico: 'Homens de Londrina que querem cortar o cabelo e fazer a barba com hora marcada, sem fila.',
     dor: 'Não saber se tem horário livre e perder tempo esperando a vez.',
     acao: 'agendamento',
-    posicionamento: 'Barbearia pontual, com o degradê e a barba na navalha elogiados nas avaliações.',
-    oportunidades: ['O perfil do Google tem 380 avaliações, mas não mostra os serviços.', 'Sem um jeito de ver os horários livres e agendar sem esperar resposta.'],
-    argumento: 'Um site com os serviços e agendamento online, que aproveita a nota 4,9 e a pontualidade elogiada.'
+    posicionamento: 'Barbearia pontual, com degradê e barba na navalha com toalha quente.',
+    oportunidades: ['O perfil do Google não mostra os serviços.', 'Sem um jeito de ver os horários livres e agendar sem esperar resposta.'],
+    argumento: 'Um site com os serviços e agendamento online: o cliente escolhe o horário livre sem esperar resposta.'
   },
   direcao: {
     estilo: 'Clássico e noturno: preto, âmbar e creme, com títulos condensados em maiúsculas.',
     fontes: 'urbano', paleta: 'noite', corMarca: '', cantos: 'retos', abertura: 'tipografica', topo: 'solido', capa: 0, foco: 'centro', fotos: []
   },
   secoes: [
-    { tipo: 'provas', variante: 'faixa' }, { tipo: 'catalogo', variante: 'grade' }, { tipo: 'avaliacoes', variante: 'destaque' },
+    { tipo: 'provas', variante: 'faixa' }, { tipo: 'catalogo', variante: 'grade' },
     { tipo: 'beneficios', variante: 'numerada' }, { tipo: 'passos', variante: 'numeros' }, { tipo: 'sobre', variante: 'citacao' },
     { tipo: 'formulario', variante: 'cartao' }, { tipo: 'perguntas', variante: 'acordeao' }, { tipo: 'localizacao', variante: 'cartao' },
     { tipo: 'final', variante: 'cor' }
   ],
   textos: {
-    abertura: { rotulo: 'Barbearia · Centro', titulo: 'Corte e barba *na hora marcada*', subtitulo: 'De terça a sábado, das 9h às 19h. Escolha o serviço e agende o seu horário em poucos toques.', cta: 'Agendar horário' },
+    abertura: { rotulo: 'Barbearia · Centro', titulo: 'Corte e barba *na hora marcada*', subtitulo: 'Corte, barba e combo no Centro de Londrina. Escolha o serviço e agende o seu horário em poucos toques.', cta: 'Agendar horário' },
     catalogo: {
-      rotulo: 'Serviços', titulo: 'Escolha o seu serviço', texto: 'Os serviços elogiados nas avaliações estão marcados. Escolha o serviço e agende o seu horário.',
+      rotulo: 'Serviços', titulo: 'Escolha o seu serviço', texto: 'Do degradê à barba na navalha: escolha o serviço e agende o seu horário.',
       categorias: ['Cabelo', 'Barba', 'Combos'],
       itens: [
-        { nome: 'Degradê', descricao: 'Laterais em degradê, do mais curto ao mais comprido.', categoria: 'Cabelo', icone: 'pente', origem: 'elogiado' },
+        { nome: 'Degradê', descricao: 'Laterais em degradê, do mais curto ao mais comprido.', categoria: 'Cabelo', icone: 'pente', origem: 'citado' },
         { nome: 'Corte na tesoura', descricao: 'Corte de cabelo feito na tesoura.', categoria: 'Cabelo', icone: 'tesoura', origem: 'exemplo' },
         { nome: 'Pezinho', descricao: 'Acabamento do contorno entre um corte e outro.', categoria: 'Cabelo', icone: 'navalha', origem: 'exemplo' },
-        { nome: 'Barba na navalha', descricao: 'Barba feita na navalha, com toalha quente.', categoria: 'Barba', icone: 'navalha', origem: 'elogiado' },
+        { nome: 'Barba na navalha', descricao: 'Barba feita na navalha, com toalha quente.', categoria: 'Barba', icone: 'navalha', origem: 'citado' },
         { nome: 'Barba e bigode', descricao: 'Acerto da barba e do bigode.', categoria: 'Barba', icone: 'bigode', origem: 'exemplo' },
         { nome: 'Corte e barba', descricao: 'Cabelo e barba no mesmo horário.', categoria: 'Combos', icone: 'tesoura', origem: 'exemplo' }
       ]
@@ -348,9 +339,9 @@ const PROJETO_BARBEARIA = {
     beneficios: {
       rotulo: 'Por que vir aqui', titulo: 'Hora marcada, sem fila',
       itens: [
-        { icone: 'relogio', titulo: 'Atendimento no horário', texto: 'Os clientes contam que são atendidos na hora marcada.' },
-        { icone: 'navalha', titulo: 'Barba na navalha', texto: 'Com toalha quente, como elogiam nas avaliações.' },
-        { icone: 'estrela', titulo: 'Nota 4,9 no Google', texto: 'Avaliada por 380 clientes no Google.' },
+        { icone: 'relogio', titulo: 'Atendimento no horário', texto: 'Com hora marcada, você é atendido no horário combinado.' },
+        { icone: 'navalha', titulo: 'Barba na navalha', texto: 'Barba feita na navalha, com toalha quente.' },
+        { icone: 'cartao', titulo: 'Cartão e Pix', texto: 'Aceita cartão de crédito, cartão de débito e Pix.' },
         { icone: 'cafe', titulo: 'Café enquanto espera', texto: 'Um café para quem chega um pouco antes do horário.' }
       ]
     },
@@ -364,20 +355,16 @@ const PROJETO_BARBEARIA = {
     },
     sobre: {
       rotulo: 'A barbearia', titulo: 'Barbearia no Centro de Londrina',
-      texto: 'A Barbearia Seu Zeca fica na Avenida Higienópolis e atende de terça a sábado, das 9h às 19h, com hora marcada.',
+      texto: 'A Barbearia Seu Zeca fica na Avenida Higienópolis, no Centro de Londrina, e atende com hora marcada.',
       destaque: 'Corte e barba com calma, no horário combinado.'
     },
     galeria: { rotulo: '', titulo: '' },
-    avaliacoes: {
-      rotulo: 'Avaliações', titulo: 'Quem senta na cadeira, volta',
-      elogios: ['Degradê perfeito e atendimento tranquilo', 'Barba na navalha com toalha quente', 'Atendido na hora marcada']
-    },
     perguntas: {
       rotulo: 'Dúvidas', titulo: 'Antes de agendar',
       itens: [
         { pergunta: 'Preciso agendar?', resposta: 'É o jeito mais fácil de ser atendido sem esperar: toque em "Agendar horário" e escolha o serviço, o dia e o horário.' },
-        { pergunta: 'Qual é o horário?', resposta: 'De terça a sábado, das 9h às 19h. Aos domingos e segundas a barbearia fica fechada.' },
-        { pergunta: 'Quais formas de pagamento vocês aceitam?', resposta: 'Cartão de crédito, cartão de débito e Pix.' }
+        { pergunta: 'Quais formas de pagamento vocês aceitam?', resposta: 'Cartão de crédito, cartão de débito e Pix.' },
+        { pergunta: 'Onde fica a barbearia?', resposta: 'Na Avenida Higienópolis, 1200, no Centro de Londrina.' }
       ]
     },
     formulario: { rotulo: 'Agendamento', titulo: 'Peça o seu horário', texto: 'Escolha o serviço e o melhor dia. A mensagem vai pronta para o WhatsApp.', botao: 'Pedir horário' },

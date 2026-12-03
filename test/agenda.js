@@ -280,6 +280,11 @@ function problemasDeSeguranca(html) {
   }
   check('página do agendamento: aviso de que nada é reservado na barbearia nem enviado', /nenhum horário é reservado na /i.test(htmlA) && /nada é enviado/i.test(htmlA));
   check('página do painel: aviso de dados fictícios e de que a versão oficial tem login', /dados fictícios/i.test(htmlP) && /login com senha/i.test(htmlP));
+  const comPonto = leadDe({ ...fx.BARBEARIA, name: 'Alemão Barber.' }, projetoB, 'alemao-barber-abc123');
+  const [agendarP, painelP] = [paginas.paginaAgendar(comPonto, { agora: AGORA_DEMO }), paginas.paginaPainel(comPonto, { agora: AGORA_DEMO })];
+  const rodapeA = (agendarP.match(/<footer class="rodape ag-rodape">[\s\S]*?<\/footer>/) || [''])[0];
+  check('páginas do agendamento e do painel: nome com ponto sem ponto duplo ("© ano Alemão Barber." no rodapé do agendamento)',
+    /© \d{4} Alemão Barber\. Demonstração não oficial/.test(rodapeA) && !/Barber\.\./.test(agendarP + painelP), (rodapeA.match(/©[^<]*/) || [''])[0]);
   const perigoso = leadDe({ ...fx.BARBEARIA, name: 'Barbearia </script><script>alert(1)</script>' }, projetoB, 'barbearia-perigo-abc123');
   const htmlX = paginas.paginaAgendar(perigoso, { agora: AGORA_DEMO });
   check('página do agendamento: nome com "</script>" não fecha o bloco de dados', !/<script>alert/.test(htmlX) && !problemasDeSeguranca(htmlX).length && paginas.jsonSeguro({ a: '</script>' }) === '{"a":"\\u003c/script>"}');
@@ -313,6 +318,10 @@ function problemasDeSeguranca(html) {
     /Dados fictícios para exemplificar o painel\./.test(html) && /href="\/p\/barbearia-teste-abc123\/painel"/.test(html), JSON.stringify(dd));
   check('site: barra de agendar no celular, estilo próprio e a classe do agendamento', /id="barra-agendar"/.test(html) && html.includes(paginas.rota('site-agenda.css')) && /class="[^"]*com-agenda/.test(html));
   check('site: sem promessa de resultado nem confirmação falsa', !/garant|resultado certo|aumente suas vendas|confirmado pelo whatsapp/i.test(html));
+  const texto = html.replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ');
+  check('site: nada de avaliação (selo, estrelas, nota, quantidade ou seção); o horário só no cartão de localização', !/class="[^"]*\b(selo|estrelas|av-[a-z]+|etq-fav)\b|id="avaliacoes"|href="#avaliacoes"/.test(html) &&
+    !/avaliações|elogi|depoimento|estrelas|★|no Google|(^|[^\d,.])4,9([^\d]|$)|380 avalia|\(380\)/i.test(texto) && !/rodape-tit">Horário/.test(html) && (html.match(/<table class="horarios">/g) || []).length === 1,
+  (texto.match(/.{0,40}(avaliações|elogi|estrelas|★|no Google|4,9).{0,40}/i) || [''])[0]);
   const oficial = pagina.pagina(leadB, { base: 'https://exemplo.com.br', modo: 'oficial', rotas: pagina.ROTAS_EXPORTACAO, agora: AGORA_DEMO });
   check('site exportado (.zip): continua com o formulário do WhatsApp, sem o agendamento de demonstração', /id="form-acao"/.test(oficial) && !/\/agendar|painel-do-dono|site-agenda|com-agenda|barra-agendar|fictício/.test(oficial));
 }

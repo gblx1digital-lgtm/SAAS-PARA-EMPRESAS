@@ -213,7 +213,7 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
             !(extra && (el.clientWidth <= 1 || el.clientHeight <= 1))) cortados.add(nome(el));
         }
         // Peças da primeira dobra que não podem se sobrepor
-        const chave = ['.gbl', '.topo .logo', '.menu-btn', '.hero-rotulo', '.hero-tit', '.hero-sub', '.hero .acoes', '.hero .selo'].map(s => document.querySelector(s)).filter(el => el && visivel(el));
+        const chave = ['.gbl', '.topo .logo', '.menu-btn', '.hero-rotulo', '.hero-tit', '.hero-sub', '.hero .acoes'].map(s => document.querySelector(s)).filter(el => el && visivel(el));
         const sobrepostos = [];
         for (let i = 0; i < chave.length; i++) {
           for (let j = i + 1; j < chave.length; j++) {

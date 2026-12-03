@@ -55,7 +55,10 @@ function contexto(lead, { base = '', agora = new Date(), modo = 'demo', rotas } 
   const l = lead;
   const pv = l.previa || {};
   const projeto = pv.projeto;
-  const t = projeto.textos;
+  // O site não fala de avaliações e mostra o horário só no cartão de localização. Os projetos novos já
+  // chegam limpos (conferência); os guardados antes da regra são limpos aqui, com o projeto padrão de reserva.
+  let t = projeto.textos;
+  if (pj.limparTextos(t).removidos.length) t = pj.limparTextos(t, pj.projetoPadrao(l, { totalFotos: (pv.fotos || []).length }).textos).textos;
   const d = projeto.direcao;
   const acao = projeto.analise.acao;
   const seg = pj.segmentoDe(l);
@@ -81,17 +84,18 @@ function contexto(lead, { base = '', agora = new Date(), modo = 'demo', rotas } 
   const contato = pv.contato || {};
   // Agendamento online (barbearia, só na demonstração por enquanto): os botões de agendar vão para a página de agendamento
   const agenda = !oficial && Boolean(seg.agenda) && Boolean(pv.slug);
+  // A seção de avaliações dos projetos antigos não aparece mais
+  const secoes = projeto.secoes.filter(s => s.tipo !== 'avaliacoes');
   let banco = null;
   return {
     l, pv, projeto, t, d, acao, at: pj.ACAO_TXT[acao], seg, n, oficial, r, base, agora,
     fotos, usaveis, capa, fotoSobre, galeria, wa, telefone: l.phone || '', tel: digitos ? `tel:+55${digitos}` : '',
     mapa: seguro(l.mapsUrl), endereco: l.address || [l.bairro, l.city, l.uf].filter(Boolean).join(', '),
     insta: seguro(intel.instagramOf(l)), horario, hoje, hojeLinha: horario.find(h => h.dia.toLowerCase().startsWith(hoje)),
-    notaOk: pj.notaBoa(l), nota: pj.notaTxt(l), avaliacoes: Number(l.ratingCount || 0).toLocaleString('pt-BR'),
-    idForm: ID_FORM[acao] || 'mensagem', msgPadrao: `Olá! Vim pelo site da ${n}.`, publico: pj.publicoDe(l),
+    idForm: ID_FORM[acao] || 'mensagem', msgPadrao: `Olá! Vim pelo site da ${pj.comPonto(n)}`,
     primeiroNome: String(contato.nome || '').trim().split(/\s+/)[0], contatoGbl: contato.wa || '',
     creditos: [...new Set(usaveis.map(f => f.autor).filter(Boolean))],
-    secoes: projeto.secoes, tem: (tipo) => projeto.secoes.some(s => s.tipo === tipo),
+    secoes, tem: (tipo) => secoes.some(s => s.tipo === tipo),
     agenda, urlAgendar: agenda ? `/p/${pv.slug}/agendar` : '', urlPainel: agenda ? `/p/${pv.slug}/painel` : '',
     // Dados da demonstração (os mesmos que a página de agendamento e o painel carregam), montados só se precisar
     demo: () => banco || (banco = exemplo.demonstracao(l, { agora }))
@@ -138,15 +142,6 @@ const cabeca = (c, cab, { id, centro = false, texto = '', claro = false } = {}) 
       ${texto ? `<p class="cab-texto">${esc(texto)}</p>` : ''}
     </div>`;
 
-function selo(c, cls = 'selo') {
-  if (!c.notaOk) return '';
-  return `<p class="${cls}">${estrelas(Number(c.l.rating))}<span><strong>${esc(c.nota)}</strong> no Google · ${esc(c.avaliacoes)} avaliações</span></p>`;
-}
-function estrelas(nota) {
-  const cheias = Math.round(Number(nota) || 0);
-  return `<span class="estrelas" aria-hidden="true">${[1, 2, 3, 4, 5].map(i => `<span class="${i <= cheias ? 'cheia' : 'vazia'}">${icone('estrela')}</span>`).join('')}</span>`;
-}
-
 // ─── Topo e abertura ──────────────────────────────────────────────────────────
 function navLinks(c) {
   const t = c.t;
@@ -155,7 +150,6 @@ function navLinks(c) {
     if (s.tipo === 'catalogo') links.push(['#catalogo', t.catalogo.rotulo || c.seg.catalogo]);
     if (s.tipo === 'sobre') links.push(['#sobre', 'Sobre']);
     if (s.tipo === 'galeria') links.push(['#fotos', 'Fotos']);
-    if (s.tipo === 'avaliacoes') links.push(['#avaliacoes', 'Avaliações']);
     if (s.tipo === 'perguntas') links.push(['#duvidas', 'Dúvidas']);
     if (s.tipo === 'localizacao') links.push(['#contato', 'Contato']);
   }
@@ -203,14 +197,14 @@ function abertura(c) {
     return `<section class="hero hero-imersiva" id="inicio" aria-labelledby="hero-tit">
     <div class="hero-midia">${img(c, c.capa, { cls: `hero-img ${foco}`, eager: true, sizes: '100vw' })}</div>
     <div class="wrap hero-in">
-      <div class="hero-txt">${rotulo}${titulo}${sub}${acoesAbertura(c, true)}${selo(c, 'selo selo-claro')}</div>
+      <div class="hero-txt">${rotulo}${titulo}${sub}${acoesAbertura(c, true)}</div>
     </div>
   </section>`;
   }
   if (v === 'dividida' && c.capa) {
     return `<section class="hero hero-dividida" id="inicio" aria-labelledby="hero-tit">
     <div class="wrap hero-in">
-      <div class="hero-txt">${rotulo}${titulo}${sub}${acoesAbertura(c)}${selo(c)}</div>
+      <div class="hero-txt">${rotulo}${titulo}${sub}${acoesAbertura(c)}</div>
       <figure class="hero-foto">${img(c, c.capa, { cls: foco, eager: true, sizes: '(min-width: 960px) 50vw, 100vw' })}</figure>
     </div>
   </section>`;
@@ -222,7 +216,7 @@ function abertura(c) {
         <div class="hero-linha">${sub}${acoesAbertura(c)}</div>
       </div>
       <figure class="hero-foto">${img(c, c.capa, { cls: foco, eager: true, sizes: '(min-width: 1240px) 1200px, 100vw' })}</figure>
-      <div class="hero-rodape">${selo(c)}${metaAbertura(c)}</div>
+      <div class="hero-rodape">${metaAbertura(c)}</div>
     </div>
   </section>`;
   }
@@ -230,7 +224,7 @@ function abertura(c) {
     const outras = c.usaveis.filter(f => f !== c.capa).slice(0, 2);
     return `<section class="hero hero-mosaico" id="inicio" aria-labelledby="hero-tit">
     <div class="wrap hero-in">
-      <div class="hero-txt">${rotulo}${titulo}${sub}${acoesAbertura(c)}${selo(c)}</div>
+      <div class="hero-txt">${rotulo}${titulo}${sub}${acoesAbertura(c)}</div>
       <div class="hero-grade">
         <figure class="m1">${img(c, c.capa, { cls: foco, eager: true, sizes: '(min-width: 960px) 30vw, 60vw' })}</figure>
         ${outras.map((f, i) => `<figure class="m${i + 2}">${img(c, f, { sizes: '(min-width: 960px) 20vw, 40vw' })}</figure>`).join('')}
@@ -249,29 +243,15 @@ function abertura(c) {
       </svg>
     </div>
     <div class="wrap hero-in">
-      <div class="hero-txt">${rotulo}${titulo}${sub}${acoesAbertura(c)}${selo(c)}${metaAbertura(c)}</div>
+      <div class="hero-txt">${rotulo}${titulo}${sub}${acoesAbertura(c)}${metaAbertura(c)}</div>
     </div>
   </section>`;
 }
 
 // ─── Seções ───────────────────────────────────────────────────────────────────
-function provas(c, v) {
+/** Faixa de fatos da ficha (sem nota nem quantidade de avaliações: a antiga variante "numeros" também vira esta). */
+function provas(c) {
   const fatos = pj.provasDe(c.l);
-  if (v === 'numeros' && c.notaOk) {
-    const abertos = c.horario.filter(h => h.horas && !/fechad/i.test(h.horas)).length;
-    const nums = [
-      [c.nota, 'nota no Google', 'de 5 estrelas'],
-      [c.avaliacoes, 'avaliações', 'de clientes no Google'],
-      abertos ? [String(abertos), abertos === 1 ? 'dia por semana' : 'dias por semana', 'de atendimento'] : null
-    ].filter(Boolean);
-    const extra = fatos.filter(f => f.icone !== 'estrela' && f.icone !== 'local').slice(0, 2);
-    return `<section class="provas provas-numeros" aria-label="Destaques">
-    <div class="wrap">
-      <ul class="numeros">${nums.map(([num, rot, det], i) => `<li class="rv rv-d${i + 1}"><strong>${esc(num)}</strong><span>${esc(rot)}</span><small>${esc(det)}</small></li>`).join('')}
-      ${extra.map((f, i) => `<li class="rv rv-d${nums.length + i + 1} numero-fato">${icone(f.icone)}<span>${esc(f.texto)}</span><small>${esc(f.detalhe)}</small></li>`).join('')}</ul>
-    </div>
-  </section>`;
-  }
   return `<section class="provas provas-faixa" aria-label="Destaques">
     <div class="wrap">
       <ul class="fatos">${fatos.map((f, i) => `<li class="rv rv-d${(i % 4) + 1}">${icone(f.icone)}<span><strong>${esc(f.texto)}</strong>${f.detalhe ? `<small>${esc(f.detalhe)}</small>` : ''}</span></li>`).join('')}</ul>
@@ -284,9 +264,9 @@ function catalogo(c, v) {
   const cats = t.categorias.length ? t.categorias : [c.seg.categorias[0]];
   const comida = c.acao === 'pedido' || c.acao === 'reserva';
   const temExemplo = t.itens.some(i => i.origem === 'exemplo');
-  // "citado" (item real, sem elogio claro) não leva etiqueta
-  const etiqueta = (i) => (i.origem === 'elogiado' ? `<span class="etq etq-fav">Elogiado pelos ${c.publico}</span>`
-    : i.origem === 'exemplo' ? '<span class="etq etq-ex">exemplo</span>' : '');
+  // Só o "exemplo" leva etiqueta (item real, "citado" ou o antigo "elogiado", não: o site não fala de avaliações)
+  const etiqueta = (i) => (i.origem === 'exemplo' ? '<span class="etq etq-ex">exemplo</span>' : '');
+  const desc = (i) => (i.descricao ? `<p>${esc(i.descricao)}</p>` : '');
   // Com o agendamento online: a etiqueta e o "Agendar" lado a lado, num rodapé do item (sem ele, só a etiqueta, como antes)
   const pe = (i) => (c.agenda ? `<div class="item-pe">${etiqueta(i)}${agendarItem(c, i)}</div>` : etiqueta(i));
   const filtro = cats.length > 1 && (v === 'cardapio' || v === 'cartoes')
@@ -298,14 +278,14 @@ function catalogo(c, v) {
       const itens = t.itens.filter(i => i.categoria === cat);
       if (!itens.length) return '';
       return `<div class="grupo" data-cat="${esc(cat)}">${cats.length > 1 ? `<h3 class="grupo-tit rv">${esc(cat)}</h3>` : ''}
-        <ul class="pratos">${itens.map((i, k) => `<li class="prato rv rv-d${(k % 3) + 1}"><div class="prato-topo"><h4>${esc(i.nome)}</h4><span class="prato-linha" aria-hidden="true"></span>${etiqueta(i)}</div><p>${esc(i.descricao)}</p>${agendarItem(c, i)}</li>`).join('')}</ul></div>`;
+        <ul class="pratos">${itens.map((i, k) => `<li class="prato rv rv-d${(k % 3) + 1}"><div class="prato-topo"><h4>${esc(i.nome)}</h4><span class="prato-linha" aria-hidden="true"></span>${etiqueta(i)}</div>${desc(i)}${agendarItem(c, i)}</li>`).join('')}</ul></div>`;
     }).join('')}</div>`;
   } else if (v === 'cartoes') {
-    corpo = `<ul class="cartoes">${t.itens.map((i, k) => `<li class="cartao rv rv-d${(k % 3) + 1}" data-cat="${esc(i.categoria)}"><span class="cartao-ico">${icone(i.icone)}</span>${cats.length > 1 ? `<span class="cartao-cat">${esc(i.categoria)}</span>` : ''}<h3>${esc(i.nome)}</h3><p>${esc(i.descricao)}</p>${pe(i)}</li>`).join('')}</ul>`;
+    corpo = `<ul class="cartoes">${t.itens.map((i, k) => `<li class="cartao rv rv-d${(k % 3) + 1}" data-cat="${esc(i.categoria)}"><span class="cartao-ico">${icone(i.icone)}</span>${cats.length > 1 ? `<span class="cartao-cat">${esc(i.categoria)}</span>` : ''}<h3>${esc(i.nome)}</h3>${desc(i)}${pe(i)}</li>`).join('')}</ul>`;
   } else if (v === 'editorial') {
-    corpo = `<ol class="lista-num">${t.itens.map((i, k) => `<li class="rv rv-d${(k % 2) + 1}"><span class="lista-n" aria-hidden="true">${String(k + 1).padStart(2, '0')}</span><div><h3>${esc(i.nome)} ${etiqueta(i)}</h3><p>${esc(i.descricao)}</p>${agendarItem(c, i)}</div></li>`).join('')}</ol>`;
+    corpo = `<ol class="lista-num">${t.itens.map((i, k) => `<li class="rv rv-d${(k % 2) + 1}"><span class="lista-n" aria-hidden="true">${String(k + 1).padStart(2, '0')}</span><div><h3>${esc(i.nome)} ${etiqueta(i)}</h3>${desc(i)}${agendarItem(c, i)}</div></li>`).join('')}</ol>`;
   } else {
-    corpo = `<ul class="servicos">${t.itens.map((i, k) => `<li class="servico rv rv-d${(k % 3) + 1}"><span class="servico-ico">${icone(i.icone)}</span><div><h3>${esc(i.nome)}</h3><p>${esc(i.descricao)}</p>${pe(i)}</div></li>`).join('')}</ul>`;
+    corpo = `<ul class="servicos">${t.itens.map((i, k) => `<li class="servico rv rv-d${(k % 3) + 1}"><span class="servico-ico">${icone(i.icone)}</span><div><h3>${esc(i.nome)}</h3>${desc(i)}${pe(i)}</div></li>`).join('')}</ul>`;
   }
   const nomeLista = comida ? 'o cardápio' : `a lista de ${String(t.rotulo || c.seg.catalogo).toLowerCase()}`;
   const aviso = temExemplo
@@ -411,35 +391,6 @@ function galeria(c, v) {
       <div class="cab-linha">${cabeca(c, t, { id: 'fotos-tit' })}${v === 'carrossel' ? `<div class="carrossel-nav"><button type="button" class="nav-btn" data-carrossel="-1" aria-label="Fotos anteriores">${icone('anterior')}</button><button type="button" class="nav-btn" data-carrossel="1" aria-label="Próximas fotos">${icone('proxima')}</button></div>` : ''}</div>
       ${lista}
       ${c.creditos.length ? `<p class="creditos">Fotos do Google Maps, publicadas por: ${esc(c.creditos.join(', '))}.</p>` : ''}
-    </div>
-  </section>`;
-}
-
-function avaliacoes(c, v) {
-  const t = c.t.avaliacoes;
-  if (!t.elogios.length) return '';
-  const nota = `<p class="av-fonte">${c.notaOk ? `Nota ${esc(c.nota)} com ${esc(c.avaliacoes)} avaliações no Google. ` : ''}Resumo do que os ${esc(c.publico)} mais elogiam nas avaliações.</p>`;
-  if (v === 'destaque' && c.notaOk) {
-    return `<section class="secao secao-alt av-destaque" id="avaliacoes" aria-labelledby="av-tit">
-    <div class="wrap duas">
-      <div class="av-nota rv">
-        ${t.rotulo ? `<p class="rotulo">${esc(t.rotulo)}</p>` : ''}
-        <h2 id="av-tit">${esc(t.titulo)}</h2>
-        <p class="av-num"><strong>${esc(c.nota)}</strong><span>de 5</span></p>
-        ${estrelas(Number(c.l.rating))}
-        <p class="av-qtd">${esc(c.avaliacoes)} avaliações no Google</p>
-      </div>
-      <ul class="av-lista">${t.elogios.map((e, i) => `<li class="rv rv-d${i + 1}">${icone('aspas', 'ico aspas')}<p>${esc(e)}</p></li>`).join('')}</ul>
-    </div>
-    <div class="wrap">${nota}</div>
-  </section>`;
-  }
-  return `<section class="secao secao-alt av-cartoes" id="avaliacoes" aria-labelledby="av-tit">
-    <div class="wrap">
-      ${cabeca(c, t, { id: 'av-tit', centro: true })}
-      ${selo(c, 'selo selo-centro rv')}
-      <ul class="av-grade">${t.elogios.map((e, i) => `<li class="rv rv-d${i + 1}">${icone('aspas', 'ico aspas')}<p>${esc(e)}</p></li>`).join('')}</ul>
-      ${nota}
     </div>
   </section>`;
 }
@@ -658,10 +609,9 @@ function rodape(c) {
     <div class="rodape-in">
       <div class="rodape-marca"><a class="logo" href="#inicio"><span class="logo-marca">${icone(c.seg.icone)}</span><span class="logo-nome">${esc(c.n)}</span></a><p>${esc(c.t.seo.descricao)}</p></div>
       <div><h2 class="rodape-tit">Contato</h2><p>${esc(c.endereco)}</p>${c.telefone ? `<p>${esc(c.telefone)}</p>` : ''}<p class="rodape-links">${c.mapa ? `<a href="${esc(c.mapa)}" target="_blank" rel="noopener">Como chegar</a>` : ''}${c.insta ? `<a href="${esc(c.insta)}" target="_blank" rel="noopener">Instagram</a>` : ''}</p></div>
-      <div><h2 class="rodape-tit">Horário</h2>${c.horario.length ? c.horario.map(h => `<p>${esc(maiuscula(h.dia))}: ${esc(h.horas)}</p>`).join('') : '<p>Consulte pelo WhatsApp.</p>'}</div>
     </div>
     <div class="rodape-base">
-      <p>© ${ano} ${esc(c.n)}.${c.oficial ? ' Site criado pela GBL.' : ' Demonstração não oficial criada pela GBL, ainda não publicada pela empresa.'}</p>
+      <p>© ${ano} ${esc(pj.comPonto(c.n))}${c.oficial ? ' Site criado pela GBL.' : ' Demonstração não oficial criada pela GBL, ainda não publicada pela empresa.'}</p>
       ${c.creditos.length ? `<p>Fotos do Google Maps, publicadas por: ${esc(c.creditos.join(', '))}.</p>` : ''}
     </div>
   </div>
@@ -670,7 +620,7 @@ function rodape(c) {
 
 function faixaGbl(c) {
   if (c.oficial) return '';
-  const gbl = c.contatoGbl ? `https://wa.me/${encodeURIComponent(c.contatoGbl)}?text=${encodeURIComponent(`Oi${c.primeiroNome ? ` ${c.primeiroNome}` : ''}! Vi a demonstração do site da ${c.n}.`)}` : '';
+  const gbl = c.contatoGbl ? `https://wa.me/${encodeURIComponent(c.contatoGbl)}?text=${encodeURIComponent(`Oi${c.primeiroNome ? ` ${c.primeiroNome}` : ''}! Vi a demonstração do site da ${pj.comPonto(c.n)}`)}` : '';
   return `<div class="gbl" role="note"><p><span class="gbl-marca">GBL</span> Demonstração não oficial<span class="gbl-extra"> criada para ${esc(c.n)} · válida até ${esc(dataCurta(c.pv.expiraEm))}</span></p>${gbl ? `<a href="${esc(gbl)}" target="_blank" rel="noopener">Gostou? Fale com ${esc(c.primeiroNome || 'a GBL')}</a>` : ''}</div>`;
 }
 
@@ -697,7 +647,7 @@ function janelas(c) {
   return lightbox + demo;
 }
 
-const RENDER = { provas, catalogo, beneficios, passos, sobre, galeria, avaliacoes, perguntas, formulario, localizacao, final };
+const RENDER = { provas, catalogo, beneficios, passos, sobre, galeria, perguntas, formulario, localizacao, final };
 
 /** HTML completo do site. modo: 'demo' (prévia) ou 'oficial' (exportação). */
 function pagina(lead, opts = {}) {
@@ -819,7 +769,7 @@ function linkGbl(lead, frase) {
 }
 function paginaExpirada(lead) {
   const n = regras.nomeCurto(lead.name);
-  return aviso({ titulo: 'Esta demonstração expirou', nome: n, texto: `A demonstração do site da <strong>${esc(n)}</strong> ficou disponível por 30 dias.`, ...linkGbl(lead, `Quero ver de novo a demonstração do site da ${n}.`) });
+  return aviso({ titulo: 'Esta demonstração expirou', nome: n, texto: `A demonstração do site da <strong>${esc(n)}</strong> ficou disponível por 30 dias.`, ...linkGbl(lead, `Quero ver de novo a demonstração do site da ${pj.comPonto(n)}`) });
 }
 function paginaDesativada(lead) {
   const n = regras.nomeCurto(lead.name);

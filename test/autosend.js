@@ -894,6 +894,8 @@ async function testesDaPrevia() {
     let pg = await publico('/p/previa-antiga-def456');
     check('site antigo: continua abrindo no mesmo link, com o visual novo e em modo demonstração', pg.s === 200 && pg.text.includes('/p/arquivos/v2/site.css') &&
       /data-modo="demo"/.test(pg.text) && /Pizza no forno a lenha/.test(pg.text) && !pg.text.includes(`wa.me/55${phone(605)}`), pg.text.slice(0, 300));
+    check('site antigo: sem avaliação e sem o horário nas perguntas (a página limpa na hora de montar)', !/Bem avaliada|elogi|Massa leve|Das 18h às 23h|Qual o horário|avaliações/i.test(pg.text) &&
+      /Peça com um clique\./.test(pg.text) && /Tem entrega\?/.test(pg.text), (pg.text.match(/.{0,60}(Bem avaliada|elogi|Massa leve|Das 18h|avaliações).{0,60}/i) || [''])[0]);
     check('site antigo: aparece na ficha como modelo antigo', (await fichaDe('emp-605')).previa.situacao === 'antiga');
     pg = await publico('/p/previa-vencida-abc123');
     check('site vencido: "esta demonstração expirou" (410), com o contato da GBL', pg.s === 410 && /Esta demonstração expirou/.test(pg.text) && pg.text.includes('wa.me/5531911112222'), pg.text.slice(0, 300));

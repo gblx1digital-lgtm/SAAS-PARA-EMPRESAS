@@ -21,7 +21,7 @@ Antes de apagar, o sistema grava uma cópia em `backup/` (na pasta de dados). As
   - só Instagram, Facebook, WhatsApp ou link na bio;
   - só perfil em plataforma (iFood, Anota AI, Goomer, Doctoralia...).
 - **Ficha completa de cada empresa**, com tudo que o Google informa:
-  - até **10 fotos** (com ampliação) e até **5 avaliações** com texto, ótimas como depoimentos;
+  - até **10 fotos** (com ampliação) e até **5 avaliações** com texto (para conhecer a empresa e conversar com o dono; o site não mostra avaliações);
   - telefone (marca se é celular), link do WhatsApp, Instagram (quando é o link cadastrado; se não, um atalho para procurar);
   - endereço completo, bairro, CEP, coordenadas, link do Google Maps;
   - nota, número de avaliações, categoria, faixa de preço e descrição;
@@ -166,7 +166,7 @@ Para cada empresa da fila, a IA monta um **site de demonstração completo, com 
    - os **textos**.
 
    A IA não escreve código: o sistema monta o site com uma biblioteca de componentes testados (5 tipos de abertura, 16 paletas, 8 pares de fontes e variantes de cada seção). Para empresas parecidas não ficarem iguais, a IA recebe as combinações usadas nos últimos sites do mesmo nicho.
-3. **Conferência do projeto:** o sistema arruma o que dá sozinho (sem fotos boas, abertura sem foto; galeria só com 3 fotos boas ou mais; avaliações só se houver) e devolve para a IA reescrever o que sair das regras: preço, telefone, link, emoji, chavão ("Bem-vindo", "qualidade e excelência"...) e item "favorito" que ninguém elogiou. Se a API recusar o formato do pedido (o "molde" do JSON), o sistema repete sem ele, pedindo o JSON pelo texto, e a conferência é a mesma.
+3. **Conferência do projeto:** o sistema arruma o que dá sozinho (sem fotos boas, abertura sem foto; galeria só com 3 fotos boas ou mais; tira a frase que fala de avaliação ou repete o horário) e devolve para a IA reescrever o que sair das regras: preço, telefone, link, emoji, chavão ("Bem-vindo", "qualidade e excelência"...) e texto que ficou faltando depois da limpeza. Se a API recusar o formato do pedido (o "molde" do JSON), o sistema repete sem ele, pedindo o JSON pelo texto, e a conferência é a mesma.
 4. **Conferência no navegador:** o Chromium abre o site no celular (360 px), no tablet (768 px) e no computador (1440 px), tira as capturas e mede:
    - rolagem lateral, texto cortado, contraste, imagens quebradas e erros;
    - tamanho dos botões no celular;
@@ -200,8 +200,9 @@ Para cada empresa da fila, a IA monta um **site de demonstração completo, com 
 - O site não aparece no Google (`noindex` e `noarchive`).
 - **Sem nada inventado:**
   - itens do cardápio ou dos serviços que não vieram da ficha aparecem como **"exemplo"**;
-  - os elogiados nas avaliações aparecem como **"Favorito dos clientes"**;
   - nada de preço, certificação ou resultado.
+- **Nada de avaliações:** o site não mostra nota, estrelas, quantidade de avaliações, elogios nem depoimentos. A IA lê as avaliações só para conhecer a empresa e escreve o que aprendeu como fato dela (ex.: "atendemos crianças desde bebê"). As prévias feitas antes desta regra também saem limpas, porque a página é montada na hora.
+- **Horário num lugar só:** o horário de funcionamento aparece uma vez, na tabela do cartão de localização (fora dele, nem nos benefícios, nem no Sobre, nem nas perguntas, nem no rodapé). Na abertura, pode aparecer só a linha "Hoje: …".
 - **Fotos:**
   - sem foto boa, a abertura é só tipográfica;
   - nunca é usada foto de banco de imagens nem de outra empresa;
@@ -327,7 +328,7 @@ As barbearias que já têm site ganham isso sozinhas, sem gastar IA, porque a p�
 
 ## Fotos e avaliações no site do cliente
 
-As fotos e avaliações vêm do Google Maps e pertencem a quem as publicou. Use-as para **conhecer a empresa e montar a prévia**. No site final, use fotos que o próprio cliente enviar (ou que ele autorize) e confirme com ele os depoimentos.
+As fotos e avaliações vêm do Google Maps e pertencem a quem as publicou. Use-as para **conhecer a empresa e montar a prévia**. O site não mostra avaliações. No site final, use fotos que o próprio cliente enviar (ou que ele autorize).
 
 ## Rodar no computador (opcional)
 

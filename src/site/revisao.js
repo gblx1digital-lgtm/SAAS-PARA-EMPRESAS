@@ -21,7 +21,7 @@ const regras = require('../ia-regras');
 const META = 9;
 const CRITERIOS = [
   { id: 'impacto', nome: 'Impacto visual', o: 'A primeira dobra prende a atenção? Foto ou tipografia forte, hierarquia clara, cara de agência (e não de modelo pronto).' },
-  { id: 'personalizacao', nome: 'Personalização', o: 'O site foi claramente pensado para ESTE negócio (textos, seções, fotos, o que os clientes elogiam), e não um modelo com o nome trocado?' },
+  { id: 'personalizacao', nome: 'Personalização', o: 'O site foi claramente pensado para ESTE negócio (textos, seções, fotos, serviços e diferenciais reais), e não um modelo com o nome trocado?' },
   { id: 'identidade', nome: 'Identidade visual', o: 'Paleta, fontes e fotos combinam entre si e com o negócio (cor da marca, clima da casa)? O visual é coerente do topo ao rodapé?' },
   { id: 'mobile', nome: 'Celular', o: 'No celular (360 px): leitura fácil, botões grandes, nada cortado ou sobreposto, botão principal visível na primeira dobra.' },
   { id: 'textos', nome: 'Textos', o: 'Textos claros, curtos, específicos e persuasivos, sem chavões, sem erro de português e sem nada inventado.' },
@@ -55,8 +55,9 @@ Como dar as notas:
 - 10: excepcional. 9: nível de agência, pronto para mostrar ao dono. 7 a 8: bom, mas com problema visível. 5 a 6: fraco. Abaixo de 5: ruim.
 - Seja exigente e justo. Só aponte problemas que você vê nas capturas ou nas medições.
 - Toda nota abaixo de 9 precisa de "motivo" (o problema concreto) e "correcao" (o que mudar no projeto: abertura, foto de capa e foco, uso das fotos, paleta, fontes, cantos, seções e variantes, ordem das seções ou textos específicos). Com nota 9 ou 10, "correcao" fica vazia.
-- Não desconte: as etiquetas "exemplo" no cardápio ou nos serviços (o dono troca pelos dele), a faixa "Demonstração não oficial GBL", a falta de preços e de logo (o Google não traz), o modo demonstração dos botões (é proposital) e fotos tiradas por clientes (são as que existem).
-- Desconte: título genérico, textos que serviriam para qualquer empresa, foto ruim em destaque, contraste fraco, seções repetitivas, muito espaço vazio, visual de modelo pronto, botão principal escondido, informação inventada.
+- Não desconte: as etiquetas "exemplo" no cardápio ou nos serviços (o dono troca pelos dele), a faixa "Demonstração não oficial GBL", a falta de preços e de logo (o Google não traz), o modo demonstração dos botões (é proposital), fotos tiradas por clientes (são as que existem), a falta de avaliações, nota, estrelas e depoimentos (regra da GBL: o site não fala de avaliações) e o horário de funcionamento aparecer só no cartão de localização (proposital).
+- Desconte: título genérico, textos que serviriam para qualquer empresa, foto ruim em destaque, contraste fraco, seções repetitivas, muito espaço vazio, visual de modelo pronto, botão principal escondido, informação inventada, qualquer menção a avaliações, nota ou elogios de clientes, e o horário repetido fora do cartão de localização.
+- Nas correções, não peça para mostrar avaliações, nota ou depoimentos, nem para repetir dias e horários em outros textos.
 - resumo: 1 a 2 frases com a impressão geral. pontosFortes: até 3 itens curtos.`;
 
 // ─── Schema ───────────────────────────────────────────────────────────────────

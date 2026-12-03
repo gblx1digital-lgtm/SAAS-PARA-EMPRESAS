@@ -88,8 +88,12 @@ for (const c of CASOS) {
   r = conf(copia(p), { ...fx.PIZZARIA, photos: [] }, 2);
   check('projeto: com 2 fotos (sem classificar), pede para classificar', r.problemas.some(x => /Classifique todas as 2 fotos/.test(x)), r.problemas.join(' | '));
 
-  r = conf(base(), { ...fx.PIZZARIA, reviews: [] });
-  check('projeto: sem avaliações, sem a seção de avaliações', !r.projeto.secoes.some(s => s.tipo === 'avaliacoes'));
+  p = base();
+  p.secoes.splice(1, 0, { tipo: 'avaliacoes', variante: 'destaque' });
+  p.textos.avaliacoes = { rotulo: 'Avaliações', titulo: 'O que os clientes mais elogiam', elogios: ['Massa fininha e borda crocante'] };
+  r = conf(p);
+  check('projeto: a seção de avaliações não existe mais (sai sozinha, sem reescrita)', !r.projeto.secoes.some(s => s.tipo === 'avaliacoes') && !('avaliacoes' in r.projeto.textos) &&
+    !r.problemas.length && !pj.SECOES.avaliacoes && pj.SECOES.provas.join() === 'faixa', r.problemas.join(' | '));
 
   p = base();
   p.direcao.abertura = 'mosaico'; p.direcao.capa = 1;
@@ -98,10 +102,14 @@ for (const c of CASOS) {
   check('projeto: mosaico com menos de 3 fotos boas vira dividida', r.projeto.direcao.abertura === 'dividida', r.projeto.direcao.abertura);
 
   p = base();
-  p.textos.catalogo.itens[0] = { nome: 'Pizza de rúcula com tomate seco', descricao: 'Rúcula fresca e tomate seco.', categoria: 'Salgadas', icone: 'pizza', origem: 'elogiado' };
+  p.textos.catalogo.itens[0] = { nome: 'Pizza de rúcula com tomate seco', descricao: 'Rúcula fresca e tomate seco.', categoria: 'Salgadas', icone: 'pizza', origem: 'citado' };
+  p.textos.catalogo.itens[1].origem = 'elogiado'; // "Quatro queijos", como nos projetos de antes da regra
+  p.textos.catalogo.itens[4].origem = 'elogiado'; // "Frango com catupiry": ninguém citou
   r = conf(p);
-  check('projeto: item "elogiado" que ninguém citou vira "exemplo"', r.projeto.textos.catalogo.itens[0].origem === 'exemplo');
-  check('projeto: item elogiado de verdade continua "elogiado"', r.projeto.textos.catalogo.itens.find(i => i.nome === 'Quatro queijos').origem === 'elogiado');
+  const origem = (nome) => r.projeto.textos.catalogo.itens.find(i => i.nome === nome).origem;
+  check('projeto: item "citado" que ninguém citou vira "exemplo"', origem('Pizza de rúcula com tomate seco') === 'exemplo');
+  check('projeto: o antigo "elogiado" vira "citado" (se as avaliações citam) ou "exemplo"', origem('Quatro queijos') === 'citado' && origem('Frango com catupiry') === 'exemplo' &&
+    pj.ORIGENS.join() === 'citado,exemplo');
 
   p = base();
   p.secoes = [{ tipo: 'final', variante: 'cor' }, { tipo: 'catalogo', variante: 'cardapio' }, { tipo: 'catalogo', variante: 'grade' }];
@@ -109,6 +117,77 @@ for (const c of CASOS) {
   const tipos = r.projeto.secoes.map(s => s.tipo);
   check('projeto: seções obrigatórias entram, sem repetir, e a final fica por último', tipos.filter(t => t === 'catalogo').length === 1 && tipos[tipos.length - 1] === 'final' &&
     ['beneficios', 'sobre', 'perguntas', 'formulario', 'localizacao'].every(t => tipos.includes(t)), tipos.join(' > '));
+}
+
+// ─── 2b. O que o site não mostra: avaliações e o horário fora do cartão de localização ─
+{
+  const CAEM = {
+    avaliacao: ['Nota 4,9 no Google', 'Avaliada por 380 clientes no Google.', 'Mais de 300 avaliações positivas.', 'A barbearia mais bem avaliada do Centro.', 'Bem-avaliada no bairro.',
+      '4,8 estrelas no Google', 'Cinco estrelas em atendimento.', 'Com nota máxima no Google.', 'Como mostram as avaliações no Google.', 'Os clientes elogiam a pontualidade.',
+      'Elogiado pelos clientes', 'Veja os depoimentos de quem já veio.', 'Os clientes contam que são atendidos na hora.', 'Recomendada por clientes do bairro.',
+      'Muito recomendada no bairro.', 'Ótimas avaliações', 'Avaliação 4,9 no Google', '4,9/5 de nota', '★★★★★', 'Avaliação média de 4,8.', 'Os pacientes recomendam.', '380 avaliações'],
+    horario: ['Aberto até sábado', 'De segunda a sexta, das 8h às 18h.', 'Atendemos de terça a sábado.', 'Das 9h às 19h, com hora marcada.', 'Aberto aos domingos',
+      'Funcionamos também aos sábados.', 'Horário estendido às sextas.', 'Horários flexíveis', 'A partir das 18h, todos os dias.', 'Abrimos às 9h.', 'Seg. a sáb.', 'Ter a dom, 18h às 23h',
+      'seg-sex', 'Fechado aos domingos.', 'Às segundas a pizzaria fica fechada.', 'Qual é o horário?', 'Qual o horário de vocês?', 'Quais são os horários?', 'Que horas vocês abrem?',
+      'Até que horas a pizzaria funciona?', 'Quando vocês abrem?', 'Qual é o horário de atendimento?', 'Vocês abrem aos domingos?', 'Abre no feriado?', 'Atendimento aos sábados',
+      'Atende sábado e domingo.', 'Não abrimos aos domingos.']
+  };
+  // Parecidas, mas não falam de avaliação nem do horário de funcionamento: ficam
+  const FICAM = ['Agendar avaliação', 'Avaliação', 'Tudo começa com uma avaliação, para entender o que você precisa.', 'Agende a sua avaliação', 'A avaliação dos pacientes é feita com calma.',
+    'Escolha o dia e o horário que ficam melhor para você.', 'Escolha o dia e o período e mande o pedido.', 'atende em Governador Valadares', 'Leva de 40 min a 1h.', 'Entrega em até 1h.',
+    'Os clientes contam com estacionamento próprio.', 'A estrela da casa é a calabresa.', 'Emitimos nota fiscal.', 'Corte na hora marcada.', 'Barba feita na navalha, com toalha quente.',
+    'Delivery e retirada no balcão.', 'Agende o seu horário em poucos toques.', 'Com hora marcada, você é atendido no horário combinado.', 'Pizza de quatro queijos.', 'Ambiente fechado e climatizado.',
+    'Quais formas de pagamento vocês aceitam?', 'Escolha o horário livre e agende.', 'Ter a qualidade de sempre.', 'Horários livres na hora.', 'Um café para quem chega um pouco antes do horário.',
+    'Sexta é dia de pizza.', 'Domingo em família, com pizza no forno a lenha.', 'Corte em 30 a 40 minutos.', 'Hora marcada', 'Recomendações de cuidado depois da limpeza.',
+    'Atendimento infantil desde bebê.', 'Veja o cardápio, o horário e o jeito mais fácil de pedir.', 'Rua 5, número 120.', 'Quando chega o meu pedido?', 'Que horas posso agendar? Escolha no calendário.'];
+  const naoCaiu = Object.entries(CAEM).flatMap(([regra, lista]) => lista.filter(f => pj.regraQuebrada(f) !== regra).map(f => `${f} (${pj.regraQuebrada(f) || 'nada'})`));
+  check(`limpeza: as ${Object.values(CAEM).flat().length} frases sobre avaliação e sobre o horário são encontradas`, !naoCaiu.length, naoCaiu.join(' | '));
+  const falsos = FICAM.filter(f => pj.regraQuebrada(f));
+  check(`limpeza: as ${FICAM.length} frases parecidas continuam (consulta de avaliação, escolher o horário, nota fiscal...)`, !falsos.length, falsos.join(' | '));
+  check('limpeza: no cartão de localização o horário pode (avaliação, não)', pj.regraQuebrada('Na Vila Mariana, de terça a domingo', { horario: false }) === '' &&
+    pj.regraQuebrada('Nota 4,7 no Google', { horario: false }) === 'avaliacao');
+  check('limpeza: o corte das frases respeita abreviações ("Av.", "Dra.")',
+    pj.limparTextos({ sobre: { texto: 'Fica na Av. Paulista, 1000. Atende de segunda a sexta, das 8h às 18h. A Dra. Ana explica cada etapa.' } }).textos.sobre.texto === 'Fica na Av. Paulista, 1000. A Dra. Ana explica cada etapa.');
+
+  const conf = (p) => pj.conferir(p, fx.PIZZARIA, { totalFotos: 0 });
+  // Só a frase sai: sem reescrita (e sem custo)
+  let p = copia(fx.PROJETO_PIZZARIA);
+  p.textos.abertura.subtitulo = 'Delivery e retirada de terça a domingo, a partir das 18h. Monte o pedido aqui e mande direto pelo WhatsApp.';
+  p.textos.sobre.texto = 'A Dom Bastião fica na Vila Mariana, com salão e forno a lenha à vista. Atende de terça a domingo, das 18h às 23h30. Os clientes elogiam a borda crocante.';
+  p.textos.beneficios.itens[3] = { icone: 'relogio', titulo: 'Aberto até domingo', texto: 'Peça de terça a domingo, a partir das 18h.' };
+  p.textos.perguntas.itens.push({ pergunta: 'Qual é o horário?', resposta: 'De terça a domingo, das 18h às 23h30. Às segundas a pizzaria fica fechada.' });
+  p.textos.catalogo.texto = 'Os sabores mais elogiados estão no topo. Escolha e mande o pedido pelo WhatsApp.';
+  let r = conf(p);
+  let t = r.projeto.textos;
+  check('limpeza: só a frase sai, sem reescrita (abertura, Sobre e catálogo)', !r.problemas.length && t.abertura.subtitulo === 'Monte o pedido aqui e mande direto pelo WhatsApp.' &&
+    t.sobre.texto === 'A Dom Bastião fica na Vila Mariana, com salão e forno a lenha à vista.' && t.catalogo.texto === 'Escolha e mande o pedido pelo WhatsApp.',
+  r.problemas.join(' | ') || JSON.stringify([t.abertura.subtitulo, t.sobre.texto, t.catalogo.texto]));
+  check('limpeza: benefício e pergunta sobre o horário saem inteiros (ficam 3)', t.beneficios.itens.length === 3 && !t.beneficios.itens.some(b => /Aberto/.test(b.titulo)) &&
+    t.perguntas.itens.length === 3 && !t.perguntas.itens.some(q => /horário/i.test(q.pergunta)), JSON.stringify(t.beneficios.itens.map(b => b.titulo)));
+  check('limpeza: o cartão de localização continua com o título dele ("de terça a domingo")', t.localizacao.titulo === fx.PROJETO_PIZZARIA.textos.localizacao.titulo);
+
+  // Vai para a reescrita, com o motivo: campo obrigatório que fica vazio ou lista com menos de 3
+  p = copia(fx.PROJETO_PIZZARIA);
+  p.textos.abertura.titulo = 'Nota 4,7 no Google';
+  r = conf(p);
+  check('limpeza: título só com a nota vai para a reescrita, com o motivo', r.problemas.some(x => /Preencha: .*abertura\.titulo/.test(x)) &&
+    r.problemas.some(x => /O site não fala de avaliações.*\(estava em: abertura\.titulo\)/.test(x)), r.problemas.join(' | '));
+  p = copia(fx.PROJETO_PIZZARIA);
+  p.textos.beneficios.itens[1] = { icone: 'estrela', titulo: 'Nota 4,7 no Google', texto: 'Avaliada por 312 clientes no Google.' };
+  p.textos.beneficios.itens[2] = { icone: 'relogio', titulo: 'Aberto até domingo', texto: 'Peça de terça a domingo.' };
+  r = conf(p);
+  check('limpeza: com menos de 3 benefícios vai para a reescrita, com os dois motivos', r.problemas.some(x => /de 3 a 4 benefícios/.test(x)) &&
+    r.problemas.some(x => /O site não fala de avaliações/.test(x)) && r.problemas.some(x => /aparece só no cartão de localização/.test(x)), r.problemas.join(' | '));
+  p = copia(fx.PROJETO_PIZZARIA);
+  p.textos.passos.itens[2] = { titulo: 'Receba ou retire', texto: 'De terça a domingo, a partir das 18h.' };
+  r = conf(p);
+  check('limpeza: passo que fica sem texto vai para a reescrita', r.problemas.some(x => /3 passos/.test(x)) && r.problemas.some(x => /passos\.itens/.test(x)), r.problemas.join(' | '));
+  check('limpeza: o projeto padrão de todos os nichos já sai limpo', Object.keys(pj.SEGMENTOS).every(segment => {
+    const lead = { ...fx.BARBEARIA, name: 'Empresa Teste', segment };
+    return !pj.limparTextos(pj.projetoPadrao(lead, { totalFotos: 0 }).textos).removidos.length;
+  }));
+  check('instruções do projeto: sem avaliações e com o horário só no cartão de localização', /O site não fala de avaliações/.test(pj.SISTEMA) &&
+    /O horário de funcionamento aparece uma vez só/.test(pj.SISTEMA) && !/elogiado|avaliacoes\.elogios/.test(pj.SISTEMA));
 }
 
 // ─── 3. Página: todas as aberturas e variantes, demonstração e oficial ────────
@@ -124,8 +203,37 @@ function leadCom(c, projeto, totalFotos, extra = {}) {
   };
   return lead;
 }
+// Pedaços de texto da página: o que aparece e os textos de acessibilidade e do Google (sem ícones e scripts)
+const pedacosDoHtml = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<script[\s\S]*?<\/script>/g, ' ')
+  .replace(/\s(?:alt|aria-label|title|content|data-msg|data-leg|placeholder)="([^"]*)"/g, '>$1<').split(/<[^>]*>/)
+  .map(s => s.replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+// O site não fala de avaliações: nem texto, nem a nota e a quantidade da ficha, nem selo, estrelas ou seção
+function avaliacaoNoHtml(html, lead) {
+  const pedacos = pedacosDoHtml(html).filter(s => !/R\$/.test(s));
+  const achados = pedacos.filter(s => pj.regraQuebrada(s, { horario: false }) || /avalia[çc][õo]es|elogi|depoimento|estrelas/i.test(s));
+  const nota = String(lead.rating || '').replace('.', '[,.]');
+  if (nota && pedacos.some(s => new RegExp(`(^|[^\\d,.])${nota}([^\\d]|$)`).test(s))) achados.push(`a nota ${lead.rating}`);
+  if (lead.ratingCount && pedacos.some(s => new RegExp(`\\(${lead.ratingCount}\\)|\\b(${lead.ratingCount}|${lead.ratingCount.toLocaleString('pt-BR')}) (avalia|opini|cliente)`).test(s))) achados.push(`${lead.ratingCount} avaliações`);
+  if (/class="[^"]*\b(selo|estrelas|av-[a-z]+|etq-fav|provas-numeros|numero-fato)\b|id="avaliacoes"|href="#avaliacoes"/.test(html)) achados.push('selo, estrelas ou seção de avaliações');
+  return achados;
+}
+// O horário completo só na tabela do cartão de localização (a linha "Hoje: ..." da abertura pode). A seção
+// "Como o dono acompanha a agenda" (barbearia) diz que o painel tem o horário de funcionamento: não é o horário.
+function horarioForaDoCartao(html) {
+  const fora = html.replace(/<section class="secao local-(?:cartao|mapa)" id="contato"[\s\S]*?<\/section>/, '').replace(/<section class="secao dono" id="painel-do-dono"[\s\S]*?<\/section>/, '');
+  return pedacosDoHtml(fora).filter(s => !/^Hoje: /.test(s) && pj.regraQuebrada(s) === 'horario');
+}
 function problemasDoHtml(html, lead, modo) {
   const p = [];
+  const av = avaliacaoNoHtml(html, lead);
+  if (av.length) p.push(`fala de avaliação: ${av.slice(0, 3).join(' / ')}`);
+  const hr = horarioForaDoCartao(html);
+  if (hr.length) p.push(`horário fora do cartão de localização: ${hr.slice(0, 3).join(' / ')}`);
+  const tabelas = (html.match(/<table class="horarios">/g) || []).length;
+  if (tabelas !== 1) p.push(`${tabelas} tabelas de horário`);
+  const rodape = (html.match(/<footer class="rodape">[\s\S]*?<\/footer>/) || [''])[0];
+  if (!rodape || /<table|rodape-tit">Horário|\d{1,2}:\d{2}|feira/.test(rodape)) p.push('rodapé com o horário');
+  if (/(^|[^.])\.\.(?!\.)/.test(pedacosDoHtml(html).join(' '))) p.push('ponto duplo');
   if (/undefined|NaN|\[object Object\]/.test(html)) p.push('valor vazio no HTML');
   if (/\sstyle="/i.test(html) || /<style[\s>]/i.test(html)) p.push('estilo em linha (a política de segurança bloqueia)');
   const scripts = html.match(/<script\b[^>]*>/gi) || [];
@@ -177,9 +285,8 @@ for (const c of CASOS) {
       p.direcao.abertura = 'dividida';
       if (!p.secoes.some(s => s.tipo === tipo)) p.secoes.splice(p.secoes.length - 1, 0, { tipo, variante });
       p.secoes = p.secoes.map(s => (s.tipo === tipo ? { tipo, variante } : s));
-      for (const k of ['galeria', 'passos', 'avaliacoes']) if (!p.textos[k] || !p.textos[k].titulo) p.textos[k] = { ...(p.textos[k] || {}), rotulo: 'Rótulo', titulo: 'Título da seção' };
+      for (const k of ['galeria', 'passos']) if (!p.textos[k] || !p.textos[k].titulo) p.textos[k] = { ...(p.textos[k] || {}), rotulo: 'Rótulo', titulo: 'Título da seção' };
       if (!p.textos.passos.itens || p.textos.passos.itens.length !== 3) p.textos.passos.itens = [1, 2, 3].map(i => ({ titulo: `Passo ${i}`, texto: 'Texto do passo.' }));
-      if (!p.textos.avaliacoes.elogios || !p.textos.avaliacoes.elogios.length) p.textos.avaliacoes.elogios = ['Atendimento atencioso'];
       if (!p.textos.sobre.destaque) p.textos.sobre.destaque = 'Uma frase de destaque da casa.';
       const lead = leadCom(c, p, 4);
       try {
@@ -232,6 +339,63 @@ for (const c of CASOS) {
   check('script do site: a mensagem do agendamento usa o rótulo do campo ("Serviço: ...")', /getAttribute\('data-rotulo'\)/.test(site));
 }
 
+// ─── 3c. Prévias guardadas antes da regra e nome com ponto ──────────────────
+{
+  // Como a conferência de antes guardava o projeto: seção de avaliações, faixa de números, item "elogiado",
+  // benefício da nota e do horário, elogio no Sobre, pergunta do horário e o horário na abertura
+  function projetoAntigo(c) {
+    const p = pj.conferir(copia(c.projeto), c.lead, { totalFotos: 0 }).projeto;
+    const nota = String(c.lead.rating).replace('.', ',');
+    p.secoes = p.secoes.filter(s => s.tipo !== 'provas');
+    p.secoes.unshift({ tipo: 'provas', variante: 'numeros' });
+    p.secoes.splice(2, 0, { tipo: 'avaliacoes', variante: 'destaque' });
+    p.textos.avaliacoes = { rotulo: 'Avaliações', titulo: 'O que os clientes mais elogiam', elogios: ['Atendimento atencioso', 'Tudo muito limpo'] };
+    p.textos.abertura.subtitulo = `Aberto de terça a sábado, das 9h às 19h. ${p.textos.abertura.subtitulo}`;
+    p.textos.catalogo.texto = 'Os itens elogiados nas avaliações estão marcados.';
+    p.textos.catalogo.itens[0].origem = 'elogiado';
+    p.textos.beneficios.itens = [p.textos.beneficios.itens[0], { icone: 'estrela', titulo: `Nota ${nota} no Google`, texto: `Avaliada por ${c.lead.ratingCount} clientes no Google.` },
+      { icone: 'relogio', titulo: 'Aberto até sábado', texto: 'De terça a sábado, das 9h às 19h.' }, p.textos.beneficios.itens[1]];
+    p.textos.sobre.texto = `${p.textos.sobre.texto} Os clientes elogiam o atendimento.`;
+    p.textos.perguntas.itens.push({ pergunta: 'Qual é o horário?', resposta: 'De terça a sábado, das 9h às 19h.' });
+    p.textos.final.texto = `${p.textos.final.texto} Nota ${nota} no Google.`;
+    return p;
+  }
+  const erros = [];
+  for (const c of CASOS) {
+    const antigo = projetoAntigo(c);
+    for (const modo of ['demo', 'oficial']) {
+      const lead = leadCom(c, antigo, 0);
+      const html = pagina.pagina(lead, modo === 'oficial' ? { base: 'https://exemplo.com.br', modo, rotas: pagina.ROTAS_EXPORTACAO } : { base: 'https://exemplo.com.br' });
+      const pr = problemasDoHtml(html, lead, modo);
+      const lista = html.match(/<(ul|ol) class="ben-(?:lista|faixa-lista|grade)[^"]*">([\s\S]*?)<\/\1>/);
+      const beneficios = lista ? (lista[2].match(/<li[\s>]/g) || []).length : 0;
+      if (beneficios < 3) pr.push(`${beneficios} benefícios`);
+      if (/Elogiado|class="etq etq-fav"/.test(html)) pr.push('etiqueta "Elogiado"');
+      if (!html.includes(pagina.esc(c.projeto.textos.sobre.texto.split('. ')[0]))) pr.push('o Sobre perdeu o texto bom');
+      if (!html.includes(pagina.esc(c.projeto.textos.final.texto))) pr.push('a chamada final perdeu o texto bom');
+      if (pr.length) erros.push(`${c.nome}/${modo}: ${pr.join(', ')}`);
+    }
+  }
+  check('prévia guardada antes da regra: monta sem avaliações, sem o horário repetido e com 3 benefícios ou mais', !erros.length, erros.slice(0, 3).join(' | '));
+  const lim = pj.limparTextos(projetoAntigo(CASOS[0]).textos);
+  check('prévia guardada antes da regra: a limpeza diz o que saiu (avaliação e horário)', lim.removidos.some(x => x.regra === 'avaliacao') && lim.removidos.some(x => x.regra === 'horario') && !lim.textos.avaliacoes);
+
+  // "Alemão Barber.": sem ponto duplo no rodapé e nas mensagens; o pedido à IA traz o nome sem o ponto
+  const c = { ...CASOS[3], lead: { ...fx.BARBEARIA, name: 'Alemão Barber.' } };
+  const proj = pj.conferir(copia(fx.PROJETO_BARBEARIA), c.lead, { totalFotos: 0 }).projeto;
+  const html = pagina.pagina(leadCom(c, proj, 0), { base: 'https://exemplo.com.br' });
+  const oficial = pagina.pagina(leadCom(c, proj, 0), { base: 'https://exemplo.com.br', modo: 'oficial', rotas: pagina.ROTAS_EXPORTACAO });
+  check('nome com ponto: "© ano Alemão Barber." no rodapé, sem ponto duplo (demonstração e oficial)', /© \d{4} Alemão Barber\. Demonstração não oficial/.test(html) &&
+    /© \d{4} Alemão Barber\. Site criado pela GBL\./.test(oficial) && !/Barber\.\./.test(html + oficial) && !/Barber\.%2E|Barber%2E%2E/i.test(html + oficial),
+  (html.match(/©[^<]{0,80}/) || [''])[0]);
+  check('nome com ponto: a mensagem do WhatsApp e a da faixa da GBL terminam com um ponto só', /Vim pelo site da Alemão Barber\./.test(oficial + decodeURIComponent((oficial.match(/text=([^"&]+)/) || ['', ''])[1])) &&
+    /site da Alemão Barber\."|site%20da%20Alem%C3%A3o%20Barber\."/.test(html));
+  check('nome com ponto: o pedido à IA traz o nome sem o ponto, e siglas ficam', /escreva "Alemão Barber", sem esse ponto/.test(pj.pedido(c.lead)) && !/sem esse ponto/.test(pj.pedido(fx.BARBEARIA)) &&
+    pj.semPontoFinal('Alemão Barber.') === 'Alemão Barber' && pj.semPontoFinal('Clínica S.A.') === 'Clínica S.A.' && pj.comPonto('Alemão Barber.') === 'Alemão Barber.' && pj.comPonto('Barbearia do Zé') === 'Barbearia do Zé.');
+  const padraoPonto = JSON.stringify(pj.projetoPadrao(c.lead, { totalFotos: 0 }).textos);
+  check('nome com ponto: o projeto padrão usa o nome sem o ponto no meio das frases', /Alemão Barber atende/.test(padraoPonto) && !/Barber\.(\.|\s+[a-zà-ú])/.test(padraoPonto), padraoPonto.slice(0, 200));
+}
+
 // ─── 4. Escurecido da foto da abertura ───────────────────────────────────────
 check('abertura: foto escura não muda o escurecido padrão', pagina.veuDaAbertura(0.15) === '' && pagina.veuDaAbertura(0.3) === '');
 {
@@ -272,7 +436,7 @@ check('abertura: foto escura não muda o escurecido padrão', pagina.veuDaAbertu
   check('schema do projeto: a mesma estrutura de antes', chaves(pj.SCHEMA) === 'analise,direcao,secoes,textos' &&
     chaves(pj.SCHEMA.properties.analise) === 'segmento,publico,dor,acao,posicionamento,oportunidades,argumento' &&
     chaves(pj.SCHEMA.properties.direcao) === 'estilo,fontes,paleta,corMarca,cantos,abertura,topo,capa,foco,fotos' &&
-    chaves(pj.SCHEMA.properties.textos) === 'abertura,catalogo,beneficios,passos,sobre,galeria,avaliacoes,perguntas,formulario,localizacao,final,seo',
+    chaves(pj.SCHEMA.properties.textos) === 'abertura,catalogo,beneficios,passos,sobre,galeria,perguntas,formulario,localizacao,final,seo',
   chaves(pj.SCHEMA));
   // As paletas exclusivas de um nicho ficam fora das instruções gerais (os outros nichos continuam com a mesma lista)
   const gerais = Object.keys(temas.PALETAS).filter(id => !temas.PALETAS[id].nichos);

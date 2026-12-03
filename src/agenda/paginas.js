@@ -11,6 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const pagina = require('../site/pagina');
+const pj = require('../site/projeto');
 const temas = require('../site/temas');
 const { icone } = require('../site/icones');
 const exemplo = require('./exemplo');
@@ -101,7 +102,7 @@ function rodape(c) {
       <div class="rodape-marca">${marca(c, `/p/${c.pv.slug}`)}<p>${esc(c.endereco)}</p></div>
       <div><h2 class="rodape-tit">Horário</h2>${c.horario.length ? c.horario.map(h => `<p>${esc(h.dia.charAt(0).toUpperCase() + h.dia.slice(1))}: ${esc(h.horas)}</p>`).join('') : '<p>Horário de exemplo nesta demonstração.</p>'}</div>
     </div>
-    <div class="rodape-base"><p>© ${ano} ${esc(c.n)}. Demonstração não oficial criada pela GBL, ainda não publicada pela empresa.</p></div>
+    <div class="rodape-base"><p>© ${ano} ${esc(pj.comPonto(c.n))} Demonstração não oficial criada pela GBL, ainda não publicada pela empresa.</p></div>
   </div>
 </footer>`;
 }
