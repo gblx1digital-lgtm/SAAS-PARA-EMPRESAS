@@ -22,8 +22,9 @@
   var barra = UI.$('ag-barra');
   var anuncio = UI.$('ag-anuncio');
   var dlg = UI.janela(UI.$('ag-dialogo'));
-  var meus = UI.guardado('gbl-agenda-meus:' + db.slug); // agendamentos feitos neste aparelho (id e código)
-  var passo = UI.guardado('gbl-agenda-passo:' + db.slug, true); // o agendamento em andamento (só nesta aba)
+  var prefixo = loja.oficial ? 'gbl-oficial' : 'gbl-agenda'; // a demonstração e a versão oficial não se misturam
+  var meus = UI.guardado(prefixo + '-meus:' + db.slug); // agendamentos feitos neste aparelho (id e código)
+  var passo = UI.guardado(prefixo + '-passo:' + db.slug, true); // o agendamento em andamento (só nesta aba)
   var nomeBarbearia = function () { return (db.empresa && db.empresa.nome) || document.body.getAttribute('data-nome') || 'barbearia'; };
   var endereco = function () { return (db.empresa && db.empresa.endereco) || ''; };
 
@@ -510,31 +511,33 @@
     botao.setAttribute('aria-busy', 'true');
     var rotulo = botao.querySelector('span');
     if (rotulo) rotulo.textContent = 'Confirmando…';
-    db = loja.carregar(); // o mais recente: outra aba (ou o painel) pode ter mudado a agenda
-    var agora = UI.agora(db);
     var remarcou = !!estado.remarcar;
-    var r = remarcou
-      ? M.reagendar(db, estado.remarcar, { data: estado.data, ini: estado.ini, profissional: estado.profissional }, { agora: agora })
-      : M.reservar(db, pedidoAtual(), { agora: agora, origem: 'site' });
-    ocupado = false;
-    if (!r.ok) {
-      db = loja.carregar();
-      erroRevisao = r.erros && r.erros.length ? r.erros : ['Não foi possível confirmar. Tente de novo.'];
-      mostrar(false);
-      UI.focar(tela.querySelector('.ag-alerta'));
-      return;
-    }
-    loja.salvar(db);
-    var ag = r.agendamento;
-    var lista = meus.ler([]).filter(function (x) { return x && x.id !== ag.id; });
-    lista.unshift({ id: ag.id, codigo: ag.codigo });
-    meus.gravar(lista.slice(0, 30));
-    recomecar();
-    estado.feito = ag.id;
-    estado.feitoTipo = remarcou ? 'remarcado' : 'novo';
-    estado.liberados[ag.id] = true;
-    history.replaceState(null, '', '#confirmado');
-    mostrar(true);
+    // A loja confere tudo de novo nos dados mais recentes (outra aba, o painel ou, na versão oficial, o servidor)
+    // e só responde depois de gravar: a confirmação só aparece com o horário reservado de verdade
+    var pedido = remarcou ? { id: estado.remarcar, data: estado.data, ini: estado.ini, profissional: estado.profissional } : pedidoAtual();
+    loja.executar(remarcou ? 'remarcar' : 'agendar', pedido).then(function (r) {
+      ocupado = false;
+      r = r || { ok: false };
+      db = r.db || loja.carregar();
+      if (!r.ok) {
+        erroRevisao = r.erros && r.erros.length ? r.erros : ['Não foi possível confirmar. Tente de novo.'];
+        mostrar(false);
+        UI.focar(tela.querySelector('.ag-alerta'));
+        return;
+      }
+      var ag = r.agendamento;
+      var lista = meus.ler([]).filter(function (x) { return x && x.id !== ag.id; });
+      var item = { id: ag.id, codigo: ag.codigo };
+      if (r.chave) item.chave = r.chave; // versão oficial: a chave que deixa este aparelho consultar, remarcar e cancelar
+      lista.unshift(item);
+      meus.gravar(lista.slice(0, 30));
+      recomecar();
+      estado.feito = ag.id;
+      estado.feitoTipo = remarcou ? 'remarcado' : 'novo';
+      estado.liberados[ag.id] = true;
+      history.replaceState(null, '', '#confirmado');
+      mostrar(true);
+    });
   }
 
   // ─── 7. Confirmado ────────────────────────────────────────────────────────
@@ -652,12 +655,17 @@
     };
     if (!cod.trim()) return mostrarErro('Informe o código do agendamento.', f.elements.codigo);
     if (!M.whatsValido(w)) return mostrarErro('Informe o WhatsApp com DDD, como (11) 98765-4321.', f.elements.whats);
-    db = loja.carregar();
-    var ag = M.buscar(db, cod, w);
-    if (!ag) return mostrarErro('Não encontramos um agendamento com esse código e esse WhatsApp. Confira os dois.');
-    estado.liberados[ag.id] = true;
-    guardar();
-    ir('agendamento-' + ag.id);
+    if (ocupado) return;
+    ocupado = true;
+    loja.consultar(cod, w).then(function (r) {
+      ocupado = false;
+      r = r || { ok: false };
+      if (r.db) db = r.db;
+      if (!r.ok || !r.agendamento) return mostrarErro((r.erros && r.erros[0]) || 'Não encontramos um agendamento com esse código e esse WhatsApp. Confira os dois.');
+      estado.liberados[r.agendamento.id] = true;
+      guardar();
+      ir('agendamento-' + r.agendamento.id);
+    });
   }
 
   // ─── Cancelar e remarcar ──────────────────────────────────────────────────
@@ -679,15 +687,19 @@
   }
   function cancelarDeVez(id) {
     var motivo = (UI.$('ag-motivo') || {}).value || '';
-    db = loja.carregar();
-    var r = M.cancelar(db, id, { agora: UI.agora(db), motivo: motivo });
-    dlg.fechar();
-    if (!r.ok) { aviso = (r.erros || []).join(' '); mostrar(true); return; }
-    loja.salvar(db);
-    estado.liberados[id] = true;
-    if (estado.feito === id) estado.feito = null;
-    avisoOk = 'Agendamento cancelado. O horário ficou livre.';
-    if (hashAtual() === 'agendamento-' + id) mostrar(true); else ir('agendamento-' + id);
+    if (ocupado) return;
+    ocupado = true;
+    loja.executar('cancelar', { id: id, motivo: motivo }).then(function (r) {
+      ocupado = false;
+      r = r || { ok: false };
+      db = r.db || loja.carregar();
+      dlg.fechar();
+      if (!r.ok) { aviso = (r.erros || []).join(' ') || 'Não foi possível cancelar. Tente de novo.'; mostrar(true); return; }
+      estado.liberados[id] = true;
+      if (estado.feito === id) estado.feito = null;
+      avisoOk = 'Agendamento cancelado. O horário ficou livre.';
+      if (hashAtual() === 'agendamento-' + id) mostrar(true); else ir('agendamento-' + id);
+    });
   }
   function remarcar(id) {
     var ag = M.agendamento(db, id);

@@ -15,12 +15,12 @@
 
   var esc = UI.esc;
   var ico = UI.ico;
-  var loja = Loja.criar(dados.base);
+  var loja = Loja.criar(dados.base, { dono: true });
   var db = loja.carregar();
   var anuncio = UI.$('pn-anuncio');
   var toast = UI.$('pn-toast');
   var dlg = UI.janela(UI.$('pn-dialogo'));
-  var prefs = UI.guardado('gbl-painel:' + db.slug);
+  var prefs = UI.guardado((loja.oficial ? 'gbl-oficial-painel:' : 'gbl-painel:') + db.slug);
   var ABAS = ['inicio', 'agenda', 'clientes', 'profissionais', 'servicos', 'funcionamento'];
   var VISOES = ['dia', 'semana', 'mes'];
   var aba = '';
@@ -41,9 +41,24 @@
   function semAcento(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
   function hojeOuData(data) { return data === hoje() ? 'hoje' : UI.dataMini(data); }
   function avisar(texto) { UI.aviso(toast, texto); UI.anunciar(anuncio, texto); }
-  function salvar(texto) {
-    loja.salvar(db);
-    if (texto) avisar(texto);
+  /**
+   * Toda mudança passa pela loja: no aparelho (demonstração) ou no servidor (versão oficial), com as regras do
+   * motor. Os dados da tela passam a ser os que a loja devolveu. Enquanto uma mudança não volta, outra não sai.
+   */
+  var trabalhando = false;
+  function executar(acao, d) {
+    if (trabalhando) return new Promise(function () {}); // clique repetido: ignora
+    trabalhando = true;
+    return loja.executar(acao, d).then(function (r) {
+      trabalhando = false;
+      r = r || { ok: false, erros: ['Não foi possível salvar.'] };
+      if (r.db) db = r.db;
+      if (!r.erros) r.erros = [];
+      return r;
+    }, function () {
+      trabalhando = false;
+      return { ok: false, erros: ['Não foi possível salvar. Confira a internet e tente de novo.'] };
+    });
   }
   function erro(texto) { UI.aviso(toast, texto, 'erro'); UI.anunciar(anuncio, texto); }
   function abre(data) { return M.faixasDaBarbearia(db, data).length > 0; }
@@ -450,13 +465,12 @@
       '<div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div><dl class="ag-rev pn-rev">' + linhas + '</dl><div class="pn-dlg-acoes">' + acoes.join('') + '</div>');
   }
   function mudarStatus(id, status) {
-    db = loja.carregar();
-    var r = M.marcarStatus(db, id, status, { agora: agora() });
-    if (!r.ok) { if (dlg.aberta() && UI.$('pn-form-erro')) mostrarErroForm(r.erros); else erro(r.erros.join(' ')); return; }
-    var txt = { concluido: 'Marcado como concluído.', faltou: 'Marcado: o cliente não compareceu.', confirmado: 'Agendamento de volta para confirmado.' }[status];
-    salvar(txt);
-    dlg.fechar();
-    pintar(false);
+    return executar('status', { id: id, status: status }).then(function (r) {
+      if (!r.ok) { if (dlg.aberta() && UI.$('pn-form-erro')) mostrarErroForm(r.erros); else erro(r.erros.join(' ')); return; }
+      avisar({ concluido: 'Marcado como concluído.', faltou: 'Marcado: o cliente não compareceu.', confirmado: 'Agendamento de volta para confirmado.' }[status]);
+      dlg.fechar();
+      pintar(false);
+    });
   }
   function perguntarCancelar(id) {
     var x = M.agendamento(db, id);
@@ -536,22 +550,23 @@
     var erroEl = UI.$('pn-form-erro');
     var cliente = { nome: f.elements.nome.value, whats: f.elements.whats.value, obs: f.elements.obs.value };
     var pedido = { servicos: form.servicos.slice(), profissional: form.profissional, data: form.data, ini: form.ini, cliente: cliente };
-    db = loja.carregar();
-    var o = { agora: agora(), porDono: true, origem: 'painel' };
-    var r = form.id ? M.reagendar(db, form.id, pedido, o) : M.reservar(db, pedido, o);
-    if (!r.ok) {
-      erroEl.innerHTML = ico('alerta') + '<span>' + (r.erros || ['Não foi possível salvar.']).map(esc).join('<br>') + '</span>';
-      erroEl.hidden = false;
-      UI.focar(erroEl);
-      atualizarForm();
-      return;
-    }
-    var x = r.agendamento;
-    salvar(form.id ? 'Agendamento atualizado: ' + UI.dataMini(x.data) + ' às ' + M.hhmm(x.ini) + '.' : 'Agendamento criado: ' + UI.dataMini(x.data) + ' às ' + M.hhmm(x.ini) + ' com ' + nomeProf(x.profissional) + '.');
-    form = null;
-    dlg.fechar();
-    if (abaAtual() === 'agenda' && ag.visao === 'dia') ag.data = x.data;
-    pintar(false);
+    var editando = form.id;
+    if (editando) pedido.id = editando;
+    return executar(editando ? 'remarcar' : 'agendar', pedido).then(function (r) {
+      if (!r.ok) {
+        erroEl.innerHTML = ico('alerta') + '<span>' + (r.erros.length ? r.erros : ['Não foi possível salvar.']).map(esc).join('<br>') + '</span>';
+        erroEl.hidden = false;
+        UI.focar(erroEl);
+        atualizarForm();
+        return;
+      }
+      var x = r.agendamento;
+      avisar(editando ? 'Agendamento atualizado: ' + UI.dataMini(x.data) + ' às ' + M.hhmm(x.ini) + '.' : 'Agendamento criado: ' + UI.dataMini(x.data) + ' às ' + M.hhmm(x.ini) + ' com ' + nomeProf(x.profissional) + '.');
+      form = null;
+      dlg.fechar();
+      if (abaAtual() === 'agenda' && ag.visao === 'dia') ag.data = x.data;
+      pintar(false);
+    });
   }
 
   // ─── Bloquear horário ─────────────────────────────────────────────────────
@@ -571,18 +586,18 @@
   }
   function enviarBloqueio(f) {
     var erroEl = UI.$('pn-form-erro');
-    db = loja.carregar();
     var b = { profissional: f.elements.profissional.value || null, data: f.elements.data.value, ini: f.elements.ini.value, fim: f.elements.fim.value, motivo: f.elements.motivo.value };
-    var r = M.dataValida(b.data) && b.data < hoje() ? { ok: false, erros: ['Essa data já passou.'] } : M.bloquear(db, b, {});
-    if (!r.ok) {
-      erroEl.innerHTML = ico('alerta') + '<span>' + r.erros.map(esc).join('<br>') + '</span>';
-      erroEl.hidden = false;
-      UI.focar(erroEl);
-      return;
-    }
-    salvar('Horário bloqueado: ' + UI.dataMini(b.data) + ', ' + M.hhmm(r.bloqueio.ini) + ' às ' + M.hhmm(r.bloqueio.fim) + '.');
-    dlg.fechar();
-    pintar(false);
+    return executar('bloquear', b).then(function (r) {
+      if (!r.ok) {
+        erroEl.innerHTML = ico('alerta') + '<span>' + r.erros.map(esc).join('<br>') + '</span>';
+        erroEl.hidden = false;
+        UI.focar(erroEl);
+        return;
+      }
+      avisar('Horário bloqueado: ' + UI.dataMini(b.data) + ', ' + M.hhmm(r.bloqueio.ini) + ' às ' + M.hhmm(r.bloqueio.fim) + '.');
+      dlg.fechar();
+      pintar(false);
+    });
   }
 
   // ─── Clientes ─────────────────────────────────────────────────────────────
@@ -700,46 +715,21 @@
   }
   function enviarProf(f) {
     var id = f.getAttribute('data-id');
-    var erros = [];
-    var nome = f.elements.nome.value.replace(/\s+/g, ' ').trim();
-    if ((nome.match(/[A-Za-zÀ-ÿ]/g) || []).length < 2) erros.push('Informe o nome do profissional.');
-    var proprio = f.elements.proprio.checked;
-    var ent = M.paraMin(f.elements.entra.value), sai = M.paraMin(f.elements.sai.value);
-    if (proprio && !(ent >= 0 && sai > ent)) erros.push('Confira o horário: a saída precisa ser depois da entrada.');
-    var ai = f.elements.almocoIni.value, af = f.elements.almocoFim.value;
-    if ((ai || af) && !(M.paraMin(af) > M.paraMin(ai))) erros.push('Confira o intervalo: o fim precisa ser depois do início.');
-    var fi = f.elements.feriasIni.value, ff = f.elements.feriasFim.value;
-    if ((fi || ff) && !(M.dataValida(fi) && M.dataValida(ff) && ff >= fi)) erros.push('Confira as férias: informe o primeiro e o último dia.');
-    var servicosP = valoresMarcados(f, 'servicos');
-    if (!servicosP.length) erros.push('Marque pelo menos um serviço.');
-    if (erros.length) return mostrarErroForm(erros);
-    db = loja.carregar();
-    var p = id ? M.profissional(db, id) : null;
-    if (!p) {
-      p = { id: M.novoId('p'), exemplo: false, descricao: '' };
-      db.profissionais.push(p);
-    }
-    if (p.nome !== nome) p.exemplo = false; // com o nome de alguém da equipe, deixa de ser fictício
-    p.nome = nome;
-    p.iniciais = UI.iniciais(nome).charAt(0);
-    p.especialidades = f.elements.especialidades.value.split(',').map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean).slice(0, 4);
-    p.cor = Number((f.querySelector('input[name="cor"]:checked') || {}).value) || 1;
-    // Mantém os combos que ele já fazia por conta própria; os serviços simples vêm das marcações
-    var combos = (p.servicos || []).filter(function (sid) { var s = M.servico(db, sid); return s && (s.itens || []).length; });
-    p.servicos = servicosP.concat(combos);
-    p.horarios = null;
-    if (proprio) { p.horarios = {}; for (var d = 0; d < 7; d++) p.horarios[d] = [[ent, sai]]; }
-    p.intervalos = ai && af ? [{ dias: [], ini: M.paraMin(ai), fim: M.paraMin(af), nome: 'Almoço' }] : [];
-    p.folgas = valoresMarcados(f, 'folgas').map(Number);
-    var remover = valoresMarcados(f, 'ferias-remover').map(Number);
-    p.ferias = (p.ferias || []).filter(function (x, i) { return remover.indexOf(i) < 0; });
-    if (fi && ff) p.ferias.push({ ini: fi, fim: ff });
-    p.ativo = f.elements.ativo.checked;
-    var futuros = (db.agendamentos || []).filter(function (x) { return x.profissional === p.id && x.status === 'confirmado' && M.minutosAte(agora(), x.data, x.ini) >= 0; }).length;
-    salvar(id ? 'Profissional atualizado.' : 'Profissional cadastrado.');
-    if (!p.ativo && futuros) erro(p.nome + ' tem ' + UI.plural(futuros, 'agendamento futuro', 'agendamentos futuros') + ': eles continuam na agenda. Remarque ou cancele.');
-    dlg.fechar();
-    pintar(false);
+    var d = {
+      id: id || '', nome: f.elements.nome.value, especialidades: f.elements.especialidades.value,
+      cor: (f.querySelector('input[name="cor"]:checked') || {}).value, servicos: valoresMarcados(f, 'servicos'),
+      proprio: f.elements.proprio.checked, entra: f.elements.entra.value, sai: f.elements.sai.value,
+      almocoIni: f.elements.almocoIni.value, almocoFim: f.elements.almocoFim.value,
+      folgas: valoresMarcados(f, 'folgas').map(Number), feriasRemover: valoresMarcados(f, 'ferias-remover').map(Number),
+      feriasIni: f.elements.feriasIni.value, feriasFim: f.elements.feriasFim.value, ativo: f.elements.ativo.checked
+    };
+    return executar('profissional', d).then(function (r) {
+      if (!r.ok) return mostrarErroForm(r.erros);
+      avisar(id ? 'Profissional atualizado.' : 'Profissional cadastrado.');
+      if (r.aviso) erro(r.aviso);
+      dlg.fechar();
+      pintar(false);
+    });
   }
 
   // ─── Serviços ─────────────────────────────────────────────────────────────
@@ -795,45 +785,17 @@
   }
   function enviarServ(f) {
     var id = f.getAttribute('data-id');
-    var ehCombo = f.getAttribute('data-combo') === '1';
-    var erros = [];
-    var nome = f.elements.nome.value.replace(/\s+/g, ' ').trim();
-    if (nome.length < 2) erros.push('Informe o nome do serviço.');
-    var precoTxt = f.elements.preco.value.trim();
-    var preco = precoTxt ? UI.lerValor(precoTxt) : null;
-    if (precoTxt && (preco === null || preco > 100000)) erros.push('Confira o preço: use só números, como 45,00.');
-    var itens = ehCombo ? valoresMarcados(f, 'itens') : [];
-    if (ehCombo && itens.length < 2) erros.push('Marque pelo menos dois serviços para o combo.');
-    var duracao = Number(f.elements.duracao.value) || 30;
-    if (erros.length) return mostrarErroForm(erros);
-    db = loja.carregar();
-    var s = id ? M.servico(db, id) : null;
-    if (!s) {
-      var n = (db.servicos || []).length + 1;
-      while (M.servico(db, 's' + n)) n++;
-      s = { id: 's' + n, exemplo: false, origem: 'painel', icone: ehCombo ? 'tesoura' : 'tesoura', precoExemplo: null };
-      db.servicos.push(s);
-    }
-    s.exemplo = false; // o dono conferiu e salvou: deixa de ser exemplo
-    s.nome = nome;
-    s.descricao = f.elements.descricao.value.replace(/\s+/g, ' ').trim();
-    s.categoria = f.elements.categoria.value.replace(/\s+/g, ' ').trim() || (ehCombo ? 'Combos' : 'Serviços');
-    s.duracao = duracao;
-    s.preco = preco;
-    s.itens = itens;
-    s.ativo = f.elements.ativo.checked;
-    if (!ehCombo) {
-      var quem = valoresMarcados(f, 'profs');
-      (db.profissionais || []).forEach(function (p) {
-        var tem = (p.servicos || []).indexOf(s.id) >= 0;
-        var quer = quem.indexOf(p.id) >= 0;
-        if (quer && !tem) p.servicos = (p.servicos || []).concat([s.id]);
-        if (!quer && tem) p.servicos = p.servicos.filter(function (x) { return x !== s.id; });
-      });
-    }
-    salvar(id ? 'Serviço atualizado. O agendamento online já mostra a mudança.' : 'Serviço cadastrado. Ele já aparece no agendamento online.');
-    dlg.fechar();
-    pintar(false);
+    var d = {
+      id: id || '', combo: f.getAttribute('data-combo') === '1', nome: f.elements.nome.value, descricao: f.elements.descricao.value,
+      categoria: f.elements.categoria.value, duracao: f.elements.duracao.value, preco: f.elements.preco.value,
+      itens: valoresMarcados(f, 'itens'), profs: valoresMarcados(f, 'profs'), ativo: f.elements.ativo.checked
+    };
+    return executar('servico', d).then(function (r) {
+      if (!r.ok) return mostrarErroForm(r.erros);
+      avisar(id ? 'Serviço atualizado. O agendamento online já mostra a mudança.' : 'Serviço cadastrado. Ele já aparece no agendamento online.');
+      dlg.fechar();
+      pintar(false);
+    });
   }
 
   // ─── Funcionamento ────────────────────────────────────────────────────────
@@ -895,54 +857,36 @@
       '<button type="button" class="btn btn-linha" data-acao="bloquear">' + ico('bloqueio') + '<span>Bloquear horário</span></button></section></div>';
   };
   function enviarFuncionamento(f) {
-    var erros = [];
-    var func = {};
-    for (var d = 0; d < 7; d++) {
-      if (!f.elements['aberto-' + d].checked) { func[d] = []; continue; }
-      var a = M.paraMin(f.elements['abre-' + d].value), fe = M.paraMin(f.elements['fecha-' + d].value);
-      if (!(a >= 0 && fe > a)) { erros.push(DIAS_TXT[d] + ': o horário de fechar precisa ser depois do de abrir.'); continue; }
-      var faixas = [[a, fe]];
-      var pi = f.elements['pausaIni-' + d].value, pf = f.elements['pausaFim-' + d].value;
-      if (pi || pf) {
-        var x = M.paraMin(pi), y = M.paraMin(pf);
-        if (!(x > a && y > x && y < fe)) { erros.push(DIAS_TXT[d] + ': a pausa precisa ficar dentro do horário.'); continue; }
-        faixas = M.subtrair(faixas, [x, y]);
-      }
-      func[d] = faixas;
+    var d = { dias: {}, multiplos: f.elements.multiplos.checked };
+    for (var k = 0; k < 7; k++) {
+      d.dias[k] = { aberto: f.elements['aberto-' + k].checked, abre: f.elements['abre-' + k].value, fecha: f.elements['fecha-' + k].value,
+        pausaIni: f.elements['pausaIni-' + k].value, pausaFim: f.elements['pausaFim-' + k].value };
     }
-    if (!Object.keys(func).some(function (k) { return func[k].length; })) erros.push('Marque pelo menos um dia aberto.');
-    if (erros.length) return mostrarErroForm(erros);
-    db = loja.carregar();
-    var c = db.config;
-    c.funcionamento = func;
-    ['intervaloMin', 'passoMin', 'antecedenciaMin', 'horizonteDias', 'cancelamentoHoras'].forEach(function (k) { c[k] = Number(f.elements[k].value) || 0; });
-    c.multiplos = f.elements.multiplos.checked;
-    if (db.exemplo) db.exemplo.horario = false;
-    salvar('Funcionamento salvo. O agendamento online já segue o novo horário.');
-    pintar(false);
+    ['intervaloMin', 'passoMin', 'antecedenciaMin', 'horizonteDias', 'cancelamentoHoras'].forEach(function (c) { d[c] = f.elements[c].value; });
+    ['clienteCancela', 'clienteRemarca'].forEach(function (c) { if (f.elements[c]) d[c] = f.elements[c].checked; });
+    return executar('funcionamento', d).then(function (r) {
+      if (!r.ok) return mostrarErroForm(r.erros);
+      avisar('Funcionamento salvo. O agendamento online já segue o novo horário.');
+      pintar(false);
+    });
   }
   function enviarFeriado(f) {
-    var data = f.elements.data.value, nome = f.elements.nome.value.replace(/\s+/g, ' ').trim();
-    if (!M.dataValida(data) || data < hoje()) return erro('Escolha uma data a partir de hoje.');
-    if (nome.length < 2) return erro('Dê um nome para o feriado.');
-    db = loja.carregar();
-    db.config.feriados = (db.config.feriados || []).filter(function (x) { return x.data !== data; }).concat([{ data: data, nome: nome }]);
-    var futuros = (db.agendamentos || []).filter(function (x) { return x.data === data && x.status === 'confirmado'; }).length;
-    salvar('Feriado adicionado: ' + UI.dataMini(data) + '.');
-    if (futuros) erro('Já existem ' + UI.plural(futuros, 'agendamento', 'agendamentos') + ' nesse dia: eles continuam na agenda. Remarque ou cancele.');
-    pintar(false);
+    var data = f.elements.data.value;
+    return executar('feriado', { data: data, nome: f.elements.nome.value }).then(function (r) {
+      if (!r.ok) return erro(r.erros.join(' '));
+      avisar('Feriado adicionado: ' + UI.dataMini(data) + '.');
+      if (r.aviso) erro(r.aviso);
+      pintar(false);
+    });
   }
   function enviarEspecial(f) {
     var data = f.elements.data.value;
-    if (!M.dataValida(data) || data < hoje()) return erro('Escolha uma data a partir de hoje.');
-    var fechado = f.elements.fechado.checked;
-    var a = M.paraMin(f.elements.abre.value), fe = M.paraMin(f.elements.fecha.value);
-    if (!fechado && !(a >= 0 && fe > a)) return erro('Informe o horário do dia (ou marque "fechado o dia todo").');
-    db = loja.carregar();
-    db.config.especiais = (db.config.especiais || []).filter(function (x) { return x.data !== data; })
-      .concat([{ data: data, nome: f.elements.nome.value.replace(/\s+/g, ' ').trim() || (fechado ? 'Fechado' : 'Horário especial'), faixas: fechado ? [] : [[a, fe]] }]);
-    salvar('Data especial salva: ' + UI.dataMini(data) + '.');
-    pintar(false);
+    var d = { data: data, nome: f.elements.nome.value, fechado: f.elements.fechado.checked, abre: f.elements.abre.value, fecha: f.elements.fecha.value };
+    return executar('especial', d).then(function (r) {
+      if (!r.ok) return erro(r.erros.join(' '));
+      avisar('Data especial salva: ' + UI.dataMini(data) + '.');
+      pintar(false);
+    });
   }
 
   // ─── Depois de montar cada tela ───────────────────────────────────────────
@@ -1002,9 +946,7 @@
     if (acao === 'cancelar') { dlg.fechar(); return perguntarCancelar(id); }
     if (acao === 'cliente') { dlg.fechar(); return abrirCliente(b.getAttribute('data-chave')); }
     if (acao === 'desbloquear') {
-      db = loja.carregar();
-      if (M.desbloquear(db, id).ok) { salvar('Horário desbloqueado.'); pintar(false); }
-      return;
+      return executar('desbloquear', { id: id }).then(function (r) { if (r.ok) { avisar('Horário desbloqueado.'); pintar(false); } else if (r.erros.length) erro(r.erros.join(' ')); });
     }
     if (acao === 'visao') { ag.visao = b.getAttribute('data-v'); guardarPrefs(); pintar(false); UI.anunciar(anuncio, 'Visualização: ' + b.textContent + '. ' + periodo()); return; }
     if (acao === 'navegar') return navegar(Number(b.getAttribute('data-d')));
@@ -1014,17 +956,12 @@
     }
     if (acao === 'prof-editar') return abrirProf(id);
     if (acao === 'serv-editar') return abrirServ(id, b.getAttribute('data-combo') === '1');
-    if (acao === 'feriado-remover') {
-      db = loja.carregar();
-      db.config.feriados = (db.config.feriados || []).filter(function (x) { return x.data !== b.getAttribute('data-data'); });
-      salvar('Feriado removido: o dia segue o horário normal.');
-      return pintar(false);
-    }
-    if (acao === 'especial-remover') {
-      db = loja.carregar();
-      db.config.especiais = (db.config.especiais || []).filter(function (x) { return x.data !== b.getAttribute('data-data'); });
-      salvar('Data especial removida.');
-      return pintar(false);
+    if (acao === 'feriado-remover' || acao === 'especial-remover') {
+      return executar(acao, { data: b.getAttribute('data-data') }).then(function (r) {
+        if (!r.ok) return erro(r.erros.join(' '));
+        avisar(acao === 'feriado-remover' ? 'Feriado removido: o dia segue o horário normal.' : 'Data especial removida.');
+        pintar(false);
+      });
     }
     if (acao === 'restaurar-sim') {
       db = loja.restaurar(); // volta a ser o exemplo do dia (sem marcar como mudado pelo dono)
@@ -1034,26 +971,29 @@
       pintar(true);
     }
   });
+  function cancelarAgendamento(f) {
+    return executar('cancelar', { id: f.getAttribute('data-id'), motivo: f.elements.motivo.value }).then(function (r) {
+      dlg.fechar();
+      if (!r.ok) return erro(r.erros.join(' '));
+      avisar('Agendamento cancelado. O horário ficou livre.');
+      pintar(false);
+    });
+  }
+  var ENVIOS = { agendamento: enviarForm, bloqueio: enviarBloqueio, prof: enviarProf, serv: enviarServ, funcionamento: enviarFuncionamento, feriado: enviarFeriado, especial: enviarEspecial, cancelar: cancelarAgendamento };
   document.addEventListener('submit', function (e) {
     var f = e.target.closest('form[data-form]');
     if (!f) return;
     e.preventDefault();
-    var tipo = f.getAttribute('data-form');
-    if (tipo === 'agendamento') return enviarForm(f);
-    if (tipo === 'bloqueio') return enviarBloqueio(f);
-    if (tipo === 'prof') return enviarProf(f);
-    if (tipo === 'serv') return enviarServ(f);
-    if (tipo === 'funcionamento') return enviarFuncionamento(f);
-    if (tipo === 'feriado') return enviarFeriado(f);
-    if (tipo === 'especial') return enviarEspecial(f);
-    if (tipo === 'cancelar') {
-      db = loja.carregar();
-      var r = M.cancelar(db, f.getAttribute('data-id'), { agora: agora(), porDono: true, motivo: f.elements.motivo.value });
-      dlg.fechar();
-      if (!r.ok) return erro(r.erros.join(' '));
-      salvar('Agendamento cancelado. O horário ficou livre.');
-      return pintar(false);
-    }
+    var enviar = ENVIOS[f.getAttribute('data-form')];
+    if (!enviar) return;
+    var p = enviar(f);
+    // Enquanto a mudança não volta (versão oficial: o servidor grava antes), o botão fica esperando
+    var botao = f.querySelector('button[type="submit"]');
+    if (!p || !botao || !loja.oficial) return;
+    botao.disabled = true;
+    botao.setAttribute('aria-busy', 'true');
+    var fim = function () { botao.disabled = false; botao.removeAttribute('aria-busy'); };
+    p.then(fim, fim);
   });
   function limparErroForm(t) {
     var el = UI.$('pn-form-erro');

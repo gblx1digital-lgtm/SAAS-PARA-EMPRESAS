@@ -191,6 +191,116 @@ const livres = (db, o) => M.horariosLivres(db, { agora: AGORA, profissional: 'qu
     !M.dataValida('2026-02-30') && M.dataValida('2028-02-29') && M.inicioDaSemana('2026-12-13') === '2026-12-07');
 }
 
+{
+  // Cadastros e ações do painel pelo motor (as mesmas regras no aparelho e no servidor)
+  const db = banco();
+  const dono = { agora: AGORA, porDono: true, aleatorio };
+  const ex = (acao, d, o = dono) => M.executar(db, acao, d, o);
+  check('executar: o cliente não muda cadastro nem funcionamento', ['profissional', 'servico', 'funcionamento', 'feriado', 'status', 'bloquear', 'cliente-excluir']
+    .every(a => /Só a barbearia/.test(ex(a, {}, { agora: AGORA }).erros.join())) && /desconhecida/.test(ex('apagar-tudo', {}).erros.join()));
+  // Profissional: as frases de sempre, todas de uma vez
+  const p0 = ex('profissional', { nome: 'A', proprio: true, entra: '18:00', sai: '09:00', almocoIni: '13:00', almocoFim: '12:00', feriasIni: '2026-12-20', servicos: [] });
+  check('profissional: confere nome, horário, intervalo, férias e serviços (todas as frases)', !p0.ok && p0.erros.join('|') === ['Informe o nome do profissional.',
+    'Confira o horário: a saída precisa ser depois da entrada.', 'Confira o intervalo: o fim precisa ser depois do início.',
+    'Confira as férias: informe o primeiro e o último dia.', 'Marque pelo menos um serviço.'].join('|'), p0.erros.join('|'));
+  const p1 = ex('profissional', { nome: '  Bruno   Lima ', especialidades: 'Degradê, Barba, , Navalha', cor: '9', servicos: ['corte', 'combo', 'nao-existe'], proprio: true,
+    entra: '13:00', sai: '19:00', almocoIni: '15:00', almocoFim: '15:30', folgas: [3, 3, 9], feriasIni: '2026-12-20', feriasFim: '2026-12-22', ativo: true });
+  const bruno = p1.profissional;
+  check('profissional: cadastrado com nome limpo, iniciais, cor dentro da escala e só serviços simples que existem', p1.ok && p1.novo && bruno.nome === 'Bruno Lima' && bruno.iniciais === 'B' &&
+    bruno.cor === 6 && bruno.servicos.join() === 'corte' && bruno.especialidades.join() === 'Degradê,Barba,Navalha' && db.profissionais.includes(bruno), JSON.stringify(bruno));
+  check('profissional: horário próprio, almoço, folga e férias gravados', JSON.stringify(bruno.horarios[5]) === '[[780,1140]]' && bruno.intervalos[0].ini === 900 &&
+    bruno.folgas.join() === '3' && bruno.ferias.length === 1 && JSON.stringify(M.janelas(db, bruno, '2026-12-10')) === '[[780,900],[930,1140]]');
+  reservar(db, { servicos: ['corte'], profissional: bruno.id, data: '2026-12-10', ini: 960 });
+  const p2 = ex('profissional', { id: bruno.id, nome: 'Bruno Lima', servicos: ['corte'], feriasRemover: [0], ativo: false });
+  check('profissional: desativar com agendamento futuro salva e avisa', p2.ok && !p2.novo && bruno.ativo === false && bruno.ferias.length === 0 && bruno.horarios === null &&
+    /Bruno Lima tem 1 agendamento futuro: eles continuam na agenda/.test(p2.aviso), p2.aviso);
+  check('profissional: id que não existe não vira cadastro novo', /não encontrado/.test(ex('profissional', { id: 'zzz', nome: 'Zé', servicos: ['corte'] }).erros.join()));
+  // Serviço e combo
+  const s0 = ex('servico', { nome: 'X', preco: 'abc', combo: true, itens: ['corte'] });
+  check('serviço: confere nome, preço e combo (as frases de sempre)', !s0.ok && s0.erros.join('|') === ['Informe o nome do serviço.', 'Confira o preço: use só números, como 45,00.',
+    'Marque pelo menos dois serviços para o combo.'].join('|'), s0.erros.join('|'));
+  const s1 = ex('servico', { nome: 'Hidratação', duracao: '40', preco: 'R$ 1.234,50', profs: ['a'], ativo: true });
+  check('serviço: cadastrado com preço lido do jeito brasileiro e quem faz', s1.ok && s1.servico.preco === 1234.5 && s1.servico.duracao === 40 && s1.servico.categoria === 'Serviços' &&
+    M.profissional(db, 'a').servicos.includes(s1.servico.id) && !M.profissional(db, 'b').servicos.includes(s1.servico.id), JSON.stringify(s1.servico));
+  check('serviço: duração fora do razoável e preço exagerado recusados', /duração/.test(ex('servico', { nome: 'Longo', duracao: 2000 }).erros.join()) &&
+    /preço/.test(ex('servico', { nome: 'Caro', preco: '200000' }).erros.join()));
+  const s2 = ex('servico', { nome: 'Combo novo', combo: true, itens: ['corte', 'pezinho', 'combo', 'corte'], preco: '', ativo: true });
+  check('serviço: combo só com serviços simples, sem repetir, preço vazio = definido pela barbearia', s2.ok && s2.servico.itens.join() === 'corte,pezinho' && s2.servico.preco === null &&
+    s2.servico.categoria === 'Combos', JSON.stringify(s2.servico));
+  db.servicos.find(x => x.id === 'barba').revisar = true;
+  const s3 = ex('servico', { id: 'barba', nome: 'Barba', duracao: 30, preco: '35', profs: ['a'], ativo: true });
+  check('serviço: editar marca como revisado (versão oficial) e mantém quem faz', s3.ok && s3.servico.revisar === false && s3.servico.preco === 35 && M.profissional(db, 'a').servicos.includes('barba'));
+  // Funcionamento
+  const dias = (abre, fecha, extra = {}) => { const d = {}; for (let k = 0; k < 7; k++) d[k] = { aberto: k > 1, abre, fecha, ...extra }; return d; };
+  const f0 = ex('funcionamento', { dias: { ...dias('09:00', '19:00'), 2: { aberto: true, abre: '19:00', fecha: '09:00' }, 3: { aberto: true, abre: '09:00', fecha: '19:00', pausaIni: '08:00', pausaFim: '10:00' } } });
+  check('funcionamento: frases com o dia (fechar depois de abrir; pausa dentro do horário)', !f0.ok && f0.erros.join('|') === 'Terça: o horário de fechar precisa ser depois do de abrir.|Quarta: a pausa precisa ficar dentro do horário.', f0.erros.join('|'));
+  const fechado = {}; for (let k = 0; k < 7; k++) fechado[k] = { aberto: false };
+  check('funcionamento: pelo menos um dia aberto', ex('funcionamento', { dias: fechado }).erros.join() === 'Marque pelo menos um dia aberto.');
+  db.config.horarioConfirmado = false;
+  const f1 = ex('funcionamento', { dias: dias('09:00', '19:00', { pausaIni: '12:00', pausaFim: '13:00' }), intervaloMin: '10', passoMin: '30', antecedenciaMin: '99999', horizonteDias: '60',
+    cancelamentoHoras: '24', multiplos: false, clienteCancela: true, clienteRemarca: false });
+  const c = db.config;
+  check('funcionamento: horários com pausa, regras dentro dos limites e confirmado', f1.ok && JSON.stringify(c.funcionamento[2]) === '[[540,720],[780,1140]]' && c.funcionamento[0].length === 0 &&
+    c.intervaloMin === 10 && c.passoMin === 30 && c.antecedenciaMin === 10080 && c.horizonteDias === 60 && c.cancelamentoHoras === 24 && c.multiplos === false &&
+    c.clienteCancela === true && c.clienteRemarca === false && c.horarioConfirmado === true, JSON.stringify(c).slice(0, 300));
+  Object.assign(db.config, { passoMin: 15, antecedenciaMin: 30, horizonteDias: 30, cancelamentoHoras: 2, intervaloMin: 0, multiplos: true });
+  // Regras da barbearia para o cliente
+  const doCliente = reservar(db, { servicos: ['corte'], profissional: 'a', data: '2026-12-11', ini: 600 }).agendamento;
+  check('regras: a barbearia pode não deixar o cliente remarcar pelo site (cancelar continua)', /Para remarcar, fale com a barbearia/.test(M.reagendar(db, doCliente.id, { data: '2026-12-11', ini: 660 }, { agora: AGORA }).erros.join()) &&
+    M.podeAlterar(db, doCliente, { agora: AGORA, acao: 'cancelar' }).ok && M.podeAlterar(db, doCliente, { agora: AGORA }).ok);
+  db.config.clienteCancela = false;
+  check('regras: nem cancelar (e o dono continua podendo)', /Para cancelar, fale com a barbearia/.test(ex('cancelar', { id: doCliente.id }, { agora: AGORA }).erros.join()) &&
+    /cancelar ou remarcar/.test(M.podeAlterar(db, doCliente, { agora: AGORA }).motivo) && M.podeAlterar(db, doCliente, { agora: AGORA, porDono: true, acao: 'cancelar' }).ok);
+  delete db.config.clienteCancela; delete db.config.clienteRemarca;
+  // Feriado, data especial e bloqueio
+  check('feriado: data a partir de hoje e com nome (as frases de sempre)', ex('feriado', { data: '2026-12-01', nome: 'Velho' }).erros.join() === 'Escolha uma data a partir de hoje.' &&
+    ex('feriado', { data: '2026-12-16', nome: ' ' }).erros.join() === 'Dê um nome para o feriado.');
+  const fe = ex('feriado', { data: '2026-12-11', nome: 'Aniversário da cidade' });
+  check('feriado: salvo, fecha o dia e avisa dos agendamentos que já existem', fe.ok && M.feriadoDe(db, '2026-12-11').nome === 'Aniversário da cidade' && !M.janelas(db, M.profissional(db, 'a'), '2026-12-11').length &&
+    /Já existem 1 agendamento nesse dia/.test(fe.aviso), fe.aviso);
+  check('feriado: remover devolve o dia', ex('feriado-remover', { data: '2026-12-11' }).ok && !M.feriadoDe(db, '2026-12-11'));
+  check('data especial: horário do dia ou fechado (a frase de sempre)', ex('especial', { data: '2026-12-16', abre: '12:00', fecha: '09:00' }).erros.join() === 'Informe o horário do dia (ou marque "fechado o dia todo").' &&
+    ex('especial', { data: '2026-12-16', abre: '09:00', fecha: '12:00' }).ok && JSON.stringify(M.especialDe(db, '2026-12-16').faixas) === '[[540,720]]' &&
+    M.especialDe(db, '2026-12-16').nome === 'Horário especial' && ex('especial', { data: '2026-12-16', fechado: true }).ok && M.especialDe(db, '2026-12-16').nome === 'Fechado' &&
+    ex('especial-remover', { data: '2026-12-16' }).ok && !M.especialDe(db, '2026-12-16'));
+  check('bloqueio: dia que já passou não', ex('bloquear', { data: '2026-12-01', ini: '10:00', fim: '11:00' }).erros.join() === 'Essa data já passou.' &&
+    ex('bloquear', { data: '2026-12-17', ini: '10:00', fim: '11:00', profissional: 'a' }).ok);
+  // Situação e cancelamento pelo executar
+  const st = ex('status', { id: doCliente.id, status: 'concluido' });
+  check('executar: situação e cancelamento pelo dono', !st.ok && /ainda não chegou/.test(st.erros.join()) && ex('cancelar', { id: doCliente.id, motivo: 'Teste' }).ok && doCliente.status === 'cancelado' &&
+    doCliente.historico.some(h => h.acao === 'cancelado' && h.por === 'dono' && h.motivo === 'Teste'));
+  // Conflito marcado (a tela oficial volta para os horários)
+  // Sábado 19/12: Ana e Beto atendem de manhã
+  const x1 = ex('agendar', { servicos: ['corte'], profissional: 'a', data: '2026-12-19', ini: 600, cliente }, { agora: AGORA });
+  const x2 = ex('agendar', { servicos: ['corte'], profissional: 'a', data: '2026-12-19', ini: 600, cliente: { nome: 'Outra Pessoa', whats: '11912345678' } }, { agora: AGORA });
+  check('agendar: horário que acabou de ser ocupado vem marcado como conflito', x1.ok && !x2.ok && x2.conflito === true && /acabou de ser ocupado/.test(x2.erros.join()));
+  // Versão oficial: o mesmo WhatsApp não fica em dois horários ao mesmo tempo e tem limite de agendamentos
+  const lim = { agora: AGORA, limiteCliente: 3 };
+  const y1 = ex('agendar', { servicos: ['corte'], profissional: 'b', data: '2026-12-19', ini: 615, cliente }, lim);
+  check('mesmo cliente: dois horários ao mesmo tempo não (com outro profissional também), sem mostrar o outro código', !y1.ok && /já tem um agendamento nesse horário/.test(y1.erros.join()) &&
+    !y1.erros.join().includes(x1.agendamento.codigo));
+  check('mesmo cliente: na demonstração (sem limite), como antes', ex('agendar', { servicos: ['corte'], profissional: 'b', data: '2026-12-19', ini: 615, cliente }, { agora: AGORA }).ok);
+  const outroCli = { nome: 'Cliente Limite', whats: '11955554444' };
+  const l1 = ['2026-12-22', '2026-12-23', '2026-12-24'].map(d => ex('agendar', { servicos: ['corte'], profissional: 'a', data: d, ini: 600, cliente: outroCli }, lim));
+  const l4 = ex('agendar', { servicos: ['corte'], profissional: 'a', data: '2026-12-29', ini: 600, cliente: outroCli }, lim);
+  check('mesmo cliente: limite de agendamentos marcados (o 4º não)', l1.every(r => r.ok) && !l4.ok && /já tem 3 agendamentos marcados/.test(l4.erros.join()), l4.erros && l4.erros.join());
+  const rm = M.reagendar(db, l1[0].agendamento.id, { data: '2026-12-22', ini: 630 }, lim);
+  check('mesmo cliente: remarcar não conta o próprio agendamento (nem no limite, nem no horário)', rm.ok, rm.erros && rm.erros.join());
+  // LGPD: excluir os dados de um cliente
+  const ec = ex('cliente-excluir', { chave: '11955554444' });
+  const anon = db.agendamentos.filter(a => a.anonimizado);
+  check('cliente: excluir apaga nome, WhatsApp e observação e deixa os horários', ec.ok && ec.total === 3 && anon.length === 3 && anon.every(a => a.cliente.nome === 'Cliente removido' && !a.cliente.whats) &&
+    !M.clientes(db).some(x => x.whats === '11955554444') && /não encontrado/.test(ex('cliente-excluir', { chave: '11955554444' }).erros.join()));
+  // Pendências para abrir a agenda (versão oficial)
+  const vazio = { config: { funcionamento: {}, horarioConfirmado: false }, servicos: [{ id: 's1', nome: 'Corte', duracao: 30, ativo: false, revisar: true }], profissionais: [], agendamentos: [] };
+  const pend = (b) => M.pendencias(b).filter(x => !x.ok).map(x => x.id).join();
+  check('pendências: serviço a revisar, sem profissional e horário não confirmado', pend(vazio) === 'servicos,profissionais,horario');
+  M.executar(vazio, 'servico', { id: 's1', nome: 'Corte', duracao: 30, preco: '40', ativo: true }, { agora: AGORA, porDono: true });
+  M.executar(vazio, 'profissional', { nome: 'Ana', servicos: ['s1'], ativo: true }, { agora: AGORA, porDono: true, aleatorio });
+  M.executar(vazio, 'funcionamento', { dias: dias('09:00', '18:00') }, { agora: AGORA, porDono: true });
+  check('pendências: tudo resolvido depois de revisar, cadastrar e salvar o horário', pend(vazio) === '', pend(vazio));
+}
+
 // ─── 2. Dados da demonstração (a partir da barbearia de exemplo) ──────────────
 const AGORA_DEMO = new Date('2026-12-03T13:00:00-03:00'); // quinta-feira, 13h em Londrina
 const projetoB = pj.conferir(copia(fx.PROJETO_BARBEARIA), fx.BARBEARIA, { totalFotos: 0 }).projeto;
