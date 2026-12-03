@@ -220,7 +220,7 @@ function avaliacaoNoHtml(html, lead) {
 // O horário completo só na tabela do cartão de localização (a linha "Hoje: ..." da abertura pode). A seção
 // "Como o dono acompanha a agenda" (barbearia) diz que o painel tem o horário de funcionamento: não é o horário.
 function horarioForaDoCartao(html) {
-  const fora = html.replace(/<section class="secao local-(?:cartao|mapa)" id="contato"[\s\S]*?<\/section>/, '').replace(/<section class="secao dono" id="painel-do-dono"[\s\S]*?<\/section>/, '');
+  const fora = html.replace(/<section class="secao local-(?:cartao|mapa)(?: [^"]*)?" id="contato"[\s\S]*?<\/section>/, '').replace(/<section class="secao dono" id="painel-do-dono"[\s\S]*?<\/section>/, '');
   return pedacosDoHtml(fora).filter(s => !/^Hoje: /.test(s) && pj.regraQuebrada(s) === 'horario');
 }
 function problemasDoHtml(html, lead, modo) {
@@ -300,7 +300,8 @@ for (const c of CASOS) {
   // Sem fotos: abertura tipográfica e nenhuma <img> de foto
   const semFotos = pj.conferir(copia(c.projeto), { ...c.lead, photos: [] }, { totalFotos: 0 }).projeto;
   const html0 = pagina.pagina(leadCom(c, semFotos, 0), { base: 'https://exemplo.com.br' });
-  check(`página (${c.nome}): sem fotos, abertura tipográfica e nenhuma foto`, /hero-tipografica/.test(html0) && !/\/foto\//.test(html0));
+  // (barbearia: a abertura "marca", com o monograma e a faixa listrada)
+  check(`página (${c.nome}): sem fotos, abertura tipográfica e nenhuma foto`, /hero-tipografica|hero bb-marca/.test(html0) && !/\/foto\//.test(html0));
 }
 
 // ─── 3b. Barbearia: padrão do nicho, formulário com "Serviço" e ícones próprios ─
@@ -339,6 +340,190 @@ for (const c of CASOS) {
   check('script do site: a mensagem do agendamento usa o rótulo do campo ("Serviço: ...")', /getAttribute\('data-rotulo'\)/.test(site));
 }
 
+// ─── 3d. Barbearia: identidades, título, fotos sem repetir, usos de foto e guia da IA ─
+{
+  const bb = require('../src/site/barbearia');
+  const path = require('path');
+  const cb = CASOS[3];
+  const base = pj.conferir(copia(fx.PROJETO_BARBEARIA), fx.BARBEARIA, { totalFotos: 0 }).projeto;
+  const IDT = { luxo: ['sofisticado', 'ingles'], contemporanea: ['contemporaneo', 'marinho'], classica: ['classico', 'couro'], urbana: ['urbano', 'grafite'], minimalista: ['clinico', 'areia'] };
+  // Assinaturas de foto distintas (pseudoaleatórias, longe umas das outras), todas com a mesma cor média
+  const assinatura = (k) => { let x = ((k + 1) * 2654435761) >>> 0; let h = ''; for (let i = 0; i < 16; i++) { x = (Math.imul(x, 1103515245) + 12345) >>> 0; h += (x >>> 28).toString(16); } return `${h}808080`; };
+  const projetoBb = (idt, abertura, nFotos) => {
+    const [fontes, paleta] = IDT[idt];
+    const p = copia(base);
+    Object.assign(p.direcao, { estilo: `${idt}: teste`, fontes, paleta, abertura, topo: abertura === 'imersiva' ? 'transparente' : 'solido', capa: abertura === 'tipografica' || !nFotos ? 0 : 1 });
+    p.direcao.fotos = Array.from({ length: nFotos }, (_, k) => ({ n: k + 1, uso: k === 1 ? 'sobre' : k % 2 ? 'corte' : 'ambiente', alt: `Foto ${k + 1}` }));
+    if (nFotos >= 3 && !p.secoes.some(s => s.tipo === 'galeria')) p.secoes.splice(1, 0, { tipo: 'galeria', variante: 'grade' });
+    p.textos.galeria = { rotulo: 'Galeria', titulo: 'Cortes e ambiente' };
+    return p;
+  };
+  const leadBb = (p, nFotos, dhs) => { const l = leadCom(cb, p, nFotos); if (dhs) l.previa.fotos.forEach((f, k) => { f.dh = dhs(k); }); return l; };
+  const DEMO = { base: 'https://exemplo.com.br' };
+  // Fotos (k) de cada seção do <main>, pelo src das <img>
+  const fotosPorSecao = (html) => ((html.match(/<main[\s\S]*<\/main>/) || [''])[0]).split(/<section\b/).slice(1)
+    .map(s => [...s.matchAll(/<img\b[^>]*\ssrc="[^"]*\/foto\/(\d+)\//g)].map(m => Number(m[1])));
+  const repetidas = (html) => {
+    const vistas = new Map();
+    const rep = [];
+    fotosPorSecao(html).forEach((ks, i) => {
+      if (new Set(ks).size !== ks.length) rep.push(`a seção ${i} repete foto`);
+      for (const k of new Set(ks)) { if (vistas.has(k)) rep.push(`foto ${k} nas seções ${vistas.get(k)} e ${i}`); vistas.set(k, i); }
+    });
+    return rep;
+  };
+
+  const erros = [];
+  for (const idt of Object.keys(IDT)) {
+    for (const abertura of pj.ABERTURAS) {
+      for (const modo of ['demo', 'oficial']) {
+        const lead = leadBb(projetoBb(idt, abertura, 9), 9, assinatura);
+        const html = pagina.pagina(lead, modo === 'oficial' ? { ...DEMO, modo, rotas: pagina.ROTAS_EXPORTACAO } : DEMO);
+        const pr = problemasDoHtml(html, lead, modo);
+        const classes = (html.match(/<html lang="pt-BR" class="([^"]*)"/) || ['', ''])[1];
+        if (!new RegExp(`\\bid-${idt}\\b`).test(classes)) pr.push(`identidade errada (${classes})`);
+        pr.push(...repetidas(html));
+        if (pr.length) erros.push(`${idt}/${abertura}/${modo}: ${pr.join(', ')}`);
+      }
+    }
+  }
+  check('barbearia: as 5 identidades × 5 aberturas montam (demonstração e oficial), sem foto repetida', !erros.length, erros.slice(0, 3).join(' | '));
+  const LAY = { luxo: ['carta', 'editorial'], contemporanea: ['cartoes', 'grade'], classica: ['categorias', 'moldura'], urbana: ['numerada', 'justa'], minimalista: ['filetes', 'quadrados'] };
+  const semLay = Object.entries(LAY).filter(([idt, [s, g]]) => {
+    const html = pagina.pagina(leadBb(projetoBb(idt, 'dividida', 9), 9, assinatura), DEMO);
+    return !html.includes(`bb-l-${s}`) || !html.includes(`bb-gal-${g}`);
+  }).map(([idt]) => idt);
+  check('barbearia: cada identidade tem o seu desenho de serviços e de galeria', !semLay.length, semLay.join(', '));
+  const html9 = pagina.pagina(leadBb(projetoBb('classica', 'dividida', 9), 9, assinatura), DEMO);
+  check('galeria: abas "Cortes" e "Ambiente" quando há fotos dos dois tipos', /data-cat="Cortes"/.test(html9) && /data-cat="Ambiente"/.test(html9));
+  check('barbearia: identidade pelo começo do estilo, por apelido ou pela fonte',
+    bb.identidadeDe({ estilo: 'urbana: concreto e laranja' }) === 'urbana' && bb.identidadeDe({ estilo: 'Luxuosa, verde e latão' }) === 'luxo' &&
+    bb.identidadeDe({ estilo: 'moderna e clara' }) === 'contemporanea' && bb.identidadeDe({ estilo: 'Clássica de bairro' }) === 'classica' &&
+    bb.identidadeDe({ estilo: '', fontes: 'clinico' }) === 'minimalista' && bb.identidadeDe({ estilo: 'qualquer coisa', fontes: 'artesanal' }) === 'classica');
+  check('barbearia: tamanho do título da abertura pela quantidade de letras (até 3 linhas no celular)',
+    bb.classeTitulo('Corte fino') === 'tit-curto' && bb.classeTitulo('Seu corte, *sem espera*') === 'tit-medio' &&
+    bb.classeTitulo('Corte, barba e sobrancelha com hora') === 'tit-longo' && bb.classeTitulo('Corte, barba e sobrancelha com hora marcada no Centro') === 'tit-extra');
+  check('logo: monograma com as iniciais do nome (sem "Barbearia", "Barbershop" nem "Studio")',
+    bb.monograma('TG Barbershop') === 'TG' && bb.monograma('Barbearia Dom Vittorio') === 'DV' && bb.monograma('Studio Navalha Azul') === 'NA' && bb.monograma('Barbearia Seu Zeca') === 'SZ');
+
+  // Título longo: volta para a reescrita só na barbearia
+  const longo = copia(fx.PROJETO_BARBEARIA);
+  longo.textos.abertura.titulo = 'Corte, barba e sobrancelha com hora marcada no Centro';
+  const pizzaLonga = copia(fx.PROJETO_PIZZARIA);
+  pizzaLonga.textos.abertura.titulo = 'Pizza de fermentação natural e forno a lenha no Centro';
+  const longoDemais = (r) => r.problemas.some(p => /título da abertura está longo/.test(p));
+  check('barbearia: título da abertura com mais de 46 letras volta para a reescrita (só na barbearia)',
+    longoDemais(pj.conferir(longo, fx.BARBEARIA, { totalFotos: fotosDoProjeto(longo) })) && !longoDemais(pj.conferir(pizzaLonga, fx.PIZZARIA, { totalFotos: fotosDoProjeto(pizzaLonga) })) &&
+    !longoDemais(pj.conferir(copia(fx.PROJETO_BARBEARIA), fx.BARBEARIA, { totalFotos: fotosDoProjeto(fx.PROJETO_BARBEARIA) })));
+
+  // Usos de foto
+  const comUsos = (proj) => {
+    const p = copia(proj);
+    p.direcao.fotos = [{ n: 1, uso: 'corte', alt: 'Corte degradê visto de lado' }, { n: 2, uso: 'ambiente', alt: 'Cadeiras da barbearia' }, { n: 3, uso: 'galeria', alt: 'Fachada' }];
+    p.direcao.capa = 3;
+    return p;
+  };
+  const usosB = pj.conferir(comUsos(fx.PROJETO_BARBEARIA), fx.BARBEARIA, { totalFotos: 3 }).projeto.direcao.fotos.map(f => f.uso).join();
+  const usosP = pj.conferir(comUsos(fx.PROJETO_PIZZARIA), fx.PIZZARIA, { totalFotos: 3 }).projeto.direcao.fotos.map(f => f.uso).join();
+  check('fotos: "corte" e "ambiente" valem só na barbearia', usosB === 'corte,ambiente,galeria' && usosP === 'nao_usar,nao_usar,galeria', `${usosB} | ${usosP}`);
+
+  // Fotos quase iguais e tamanho da galeria
+  const dist = [];
+  for (let a = 0; a < 10; a++) for (let b = a + 1; b < 10; b++) dist.push(bb.distancia(assinatura(a), assinatura(b)));
+  check('fotos: assinaturas diferentes ficam longe; iguais, perto; cor média muito diferente = fotos diferentes; sem assinatura = diferentes',
+    Math.min(...dist) > 10 && bb.distancia(assinatura(3), assinatura(3)) === 0 && bb.distancia('0000000000000000ff0000', '00000000000000000000ff') === 64 &&
+    bb.distancia('', assinatura(1)) === 64 && bb.distancia('ffffffffffffffff', 'fffffffffffffff0') === 4);
+  const quase = (k) => (k === 4 ? assinatura(2) : assinatura(k)); // a foto 5 (k = 4) é quase igual à 3 (k = 2)
+  const htmlQ = pagina.pagina(leadBb(projetoBb('contemporanea', 'dividida', 9), 9, quase), DEMO);
+  const usadas = fotosPorSecao(htmlQ).flat();
+  check('fotos: a quase igual sai do site e as outras aparecem uma vez só', !usadas.includes(4) && usadas.includes(2) && !repetidas(htmlQ).length, usadas.join(','));
+  // (o site recebe até 8 fotos: capa + Sobre + 6 na galeria; com mais fotos, a galeria para em 9)
+  const contagens = [3, 4, 5, 6, 7, 8, 12].map(n => (pagina.pagina(leadBb(projetoBb('urbana', 'dividida', n), n, assinatura), DEMO).match(/<li class="g-item/g) || []).length);
+  check('galeria: 0, 3, 6 ou 9 fotos (a grade fecha sem foto sobrando)', contagens.join(',') === '0,3,3,3,3,6,9', contagens.join(','));
+
+  // Seção invertida (creme na paleta escura, escura na clara): contraste com todas as paletas e cores de marca
+  const ruinsInv = [];
+  for (const id of Object.keys(temas.PALETAS)) {
+    for (const marca of MARCAS) {
+      for (const [nome, a, b, min] of temas.paresDeContraste(temas.coresInvertidas(id, marca))) {
+        const c = temas.contraste(a, b);
+        if (!(c >= min - 0.01)) ruinsInv.push(`${id}/${marca || 'sem marca'}: ${nome} ${c.toFixed(2)} < ${min}`);
+      }
+    }
+  }
+  check('contraste: a seção invertida da barbearia (todas as paletas, com cores de marca)', !ruinsInv.length, ruinsInv.slice(0, 3).join('; '));
+  const fundo = (x) => x.v.fundo;
+  check('barbearia: a seção invertida é do outro tom da paleta (clara na escura, escura na clara)',
+    temas.coresInvertidas('noite').base === 'claro' && temas.coresInvertidas('areia').base === 'escuro' &&
+    temas.contraste(fundo(temas.coresInvertidas('noite')), '#000000') > temas.contraste(fundo(temas.cores('noite')), '#000000') &&
+    temas.contraste(fundo(temas.coresInvertidas('areia')), '#FFFFFF') > temas.contraste(fundo(temas.cores('areia')), '#FFFFFF'));
+
+  // Guia da IA, combinação dos últimos sites e projeto padrão
+  const guia = pj.guiaDoNicho(fx.BARBEARIA);
+  check('guia da IA (barbearia): identidades, escuro não é o padrão, título curto, 3 diferenciais e fotos de corte e ambiente',
+    ['luxo', 'contemporanea', 'classica', 'urbana', 'minimalista'].every(i => guia.includes(`  - ${i}:`)) && /Escuro não é o padrão/.test(guia) &&
+    /até 36 letras/.test(guia) && /exatamente 3/.test(guia) && /"corte"/.test(guia) && /"ambiente"/.test(guia) &&
+    pj.pedido(fx.BARBEARIA).includes(guia) && pj.guiaDoNicho(fx.PIZZARIA) === '' && !/Identidade visual/.test(pj.pedido(fx.PIZZARIA)));
+  check('combinação dos últimos sites: a barbearia leva a identidade; os outros nichos, como antes',
+    /^identidade urbana, fontes urbano, paleta grafite/.test(pj.combinacao(projetoBb('urbana', 'dividida', 3), fx.BARBEARIA)) &&
+    pj.combinacao(fx.PROJETO_PIZZARIA, fx.PIZZARIA) === pj.combinacao(fx.PROJETO_PIZZARIA) && !/identidade/.test(pj.combinacao(fx.PROJETO_PIZZARIA, fx.PIZZARIA)));
+  const visPad = ['Barbearia do Zé', 'Navalha de Ouro', 'Barbearia Central', 'Dom Bigode', 'Corte Fino', 'Barbearia 1979', 'Estilo Urbano', 'Barbearia Família']
+    .map(n => pj.projetoPadrao({ ...fx.BARBEARIA, name: n }, { totalFotos: 0 }).direcao);
+  check('barbearia: o projeto padrão diz a identidade no estilo (a mesma das fontes); os outros nichos sem estilo, como antes',
+    visPad.every(d => d.estilo && bb.identidadeDe(d) === bb.identidadeDe({ fontes: d.fontes })) && pj.projetoPadrao(fx.PIZZARIA, { totalFotos: 0 }).direcao.estilo === '',
+    visPad.map(d => `${d.estilo}/${d.fontes}`).join(', '));
+
+  // Assinatura calculada de verdade, pela thread das fotos, num DATA_DIR temporário (outro processo)
+  const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'gbl-assinatura-'));
+  const codigo = `
+    const path = require('path'); const fs = require('fs');
+    const raiz = ${JSON.stringify(path.join(__dirname, '..'))};
+    const { Jimp } = require(path.join(raiz, 'node_modules', 'jimp'));
+    const fotos = require(path.join(raiz, 'src', 'site', 'fotos'));
+    const { distancia } = require(path.join(raiz, 'src', 'site', 'barbearia'));
+    (async () => {
+      const dir = path.join(process.env.DATA_DIR, 'origem');
+      fs.mkdirSync(dir, { recursive: true });
+      // Grade de 9 x 8 blocos cinza (vizinhos sempre bem diferentes), como a textura de uma foto
+      const desenho = (semente) => {
+        let r = semente >>> 0;
+        const rnd = () => (r = (Math.imul(r, 1103515245) + 12345) >>> 0) / 4294967296;
+        const cel = Array.from({ length: 8 }, () => {
+          const linha = [20 + rnd() * 200];
+          for (let i = 1; i < 9; i++) { let v; do { v = 20 + rnd() * 200; } while (Math.abs(v - linha[i - 1]) < 40); linha.push(v); }
+          return linha;
+        });
+        const img = new Jimp({ width: 480, height: 360, color: 0x000000ff });
+        const d = img.bitmap.data;
+        for (let y = 0; y < 360; y++) for (let x = 0; x < 480; x++) {
+          const v = Math.round(cel[Math.min(7, Math.floor(y / 45))][Math.min(8, Math.floor(x / (480 / 9)))]);
+          const i = (y * 480 + x) * 4;
+          d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
+        }
+        return img;
+      };
+      const arq = async (img, nome) => { const f = path.join(dir, nome); fs.writeFileSync(f, await img.getBuffer('image/jpeg', { quality: 80 })); return f; };
+      const a = desenho(1);
+      const files = [await arq(a, 'a.jpg'), await arq(a.clone().brightness(0.9), 'a2.jpg'), await arq(desenho(2), 'b.jpg')];
+      const lead = { photos: files.map((f, i) => ({ name: 'places/x/photos/' + i })) };
+      const slug = 'teste-assinatura-abc123';
+      const prontas = await fotos.preparar(slug, lead, files.map((f, i) => ({ i })), { baixar: async (name) => ({ file: files[Number(name.split('/').pop())] }) });
+      const dh = prontas.map(f => f.dh);
+      const formato = dh.length === 3 && dh.every(h => /^[0-9a-f]{22}$/.test(h));
+      const perto = distancia(dh[0], dh[1]);
+      const longe = distancia(dh[0], dh[2]);
+      const assinadas = await fotos.assinar(slug, prontas.map(({ dh, ...f }) => f));
+      const doDisco = assinadas.every(f => /^[0-9a-f]{22}$/.test(f.dh)) && distancia(assinadas[0].dh, dh[0]) <= 10;
+      console.log(JSON.stringify({ ok: formato && perto <= 10 && longe > 10 && doDisco, perto, longe, dh }));
+    })().catch(e => { console.error(e); process.exit(1); });`;
+  const r = require('child_process').spawnSync(process.execPath, ['-e', codigo], { env: { ...process.env, DATA_DIR: tmp }, encoding: 'utf8', timeout: 90000 });
+  fs.rmSync(tmp, { recursive: true, force: true });
+  let res = {};
+  try { res = JSON.parse(String(r.stdout || '').trim().split('\n').pop()); } catch (e) { /* sem resultado */ }
+  check('fotos: a assinatura sai ao preparar (22 letras); a mesma foto mais escura fica perto e outra foto longe; as antigas ganham assinatura lida do disco',
+    res.ok === true, `${String(r.stderr || '').slice(0, 300)} ${String(r.stdout || '').slice(0, 300)}`);
+}
+
 // ─── 3c. Prévias guardadas antes da regra e nome com ponto ──────────────────
 {
   // Como a conferência de antes guardava o projeto: seção de avaliações, faixa de números, item "elogiado",
@@ -367,7 +552,7 @@ for (const c of CASOS) {
       const lead = leadCom(c, antigo, 0);
       const html = pagina.pagina(lead, modo === 'oficial' ? { base: 'https://exemplo.com.br', modo, rotas: pagina.ROTAS_EXPORTACAO } : { base: 'https://exemplo.com.br' });
       const pr = problemasDoHtml(html, lead, modo);
-      const lista = html.match(/<(ul|ol) class="ben-(?:lista|faixa-lista|grade)[^"]*">([\s\S]*?)<\/\1>/);
+      const lista = html.match(/<(ul|ol) class="(?:ben-(?:lista|faixa-lista|grade)|bb-difs-lista)[^"]*">([\s\S]*?)<\/\1>/);
       const beneficios = lista ? (lista[2].match(/<li[\s>]/g) || []).length : 0;
       if (beneficios < 3) pr.push(`${beneficios} benefícios`);
       if (/Elogiado|class="etq etq-fav"/.test(html)) pr.push('etiqueta "Elogiado"');

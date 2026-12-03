@@ -52,7 +52,8 @@ const SEGMENTOS = {
       { nome: 'urbana', fontes: 'urbano', paleta: 'grafite', cantos: 'retos' },
       { nome: 'luxo', fontes: 'sofisticado', paleta: 'ingles', cantos: 'retos' },
       { nome: 'moderna', fontes: 'contemporaneo', paleta: 'marinho', cantos: 'suaves' },
-      { nome: 'tradicional', fontes: 'artesanal', paleta: 'brasa', cantos: 'suaves' }
+      { nome: 'tradicional', fontes: 'artesanal', paleta: 'brasa', cantos: 'suaves' },
+      { nome: 'minimalista', fontes: 'clinico', paleta: 'areia', cantos: 'retos' }
     ],
     exemplos: [['Corte', 'Corte de cabelo na tesoura ou na máquina.', 'Cabelo', 'tesoura'], ['Degradê', 'Laterais em degradê, do mais curto ao mais comprido.', 'Cabelo', 'pente'],
       ['Pezinho', 'Acabamento do contorno entre um corte e outro.', 'Cabelo', 'navalha'], ['Barba', 'Barba aparada e alinhada.', 'Barba', 'navalha'],
@@ -120,6 +121,10 @@ const SECOES = {
 const FOCOS = ['centro', 'topo', 'baixo', 'esquerda', 'direita'];
 const ORIGENS = ['citado', 'exemplo'];
 const USOS = ['galeria', 'sobre', 'nao_usar'];
+// Barbearia (nicho com agendamento): a galeria separa "Cortes" e "Ambiente"
+const USOS_AGENDA = ['corte', 'ambiente', ...USOS];
+// Título da abertura da barbearia: o guia pede até 36 letras; acima de 46 volta para a reescrita
+const TITULO_AGENDA = { pedido: 36, maximo: 46 };
 
 // Tamanhos máximos (letras). A IA recebe os números; a conferência mede.
 const LIM = {
@@ -240,26 +245,40 @@ const SCHEMA = obj({
  * Pedido de cada empresa: ficha, fotos numeradas (as imagens vão junto, na mesma ordem),
  * combinações já usadas em sites parecidos e, se for o caso, o projeto anterior com os problemas.
  */
-/** Guia do nicho com agendamento online (barbearia): visual sem padrão fixo e textos falando do agendamento pelo site. */
+/** Guia do nicho com agendamento online (barbearia): identidade visual, tamanhos e uso das fotos. */
 function guiaDoNicho(lead) {
   const seg = segmentoDe(lead);
   if (!seg.agenda) return '';
   const exclusivas = Object.entries(temas.PALETAS).filter(([, p]) => p.nichos && p.nichos.includes(lead.segment));
   return `Guia deste nicho (barbearia com agendamento online):
-- O site de demonstração tem agendamento online próprio (o cliente escolhe o serviço, o profissional, o dia e um horário livre) e um painel para o dono acompanhar a agenda. O sistema monta essas seções e os botões de agendar sozinho, com os passos do agendamento.
-- Nos seus textos (abertura, catálogo, passos, sobre, perguntas, final e seo), fale em agendar o horário sem dizer por onde: não escreva "pelo WhatsApp", "online" nem "pelo site" junto de agendar, porque o site oficial pode agendar de outro jeito até a barbearia ativar o agendamento online. Não escreva que o horário é combinado, confirmado ou respondido pelo WhatsApp. O WhatsApp pode aparecer só para dúvidas.
+- O site de demonstração tem agendamento online próprio (o cliente escolhe o serviço, o profissional, o dia e um horário livre) e um painel separado para o dono acompanhar a agenda. O sistema monta sozinho a equipe, os próximos horários livres, os botões de agendar e os passos do agendamento.
+- Nos seus textos (abertura, catálogo, sobre, perguntas, final e seo), fale em agendar o horário sem dizer por onde: não escreva "pelo WhatsApp", "online" nem "pelo site" junto de agendar, porque o site oficial pode agendar de outro jeito até a barbearia ativar o agendamento online. Não escreva que o horário é combinado, confirmado ou respondido pelo WhatsApp. O WhatsApp pode aparecer só para dúvidas.
 - cta: "Agendar horário" ou parecido (é o botão que abre o agendamento).
-- Identidade visual: escolha o estilo pela barbearia (nome, fotos e público). Não use preto com dourado por padrão e evite repetir as combinações dos últimos sites:
-  - clássica: fontes classico ou trattoria; paletas couro, marinho ou areia; cantos retos.
-  - tradicional (de bairro, de família): fontes artesanal ou classico; paletas brasa, couro ou salvia.
-  - moderna: fontes contemporaneo ou clinico; paletas marinho, oceano, menta ou grafite.
-  - luxo: fontes sofisticado; paletas ingles, vinho, ameixa ou noite.
-  - urbana: fontes urbano; paletas grafite, carvao, mostarda ou noite.
-  - minimalista: fontes clinico ou classico; paletas areia ou grafite; cantos retos.
-  - jovem: fontes contemporaneo ou urbano; paletas mostarda, menta, ketchup ou carvao.
+
+Identidade visual (vale para o site inteiro):
+- direcao.estilo começa com o nome de UMA identidade, dois-pontos e a ideia visual. Ex.: "urbana: concreto, laranja forte e letras condensadas". A identidade decide o desenho dos serviços, da galeria, dos botões e das animações:
+  - luxo: escuro e sofisticado, linhas finas, serviços em forma de carta. Fontes sofisticado ou trattoria; paletas ingles, vinho, noite ou ameixa.
+  - contemporanea: clara e moderna, cartões arredondados. Fontes contemporaneo ou clinico; paletas marinho, oceano, menta ou salvia.
+  - classica: tradicional, de bairro ou de família, filetes e molduras. Fontes classico, artesanal ou trattoria; paletas couro, brasa, areia ou salvia.
+  - urbana: de rua, forte, lista numerada grande. Fontes urbano ou contemporaneo; paletas grafite, carvao ou mostarda (escuras) ou ketchup (clara).
+  - minimalista: limpa, muito espaço, filetes finos. Fontes clinico ou classico; paletas areia, marinho ou salvia; cantos retos.
+- Escolha pela barbearia (nome, fotos, público e o que a ficha mostra), não por costume. Escuro não é o padrão: use paleta escura só quando as fotos mostram um ambiente escuro e sofisticado (luxo) ou bem urbano; nos outros casos, prefira uma paleta clara. Não use preto com dourado por padrão.
+- Varie: evite repetir a identidade e a combinação dos últimos sites deste segmento.
 - Paletas extras, só para este nicho:
 ${exclusivas.map(([id, p]) => `  - ${id} (${p.base}): ${p.clima}`).join('\n')}
-- Se as fotos mostram uma cor forte da casa (fachada, letreiro, cadeiras, parede), informe em corMarca.`;
+- Se as fotos mostram uma cor forte da casa (fachada, letreiro, cadeiras, parede), informe em corMarca.
+
+Tamanhos (o visual da barbearia pede textos curtos):
+- abertura.titulo: até ${TITULO_AGENDA.pedido} letras (de 2 a 5 palavras), forte e específico. Ex.: "Seu corte, *sem espera*".
+- abertura.subtitulo: até 120 letras.
+- catalogo.itens: de 6 a 10 serviços com nomes curtos (ex.: "Corte na tesoura", "Barba na navalha", "Corte e barba") e descrição de uma frase; categorias curtas, como "Cabelo", "Barba" e "Combos". Sem preço e sem duração (o site mostra a duração estimada e o valor fica a definir pela barbearia).
+- beneficios.itens: exatamente 3 (aparecem como diferenciais na seção Sobre).
+- perguntas.itens: de 3 a 4.
+
+Fotos (direcao.fotos):
+- Nesta barbearia, o uso de cada foto é um destes: "corte" (resultado de corte ou barba, visto de lado ou de costas), "ambiente" (o salão, as cadeiras, a fachada, os detalhes da casa), "sobre" (uma foto para a seção Sobre: o ambiente ou a equipe trabalhando, de longe) ou "nao_usar".
+- Rosto em destaque (cliente ou funcionário de frente, em primeiro plano) continua "nao_usar".
+- O site separa a galeria em "Cortes" e "Ambiente" e não repete foto: se duas fotos mostram a mesma cena, marque a pior como "nao_usar".`;
 }
 
 function pedido(lead, { fotos = [], recentes = [], anterior, problemas, revisao } = {}) {
@@ -468,9 +487,10 @@ function conferirDirecao(d, { totalFotos = 0, lead = {} } = {}) {
     fotos: []
   };
   // Uma entrada por foto (a última vale, se repetir); fotos sem entrada ficam de fora
+  const usos = seg.agenda ? USOS_AGENDA : USOS;
   const porN = new Map();
   for (const f of arr(d && d.fotos)) {
-    if (Number.isInteger(f && f.n) && f.n >= 1 && f.n <= totalFotos) porN.set(f.n, { n: f.n, uso: USOS.includes(f.uso) ? f.uso : 'nao_usar', alt: semAst(f.alt).slice(0, LIM.alt) });
+    if (Number.isInteger(f && f.n) && f.n >= 1 && f.n <= totalFotos) porN.set(f.n, { n: f.n, uso: usos.includes(f.uso) ? f.uso : 'nao_usar', alt: semAst(f.alt).slice(0, LIM.alt) });
   }
   dir.fotos = [...porN.values()].sort((a, b) => a.n - b.n);
   if (dir.capa && porN.has(dir.capa) && porN.get(dir.capa).uso === 'nao_usar') porN.get(dir.capa).uso = 'galeria';
@@ -602,6 +622,9 @@ function conferir(json, lead = {}, { totalFotos = 0 } = {}) {
   medir(textos.final.titulo, LIM.titulo, 'final.titulo'); medir(textos.final.texto, LIM.texto, 'final.texto'); medir(textos.final.botao, LIM.cta, 'final.botao');
   medir(textos.seo.titulo, LIM.seoTitulo, 'seo.titulo'); medir(textos.seo.descricao, LIM.seoDesc, 'seo.descricao'); medir(analise.argumento, LIM.argumento, 'analise.argumento');
   if (grandes.length) p.push(`Textos acima do tamanho máximo em: ${[...new Set(grandes)].join(', ')}.`);
+  if (seg.agenda && ab.titulo.replace(/\*/g, '').length > TITULO_AGENDA.maximo && !grandes.includes('abertura.titulo')) {
+    p.push(`O título da abertura está longo para a barbearia: use até ${TITULO_AGENDA.pedido} letras (de 2 a 5 palavras).`);
+  }
 
   // Conteúdo
   const visiveis = todosOsTextos(textos);
@@ -714,7 +737,7 @@ function projetoPadrao(lead, { totalFotos = 0 } = {}) {
       argumento: pd.argumento || (comida ? `Um site com o cardápio e o pedido direto pelo WhatsApp, sem taxa de aplicativo.` : `Um site que explica os serviços e leva o cliente direto para o WhatsApp.`)
     },
     direcao: {
-      estilo: '', fontes: vis.fontes, paleta: vis.paleta, corMarca: '', cantos: vis.cantos,
+      estilo: seg.agenda && vis.nome ? vis.nome : '', fontes: vis.fontes, paleta: vis.paleta, corMarca: '', cantos: vis.cantos,
       abertura: totalFotos ? seg.abertura : 'tipografica', topo: totalFotos && seg.abertura === 'imersiva' ? 'transparente' : 'solido',
       capa: totalFotos ? 1 : 0, foco: 'centro', fotos: fotosPadrao(totalFotos, n)
     },
@@ -805,15 +828,16 @@ function recursos(projeto, lead = {}) {
   return `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}`;
 }
 
-/** Combinação visual em uma linha (para variar entre empresas do mesmo segmento). */
-function combinacao(projeto) {
+/** Combinação visual em uma linha (para variar entre empresas do mesmo segmento). Barbearia: com a identidade. */
+function combinacao(projeto, lead) {
   const d = projeto && projeto.direcao;
   if (!d) return '';
-  return `fontes ${d.fontes}, paleta ${d.paleta}, abertura ${d.abertura}, seções ${projeto.secoes.map(s => `${s.tipo}:${s.variante}`).join(' > ')}`;
+  const idt = lead && segmentoDe(lead).agenda ? `identidade ${require('./barbearia').identidadeDe(d)}, ` : '';
+  return `${idt}fontes ${d.fontes}, paleta ${d.paleta}, abertura ${d.abertura}, seções ${projeto.secoes.map(s => `${s.tipo}:${s.variante}`).join(' > ')}`;
 }
 
 module.exports = {
   SISTEMA, SCHEMA, pedido, conferir, projetoPadrao, projetoDeTextos, recursos, combinacao, provasDe, segmentoDe, visualPadrao, guiaDoNicho, todosOsTextos,
   limparTextos, regraQuebrada, semPontoFinal, comPonto,
-  SEGMENTOS, ACOES, ACAO_TXT, SECOES, ABERTURAS, ORIGENS, LIM, sim, servico, origemConferida
+  SEGMENTOS, ACOES, ACAO_TXT, SECOES, ABERTURAS, ORIGENS, LIM, USOS, USOS_AGENDA, TITULO_AGENDA, sim, servico, origemConferida
 };

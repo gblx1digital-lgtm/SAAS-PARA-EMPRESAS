@@ -80,6 +80,95 @@ check('prévia: link no meio da frase, recusa', regras.conferir({ ...COM_PREVIA,
 check('prévia: a linha do link sem ter prévia, recusa', regras.conferir(COM_PREVIA, fichaLead, 'Ana').some(x => /ainda não tem prévia/.test(x)));
 check('prévia: oferecer montar quando o site já está pronto, recusa', regras.conferir({ ...COM_PREVIA, mensagem: COM_PREVIA.mensagem.replace('O que achou?', 'Posso montar o site completo para vocês?') }, fichaLead, 'Ana', { comPrevia: true }).some(x => /sem oferecer montar/.test(x)));
 
+// Barbearia: dois links (o site com o agendamento e o painel do dono), no formato do modelo da GBL
+const barbLead = { name: 'BARBEARIA NAVALHA AZUL', segment: 'barbearia', category: 'Barbearia', city: 'Joinville', uf: 'SC', bairro: 'Centro',
+  phone: '47999990000', rating: 4.9, ratingCount: 120, website: '', photos: [], reviews: [] };
+const pedidoBarb = regras.pedido(barbLead, { remetente: 'Ana Souza', saudacao: 'Boa tarde', comPrevia: true, doisLinks: true });
+const exemploBarb = (pedidoBarb.split('Exemplo do formato (adapte; não copie palavra por palavra):\n')[1] || '').split('\n\nEscreva a primeira mensagem')[0];
+const DOIS = { mensagem: exemploBarb, frase_saida: 'Caso não tenha interesse, fique à vontade para me avisar.' };
+const conf2 = (m) => regras.conferir({ ...DOIS, mensagem: m }, barbLead, 'Ana Souza', { comPrevia: true, doisLinks: true });
+check('2 links: o pedido da barbearia segue o modelo da GBL (os dois rótulos, os dois marcadores, teste grátis)', pedidoBarb.includes(regras.ROTULO_SITE) &&
+  pedidoBarb.includes(regras.ROTULO_PAINEL) && pedidoBarb.includes(regras.TOKEN_PAINEL) && /de graça e sem compromisso/.test(pedidoBarb) && pedidoBarb.includes('Barbearia Navalha Azul'), pedidoBarb.slice(-700));
+check('2 links: o exemplo do próprio pedido passa na conferência', exemploBarb.length > 200 && conf2(exemploBarb).length === 0, JSON.stringify(conf2(exemploBarb)));
+check('2 links: os outros nichos continuam com o pedido de 1 link', !regras.pedido(fichaLead, { remetente: 'Ana', saudacao: 'Boa tarde', comPrevia: true }).includes(regras.TOKEN_PAINEL));
+for (const [nome, troca, esperado] of [
+  ['sem o link do painel', m => m.replace(`\n${regras.TOKEN_PAINEL}`, ''), /LINK_DO_PAINEL\]\] exatamente uma vez/],
+  ['o link do painel duas vezes', m => m.replace('O que você achou?', `${regras.TOKEN_PAINEL}\nO que você achou?`), /exatamente uma vez/],
+  ['o link do painel no meio da frase', m => m.replace(`:\n${regras.TOKEN_PAINEL}`, `: ${regras.TOKEN_PAINEL}`), /sozinha/],
+  ['o painel antes do site', m => m.replace(regras.TOKEN_LINK, '@@').replace(regras.TOKEN_PAINEL, regras.TOKEN_LINK).replace('@@', regras.TOKEN_PAINEL), /vem antes/],
+  ['um emoji a mais', m => m.replace('Tudo bem?', 'Tudo bem? 😀'), /emojis/],
+  ['sem pergunta no fim', m => `${m}\nAbraço!`, /pergunta/]
+]) {
+  const p = conf2(troca(exemploBarb));
+  check(`2 links: a conferência recusa ${nome}`, p.some(x => esperado.test(x)), JSON.stringify(p));
+}
+check('2 links: o marcador do painel numa empresa sem painel é recusado', regras.conferir(DOIS, barbLead, 'Ana Souza', { comPrevia: true }).some(x => /não tem painel/.test(x)));
+
+// Chave e links da mensagem: num processo à parte, com uma pasta de dados vazia (o sistema lê as configurações dela)
+function chaveEmProcessoFilho(raiz) {
+  const path = require('path');
+  const crypto = require('crypto');
+  const ia = require(path.join(raiz, 'src/ia'));
+  const regras = require(path.join(raiz, 'src/ia-regras'));
+  const previa = require(path.join(raiz, 'src/previa'));
+  const agora = Date.now();
+  const pv = (slug, extra = {}) => ({ versao: 2, situacao: 'publicada', validadaEm: new Date(agora).toISOString(), slug, projeto: { direcao: {} },
+    criadaEm: new Date(agora - 86400000).toISOString(), expiraEm: new Date(agora + 10 * 86400000).toISOString(), versaoSite: 3, ...extra });
+  const base = { city: 'Joinville', uf: 'SC', bairro: 'Centro', website: '', photos: [], reviews: [] };
+  const pizza = { ...base, id: 'p1', name: 'Pizzaria Forno Azul', segment: 'pizzaria', category: 'Pizzaria', previa: pv('pizzaria-forno-azul-abc123') };
+  const barb = { ...base, id: 'b1', name: 'Barbearia Navalha Azul', segment: 'barbearia', category: 'Barbearia', previa: pv('barbearia-navalha-azul-abc123') };
+  const op = { modelo: 'modelo-teste', instrucoes: 'Instruções de teste.', remetente: 'Ana' };
+  // A chave como sempre foi (versão, modelo, esforço, instruções, ficha, remetente e site:versão)
+  const formula = (lead, previaChave) => crypto.createHash('sha1')
+    .update(JSON.stringify([ia.VERSAO, op.modelo, ia.EFFORT, regras.sistema(op.instrucoes), regras.ficha(lead), op.remetente, previaChave])).digest('hex').slice(0, 20);
+  const um = `Boa tarde! Aqui é a Ana, da GBL. Montei o site da Pizzaria Forno Azul:\n${regras.TOKEN_LINK}\nO que acharam?`;
+  const dois = `Boa tarde! Tudo bem? Aqui é Ana, da GBL.\n\n${regras.ROTULO_SITE}\n${regras.TOKEN_LINK}\n\n${regras.ROTULO_PAINEL}\n${regras.TOKEN_PAINEL}\n\nO que você achou?`;
+  pizza.ia = { mensagem: um, chave: ia.chaveDe(pizza) };
+  barb.ia = { mensagem: dois, chave: ia.chaveDe(barb) };
+  const r = {
+    chavePizza: ia.chaveDe(pizza, op) === formula(pizza, 'pizzaria-forno-azul-abc123:3'),
+    chavePizzaSemSite: ia.chaveDe({ ...pizza, previa: undefined }, op) === formula(pizza, ''),
+    chaveBarb: ia.chaveDe(barb, op) === formula(barb, 'barbearia-navalha-azul-abc123:3:painel'),
+    doisLinks: [ia.doisLinksDe(pizza), ia.doisLinksDe(barb)],
+    urlPainel: [previa.urlPainel(pizza), previa.urlPainel(barb)],
+    prontaPizza: ia.pronta(pizza),
+    prontaBarb: ia.pronta(barb)
+  };
+  // Editar a mensagem pronta: os links voltam a ser os marcadores (o do painel primeiro: o do site é o começo dele)
+  ia.editar(barb, String(r.prontaBarb || '').replace('O que você achou?', 'O que achou do site e do painel?'));
+  r.editada = barb.ia.mensagem;
+  r.prontaEditada = ia.pronta(barb);
+  // Site sem o link validado: a mensagem não sai (nenhum dos dois links)
+  r.semValidar = ia.pronta({ ...barb, previa: { ...barb.previa, validadaEm: null } });
+  // Mensagem editada antes dos 2 links (só o do site): não sai; editar sem o do painel é recusado
+  const velha = { ...barb, ia: { mensagem: um.replace('Pizzaria Forno Azul', 'Barbearia Navalha Azul'), editada: true } };
+  r.velha = ia.pronta(velha);
+  r.faltaPainel = [ia.faltaPainel(velha), ia.faltaPainel(barb), ia.faltaPainel(pizza)];
+  try { ia.editar({ ...barb, ia: {} }, `Boa tarde!\n${previa.urlPublica(barb)}\nO que achou?`); r.editarSemPainel = 'aceitou'; } catch (e) { r.editarSemPainel = `${e.status} ${e.message}`; }
+  return JSON.stringify(r);
+}
+{
+  const { spawnSync } = require('child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chave-'));
+  const filho = spawnSync(process.execPath, ['-e', `const r = (${chaveEmProcessoFilho})(${JSON.stringify(ROOT)}); console.log('@@' + r);`],
+    { env: { ...process.env, DATA_DIR: dir, PREVIA_URL: 'https://gbl.exemplo.test', RAILWAY_PUBLIC_DOMAIN: '' }, encoding: 'utf8' });
+  let k = {};
+  try { k = JSON.parse((String(filho.stdout).split('\n').find(l => l.startsWith('@@')) || '@@{}').slice(2)); } catch { k = {}; }
+  const U = 'https://gbl.exemplo.test/p/barbearia-navalha-azul-abc123';
+  check('chave: a dos outros nichos não muda (as mensagens já escritas continuam valendo)', k.chavePizza === true && k.chavePizzaSemSite === true, `${JSON.stringify(k).slice(0, 200)} ${String(filho.stderr).slice(0, 300)}`);
+  check('chave: a da barbearia com o site pronto muda (a mensagem é escrita de novo, com os 2 links)', k.chaveBarb === true && JSON.stringify(k.doisLinks) === '[false,true]');
+  check('links: só a barbearia tem o link do painel', JSON.stringify(k.urlPainel) === JSON.stringify(['', `${U}/painel`]), JSON.stringify(k.urlPainel));
+  const lb = String(k.prontaBarb || '').split('\n');
+  check('links: a mensagem pronta troca os 2 marcadores pelos links certos, cada um na sua linha', lb.includes(U) && lb.includes(`${U}/painel`) && lb.indexOf(U) < lb.indexOf(`${U}/painel`) &&
+    !/\[\[/.test(k.prontaBarb) && String(k.prontaPizza || '').includes('https://gbl.exemplo.test/p/pizzaria-forno-azul-abc123\n') && !/painel/.test(k.prontaPizza), JSON.stringify([k.prontaBarb, k.prontaPizza]));
+  check('links: editar volta os links para os marcadores (o do painel não vira o do site)', String(k.editada || '').split(regras.TOKEN_PAINEL).length === 2 && String(k.editada || '').split(regras.TOKEN_LINK).length === 2 &&
+    !String(k.editada).includes('https://') && String(k.prontaEditada || '').includes(`${U}/painel`) && /O que achou do site e do painel\?$/.test(k.prontaEditada || ''), JSON.stringify([k.editada, k.prontaEditada]));
+  check('links: site sem o link validado, a mensagem não sai', k.semValidar === null, JSON.stringify(k.semValidar));
+  check('links: a mensagem antiga da barbearia (só o link do site) não sai, mesmo editada', k.velha === null && JSON.stringify(k.faltaPainel) === '[true,false,false]', JSON.stringify([k.velha, k.faltaPainel]));
+  check('links: editar a da barbearia sem o link do painel é recusado', /^400 A mensagem da barbearia precisa ter os 2 links/.test(k.editarSemPainel || ''), k.editarSemPainel);
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
 // ─── Volume do Railway (sem servidor) ───────────────────────────────────────
 const volume = require('../src/volume');
 const RW = { RAILWAY_PROJECT_ID: 'projeto', RAILWAY_SERVICE_ID: 'servico' };
@@ -123,6 +212,14 @@ function mensagemFalsa(body) {
   const sau = (user.match(/Saudação deste momento: (.+?)\./) || [])[1] || 'Bom dia';
   const seg = ((user.match(/Segmento: ([^\n(]+)/) || [])[1] || 'negócio').trim().toLowerCase();
   const frase = 'Se não fizer sentido para vocês, é só me avisar que eu não mando mais mensagens.';
+  // Barbearia: dois links (site com agendamento e painel), no formato do modelo da GBL
+  if (/Prévia do site: JÁ ESTÁ PRONTA/.test(user) && user.includes('[[LINK_DO_PAINEL]]')) {
+    const saida = 'Caso não tenha interesse, fique à vontade para me avisar.';
+    return {
+      mensagem: `${sau}! Tudo bem? Aqui é ${rem}, da GBL.\n\nDesenvolvi uma demonstração personalizada para a ${nome}, com um site profissional e um sistema de agendamento online, onde seus clientes escolhem o serviço, o profissional e reservam um horário pelo celular.\n\nTambém preparei um painel para você ver como poderia organizar os agendamentos da barbearia.\n\n💈 Site e agendamento:\n[[LINK_DA_PREVIA]]\n\n📅 Painel de gerenciamento:\n[[LINK_DO_PAINEL]]\n\nVocê pode testar os dois gratuitamente e sem compromisso. ${saida}\n\nO que você achou?`,
+      frase_saida: saida, argumento: 'demonstração com agendamento e painel', dados_usados: [`nome: ${nome}`]
+    };
+  }
   if (/Prévia do site: JÁ ESTÁ PRONTA/.test(user)) {
     return {
       mensagem: `${sau}! Aqui é ${rem}, da GBL. Vi a ${nome} no Google e montei o site de vocês, com tudo para o cliente chamar no WhatsApp. Ficou assim:\n[[LINK_DA_PREVIA]]\n${frase} O que acharam?`,
@@ -456,6 +553,7 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
     await testesDaPrevia();
     await testesTravas();
     await testesVolume();
+    await testesBarbeariaAntiga();
     iaServer.close();
     console.log(`\n${pass} ok, ${fail} falhas`);
     fs.rmSync(TMP, { recursive: true, force: true });
@@ -1013,6 +1111,28 @@ async function testesDaPrevia() {
     f = await esperarSite('emp-603');
     const url3 = f.previa.url;
     check('exemplo: site pronto, com as 3 fotos, e a mensagem com o link', f.previa.situacao === 'publicada' && f.previa.fotos === 3 && (f.mensagemIA.texto || '').includes(url3) && /abertura dividida/.test(f.previa.combinacao), JSON.stringify({ s: f.previa.situacao, c: f.previa.combinacao }));
+    {
+      const linhas = String(f.mensagemIA.texto || '').split('\n').map(x => x.trim());
+      check('barbearia: a mensagem leva os 2 links (site e painel), cada um sozinho na linha, o do site primeiro', f.previa.urlPainel === `${url3}/painel` &&
+        linhas.includes(url3) && linhas.includes(`${url3}/painel`) && linhas.indexOf(url3) < linhas.indexOf(`${url3}/painel`) &&
+        linhas[linhas.indexOf(url3) - 1] === '💈 Site e agendamento:' && linhas[linhas.indexOf(`${url3}/painel`) - 1] === '📅 Painel de gerenciamento:' &&
+        !/\[\[LINK_/.test(f.mensagemIA.texto) && f.mensagemIA.texto.trim().endsWith('?'), f.mensagemIA.texto);
+      // O painel conta à parte (é o segundo link): a validação, você (com login), o agendamento e quem não tem painel não contam
+      const slugB = url3.split('/p/')[1];
+      check('painel: a validação do link não conta como abertura do painel', f.previa.aberturasPainel === 0, JSON.stringify({ p: f.previa.aberturasPainel }));
+      await publico(`/p/${slugB}/tema.css?pg=painel`, true);
+      await publico(`/p/${slugB}/tema.css`);
+      await publico(`/p/${slug1}/tema.css?pg=painel`);
+      let fb = await fichaDe('emp-603');
+      const fo = await fichaDe('emp-601');
+      check('painel: você abrindo (com login), o agendamento e quem não tem painel não contam', fb.previa.aberturasPainel === 0 && !fo.previa.aberturasPainel && !fo.previa.urlPainel,
+        JSON.stringify({ b: fb.previa.aberturasPainel, o: fo.previa.aberturasPainel }));
+      const antes = fb.previa.aberturas;
+      const css = await publico(`/p/${slugB}/tema.css?pg=painel`);
+      fb = await fichaDe('emp-603');
+      check('painel: a empresa abrindo o painel conta à parte, sem contar como abertura do site', css.s === 200 && /text\/css/.test(css.type) && fb.previa.aberturasPainel === 1 &&
+        fb.previa.ultimaAberturaPainelEm && fb.previa.aberturas === antes, JSON.stringify({ p: fb.previa.aberturasPainel, s: fb.previa.aberturas, antes }));
+    }
     let ap = (await c('GET', '/api/aprovar')).json;
     check('Aprovar: os 3 sites esperam a sua aprovação, com nota, link, mensagem e estratégia', ap.aguardando.length === 3 && ap.aguardando.every(x => x.previa.qualidade && x.previaUrl && x.message && x.previa.analise) &&
       ap.aprovarAntes === true && ap.sitesHoje === 3, JSON.stringify(ap).slice(0, 400));
@@ -1156,6 +1276,21 @@ async function testesDaPrevia() {
     ap = (await c('GET', '/api/aprovar')).json;
     check('desfazer a aprovação: volta para "esperando a sua aprovação"', r.s === 200 && r.json.aprovada === false && ap.aguardando.some(x => x.id === 'emp-603' && !x.podeEnviar));
     await c('PUT', '/api/settings', { aprovarAntes: true });
+    // Barbearia: a mensagem editada precisa dos 2 links (site e painel), cada um na sua linha
+    f = await fichaDe('emp-603');
+    {
+      const t = f.mensagemIA.texto || '';
+      const pnl = f.previa.urlPainel;
+      r = await c('POST', '/api/leads/emp-603/aprovar', { mensagem: t.split('\n').filter(l => l.trim() !== pnl).join('\n') });
+      check('aprovar (barbearia): mensagem editada sem o link do painel é recusada', r.s === 400 && /link do painel/.test(r.json.error), JSON.stringify(r.json));
+      r = await c('POST', '/api/leads/emp-603/aprovar', { mensagem: t.split('\n').filter(l => l.trim() !== f.previa.url).join('\n') });
+      check('aprovar (barbearia): sem o link do site é recusada (o do painel não conta como o do site)', r.s === 400 && /link do site/.test(r.json.error), JSON.stringify(r.json));
+      r = await c('POST', '/api/leads/emp-603/aprovar', { mensagem: t.replace(/O que você achou\?$/, 'O que achou do site e do painel?') });
+      const ln = String((r.json.mensagemIA && r.json.mensagemIA.texto) || '').split('\n').map(x => x.trim());
+      check('aprovar (barbearia): a edição com os 2 links é aprovada e os links continuam certos', r.s === 200 && r.json.aprovada === true && r.json.mensagemIA.editada === true &&
+        ln.includes(f.previa.url) && ln.includes(pnl) && /O que achou do site e do painel\?$/.test(r.json.mensagemIA.texto), JSON.stringify(r.json.error || r.json.mensagemIA));
+      await c('POST', '/api/leads/emp-603/desaprovar');
+    }
 
     // 8. Desativar e reativar
     const slug3 = url3.split('/p/')[1];
@@ -1423,5 +1558,56 @@ async function testesVolume() {
   } finally {
     await srv.parar();
     if (fail) console.log('\n--- log do servidor (volume) ---\n' + srv.log.slice(-3000));
+  }
+}
+
+// ─── Barbearia com a mensagem de antes dos 2 links (editada e aprovada só com o link do site) ───
+async function testesBarbeariaAntiga() {
+  const D = path.join(TMP, 'data-barbearia-antiga');
+  fs.mkdirSync(D, { recursive: true });
+  const P = PORT + 800;
+  const pj = require('../src/site/projeto');
+  const crypto = require('crypto');
+  const agora = Date.now();
+  const iso = (dias) => new Date(agora + dias * 86400000).toISOString();
+  const { id: _id, ...barbearia } = fx.BARBEARIA;
+  const antiga = 'Boa tarde! Aqui é Ana, da GBL. Montei o site da Barbearia Antiga, com agendamento online:\n[[LINK_DA_PREVIA]]\nSe não fizer sentido, é só me avisar. O que achou?';
+  const b = lead(701, { ...barbearia, name: 'Barbearia Antiga', phone: phone(701), ratingCount: 999,
+    previa: { versao: 2, slug: 'barbearia-antiga-abc123', projeto: pj.conferir(JSON.parse(JSON.stringify(fx.PROJETO_BARBEARIA)), barbearia, { totalFotos: 0 }).projeto,
+      fotos: [], situacao: 'publicada', validadaEm: iso(0), criadaEm: iso(-1), expiraEm: iso(20), versaoSite: 2, contato: { nome: 'Ana', wa: '5531911112222' }, historico: [] },
+    ia: { mensagem: antiga, editada: true, editadaEm: iso(-0.5) },
+    aprovacao: { em: iso(-0.4), versaoSite: 2, mensagem: crypto.createHash('sha1').update(antiga).digest('hex').slice(0, 16) } });
+  fs.writeFileSync(path.join(D, 'leads.json'), JSON.stringify([b]));
+  fs.writeFileSync(path.join(D, 'settings.json'), JSON.stringify({ senderName: 'Ana' }));
+  const srv = subir(D, P, { PREVIA_URL: `http://127.0.0.1:${P}`, QA_FALSO: '1' });
+  try {
+    await srv.entrar();
+    const U = `http://127.0.0.1:${P}/p/barbearia-antiga-abc123`;
+    const f = (await srv.c('GET', '/api/leads/emp-701')).json;
+    check('barbearia antiga: a mensagem de 1 link não sai e a aprovação dela não vale', !f.mensagemIA.texto && f.aprovada === false && f.previa.urlPainel === `${U}/painel`,
+      JSON.stringify({ m: f.mensagemIA, a: f.aprovada, u: f.previa.urlPainel }));
+    const ap = (await srv.c('GET', '/api/aprovar')).json;
+    check('barbearia antiga: volta para Aprovar', ap.aguardando.some(x => x.id === 'emp-701') && !ap.aprovadas.some(x => x.id === 'emp-701'), JSON.stringify({ ag: ap.aguardando.map(x => x.id), ok: ap.aprovadas.map(x => x.id) }));
+    let r = await srv.c('PUT', '/api/leads/emp-701/mensagem', { mensagem: antiga.replace('[[LINK_DA_PREVIA]]', U) });
+    check('barbearia antiga: editar sem o link do painel é recusado', r.s === 400 && /2 links/.test(r.json.error), JSON.stringify(r.json));
+    const n0 = IA.calls.length;
+    r = await srv.c('POST', '/api/leads/emp-701/mensagem', { nova: false });
+    const ln = String((r.json && r.json.mensagemIA && r.json.mensagemIA.texto) || '').split('\n').map(x => x.trim());
+    check('barbearia antiga: a IA escreve a mensagem nova, com os 2 links, no lugar da antiga', r.s === 200 && IA.calls.length === n0 + 1 && ln.includes(U) && ln.includes(`${U}/painel`) &&
+      r.json.mensagemIA.editada === false, JSON.stringify(r.json && (r.json.error || r.json.mensagemIA)));
+    r = await srv.c('POST', '/api/leads/emp-701/aprovar', {});
+    check('barbearia antiga: aprovada de novo', r.s === 200 && r.json.aprovada === true, JSON.stringify(r.json.error || ''));
+    await srv.conectar();
+    await srv.c('PUT', '/api/autosend', { enabled: true });
+    const env = await esperar(async () => { const e = (await srv.c('GET', '/api/test/wa/sent')).json; return e && e.length ? e : null; }, 10000);
+    const linhas = String((env && env[0] && env[0].text) || '').split('\n').map(x => x.trim());
+    check('barbearia antiga: o envio leva os 2 links, cada um na sua linha', Boolean(env) && env.length === 1 && env[0].phone === phone(701) && linhas.includes(U) && linhas.includes(`${U}/painel`) &&
+      !env[0].text.includes('[['), JSON.stringify(env));
+    await srv.c('PUT', '/api/autosend', { enabled: false });
+  } catch (e) {
+    fail++; console.log('FAIL erro inesperado no teste da barbearia antiga:', e);
+  } finally {
+    await srv.parar();
+    if (fail) console.log('\n--- log do servidor (barbearia antiga) ---\n' + srv.log.slice(-3000));
   }
 }

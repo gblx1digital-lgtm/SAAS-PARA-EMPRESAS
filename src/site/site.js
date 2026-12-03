@@ -54,6 +54,8 @@
   // Botão flutuante do WhatsApp e, no site com agendamento online, a barra "Agendar" do celular
   var flutuantes = [].slice.call(document.querySelectorAll('.flutuante, .barra-agendar'));
   var midia = document.querySelector('.hero-midia');
+  // Parallax moderado das fotos marcadas com data-parallax (só a partir de 768 px e sem movimento reduzido)
+  var paralaxe = reduzido ? [] : todos('[data-parallax]');
   var ultimo = window.pageYOffset || 0;
   var agendado = false;
   function aoRolar() {
@@ -73,6 +75,16 @@
     }
     if (midia && !reduzido && window.innerWidth >= 768 && y < window.innerHeight * 1.2) {
       midia.style.transform = 'translate3d(0,' + (y * 0.22).toFixed(1) + 'px,0)';
+    }
+    if (paralaxe.length && window.innerWidth >= 768) {
+      var alt = window.innerHeight;
+      paralaxe.forEach(function (el) {
+        var r = el.parentNode.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > alt) return;
+        var k = Number(el.getAttribute('data-parallax')) || 0.06;
+        var desloc = Math.max(-1, Math.min(1, (r.top + r.height / 2 - alt / 2) / alt)) * k * r.height;
+        el.style.transform = 'translate3d(0,' + desloc.toFixed(1) + 'px,0)';
+      });
     }
     ultimo = y;
   }
@@ -107,17 +119,20 @@
   var fotos = todos('.foto');
   var lb = document.getElementById('lightbox');
   var atual = 0;
+  var lista = fotos;
+  // Só as fotos que estão à mostra (as abas da galeria escondem algumas)
+  function visiveis() { return fotos.filter(function (f) { return !f.closest('.escondido'); }); }
   function mostrarFoto(i) {
-    if (!lb || !fotos.length) return;
-    atual = (i + fotos.length) % fotos.length;
-    var f = fotos[atual];
+    if (!lb || !lista.length) return;
+    atual = (i + lista.length) % lista.length;
+    var f = lista[atual];
     var im = document.getElementById('lb-img');
     im.src = f.getAttribute('data-full');
     im.alt = (f.querySelector('img') || {}).alt || '';
     document.getElementById('lb-leg').textContent = f.getAttribute('data-leg') || '';
   }
   if (lb && typeof lb.showModal === 'function') {
-    fotos.forEach(function (f, i) { f.addEventListener('click', function () { mostrarFoto(i); lb.showModal(); }); });
+    fotos.forEach(function (f) { f.addEventListener('click', function () { lista = visiveis(); mostrarFoto(lista.indexOf(f)); lb.showModal(); }); });
     document.getElementById('lb-ant').addEventListener('click', function () { mostrarFoto(atual - 1); });
     document.getElementById('lb-prox').addEventListener('click', function () { mostrarFoto(atual + 1); });
     document.getElementById('lb-fechar').addEventListener('click', function () { lb.close(); });
@@ -135,6 +150,32 @@
       x0 = null;
     }, { passive: true });
   }
+
+  // ── Menu: a seção que está na tela fica marcada (nav com data-espiao) ──
+  var espiao = document.querySelector('nav[data-espiao]');
+  if (espiao && 'IntersectionObserver' in window) {
+    var links = todos('a[href^="#"]', espiao);
+    var alvos = links.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
+    var marcar = function (id) { links.forEach(function (a) { if (a.getAttribute('href') === '#' + id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); }); };
+    var vistas = {};
+    var obs = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { vistas[e.target.id] = e.isIntersecting; });
+      var ativo = '';
+      alvos.forEach(function (s) { if (s && vistas[s.id] && !ativo) ativo = s.id; });
+      marcar(ativo);
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    alvos.forEach(function (s) { if (s) obs.observe(s); });
+  }
+
+  // ── "Agendar" de um serviço no site sem agendamento online: já escolhe o serviço no formulário ──
+  todos('[data-servico]').forEach(function (a) {
+    a.addEventListener('click', function () {
+      var sel = document.getElementById('f-motivo');
+      var nomeServ = a.getAttribute('data-servico');
+      if (!sel) return;
+      for (var i = 0; i < sel.options.length; i++) if (sel.options[i].text === nomeServ) { sel.selectedIndex = i; break; }
+    });
+  });
 
   // ── Carrossel ──
   var carrossel = document.getElementById('carrossel');

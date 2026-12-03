@@ -272,7 +272,7 @@ function problemasDeSeguranca(html) {
     check(`página do ${nome}: da empresa certa, em modo demonstração, com a faixa da GBL`, html.includes('data-previa="barbearia-teste-abc123"') && /data-modo="demo"/.test(html) &&
       /Demonstração não oficial/.test(html) && /<meta name="robots" content="noindex/.test(html));
     check(`página do ${nome}: script e estilo com a versão no endereço`, html.includes(`src="${paginas.rota(pacote)}"`) && html.includes(`href="${paginas.rota('agenda.css')}"`) &&
-      html.includes('href="/p/barbearia-teste-abc123/tema.css"'));
+      html.includes(`href="/p/barbearia-teste-abc123/tema.css${nome === 'painel' ? '?pg=painel' : ''}"`));
     const m = html.match(/<script type="application\/json" id="agenda-dados">([\s\S]*?)<\/script>/);
     const dados = m && JSON.parse(m[1]);
     check(`página do ${nome}: os dados da demonstração vão junto (os mesmos do site)`, dados && JSON.stringify(dados.base) === JSON.stringify(exemplo.demonstracao(leadB, { agora: AGORA_DEMO })) &&
@@ -292,7 +292,7 @@ function problemasDeSeguranca(html) {
   check('pacotes: o script do agendamento leva o motor, a loja do aparelho e a tela; o do painel também', /AgendaMotor/.test(js) && /AgendaLoja/.test(js) &&
     /AgendaMotor/.test(paginas.pacote('painel.js').conteudo) && paginas.pacote('nao-existe.js') === null);
   check('pacotes: nenhum envio de dados pela rede (sem fetch, XMLHttpRequest nem sendBeacon)', !/\bfetch\(|XMLHttpRequest|sendBeacon|navigator\.share/.test(js + paginas.pacote('painel.js').conteudo));
-  check('pacotes: a versão muda com o conteúdo (10 letras do hash)', /\?v=[0-9a-f]{10}$/.test(paginas.rota('site-agenda.css')));
+  check('pacotes: a versão muda com o conteúdo (10 letras do hash)', /\?v=[0-9a-f]{10}$/.test(paginas.rota('barbearia.css')) && paginas.pacote('site-agenda.css') === null);
 }
 {
   // Site da barbearia (demonstração)
@@ -311,12 +311,17 @@ function problemasDeSeguranca(html) {
   const hoje = M.agoraNoFuso(db.config.fuso, AGORA_DEMO);
   check('site: "Agende online" com os próximos horários livres de verdade', chips.length === 8 && chips.every(([, s, d, h]) =>
     M.horariosLivres(db, { data: d, servicos: [s], profissional: 'qualquer', agora: hoje }).some(x => x.ini === M.paraMin(h))), chips.length);
-  const pr = exemplo.previaDoPainel(db, { agora: AGORA_DEMO });
-  const dd = [...html.matchAll(/<dd>(.*?)<\/dd>/g)].map(m => m[1].replace(/<[^>]+>/g, ''));
-  check('site: "Como o dono acompanha a agenda" com os números da demonstração e "Dados fictícios"', /id="painel-do-dono"/.test(html) &&
-    dd[0] === String(pr.agendamentos) && dd[1] === String(pr.livres) && dd[2] === String(pr.concluidos) && dd[3] === M.moeda(pr.previsto.v).replace(/\s/g, '').replace('R$', 'R$') &&
-    /Dados fictícios para exemplificar o painel\./.test(html) && /href="\/p\/barbearia-teste-abc123\/painel"/.test(html), JSON.stringify(dd));
-  check('site: barra de agendar no celular, estilo próprio e a classe do agendamento', /id="barra-agendar"/.test(html) && html.includes(paginas.rota('site-agenda.css')) && /class="[^"]*com-agenda/.test(html));
+  check('site: o painel fica fora do site (sem a prévia do painel nem link para ele; o painel tem link próprio)', !/painel-do-dono|dono-painel|\/painel"|exemplificar o painel/.test(html));
+  const duracoes = [...html.matchAll(/<span class="bb-dur">[\s\S]*?<span>([^<]+)<\/span><\/span>/g)].map(m => m[1]);
+  check('site: cada serviço com a duração da demonstração e o valor "a definir", com o aviso de demonstração', duracoes.length === db.servicos.length &&
+    duracoes.every((d, k) => d === M.textoDuracao(db.servicos[k].duracao)) && (html.match(/Valor a definir/g) || []).length === db.servicos.length &&
+    /Demonstração: as durações são estimadas e os valores ficam a definir/.test(html), duracoes.join(', '));
+  const equipe = [...html.matchAll(/href="\/p\/barbearia-teste-abc123\/agendar\?profissional=(p\d+)"><span>Agendar com ([^<]+)<\/span>/g)];
+  check('site: equipe com os profissionais de exemplo (marcados), cada um com o seu "Agendar com"', equipe.length === db.profissionais.length &&
+    equipe.every(([, id, nome]) => M.profissional(db, id) && M.profissional(db, id).nome === nome) && /Profissionais de exemplo, só para a demonstração/.test(html) &&
+    !/<img[^>]*bb-prof/.test(html), equipe.map(m => m[2]).join(', '));
+  check('site: barra de agendar no celular, estilo próprio e a classe do agendamento', /id="barra-agendar"/.test(html) && html.includes(paginas.rota('barbearia.css')) && /class="[^"]*com-agenda/.test(html) &&
+    !/class="flutuante"/.test(html));
   check('site: sem promessa de resultado nem confirmação falsa', !/garant|resultado certo|aumente suas vendas|confirmado pelo whatsapp/i.test(html));
   const texto = html.replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ');
   check('site: nada de avaliação (selo, estrelas, nota, quantidade ou seção); o horário só no cartão de localização', !/class="[^"]*\b(selo|estrelas|av-[a-z]+|etq-fav)\b|id="avaliacoes"|href="#avaliacoes"/.test(html) &&
@@ -379,8 +384,8 @@ async function servidor() {
       check(`servidor: os arquivos da página /${p} abrem (scripts, estilos, ícone e fontes)`, arquivos.length >= 4 && !ruins.length, ruins.join('; ') || arquivos.length);
     }
     const site = await get('/p/barbearia-servidor-abc123');
-    check('servidor: o site da barbearia leva o estilo do agendamento, que abre', site.status === 200 && (await get(paginas.rota('site-agenda.css'))).status === 200 &&
-      site.texto.includes(paginas.rota('site-agenda.css')));
+    check('servidor: o site da barbearia leva o estilo próprio, que abre', site.status === 200 && (await get(paginas.rota('barbearia.css'))).status === 200 &&
+      site.texto.includes(paginas.rota('barbearia.css')));
     check('servidor: pizzaria não tem agendamento nem painel (404)', (await get('/p/pizzaria-servidor-abc123/agendar')).status === 404 && (await get('/p/pizzaria-servidor-abc123/painel')).status === 404);
     check('servidor: empresa que não existe (404) e site vencido (410)', (await get('/p/nao-existe-abc123/agendar')).status === 404 && (await get('/p/barbearia-vencida-abc123/agendar')).status === 410 &&
       (await get('/p/barbearia-vencida-abc123/painel')).status === 410);

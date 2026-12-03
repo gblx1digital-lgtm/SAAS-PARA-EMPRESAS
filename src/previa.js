@@ -102,6 +102,9 @@ const urlPublica = (lead) => (base() && lead && lead.previa ? `${base()}/p/${lea
 function urlDe(lead) { return valida(lead) ? urlPublica(lead) : ''; }
 /** Link para ir na mensagem (só com o site pronto). */
 function urlEnviavel(lead) { return pronta(lead) ? urlPublica(lead) : ''; }
+/** Barbearia: o painel do dono da demonstração (o segundo link da mensagem). Os outros nichos não têm painel. */
+const urlPainel = (lead) => (lead && lead.previa && pj.segmentoDe(lead).agenda && urlPublica(lead) ? `${urlPublica(lead)}/painel` : '');
+function urlPainelEnviavel(lead) { return pronta(lead) ? urlPainel(lead) : ''; }
 const urlLocal = (slug) => `http://127.0.0.1:${process.env.PORT || 3000}/p/${slug}`;
 
 function porSlug(slug) {
@@ -138,7 +141,7 @@ const EVENTOS = {
   criado: 'Site criado', refeito: 'Site refeito', conferido: 'Conferido no navegador', nota: 'Nota da revisão',
   melhorado: 'Projeto melhorado', publicado: 'Publicado', link: 'Link validado', link_erro: 'Link com erro',
   mensagem: 'Mensagem escrita', mensagem_erro: 'Mensagem com erro', aprovado: 'Aprovado', enviado: 'Enviado',
-  aberto: 'Primeira abertura', desativado: 'Desativado', reativado: 'Reativado', exportado: 'Exportado',
+  aberto: 'Primeira abertura', aberto_painel: 'Painel aberto', desativado: 'Desativado', reativado: 'Reativado', exportado: 'Exportado',
   pulado: 'Empresa pulada', interrompido: 'Montagem interrompida', erro: 'Erro', falha: 'Não deu para montar'
 };
 function evento(lead, tipo, detalhe = '') {
@@ -181,7 +184,7 @@ function recentes(lead, n = 6) {
   return leads.all()
     .filter(l => l !== lead && l.segment === lead.segment && l.previa && l.previa.versao === 2 && l.previa.projeto)
     .sort((a, b) => String(b.previa.criadaEm).localeCompare(String(a.previa.criadaEm)))
-    .slice(0, n).map(l => pj.combinacao(l.previa.projeto));
+    .slice(0, n).map(l => pj.combinacao(l.previa.projeto, l));
 }
 
 // ─── Validação do link público ────────────────────────────────────────────────
@@ -313,6 +316,10 @@ async function montar(lead, { motivo }) {
   // 1. Fotos (as já preparadas são reaproveitadas ao refazer)
   etapa(lead, 'fotos');
   let prontas = v2 && fotos.aindaValem(slug, lead, v2.fotos) ? v2.fotos : null;
+  // Barbearia: fotos preparadas antes da assinatura ganham a assinatura agora (lida do disco, sem baixar de novo)
+  if (prontas && pj.segmentoDe(lead).agenda && prontas.some(f => !f.dh)) {
+    try { prontas = await fotos.assinar(slug, prontas); } catch (e) { /* sem assinatura: o site só não tira as quase iguais */ }
+  }
   if (!prontas) {
     const escolhidas = escolherFotos(lead);
     try { prontas = escolhidas.length ? await fotos.preparar(slug, lead, escolhidas) : []; } catch (e) {
@@ -350,10 +357,13 @@ async function montar(lead, { motivo }) {
     historico: (antes && antes.historico) || [],
     aberturas: (antes && antes.aberturas) || 0,
     primeiraAberturaEm: (antes && antes.primeiraAberturaEm) || null,
-    ultimaAberturaEm: (antes && antes.ultimaAberturaEm) || null
+    ultimaAberturaEm: (antes && antes.ultimaAberturaEm) || null,
+    aberturasPainel: (antes && antes.aberturasPainel) || 0,
+    primeiraAberturaPainelEm: (antes && antes.primeiraAberturaPainelEm) || null,
+    ultimaAberturaPainelEm: (antes && antes.ultimaAberturaPainelEm) || null
   };
   delete lead.aprovacao; // site novo: precisa de aprovação de novo
-  evento(lead, antes ? 'refeito' : 'criado', `${origem === 'ia' ? 'Projeto da IA' : 'Projeto padrão'}: ${pj.combinacao(projeto)}`);
+  evento(lead, antes ? 'refeito' : 'criado', `${origem === 'ia' ? 'Projeto da IA' : 'Projeto padrão'}: ${pj.combinacao(projeto, lead)}`);
 
   // 4 e 5. Conferência no navegador e revisão com nota (até 2 rodadas)
   const rodadas = [];
@@ -544,8 +554,10 @@ function aprovar(lead, { mensagem } = {}) {
   const atual = ia.pronta(lead);
   const texto = typeof mensagem === 'string' ? mensagem.replace(/\r\n/g, '\n').trim() : '';
   if (texto && texto !== String(atual || '').trim()) {
-    // A mensagem editada precisa levar o link do site (é ele que a empresa vai abrir)
-    if (ligada() && !texto.includes(urlPublica(lead)) && !texto.includes(regras.TOKEN_LINK)) throw erro('', `A mensagem precisa ter o link do site, numa linha própria: ${urlPublica(lead)}`, 400);
+    // A mensagem editada precisa levar o link do site (é ele que a empresa vai abrir); a da barbearia, também o do painel
+    const semPainel = texto.split(urlPainel(lead) || regras.TOKEN_PAINEL).join(' ');
+    if (ligada() && !semPainel.includes(urlPublica(lead)) && !texto.includes(regras.TOKEN_LINK)) throw erro('', `A mensagem precisa ter o link do site, numa linha própria: ${urlPublica(lead)}`, 400);
+    if (ligada() && urlPainel(lead) && !texto.includes(urlPainel(lead)) && !texto.includes(regras.TOKEN_PAINEL)) throw erro('', `A mensagem precisa ter também o link do painel, numa linha própria: ${urlPainel(lead)}`, 400);
     ia.editar(lead, texto);
   } else if (!atual) throw erro('', 'A mensagem desta empresa ainda não foi escrita.', 409);
   lead.aprovacao = { em: new Date().toISOString(), versaoSite: ligada() ? lead.previa.versaoSite : null, mensagem: hash(lead.ia.mensagem) };
@@ -580,6 +592,19 @@ async function exportar(lead) {
   const r = await exportador.exportar(lead);
   evento(lead, 'exportado', `${r.nome} (${r.arquivos.length} arquivos).`);
   return r;
+}
+
+/** Barbearia: o painel do dono aberto (contado à parte do site). */
+function registrarAberturaPainel(lead) {
+  const p = lead.previa;
+  const agora = new Date().toISOString();
+  p.aberturasPainel = (p.aberturasPainel || 0) + 1;
+  if (!p.primeiraAberturaPainelEm) {
+    p.primeiraAberturaPainelEm = agora;
+    if (lead.contactedAt) evento(lead, 'aberto_painel', 'A empresa abriu o painel pela primeira vez.');
+  }
+  p.ultimaAberturaPainelEm = agora;
+  storage.save('leads');
 }
 
 function registrarAbertura(lead) {
@@ -621,8 +646,9 @@ function info(lead) {
   const pr = p.projeto || {};
   return {
     existe: true, ...comum, criando: comum.montando, versao: p.versao || 1, versaoSite: p.versaoSite || 1,
-    valida: valida(lead), pronta: pronta(lead), url: urlPublica(lead), criadaEm: p.criadaEm, expiraEm: p.expiraEm,
+    valida: valida(lead), pronta: pronta(lead), url: urlPublica(lead), urlPainel: urlPainel(lead), criadaEm: p.criadaEm, expiraEm: p.expiraEm,
     aberturas: p.aberturas || 0, primeiraAberturaEm: p.primeiraAberturaEm || null, ultimaAberturaEm: p.ultimaAberturaEm || null,
+    aberturasPainel: p.aberturasPainel || 0, primeiraAberturaPainelEm: p.primeiraAberturaPainelEm || null, ultimaAberturaPainelEm: p.ultimaAberturaPainelEm || null,
     origem: p.origem || 'ia', aviso: p.aviso || '', fotos: (p.fotos || []).length, custo: p.custo || 0,
     situacao: p.versao === 2 ? p.situacao : 'antiga', situacaoTexto: p.versao === 2 ? SITUACOES[p.situacao] || '' : 'Site do modelo antigo',
     qualidade: p.qualidade ? {
@@ -634,16 +660,16 @@ function info(lead) {
     capturas: (p.capturas || []).map(nome => ({ nome, url: capturaUrl(lead, nome) })),
     validadaEm: p.validadaEm || null, linkErro: p.linkErro || '', desativadaEm: p.desativadaEm || null,
     analise: pr.analise ? { segmento: pr.analise.segmento, publico: pr.analise.publico, dor: pr.analise.dor, acao: pr.analise.acao, posicionamento: pr.analise.posicionamento, oportunidades: pr.analise.oportunidades } : null,
-    estilo: pr.direcao ? pr.direcao.estilo : '', combinacao: pj.combinacao(pr),
+    estilo: pr.direcao ? pr.direcao.estilo : '', combinacao: pj.combinacao(pr, lead),
     aprovada: aprovada(lead), aprovadaEm: lead.aprovacao ? lead.aprovacao.em : null,
     historico: (p.historico || []).slice(-40).reverse().map(h => ({ ...h, titulo: EVENTOS[h.tipo] || h.tipo }))
   };
 }
 
 module.exports = {
-  base, configurada, ligada, aprovarAntes, sitesPorDia, sitesHoje, limiteDoDia, valida, pronta, desativada, urlPublica, urlDe, urlEnviavel, porSlug, escolherFotos,
+  base, configurada, ligada, aprovarAntes, sitesPorDia, sitesHoje, limiteDoDia, valida, pronta, desativada, urlPublica, urlDe, urlEnviavel, urlPainel, urlPainelEnviavel, porSlug, escolherFotos,
   preparar, montando, criando: montando, prepararTudo, validarLink, revalidar, iniciar, limparVencidas,
-  aprovada, aprovar, desaprovar, desativar, reativar, exportar, registrarAbertura, registrarEnvio, arquivoCaptura, info, evento,
+  aprovada, aprovar, desaprovar, desativar, reativar, exportar, registrarAbertura, registrarAberturaPainel, registrarEnvio, arquivoCaptura, info, evento,
   pagina: (lead) => pagina.pagina(lead, { base: base() }),
   css: (lead) => pagina.css(lead),
   icone: (lead) => pagina.iconeSvg(lead),

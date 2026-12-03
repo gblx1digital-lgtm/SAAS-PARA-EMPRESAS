@@ -55,6 +55,8 @@
 
   var aviso = '';
   var avisoOk = '';
+  // Profissional escolhido no site ("Agendar com ..."): entra já marcado quando a pessoa chega nessa etapa
+  var preferido = '';
   var erroRevisao = null;
   var focoCal = null;
   var ocupado = false;
@@ -714,7 +716,11 @@
     ir(alvo);
   }
   function continuar() {
-    if (atual === 'servico') { if (!estado.servicos.length) return dica('Escolha pelo menos um serviço.'); return ir('profissional'); }
+    if (atual === 'servico') {
+      if (!estado.servicos.length) return dica('Escolha pelo menos um serviço.');
+      if (preferido && !estado.profissional && M.profissionaisAptos(db, estado.servicos).some(function (p) { return p.id === preferido; })) estado.profissional = preferido;
+      return ir('profissional');
+    }
     if (atual === 'profissional') { if (!estado.profissional) return dica('Escolha um profissional ou "Qualquer profissional disponível".'); return ir('data'); }
     if (atual === 'data') { if (!estado.data) return dica('Escolha um dia no calendário.'); return ir('horario'); }
     if (atual === 'horario') { if (estado.ini === null) return dica('Escolha um horário.'); return ir(estado.remarcar ? 'revisao' : 'dados'); }
@@ -890,6 +896,13 @@
     });
     var destino = '';
     var s = q.servico ? M.servico(db, q.servico) : null;
+    var prof = q.profissional ? M.profissional(db, q.profissional) : null;
+    if (prof && prof.ativo !== false && !s) {
+      recomecar();
+      preferido = prof.id;
+      destino = 'servico';
+      avisoOk = 'Agendando com ' + prof.nome + ': escolha o serviço.';
+    }
     if (s && s.ativo !== false) {
       recomecar();
       estado.servicos = [s.id];

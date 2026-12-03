@@ -15,6 +15,7 @@ const regras = require('../ia-regras');
 const temas = require('./temas');
 const pagina = require('./pagina');
 const fotos = require('./fotos');
+const pj = require('./projeto');
 
 const PASTA = __dirname;
 
@@ -64,7 +65,8 @@ function leiaMe(lead, { semFotos = [], exemplos = [] } = {}) {
   if (odonto) linhas.push('- Odontologia: coloque o nome e o CRO do responsável técnico no rodapé (exigência do CFO).');
   if (!(lead.mobile && digitos)) linhas.push('- A empresa não tem celular no Google: os botões viram "Ligar". Para receber pelo WhatsApp, coloque o número em data-wa no <body> do index.html (só números, com 55 e DDD).');
   if (semFotos.length) linhas.push(`- Atenção: ${semFotos.length} foto(s) não puderam ser incluídas. Coloque as fotos oficiais na pasta fotos/.`);
-  linhas.push('', 'ARQUIVOS', '- index.html: a página.', '- assets/: estilo (site.css e tema.css), script (site.js), fontes e ícone.', '- fotos/: as fotos em três tamanhos (o navegador escolhe a certa para cada tela).', '');
+  const barbearia = Boolean(pj.segmentoDe(lead).agenda);
+  linhas.push('', 'ARQUIVOS', '- index.html: a página.', `- assets/: estilo (site.css${barbearia ? ', barbearia.css' : ''} e tema.css), script (site.js), fontes e ícone.`, '- fotos/: as fotos em três tamanhos (o navegador escolhe a certa para cada tela).', '');
   return linhas.join('\r\n');
 }
 
@@ -81,6 +83,8 @@ async function exportar(lead, { agora = new Date(), baixar } = {}) {
   add('index.html', pagina.pagina(lead, { modo: 'oficial', rotas, agora }));
   add('assets/site.css', fs.readFileSync(path.join(PASTA, 'estilo.css')));
   add('assets/site.js', fs.readFileSync(path.join(PASTA, 'site.js')));
+  // Barbearia: o estilo próprio do site (src/site/barbearia.css)
+  if (pj.segmentoDe(lead).agenda) add('assets/barbearia.css', fs.readFileSync(path.join(PASTA, 'barbearia.css')));
   add('assets/tema.css', pagina.css(lead, { rotas }));
   add('assets/icone.svg', pagina.iconeSvg(lead));
   const mapa = temas.arquivosDeFontes();

@@ -180,7 +180,11 @@ const paletaDoNicho = (id, nicho) => Boolean(PALETAS[id]) && (!PALETAS[id].nicho
  * Devolve variáveis prontas para o CSS e as cores usadas na conferência de contraste.
  */
 function cores(idPaleta, corMarca = '') {
-  const p = PALETAS[idPaleta] || PALETAS.brasa;
+  return coresDe(PALETAS[idPaleta] || PALETAS.brasa, corMarca);
+}
+
+/** As cores de uma paleta qualquer (as da lista ou a invertida, abaixo). */
+function coresDe(p, corMarca = '') {
   const escuroBase = p.base === 'escuro';
   const fundo = p.fundo;
   const tinta = comContraste(p.tinta, fundo, 12);
@@ -215,6 +219,21 @@ function cores(idPaleta, corMarca = '') {
   return { base: p.base, v, paleta: p };
 }
 
+/**
+ * Cores da seção invertida (só nas barbearias): na paleta escura, uma seção clara (creme tirado da cor
+ * do texto); na clara, uma faixa escura (o escuro da paleta). Mesmas regras de contraste da paleta;
+ * a cor principal escurece ou clareia até se destacar do fundo novo (3:1).
+ */
+function coresInvertidas(idPaleta, corMarca = '') {
+  const p = PALETAS[idPaleta] || PALETAS.brasa;
+  const principal = HEX.test(String(corMarca || '')) ? String(corMarca).toUpperCase() : p.primaria;
+  const inv = p.base === 'escuro'
+    ? { base: 'claro', fundo: misturar(p.tinta, '#FFFFFF', 0.35), tinta: p.fundo, acento: p.acento, escuro: p.escuro }
+    : { base: 'escuro', fundo: p.escuro, tinta: p.fundo, acento: p.acento, escuro: misturar(p.escuro, '#000000', 0.4) };
+  inv.primaria = comContraste(principal, inv.fundo, 3);
+  return coresDe(inv, inv.primaria);
+}
+
 /** CSS das variáveis de cor (no :root da página). */
 function cssCores(c) {
   const nomes = {
@@ -240,5 +259,5 @@ function paresDeContraste(c) {
 }
 
 module.exports = {
-  PARES, PALETAS, FAMILIAS, arquivosDeFontes, fontesDoPar, cores, cssCores, paresDeContraste, contraste, misturar, comContraste, HEX, paletaDoNicho
+  PARES, PALETAS, FAMILIAS, arquivosDeFontes, fontesDoPar, cores, coresInvertidas, cssCores, paresDeContraste, contraste, misturar, comContraste, HEX, paletaDoNicho
 };

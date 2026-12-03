@@ -123,10 +123,14 @@ app.get('/p/:slug/estilo.css', previaLimiter, (req, res) => {
   res.type('text/css').send(previa.css(lead));
 });
 
-// Tema do site para as páginas do agendamento (não conta abertura: quem chega nelas já abriu o site)
+// Tema do site para as páginas do agendamento (não conta abertura do site: quem chega nelas já abriu o site).
+// O painel do dono (barbearia) pede ?pg=painel e conta à parte: é o segundo link da mensagem.
 app.get('/p/:slug/tema.css', previaLimiter, (req, res) => {
   const lead = previa.porSlug(req.params.slug);
   if (!lead || !lead.previa.projeto) return res.status(404).type('text/css').send('');
+  if (req.query.pg === 'painel' && agendaExemplo.temAgenda(lead) && previa.valida(lead) && !previa.desativada(lead) && !auth.isLoggedIn(req) && !qa.ehConferencia(req)) {
+    previa.registrarAberturaPainel(lead);
+  }
   res.set('Cache-Control', 'no-store');
   res.type('text/css').send(previa.css(lead));
 });

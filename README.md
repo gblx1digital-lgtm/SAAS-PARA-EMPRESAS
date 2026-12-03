@@ -309,9 +309,21 @@ Nos sites de **barbearia**, o botão principal **Agendar horário** abre a pági
 
 Muda o seguinte no site:
 - a seção do formulário vira **Agende online**, com os próximos horários livres: tocar num horário já abre o agendamento nele;
-- entra a seção **Como o dono acompanha a agenda**, uma prévia do painel com dados fictícios.
+- os serviços mostram ícone, duração e valor (na demonstração, "de exemplo" e "a definir") e o botão **Agendar**, que já abre o agendamento com o serviço escolhido;
+- entra a **Equipe**, com os profissionais de exemplo (marcados) e "Agendar com…";
+- a galeria não repete fotos (nem a do topo e a do "Sobre") e separa **Cortes** e **Ambiente** quando dá;
+- o painel do dono **não aparece no site**: ele é o segundo link da mensagem.
 
-As barbearias que já têm site ganham isso sozinhas, sem gastar IA, porque a página é montada na hora.
+As barbearias que já têm site ganham o visual novo sozinhas, sem gastar IA, porque a página é montada na hora. Para ganhar também o título curto e a identidade escolhida pela IA, clique em **Refazer site**.
+
+**Mensagem com 2 links.** A IA escreve a mensagem da barbearia no formato do modelo da GBL, com os dois links, cada um na sua linha. O do site vem primeiro, para a prévia do WhatsApp mostrar o site.
+- 💈 **Site e agendamento:** o endereço do site.
+- 📅 **Painel de gerenciamento:** o endereço do site com `/painel` no fim.
+
+Na aba **Aprovar** aparecem os dois links e os botões **Abrir site** e **Abrir painel**.
+- **Editar:** os dois links precisam continuar na mensagem, cada um numa linha.
+- **Aberturas:** a ficha mostra quantas vezes a empresa abriu o site e, à parte, o painel. Você abrindo, com login, não conta.
+- **Mensagens antigas:** as barbearias que já tinham mensagem de 1 link voltam para Aprovar com a mensagem nova, de 2 links. A antiga não sai mais.
 
 **Por enquanto, é só demonstração.** A versão oficial, com os agendamentos guardados no servidor e login do dono, fica para a próxima etapa.
 - **Nada é reservado nem enviado:** o que a pessoa faz no agendamento e no painel fica só no navegador dela, separado por empresa. Nenhum dado digitado sai do aparelho.
@@ -335,9 +347,11 @@ As barbearias que já têm site ganham isso sozinhas, sem gastar IA, porque a p�
 - **Nunca encaixa** dois atendimentos ao mesmo tempo com o mesmo profissional, e confere tudo de novo na hora de confirmar.
 - **Fuso:** vem do estado da barbearia.
 
-**Visual:** cada barbearia ganha um estilo pela identidade dela, e preto com dourado não é o padrão.
-- **Estilos:** clássica, tradicional, moderna, luxo, urbana, minimalista ou jovem.
+**Visual:** cada barbearia ganha uma identidade própria, escolhida pela IA, e preto com dourado não é o padrão.
+- **Identidades:** luxo (escuro sofisticado), contemporânea (clara), clássica, urbana e minimalista. Cada uma muda letras, cores, botões, a lista de serviços, a galeria e as animações.
+- **Topo:** foto em tela cheia, recortada, editorial, em mosaico ou, sem foto boa, o monograma da barbearia. O título é curto (até 36 letras).
 - **Paletas:** além das gerais, 2 só para barbearia: couro com creme e verde inglês com latão.
+- **Movimento:** animações suaves; com "reduzir movimento" ligado no aparelho, tudo fica parado.
 
 ## Dicas de busca
 

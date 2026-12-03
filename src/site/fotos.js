@@ -26,9 +26,9 @@ function arquivo(slug, k, largura) {
   return fs.existsSync(f) ? f : '';
 }
 
-function redimensionar(itens, pasta) {
+function redimensionar(itens, pasta, { soAssinatura = false } = {}) {
   return new Promise((resolve, reject) => {
-    const w = new Worker(path.join(__dirname, 'fotos-worker.js'), { workerData: { itens, pasta, larguras: LARGURAS, miniatura: MINIATURA }, resourceLimits: { maxOldGenerationSizeMb: 384 } });
+    const w = new Worker(path.join(__dirname, 'fotos-worker.js'), { workerData: { itens, pasta, larguras: LARGURAS, miniatura: MINIATURA, soAssinatura }, resourceLimits: { maxOldGenerationSizeMb: 384 } });
     const tempo = setTimeout(() => { w.terminate(); reject(new Error('As fotos demoraram demais para ficar prontas.')); }, 120000);
     w.once('message', (m) => { clearTimeout(tempo); w.terminate(); if (m && m.erro) reject(new Error(m.erro)); else resolve(m); });
     w.once('error', (e) => { clearTimeout(tempo); reject(e); });
@@ -37,7 +37,7 @@ function redimensionar(itens, pasta) {
 
 /**
  * Baixa e prepara as fotos escolhidas ([{ i, autor, daEmpresa }], i = posição em lead.photos).
- * Devolve só as que deram certo, já com largura, altura e brilho: [{ i, name, autor, daEmpresa, w, h, luz }].
+ * Devolve só as que deram certo, já com largura, altura, brilho e assinatura: [{ i, name, autor, daEmpresa, w, h, luz, dh }].
  * baixar(name) → { file } (padrão: google.photo em 1600 px; os testes trocam).
  */
 async function preparar(slug, lead, escolhidas, { baixar } = {}) {
@@ -59,9 +59,21 @@ async function preparar(slug, lead, escolhidas, { baixar } = {}) {
     const f = baixadas[r.k];
     const k = saida.length;
     if (k !== r.k) for (const w of [...LARGURAS, 'ia']) fs.renameSync(path.join(pasta, `${r.k}-${w}.jpg`), path.join(pasta, `${k}-${w}.jpg`));
-    saida.push({ i: f.i, name: (lead.photos || [])[f.i].name, autor: f.autor || '', daEmpresa: Boolean(f.daEmpresa), w: r.w, h: r.h, luz: r.luz });
+    saida.push({ i: f.i, name: (lead.photos || [])[f.i].name, autor: f.autor || '', daEmpresa: Boolean(f.daEmpresa), w: r.w, h: r.h, luz: r.luz, dh: r.dh });
   }
   return saida;
+}
+
+/**
+ * Completa a assinatura (dh) das fotos preparadas antes dela existir, lendo os arquivos do disco
+ * (nada é baixado de novo). Devolve a lista nova; a que não der para ler fica sem assinatura.
+ */
+async function assinar(slug, prontas) {
+  const lista = Array.isArray(prontas) ? prontas.map(f => ({ ...f })) : [];
+  const itens = lista.map((f, k) => ({ k, origem: f.dh ? '' : arquivo(slug, k, 'ia') })).filter(x => x.origem);
+  if (!itens.length) return lista;
+  for (const r of await redimensionar(itens, pastaDeFotos(slug), { soAssinatura: true })) if (r && r.dh && lista[r.k]) lista[r.k].dh = r.dh;
+  return lista;
 }
 
 /** As fotos já preparadas continuam valendo? (mesmas fotos do Google e arquivos no disco) */
@@ -88,4 +100,4 @@ function apagar(slug) {
   fs.rmSync(pastaDaPrevia(slug), { recursive: true, force: true });
 }
 
-module.exports = { preparar, aindaValem, arquivo, miniaturas, apagar, pastaDaPrevia, pastaDeFotos, LARGURAS, MINIATURA };
+module.exports = { preparar, assinar, aindaValem, arquivo, miniaturas, apagar, pastaDaPrevia, pastaDeFotos, LARGURAS, MINIATURA };

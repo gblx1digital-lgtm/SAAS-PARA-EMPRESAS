@@ -26,7 +26,8 @@ const PACOTES = {
   'agendar.js': { tipo: JS, partes: ['motor.js', 'demo-loja.js', 'comum.js', 'agendar.js'] },
   'painel.js': { tipo: JS, partes: ['motor.js', 'demo-loja.js', 'comum.js', 'painel.js'] },
   'agenda.css': { tipo: CSS, partes: ['agenda.css'] },
-  'site-agenda.css': { tipo: CSS, partes: ['site-agenda.css'] }
+  // Estilo do site das barbearias (src/site/barbearia.css): com a versão no endereço, como os outros
+  'barbearia.css': { tipo: CSS, partes: ['../site/barbearia.css'] }
 };
 const cache = new Map();
 /** Conteúdo do pacote (lido uma vez por processo) e a versão (pedaço do hash do conteúdo). */
@@ -69,7 +70,7 @@ function dadosDaPagina(lead, { agora = new Date() } = {}) {
 }
 
 // ─── Moldura comum (cabeça, faixa da GBL, topo e rodapé) ─────────────────────
-function cabeca(c, { titulo, script }) {
+function cabeca(c, { titulo, script, tema = '' }) {
   const { preload } = temas.fontesDoPar(c.d.fontes, '');
   const cores = temas.cores(c.d.paleta, c.d.corMarca);
   const slug = c.pv.slug;
@@ -83,7 +84,7 @@ function cabeca(c, { titulo, script }) {
 <link rel="icon" href="/p/${esc(slug)}/icone.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/p/arquivos/v2/site.css">
 <link rel="stylesheet" href="${esc(rota('agenda.css'))}">
-<link rel="stylesheet" href="/p/${esc(slug)}/tema.css">
+<link rel="stylesheet" href="/p/${esc(slug)}/tema.css${tema}">
 <script src="${esc(rota(script))}" defer></script>
 </head>`;
 }
@@ -161,7 +162,7 @@ function paginaPainel(lead, { agora = new Date() } = {}) {
   const abas = [['inicio', 'Início', 'grafico'], ['agenda', 'Agenda', 'calendario'], ['clientes', 'Clientes', 'pessoas'], ['profissionais', 'Profissionais', 'usuario'], ['servicos', 'Serviços', 'tesoura'], ['funcionamento', 'Funcionamento', 'relogio']];
   return `<!doctype html>
 <html lang="pt-BR" class="${classes(c, 'pg-painel')}">
-${cabeca(c, { titulo: `Painel da barbearia · ${c.n}`, script: 'painel.js' })}
+${cabeca(c, { titulo: `Painel da barbearia · ${c.n}`, script: 'painel.js', tema: '?pg=painel' })}
 <body class="pn-corpo" data-modo="demo" data-previa="${esc(slug)}" data-pagina="painel" data-nome="${esc(c.n)}">
 <a class="pular" href="#pn-conteudo">Pular para o conteúdo</a>
 ${pagina.faixaGbl(c)}

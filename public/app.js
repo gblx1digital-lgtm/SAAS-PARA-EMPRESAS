@@ -276,6 +276,7 @@ function acoesSiteHtml(l, p, { abrir = true, attr = 'data-site' } = {}) {
   const botao = (acao, texto) => `<button class="btn btn-ghost btn-sm" type="button" ${attr}="${acao}">${texto}</button>`;
   return [
     abrir && p.valida && !p.desativadaEm ? `<a class="btn btn-ghost btn-sm" href="${esc(p.url)}" target="_blank" rel="noopener">Abrir site</a>` : '',
+    abrir && p.valida && !p.desativadaEm && p.urlPainel ? `<a class="btn btn-ghost btn-sm" href="${esc(p.urlPainel)}" target="_blank" rel="noopener">Abrir painel</a>` : '',
     p.valida ? botao('copiar', 'Copiar link') : '',
     !l.contactedAt ? botao('refazer', 'Refazer site') : '',
     p.valida && !p.desativadaEm && p.versao === 2 ? botao('validar', 'Validar link') : '',
@@ -306,6 +307,17 @@ function falhaHtml(p) {
     : `<p class="ap-aviso small"><strong>A montagem não terminou:</strong> ${esc(f.motivo)}</p>`;
 }
 
+/** Barbearia: o segundo link da mensagem (o painel do dono, em demonstração). */
+function linkPainelHtml(p, cls = 'previa-link') {
+  return p.valida && p.urlPainel ? `<p class="${cls}"><span class="muted">Painel:</span> <a href="${esc(p.urlPainel)}" target="_blank" rel="noopener">${esc(p.urlPainel)}</a></p>` : '';
+}
+/** Barbearia: quantas vezes a empresa abriu o painel (contado à parte do site). */
+function aberturasPainelHtml(p) {
+  if (!p.urlPainel) return '';
+  const n = p.aberturasPainel || 0;
+  return n ? ` · painel <strong>aberto ${n} ${n === 1 ? 'vez' : 'vezes'}</strong> (última: ${esc(when(p.ultimaAberturaPainelEm))})` : ' · painel ainda não aberto';
+}
+
 function previaHtml(l) {
   const p = l.previa || {};
   if (!CONFIG.previa.configurada) return '<p class="muted small">Para criar os sites, o sistema precisa de um endereço público (no Railway ele vem sozinho). Veja o README.</p>';
@@ -324,9 +336,10 @@ function previaHtml(l) {
   const antiga = p.situacao === 'antiga';
   const status = p.desativadaEm ? `Desativado em ${esc(dataCurta(p.desativadaEm))}: a página mostra "demonstração indisponível".`
     : !p.valida ? `Expirou em ${esc(dataCurta(p.expiraEm))}. Refazer mantém o mesmo link.`
-      : `Vale até ${esc(dataCurta(p.expiraEm))} · ${p.fotos} foto${p.fotos === 1 ? '' : 's'} do Google · ${p.aberturas ? `<strong>aberto ${p.aberturas} ${p.aberturas === 1 ? 'vez' : 'vezes'}</strong> (última: ${esc(when(p.ultimaAberturaEm))})` : 'ainda não foi aberto pela empresa'}`;
+      : `Vale até ${esc(dataCurta(p.expiraEm))} · ${p.fotos} foto${p.fotos === 1 ? '' : 's'} do Google · ${p.aberturas ? `<strong>aberto ${p.aberturas} ${p.aberturas === 1 ? 'vez' : 'vezes'}</strong> (última: ${esc(when(p.ultimaAberturaEm))})` : 'ainda não foi aberto pela empresa'}${aberturasPainelHtml(p)}`;
   return `<div class="site-head">${situacaoPill(p)} ${p.qualidade && p.qualidade.media != null ? `<strong>Nota ${nota(p.qualidade.media)}</strong>` : ''} ${p.combinacao ? `<span class="muted small">${esc(p.combinacao.split(', seções')[0])}</span>` : ''}</div>
-    ${p.valida ? `<p class="previa-link"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a></p>` : ''}
+    ${p.valida ? `<p class="previa-link">${p.urlPainel ? '<span class="muted">Site:</span> ' : ''}<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a></p>` : ''}
+    ${linkPainelHtml(p)}
     <p class="muted small">${status}</p>
     ${antiga ? '<p class="notice small">Site do modelo antigo (sem projeto da IA, conferência e nota). Clique em <strong>Refazer site</strong> para ganhar o visual novo; o link continua o mesmo.</p>' : ''}
     ${falhaHtml(p)}
@@ -958,7 +971,7 @@ function renderFirstMsg(f) {
     ? `<p class="muted small">Para <strong>${esc(f.name)}</strong>${f.editada ? ' (editada por você)' : ''}:</p>
        <div class="bubble">${esc(f.message)}</div>
        ${f.argumento ? `<p class="muted small">Argumento: ${esc(f.argumento)}</p>` : ''}
-       ${f.previaUrl ? `<p class="small"><a href="${esc(f.previaUrl)}" target="_blank" rel="noopener">Ver o site ›</a></p>` : ''}
+       ${f.previaUrl ? `<p class="small"><a href="${esc(f.previaUrl)}" target="_blank" rel="noopener">Ver o site ›</a>${f.previa && f.previa.urlPainel ? ` · <a href="${esc(f.previa.urlPainel)}" target="_blank" rel="noopener">Ver o painel ›</a>` : ''}</p>` : ''}
        ${!f.podeEnviar && aprovarAntes() && !f.aprovada ? '<p class="muted small">Só sai depois que você aprovar (aba <strong>Aprovar</strong>).</p>' : ''}`
     : `<p class="muted small">${f.previa && f.previa.montando ? `Montando o site de <strong>${esc(f.name)}</strong> (${esc(etapaTexto(f.previa).toLowerCase())}). A mensagem sai no fim, com o link.`
       : f.escrevendo ? `A IA está escrevendo a mensagem de <strong>${esc(f.name)}</strong>...`
@@ -1221,7 +1234,7 @@ $('#btn-exemplo').addEventListener('click', async () => {
     box.innerHTML = `
       <p class="muted small">Exemplo com ${who}. Esta mensagem não é enviada nem guardada${r.previaUrl ? ' (o site é o mesmo que vai no envio)' : ''}.</p>
       <div class="bubble">${esc(r.mensagem)}</div>
-      ${r.previaUrl ? `<p class="small"><a class="btn btn-primary btn-sm" href="${esc(r.previaUrl)}" target="_blank" rel="noopener">Abrir o site</a>${r.empresa.id ? ` ${EX_APROVAR}` : ''}</p>` : ''}
+      ${r.previaUrl ? `<p class="small"><a class="btn btn-primary btn-sm" href="${esc(r.previaUrl)}" target="_blank" rel="noopener">Abrir o site</a>${r.painelUrl ? ` <a class="btn btn-ghost btn-sm" href="${esc(r.painelUrl)}" target="_blank" rel="noopener">Abrir o painel</a>` : ''}${r.empresa.id ? ` ${EX_APROVAR}` : ''}</p>` : ''}
       <p class="muted small">Argumento: ${esc(r.argumento || '—')} · ${r.palavras} palavras · custo estimado US$ ${usd(r.custo)}${r.tentativas > 1 ? ' (a 1ª versão não passou na conferência e a IA reescreveu)' : ''}</p>
       ${r.dadosUsados && r.dadosUsados.length ? `<p class="muted small">Dados usados: ${esc(r.dadosUsados.join('; '))}</p>` : ''}`;
     renderGasto(r.gasto);
@@ -1319,7 +1332,8 @@ function cardAprovar(n) {
     ${p.ligada && p.existe ? `<div class="ap-grid">
       <div class="ap-site">
         ${capturasHtml(p)}
-        ${p.valida ? `<p class="previa-link small"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a></p>` : ''}
+        ${p.valida ? `<p class="previa-link small">${p.urlPainel ? '<span class="muted">Site:</span> ' : ''}<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a></p>` : ''}
+        ${linkPainelHtml(p, 'previa-link small')}
         ${falhaHtml(p)}
         ${p.aviso ? `<p class="ap-aviso small">${esc(p.aviso)}</p>` : ''}
         ${p.linkErro ? `<p class="ap-erro small">${esc(p.linkErro)}</p>` : ''}
@@ -1329,8 +1343,8 @@ function cardAprovar(n) {
     </div>` : ''}
     <div class="ap-mensagem">
       ${n.message ? `<label class="block"><strong>Mensagem para a empresa</strong>
-          <textarea data-ap-texto rows="9" maxlength="2000">${esc(n.message)}</textarea></label>
-        <p class="muted small">${n.editada ? 'Editada por você. ' : n.argumento ? `Argumento: ${esc(n.argumento)}. ` : ''}Pode editar aqui: o texto da caixa é o que vai${p.ligada ? ' (o link precisa ficar numa linha própria)' : ''}.</p>`
+          <textarea data-ap-texto rows="${Math.min(20, Math.max(9, String(n.message).split('\n').length + 1))}" maxlength="2000">${esc(n.message)}</textarea></label>
+        <p class="muted small">${n.editada ? 'Editada por você. ' : n.argumento ? `Argumento: ${esc(n.argumento)}. ` : ''}Pode editar aqui: o texto da caixa é o que vai${p.ligada ? (p.urlPainel ? ' (os 2 links, do site e do painel, precisam ficar cada um numa linha própria)' : ' (o link precisa ficar numa linha própria)') : ''}.</p>`
       : bloqueio ? '' // a mensagem só aparece com o site no ar (o aviso abaixo diz o que fazer)
         : `<p class="muted small">${n.escrevendo ? 'A IA está escrevendo a mensagem...' : n.mensagemErro ? `A mensagem não foi escrita: ${esc(n.mensagemErro)}` : 'A mensagem desta empresa ainda não foi escrita.'}</p>`}
       ${bloqueio ? `<p class="ap-erro small">${esc(bloqueio)}</p>` : ''}
@@ -1356,6 +1370,7 @@ function cardAprovada(n) {
     </div>
     <span class="next-actions">
       ${p.valida && p.url && !p.desativadaEm ? `<a class="btn btn-ghost btn-sm" href="${esc(p.url)}" target="_blank" rel="noopener">Abrir site</a>` : ''}
+      ${p.valida && p.urlPainel && !p.desativadaEm ? `<a class="btn btn-ghost btn-sm" href="${esc(p.urlPainel)}" target="_blank" rel="noopener">Abrir painel</a>` : ''}
       <button class="btn btn-ghost btn-sm" type="button" data-ver="${esc(n.id)}">Ver</button>
       <button class="btn btn-ghost btn-sm" type="button" data-ap="desaprovar">Desfazer aprovação</button>
       <span class="muted small" data-ap-out aria-live="polite"></span>
@@ -1363,10 +1378,11 @@ function cardAprovada(n) {
   </article>`;
 }
 
-/** O que muda o cartão (aberturas e horário da etapa não contam: não refaz o cartão à toa). */
+/** O que muda o cartão (aberturas do site e do painel e horário da etapa não contam: não refaz o cartão à toa). */
 function assinatura(n) {
   const p = n.previa || {};
-  return JSON.stringify({ ...n, previa: { ...p, aberturas: 0, primeiraAberturaEm: 0, ultimaAberturaEm: 0, etapa: p.etapa ? [p.etapa.id, p.etapa.rodada] : 0 } });
+  return JSON.stringify({ ...n, previa: { ...p, aberturas: 0, primeiraAberturaEm: 0, ultimaAberturaEm: 0, aberturasPainel: 0, primeiraAberturaPainelEm: 0, ultimaAberturaPainelEm: 0,
+    etapa: p.etapa ? [p.etapa.id, p.etapa.rodada] : 0 } });
 }
 
 /**

@@ -27,6 +27,32 @@ function comPreviaDe(lead) {
   const pv = previaMod();
   return Boolean(lead && lead.id && pv.ligada() && pv.pronta(lead));
 }
+/** Barbearia com o site pronto: a mensagem leva dois links (o site com o agendamento e o painel do dono). */
+function doisLinksDe(lead) {
+  return comPreviaDe(lead) && Boolean(pj.segmentoDe(lead).agenda);
+}
+/**
+ * Barbearia com o site pronto e a mensagem guardada sem o link do painel (escrita ou editada antes dos
+ * 2 links): não vale. A mensagem não sai, a aprovação dela cai e a IA escreve a nova, com os 2 links.
+ */
+function faltaPainel(lead) {
+  return doisLinksDe(lead) && !String((lead.ia && lead.ia.mensagem) || '').includes(regras.TOKEN_PAINEL);
+}
+/** Troca as marcas dos links pelos links de verdade ('' se algum faltar e a marca estiver no texto). */
+function comLinks(texto, lead) {
+  let t = String(texto || '');
+  if (t.includes(regras.TOKEN_PAINEL)) {
+    const painel = comPreviaDe(lead) ? previaMod().urlPainelEnviavel(lead) : '';
+    if (!painel) return '';
+    t = t.split(regras.TOKEN_PAINEL).join(painel);
+  }
+  if (t.includes(regras.TOKEN_LINK)) {
+    const url = comPreviaDe(lead) ? previaMod().urlEnviavel(lead) : '';
+    if (!url) return '';
+    t = t.split(regras.TOKEN_LINK).join(url);
+  }
+  return t;
+}
 
 const VERSAO = 2;                    // muda quando o jeito de pedir muda (as mensagens guardadas deixam de valer)
 const EFFORT = 'medium';
@@ -87,27 +113,24 @@ function cliente() {
 /** Chave da mensagem guardada: muda quando qualquer coisa que entra na escrita muda. */
 function chaveDe(lead, op = opcoes()) {
   // Com o site pronto, a mensagem descreve o site: refazer o site pede mensagem nova
-  const previa = comPreviaDe(lead) ? `${lead.previa.slug}:${lead.previa.versaoSite || 0}` : '';
+  // A barbearia leva também o link do painel: a chave dela muda (as mensagens dos outros nichos continuam valendo)
+  const previa = comPreviaDe(lead) ? `${lead.previa.slug}:${lead.previa.versaoSite || 0}${doisLinksDe(lead) ? ':painel' : ''}` : '';
   return crypto.createHash('sha1')
     .update(JSON.stringify([VERSAO, op.modelo, EFFORT, regras.sistema(op.instrucoes), regras.ficha(lead), op.remetente, previa]))
     .digest('hex').slice(0, 20);
 }
 
 /**
- * A mensagem guardada desta empresa, se ainda vale, com a saudação do momento e o link da prévia
- * no lugar de [[LINK_DA_PREVIA]]. Senão, null.
+ * A mensagem guardada desta empresa, se ainda vale, com a saudação do momento e os links da prévia
+ * no lugar de [[LINK_DA_PREVIA]] e [[LINK_DO_PAINEL]]. Senão, null.
  */
 function pronta(lead, agora = new Date()) {
   const ia = lead && lead.ia;
   if (!ia || !ia.mensagem) return null;
   if (!ia.editada && ia.chave !== chaveDe(lead)) return null;
-  let texto = regras.ajustarSaudacao(ia.mensagem, agora);
-  if (texto.includes(regras.TOKEN_LINK)) {
-    const url = comPreviaDe(lead) ? previaMod().urlEnviavel(lead) : '';
-    if (!url) return null; // site vencido, desativado ou com erro: a mensagem não sai
-    texto = texto.split(regras.TOKEN_LINK).join(url);
-  }
-  return texto;
+  if (faltaPainel(lead)) return null;
+  // Site vencido, desativado ou com erro: a mensagem não sai
+  return comLinks(regras.ajustarSaudacao(ia.mensagem, agora), lead) || null;
 }
 
 /** A mensagem desta empresa não passou na conferência há menos de 24 h, com os mesmos dados? */
@@ -251,14 +274,14 @@ async function chamarIA({ modelo, system, schema, user, motivo, leadId, maxToken
 }
 
 /** A mensagem de prospecção de uma empresa (uma chamada). */
-async function chamar(lead, op, { motivo, anterior, problemas, comPrevia } = {}) {
+async function chamar(lead, op, { motivo, anterior, problemas, comPrevia, doisLinks } = {}) {
   const projeto = comPrevia && lead.previa ? lead.previa.projeto : null;
   const r = await chamarIA({
     modelo: op.modelo,
     system: regras.sistema(op.instrucoes),
     schema: regras.SCHEMA,
     user: regras.pedido(lead, {
-      remetente: op.remetente, saudacao: messages.greeting(new Date()), anterior, problemas, comPrevia,
+      remetente: op.remetente, saudacao: messages.greeting(new Date()), anterior, problemas, comPrevia, doisLinks,
       recursosPrevia: projeto ? pj.recursos(projeto, lead) : '', argumentoSite: projeto && projeto.analise ? projeto.analise.argumento : ''
     }),
     motivo,
@@ -270,13 +293,14 @@ async function chamar(lead, op, { motivo, anterior, problemas, comPrevia } = {})
 
 /** Escreve e confere. Se a 1ª mensagem não passar, a IA reescreve uma vez, sabendo os problemas. */
 async function escrever(lead, op, motivo, comPrevia = false) {
-  let r = await chamar(lead, op, { motivo, comPrevia });
+  const doisLinks = comPrevia && Boolean(pj.segmentoDe(lead).agenda);
+  let r = await chamar(lead, op, { motivo, comPrevia, doisLinks });
   let custo = r.custo;
-  const problemas = regras.conferir(r.json, lead, op.remetente, { comPrevia });
+  const problemas = regras.conferir(r.json, lead, op.remetente, { comPrevia, doisLinks });
   if (problemas.length) {
-    const r2 = await chamar(lead, op, { motivo, anterior: r.json.mensagem, problemas, comPrevia });
+    const r2 = await chamar(lead, op, { motivo, anterior: r.json.mensagem, problemas, comPrevia, doisLinks });
     custo += r2.custo;
-    const ainda = regras.conferir(r2.json, lead, op.remetente, { comPrevia });
+    const ainda = regras.conferir(r2.json, lead, op.remetente, { comPrevia, doisLinks });
     if (ainda.length) throw erro('empresa', `A mensagem da IA não passou na conferência: ${ainda.join(' ')}`);
     r = r2;
   }
@@ -377,7 +401,7 @@ function preparar(lead, { nova = false, motivo = 'envio' } = {}) {
     const r = await escrever(lead, op, motivo, comPrevia);
     // Grava só se ainda faz sentido: a empresa existe, não recebeu mensagem e você não editou no meio
     if (leads.find(lead.id) !== lead || lead.contactedAt) return { ...r, chave };
-    if (lead.ia && lead.ia.editada && !nova) return lead.ia;
+    if (lead.ia && lead.ia.editada && !nova && !faltaPainel(lead)) return lead.ia;
     lead.ia = { ...r, chave, geradaEm: new Date().toISOString(), editada: false };
     delete lead.iaErro;
     storage.save('leads');
@@ -400,9 +424,18 @@ function editar(lead, texto) {
   if (!t) throw Object.assign(new Error('A mensagem está vazia.'), { status: 400 });
   if (t.length > 2000) throw Object.assign(new Error('A mensagem passou de 2.000 letras.'), { status: 400 });
   if (/[{}]/.test(t)) throw Object.assign(new Error('Tire as chaves { } da mensagem: elas sairiam assim para a empresa.'), { status: 400 });
-  // O link do site volta a ser a marca: na hora do envio ele só entra se o site estiver pronto e validado
+  // Os links voltam a ser as marcas: na hora do envio eles só entram se o site estiver pronto e validado.
+  // O do painel primeiro (o link do site é o começo dele).
   const url = lead.previa ? previaMod().urlPublica(lead) : '';
-  lead.ia = { ...(lead.ia || {}), mensagem: url ? t.split(url).join(regras.TOKEN_LINK) : t, editada: true, editadaEm: new Date().toISOString() };
+  const painel = lead.previa ? previaMod().urlPainel(lead) : '';
+  let m = t;
+  if (painel) m = m.split(painel).join(regras.TOKEN_PAINEL);
+  if (url) m = m.split(url).join(regras.TOKEN_LINK);
+  // Barbearia com o site pronto: a mensagem leva os 2 links (o do site e o do painel)
+  if (doisLinksDe(lead) && !(m.includes(regras.TOKEN_LINK) && m.includes(regras.TOKEN_PAINEL))) {
+    throw Object.assign(new Error(`A mensagem da barbearia precisa ter os 2 links, cada um numa linha própria: o do site (${url}) e o do painel (${painel}).`), { status: 400 });
+  }
+  lead.ia = { ...(lead.ia || {}), mensagem: m, editada: true, editadaEm: new Date().toISOString() };
   delete lead.iaErro;
   storage.save('leads');
   return lead.ia;
@@ -430,8 +463,11 @@ async function exemplo(lead, { instrucoes, modelo } = {}) {
     const comPrevia = comPreviaDe(lead);
     const r = await escrever(lead, op, 'exemplo', comPrevia);
     let mensagem = regras.ajustarSaudacao(r.mensagem, new Date());
-    if (comPrevia) mensagem = mensagem.split(regras.TOKEN_LINK).join(previaMod().urlEnviavel(lead));
-    return { ...r, mensagem, previaUrl: comPrevia ? previaMod().urlEnviavel(lead) : '', palavras: regras.contaPalavras(r.mensagem.split(regras.TOKEN_LINK).join(' ')) };
+    if (comPrevia) mensagem = comLinks(mensagem, lead) || mensagem;
+    return {
+      ...r, mensagem, previaUrl: comPrevia ? previaMod().urlEnviavel(lead) : '', painelUrl: comPrevia ? previaMod().urlPainelEnviavel(lead) : '',
+      palavras: regras.contaPalavras(r.mensagem.split(regras.TOKEN_LINK).join(' ').split(regras.TOKEN_PAINEL).join(' '))
+    };
   } catch (e) {
     throw classificar(e, op.modelo);
   }
@@ -454,5 +490,5 @@ const EMPRESA_EXEMPLO = {
 
 module.exports = {
   configurada, opcoes, modeloSite, chaveDe, pronta, bloqueada, preparar, editar, exemplo, escrevendo, gasto, limiteAtingido, classificar,
-  projetarSite, revisarSite, comPreviaDe, EMPRESA_EXEMPLO, LIMITE_DIA, LIMITE_MES_PADRAO, MODELO_SITE_PADRAO, EFFORT
+  projetarSite, revisarSite, comPreviaDe, doisLinksDe, faltaPainel, VERSAO, EMPRESA_EXEMPLO, LIMITE_DIA, LIMITE_MES_PADRAO, MODELO_SITE_PADRAO, EFFORT
 };

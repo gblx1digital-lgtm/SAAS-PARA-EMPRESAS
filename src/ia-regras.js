@@ -243,13 +243,50 @@ function ficha(lead) {
 }
 
 const TOKEN_LINK = '[[LINK_DA_PREVIA]]';
+// Barbearia: a demonstração tem dois links (o site com o agendamento e o painel do dono)
+const TOKEN_PAINEL = '[[LINK_DO_PAINEL]]';
+const ROTULO_SITE = '💈 Site e agendamento:';
+const ROTULO_PAINEL = '📅 Painel de gerenciamento:';
+
+/** Como apresentar a demonstração da barbearia (dois links), no formato do modelo da GBL. */
+function pedidoDoisLinks(lead, { remetente, saudacao }) {
+  const nome = nomeCurto(lead && lead.name);
+  const primeiro = String(remetente || '').trim().split(/\s+/)[0] || remetente;
+  return `Prévia do site: JÁ ESTÁ PRONTA. É uma demonstração personalizada desta barbearia, com dois links: o site profissional com o agendamento online (o cliente escolhe o serviço, o profissional e reserva um horário pelo celular) e um painel para o dono ver como organizaria todos os agendamentos.
+Escreva a mensagem neste formato, com estas partes, nesta ordem (pode ajustar as palavras para esta barbearia, sem mudar o sentido):
+1. A saudação, "Tudo bem?" e a apresentação: você, da GBL.
+2. Um parágrafo dizendo que você desenvolveu uma demonstração personalizada para a ${nome}, com um site profissional e um sistema de agendamento online, em que os clientes escolhem o serviço, o profissional e reservam um horário direto pelo celular.
+3. Um parágrafo dizendo que também preparou um painel para o dono ver como poderia organizar todos os agendamentos da barbearia.
+4. A linha "${ROTULO_SITE}" e, logo abaixo, a linha ${TOKEN_LINK} sozinha.
+5. A linha "${ROTULO_PAINEL}" e, logo abaixo, a linha ${TOKEN_PAINEL} sozinha.
+6. Que dá para testar os dois de graça e sem compromisso, a frase de saída (se não tiver interesse, é só avisar) e, por último, a pergunta do que achou.
+Use só os dois emojis das linhas dos links (nenhum outro). Separe as partes com uma linha em branco. O sistema troca ${TOKEN_LINK} e ${TOKEN_PAINEL} pelos links certos: não escreva nenhum link você mesmo.
+Exemplo do formato (adapte; não copie palavra por palavra):
+${saudacao}! Tudo bem? Aqui é ${primeiro}, da GBL.
+
+Desenvolvi uma demonstração personalizada para a ${nome}, com um site profissional e um sistema de agendamento online, onde seus clientes podem escolher o serviço, o profissional e reservar um horário direto pelo celular.
+
+Também preparei um painel para você ver como poderia organizar todos os agendamentos da barbearia.
+
+${ROTULO_SITE}
+${TOKEN_LINK}
+
+${ROTULO_PAINEL}
+${TOKEN_PAINEL}
+
+Você pode testar os dois gratuitamente e sem compromisso. Caso não tenha interesse, fique à vontade para me avisar.
+
+O que você achou?`;
+}
 
 /** O pedido de cada empresa (o que muda a cada chamada fica aqui, fora do prompt de sistema). */
-function pedido(lead, { remetente, saudacao, anterior, problemas, comPrevia, recursosPrevia, argumentoSite } = {}) {
+function pedido(lead, { remetente, saudacao, anterior, problemas, comPrevia, recursosPrevia, argumentoSite, doisLinks } = {}) {
   const partes = [
     `<ficha>\n${ficha(lead)}\n</ficha>`,
     `Remetente: ${remetente}, da GBL.\nSaudação deste momento: ${saudacao}.`,
-    comPrevia
+    comPrevia && doisLinks
+      ? pedidoDoisLinks(lead, { remetente, saudacao })
+      : comPrevia
       ? `Prévia do site: JÁ ESTÁ PRONTA. É um site completo desta empresa, com ${recursosPrevia || 'as informações do negócio e contato pelo WhatsApp'}. Apresente o site em 1 ou 2 frases: que você montou o site deles, o que ele tem e o principal ganho para este negócio. Depois coloque a linha ${TOKEN_LINK} sozinha, numa linha própria, e termine perguntando o que acharam. Não pergunte se pode montar: o site já está pronto.${argumentoSite ? `\nArgumento sugerido pela análise do site (use se fizer sentido, sem exagero): ${umaLinha(argumentoSite, 240)}` : ''}`
       : 'Prévia do site: ainda não existe. Ofereça montar a demonstração.'
   ];
@@ -295,23 +332,33 @@ const SINAL_DE_SAIDA = /(interess|avis|sem problema|tudo bem|tranquil|nao (faca|
  * Confere a mensagem da IA. Devolve a lista de problemas (vazia = aprovada).
  * As frases servem para a IA reescrever e para você ver o motivo.
  */
-function conferir(resposta, lead, remetente, { comPrevia = false } = {}) {
+function conferir(resposta, lead, remetente, { comPrevia = false, doisLinks = false } = {}) {
   const r = resposta || {};
   const original = String(r.mensagem || '').trim();
   const p = [];
   if (!original) return ['A mensagem veio vazia.'];
   // A linha do link da prévia: com prévia, exatamente uma vez e sozinha; sem prévia, nunca
   const vezes = original.split(TOKEN_LINK).length - 1;
+  const linhas = original.split('\n').map(l => l.trim());
   if (comPrevia) {
     if (vezes !== 1) p.push(`Coloque a linha ${TOKEN_LINK} exatamente uma vez, sozinha numa linha.`);
-    else if (!original.split('\n').some(l => l.trim() === TOKEN_LINK)) p.push(`A linha ${TOKEN_LINK} deve ficar sozinha, numa linha própria.`);
+    else if (!linhas.includes(TOKEN_LINK)) p.push(`A linha ${TOKEN_LINK} deve ficar sozinha, numa linha própria.`);
   } else if (vezes) {
     p.push(`Não use ${TOKEN_LINK}: esta empresa ainda não tem prévia.`);
+  }
+  // Barbearia: o link do painel também, uma vez, sozinho, depois do link do site
+  const vezesPainel = original.split(TOKEN_PAINEL).length - 1;
+  if (comPrevia && doisLinks) {
+    if (vezesPainel !== 1) p.push(`Coloque a linha ${TOKEN_PAINEL} exatamente uma vez, sozinha numa linha.`);
+    else if (!linhas.includes(TOKEN_PAINEL)) p.push(`A linha ${TOKEN_PAINEL} deve ficar sozinha, numa linha própria.`);
+    else if (vezes === 1 && linhas.indexOf(TOKEN_PAINEL) < linhas.indexOf(TOKEN_LINK)) p.push(`O link do site (${TOKEN_LINK}) vem antes do link do painel (${TOKEN_PAINEL}).`);
+  } else if (vezesPainel) {
+    p.push(`Não use ${TOKEN_PAINEL}: esta empresa não tem painel.`);
   }
   if (comPrevia && /\b(posso|podemos|quer que eu|gostaria que eu|topa que eu|deixa eu|que tal eu)\s+(te\s+)?(montar|preparar|criar|fazer|desenvolver|mostrar como)\b/.test(semAcento(original))) {
     p.push('O site já está pronto: apresente o link, sem oferecer montar.');
   }
-  const t = original.split(TOKEN_LINK).join(' ').replace(/[ \t]+\n/g, '\n').trim();
+  const t = original.split(TOKEN_LINK).join(' ').split(TOKEN_PAINEL).join(' ').replace(/[ \t]+\n/g, '\n').trim();
   const s = semAcento(t);
   if (!SAUDACAO.test(t)) p.push('Comece a mensagem com a saudação indicada (Bom dia, Boa tarde ou Boa noite).');
   if (/[{}]|\[[^\]]*\]/.test(t)) p.push('Há campos sem preencher, entre chaves ou colchetes.');
@@ -351,6 +398,6 @@ function ajustarSaudacao(texto, date = new Date()) {
 }
 
 module.exports = {
-  MODELOS, MODELO_PADRAO, PRECOS, INSTRUCOES_PADRAO, MAX_INSTRUCOES, REGRAS_FIXAS, SCHEMA, TOKEN_LINK,
+  MODELOS, MODELO_PADRAO, PRECOS, INSTRUCOES_PADRAO, MAX_INSTRUCOES, REGRAS_FIXAS, SCHEMA, TOKEN_LINK, TOKEN_PAINEL, ROTULO_SITE, ROTULO_PAINEL,
   instrucoesDe, sistema, ficha, pedido, conferir, ajustarSaudacao, nomeCurto, palavrasDoNome, contaPalavras, contaEmojis, semAcento
 };
