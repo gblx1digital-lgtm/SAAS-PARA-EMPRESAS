@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/run.js && node test/autosend.js && node test/site.js && node test/agenda.js && node test/agenda-oficial.js",
+    "test": "node test/run.js && node test/autosend.js && node test/site.js && node test/agenda.js && node test/agenda-oficial.js && node test/regressao.js",
     "test:navegador": "node test/agenda-navegador.js && node test/oficial-navegador.js"
   },
   "engines": {
