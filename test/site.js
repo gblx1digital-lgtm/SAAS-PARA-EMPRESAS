@@ -51,7 +51,8 @@ for (const id of Object.keys(temas.PALETAS)) {
 const CASOS = [
   { nome: 'pizzaria', lead: fx.PIZZARIA, projeto: fx.PROJETO_PIZZARIA },
   { nome: 'hamburgueria', lead: fx.HAMBURGUERIA, projeto: fx.PROJETO_HAMBURGUERIA },
-  { nome: 'clínica', lead: fx.CLINICA, projeto: fx.PROJETO_CLINICA }
+  { nome: 'clínica', lead: fx.CLINICA, projeto: fx.PROJETO_CLINICA },
+  { nome: 'barbearia', lead: fx.BARBEARIA, projeto: fx.PROJETO_BARBEARIA }
 ];
 const fotosDoProjeto = (p) => p.direcao.fotos.length;
 for (const c of CASOS) {
@@ -193,6 +194,29 @@ for (const c of CASOS) {
   const semFotos = pj.conferir(copia(c.projeto), { ...c.lead, photos: [] }, { totalFotos: 0 }).projeto;
   const html0 = pagina.pagina(leadCom(c, semFotos, 0), { base: 'https://exemplo.com.br' });
   check(`página (${c.nome}): sem fotos, abertura tipográfica e nenhuma foto`, /hero-tipografica/.test(html0) && !/\/foto\//.test(html0));
+}
+
+// ─── 3b. Barbearia: padrão do nicho, formulário com "Serviço" e ícones próprios ─
+{
+  const icones = require('../src/site/icones');
+  check('ícones: navalha, pente e bigode existem e a IA pode escolher', ['navalha', 'pente', 'bigode'].every(n => ICONES.includes(n)));
+  const padrao = pj.conferir(pj.projetoPadrao(fx.BARBEARIA, { totalFotos: 3 }), fx.BARBEARIA, { totalFotos: 3 }).projeto;
+  const t = padrao.textos;
+  check('barbearia: projeto padrão com agendamento, fontes urbano e paleta noite', padrao.analise.acao === 'agendamento' && padrao.direcao.fontes === 'urbano' &&
+    padrao.direcao.paleta === 'noite' && padrao.direcao.abertura === 'dividida', JSON.stringify(padrao.direcao).slice(0, 200));
+  check('barbearia: projeto padrão com os textos do nicho (nada de sorriso nem lanche)', /Corte e barba/.test(t.abertura.titulo) && t.passos.titulo === 'Como agendar' &&
+    t.final.titulo === 'Hora de dar um trato no visual?' && !/sorriso|lanche|card[aá]pio/i.test(JSON.stringify(t)), t.abertura.titulo);
+  check('barbearia: serviços de exemplo nas categorias Cabelo, Barba e Combos, todos com a etiqueta "exemplo"',
+    t.catalogo.categorias.join() === 'Cabelo,Barba,Combos' && t.catalogo.itens.length === 6 && t.catalogo.itens.every(i => i.origem === 'exemplo'), JSON.stringify(t.catalogo.itens.map(i => i.nome)));
+  const html = pagina.pagina(leadCom(CASOS[3], pj.conferir(copia(fx.PROJETO_BARBEARIA), fx.BARBEARIA, { totalFotos: 0 }).projeto, 0), { base: 'https://exemplo.com.br' });
+  check('barbearia: o formulário pede o "Serviço" (com o rótulo para a mensagem do WhatsApp)', /<label for="f-motivo">Serviço<\/label>/.test(html) &&
+    /data-rotulo="Serviço"/.test(html) && /Escolha o serviço\./.test(html) && /<option>Degradê<\/option>/.test(html), (html.match(/<div class="campo" id="campo-motivo">.{0,300}/) || [''])[0]);
+  const corpo = (n) => icones.icone(n).replace(/^<svg[^>]*>|<\/svg>$/g, '');
+  check('barbearia: os ícones próprios aparecem no site (pente, navalha e bigode)', ['pente', 'navalha', 'bigode'].every(n => html.includes(corpo(n))));
+  const htmlClinica = pagina.pagina(leadCom(CASOS[2], pj.conferir(copia(fx.PROJETO_CLINICA), fx.CLINICA, { totalFotos: 0 }).projeto, 0), { base: 'https://exemplo.com.br' });
+  check('clínica: o formulário continua pedindo o "Motivo"', /<label for="f-motivo">Motivo<\/label>/.test(htmlClinica) && /data-rotulo="Motivo"/.test(htmlClinica));
+  const site = fs.readFileSync(require('path').join(__dirname, '..', 'src', 'site', 'site.js'), 'utf8');
+  check('script do site: a mensagem do agendamento usa o rótulo do campo ("Serviço: ...")', /getAttribute\('data-rotulo'\)/.test(site));
 }
 
 // ─── 4. Escurecido da foto da abertura ───────────────────────────────────────

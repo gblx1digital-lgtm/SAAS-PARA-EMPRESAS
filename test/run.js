@@ -114,11 +114,13 @@ async function main() {
   assert.equal(r.status, 200);
 
   r = await req('GET', '/api/config');
-  assert.deepEqual(r.data.segments.map(s => s.id), ['odontologia', 'pizzaria', 'lanchonete']);
+  assert.deepEqual(r.data.segments.map(s => s.id), ['odontologia', 'pizzaria', 'barbearia']);
+  assert.deepEqual(r.data.segments.find(s => s.id === 'barbearia').terms, ['barbearia']);
+  assert.deepEqual(r.data.segmentosAntigos.map(s => s.id), ['lanchonete'], 'lanchonete fica só para mostrar e filtrar');
   assert.equal(r.data.googleConfigured, true);
 
-  r = await req('POST', '/api/google/plan', { segments: ['pizzaria', 'lanchonete'], areas: ['Joinville, SC'] });
-  assert.equal(r.data.queries, 3, 'pizzaria + lanchonete + hamburgueria em Joinville');
+  r = await req('POST', '/api/google/plan', { segments: ['pizzaria', 'barbearia', 'lanchonete'], areas: ['Joinville, SC'] });
+  assert.equal(r.data.queries, 2, 'pizzaria + barbearia em Joinville (lanchonete não é mais buscada)');
 
   r = await req('POST', '/api/google/search', { segments: ['pizzaria'], areas: ['Joinville, SC'], maxCalls: 10 });
   assert.equal(r.status, 200, JSON.stringify(r.data));
@@ -261,9 +263,9 @@ async function main() {
 
   // Nichos intercalados: mesmo com limite baixo, a rodada passa por todos os nichos
   calls.search.length = 0;
-  r = await req('POST', '/api/google/search', { segments: ['odontologia', 'pizzaria', 'lanchonete'], areas: ['Blumenau, SC', 'Itajaí, SC'], maxCalls: 4 });
+  r = await req('POST', '/api/google/search', { segments: ['odontologia', 'pizzaria', 'barbearia'], areas: ['Blumenau, SC', 'Itajaí, SC'], maxCalls: 4 });
   assert.deepEqual(calls.search.map(s => s.textQuery), [
-    'dentista em Blumenau, SC', 'pizzaria em Blumenau, SC', 'pizzaria em Blumenau, SC', 'lanchonete em Blumenau, SC'
+    'dentista em Blumenau, SC', 'pizzaria em Blumenau, SC', 'pizzaria em Blumenau, SC', 'barbearia em Blumenau, SC'
   ]);
   assert.ok(r.data.queriesLeft > 0, 'avisa que faltam buscas');
 

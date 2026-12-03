@@ -460,8 +460,9 @@ function camposDoFormulario(c) {
   }
   if (c.acao === 'agendamento') {
     const dias = c.horario.length ? c.horario.filter(h => h.horas && !/fechad/i.test(h.horas)).map(h => maiuscula(h.dia)) : DIAS.slice(1).map(maiuscula);
+    const rotulo = c.seg.motivo || 'Motivo'; // "Serviço" na barbearia; a mensagem do WhatsApp usa o mesmo nome (data-rotulo)
     return [nome,
-      campo('motivo', 'Motivo', `<select id="f-motivo" name="motivo" ${obrig('motivo')}>${opcoes([...itens.slice(0, 8), 'Outro'], 'Selecione')}</select>`, { erro: 'Escolha o motivo.' }),
+      campo('motivo', rotulo, `<select id="f-motivo" name="motivo" data-rotulo="${esc(rotulo)}" ${obrig('motivo')}>${opcoes([...itens.slice(0, 8), 'Outro'], 'Selecione')}</select>`, { erro: `Escolha o ${rotulo.toLowerCase()}.` }),
       `<div class="campo-duplo">${campo('dia', 'Melhor dia', `<select id="f-dia" name="dia">${opcoes(dias, 'Qualquer dia')}</select>`, { opcional: true })}${campo('periodo', 'Período', `<select id="f-periodo" name="periodo">${opcoes(['Manhã', 'Tarde', 'Noite'], 'Qualquer período')}</select>`, { opcional: true })}</div>`,
       campo('obs', 'Observação', '<input id="f-obs" name="obs" maxlength="200">', { opcional: true })].join('');
   }

@@ -2,8 +2,10 @@
  * Empresas encontradas: cadastro, atualização, filtros, anotações e exportação.
  */
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const storage = require('./storage');
-const { BY_ID } = require('./segments');
+const { BY_ID, ANTIGOS, rotulo } = require('./segments');
 const intel = require('./intel');
 const { STATE_NAMES } = require('./cities');
 
@@ -203,6 +205,40 @@ function remove(id) {
   return true;
 }
 
+// Status de quem ainda não teve contato nenhum (os outros só existem depois de uma conversa)
+const SEM_CONTATO = ['novo', 'invalido', 'descartado'];
+
+/**
+ * Apaga as empresas dos nichos que não são mais buscados (segments.ANTIGOS) que nunca tiveram contato:
+ * sem mensagem enviada, sem WhatsApp aberto pelo sistema, sem conversa com o número, sem resposta,
+ * sem anotação sua e com o site nunca aberto. As outras ficam (histórico e respostas).
+ * Antes de apagar, grava uma cópia delas em DATA_DIR/backup (se não der para gravar, não apaga).
+ * aoApagar(empresa) é chamado para cada uma depois (para apagar os arquivos do site).
+ * Devolve { apagadas, copia } (copia = caminho da cópia, ou '' quando não havia o que apagar).
+ */
+function apagarNichosAntigos({ aoApagar } = {}) {
+  const antigos = new Set(ANTIGOS.map(s => s.id));
+  const falou = new Set(storage.read('contacted-phones', []));
+  const semContato = (l) => antigos.has(l.segment) && SEM_CONTATO.includes(l.status || 'novo') &&
+    !l.contactedAt && !l.waOpenedAt && !l.lastReply && !(l.phone && falou.has(l.phone)) &&
+    !(l.previa && l.previa.aberturas) && !String(l.notes || '').trim();
+  const list = all();
+  const sair = list.filter(semContato);
+  if (!sair.length) return { apagadas: 0, copia: '' };
+  const pasta = path.join(storage.DATA_DIR, 'backup');
+  fs.mkdirSync(pasta, { recursive: true });
+  const nichos = [...new Set(sair.map(l => l.segment))].join('-');
+  const copia = path.join(pasta, `nicho-${nichos}-apagadas-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+  fs.writeFileSync(copia, JSON.stringify(sair, null, 1));
+  const ids = new Set(sair.map(l => l.id));
+  for (let i = list.length - 1; i >= 0; i--) if (ids.has(list[i].id)) list.splice(i, 1);
+  storage.save('leads');
+  for (const l of sair) {
+    try { if (aoApagar) aoApagar(l); } catch (e) { console.error('[empresas] ao apagar', l.id, e.message); }
+  }
+  return { apagadas: sair.length, copia };
+}
+
 function csvCell(v) {
   const s = String(v == null ? '' : v);
   // Evita fórmula quando o arquivo é aberto no Excel/Sheets
@@ -218,7 +254,7 @@ function toCsv(q = {}) {
     'Nota Google', 'Avaliações', 'Reclamações', 'Faixa de preço', 'Horário', 'Descrição', 'Serviços', 'Pagamento', 'Fotos no Google',
     'Status', 'Mensagem enviada em', 'Última resposta', 'Anotações', 'Google Maps'];
   const rows = filter(q).map(l => ({ l, i: intel.score(l) })).sort(SORTS.prioridade).map(({ l, i }) => [
-    LEVEL[i.level], i.score, i.site.label, l.name, BY_ID[l.segment]?.label || l.segment, l.category,
+    LEVEL[i.level], i.score, i.site.label, l.name, rotulo(l.segment), l.category,
     formatPhone(l.phone), l.mobile ? 'sim' : 'não', l.mobile ? `https://wa.me/55${l.phone}` : '', intel.instagramOf(l),
     l.website, l.address, l.bairro, l.city, l.uf, l.cep, l.lat, l.lng, l.rating || '', l.ratingCount || '',
     intel.complaints(l).map(r => `${r.rating}★ ${r.author}: ${r.text}`).join(' | '),
@@ -231,4 +267,7 @@ function toCsv(q = {}) {
   return '﻿' + [head.map(csvCell).join(';'), ...rows].join('\r\n');
 }
 
-module.exports = { STATUSES, all, upsert, exists, find, full, query, stats, update, markWhatsappOpened, remove, toCsv, normalizePhone, isMobile, formatPhone };
+module.exports = {
+  STATUSES, all, upsert, exists, find, full, query, stats, update, markWhatsappOpened, remove, apagarNichosAntigos, toCsv,
+  normalizePhone, isMobile, formatPhone
+};

@@ -216,7 +216,8 @@
         return l;
       },
       agendamento: function () {
-        var l = ['Olá! Gostaria de agendar um horário.', 'Nome: ' + v('nome'), 'Motivo: ' + v('motivo')];
+        var motivo = form.querySelector('[name="motivo"]');
+        var l = ['Olá! Gostaria de agendar um horário.', 'Nome: ' + v('nome'), ((motivo && motivo.getAttribute('data-rotulo')) || 'Motivo') + ': ' + v('motivo')];
         if (v('dia')) l.push('Melhor dia: ' + v('dia'));
         if (v('periodo')) l.push('Período: ' + v('periodo'));
         return l;

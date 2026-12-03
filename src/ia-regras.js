@@ -5,7 +5,7 @@
  */
 const intel = require('./intel');
 const messages = require('./messages');
-const { BY_ID } = require('./segments');
+const { rotulo } = require('./segments');
 
 const MODELOS = [
   { id: 'claude-opus-5-5', nome: 'Claude Opus 5.5', resumo: 'A mais caprichada na escrita e na escolha do argumento (recomendado)', custo: 'cerca de US$ 0,02 a 0,03 por mensagem' },
@@ -222,7 +222,7 @@ function ficha(lead) {
   const linhas = [
     `Nome no Google: ${l.name || ''}`,
     `Como chamar a empresa: ${nomeCurto(l.name)}`,
-    `Segmento: ${BY_ID[l.segment]?.label || l.segment || 'não informado'}${l.category ? ` (categoria no Google: ${l.category})` : ''}`,
+    `Segmento: ${l.segment ? rotulo(l.segment) : 'não informado'}${l.category ? ` (categoria no Google: ${l.category})` : ''}`,
     local ? `Local: ${local}` : null,
     `Nota: ${nota}`,
     `Site: ${presencaNoGoogle(l)}`,
@@ -265,7 +265,8 @@ function pedido(lead, { remetente, saudacao, anterior, problemas, comPrevia, rec
 const GENERICAS = new Set(`dr dra drs dras doutor doutora doutores clinica clinicas odonto odontologia odontologica odontologico
   odontologicas odontologicos consultorio consultorios dentista dentistas dental dentais oral sorriso sorrisos implante implantes estetica
   ortodontia pizzaria pizzarias pizzeria pizza pizzas lanchonete lanchonetes lanche lanches hamburgueria hamburguerias hamburguer burger burgers
-  delivery restaurante bar cafe padaria espaco studio estudio salao barbearia ltda eireli epp unidade filial oficial express food foods
+  delivery restaurante bar cafe padaria espaco studio estudio salao barbearia barbearias barber barbers barbershop shop barbeiro barbeiros
+  ltda eireli epp unidade filial oficial express food foods
   grill house centro the and com para por das dos`.split(/\s+/).filter(Boolean));
 
 /** Palavras do nome que identificam a empresa (sem acento, 3+ letras, sem as genéricas e sem a cidade). */

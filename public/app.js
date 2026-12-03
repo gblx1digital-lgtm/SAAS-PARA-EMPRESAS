@@ -25,7 +25,8 @@ function formatPhone(d) {
   return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
 }
 const photoUrl = (name, w = 400) => `/api/photo?name=${encodeURIComponent(name)}&w=${w}`;
-const segLabel = (id) => CONFIG.segments.find(s => s.id === id)?.label || id;
+// Nichos antigos não são mais buscados, mas as empresas que tiveram contato continuam com o nome deles
+const segLabel = (id) => [...CONFIG.segments, ...(CONFIG.segmentosAntigos || [])].find(s => s.id === id)?.label || id;
 const stars = (r) => r ? `★ ${Number(r).toFixed(1).replace('.', ',')}` : 'sem nota';
 const instaSearch = (l) => `https://www.google.com/search?q=${encodeURIComponent(`site:instagram.com "${l.name}" ${l.city || ''}`)}`;
 const when = (iso) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -64,6 +65,7 @@ function renderKpis(s) {
     k('Empresas', s.total),
     k('Sem site próprio', s.noSite, 'good'),
     ...CONFIG.segments.map(seg => k(seg.label, s.bySegment[seg.id] || 0)),
+    ...(CONFIG.segmentosAntigos || []).filter(seg => s.bySegment[seg.id]).map(seg => k(seg.label, s.bySegment[seg.id])),
     k('Com celular', s.mobile),
     k('Com fotos', s.withPhotos),
     k('Mensagem enviada', s.byStatus?.contatado || 0),
@@ -1478,7 +1480,8 @@ document.querySelector('.subpanel[data-sub="aprovar"]').addEventListener('click'
 // ─── Início ───────────────────────────────────────────────────────────────────
 (async function init() {
   CONFIG = await api('/api/config');
-  $('#f-segment').innerHTML += CONFIG.segments.map(s => `<option value="${s.id}">${esc(s.label)}</option>`).join('');
+  $('#f-segment').innerHTML += CONFIG.segments.map(s => `<option value="${s.id}">${esc(s.label)}</option>`).join('') +
+    (CONFIG.segmentosAntigos || []).map(s => `<option value="${s.id}">${esc(s.label)} (antigo)</option>`).join('');
   $('#f-status').innerHTML += Object.entries(CONFIG.statuses).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
   $('#g-segments').innerHTML = CONFIG.segments.map(s =>
     `<label class="chip"><input type="checkbox" value="${s.id}" checked> ${esc(s.label)} <span class="muted small">(${s.terms.map(esc).join(', ')})</span></label>`).join('');

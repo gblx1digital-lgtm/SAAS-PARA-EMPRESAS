@@ -65,7 +65,10 @@ let timer = null;
 
 function config() {
   const s = storage.read('settings', {});
-  return { ...DEFAULTS, ...(s.autosend || {}) };
+  const cfg = { ...DEFAULTS, ...(s.autosend || {}) };
+  // Nicho que saiu da busca não conta no filtro (se só ele estava marcado, volta a "todos os nichos")
+  cfg.segments = (cfg.segments || []).filter(id => BY_ID[id]);
+  return cfg;
 }
 
 /** Intervalo até a próxima mensagem: a hora dividida pelo máximo por hora, variando 25% para mais ou para menos. */
@@ -78,7 +81,7 @@ const limit = (v, fallback, max) => Math.min(Math.max(Math.round(Number(v)) || f
 
 function saveConfig(changes = {}) {
   const s = storage.read('settings', {});
-  const cur = { ...DEFAULTS, ...(s.autosend || {}) };
+  const cur = config(); // já sem os nichos que saíram da busca
   const prevHourly = cur.hourlyLimit;
   const hhmm = (v, fb) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v)) ? String(v) : fb);
   if (changes.enabled !== undefined) {
@@ -148,9 +151,9 @@ function inWindow(cfg, now) {
 
 function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
 
-/** Pode receber mensagem automática? (sem olhar os filtros de nicho, estado e cidade) */
+/** Pode receber mensagem automática? (sem olhar os filtros de nicho, estado e cidade; nicho que saiu da busca não recebe) */
 function eligible(l, cfg) {
-  return l.status === 'novo' && l.mobile && !l.contactedAt && !l.autoSkip && !String(l.notes || '').trim() &&
+  return l.status === 'novo' && Boolean(BY_ID[l.segment]) && l.mobile && !l.contactedAt && !l.autoSkip && !String(l.notes || '').trim() &&
     !contacted().has(l.phone) &&
     (!l.businessStatus || l.businessStatus === 'OPERATIONAL') &&
     (!cfg.onlyWithoutSite || intel.classifySite(l).kind !== 'proprio');

@@ -180,7 +180,7 @@ function plan({ segments = [], areas = [], minPopulation = 0, redo = false }) {
     }
     return list;
   });
-  // Intercala os nichos (odontologia, pizzaria, lanchonete, odontologia...) para que toda rodada,
+  // Intercala os nichos (odontologia, pizzaria, barbearia, odontologia...) para que toda rodada,
   // mesmo com limite baixo de consultas, traga empresas de todos os nichos escolhidos
   const pending = [];
   for (let i = 0; queues.some(l => i < l.length); i++) {

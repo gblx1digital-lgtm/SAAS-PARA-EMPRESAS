@@ -2,7 +2,17 @@
 
 Site particular para encontrar empresas **sem site** no Google Maps, reunir tudo sobre elas e oferecer a criação de um site. Se você ligar, ele também manda a **primeira mensagem pelo WhatsApp sozinho**, com limites para proteger o número.
 
-Nichos: **Odontologia** (dentista, clínica odontológica), **Pizzaria** e **Lanchonete** (lanchonete, hamburgueria).
+Nichos: **Odontologia** (dentista, clínica odontológica), **Pizzaria** e **Barbearia** (barbearia).
+
+**Lanchonete saiu da busca.** Ao iniciar, o sistema apaga as lanchonetes que nunca tiveram contato. Uma lanchonete conta como contatada se:
+- recebeu mensagem;
+- teve o WhatsApp aberto pelo sistema;
+- conversou com o número;
+- respondeu;
+- tem anotação;
+- ou teve o site aberto.
+
+Antes de apagar, o sistema grava uma cópia em `backup/` (na pasta de dados). As contatadas ficam, com o histórico. Na aba **Empresas**, o filtro de nicho mostra "Lanchonete (antigo)" para achá-las.
 
 ## O que ele faz
 

@@ -294,4 +294,97 @@ const PROJETO_CLINICA = {
   }
 };
 
-module.exports = { PIZZARIA, PROJETO_PIZZARIA, HAMBURGUERIA, PROJETO_HAMBURGUERIA, CLINICA, PROJETO_CLINICA };
+const BARBEARIA = {
+  id: 'teste-barbearia', name: 'Barbearia Seu Zeca', segment: 'barbearia', category: 'Barbearia',
+  phone: '(43) 99876-5432', mobile: true, address: 'Avenida Higienópolis, 1200 - Centro, Londrina - PR, 86020-080',
+  bairro: 'Centro', city: 'Londrina', uf: 'PR', rating: 4.9, ratingCount: 380,
+  hours: dias('09:00', '19:00', ['domingo', 'segunda-feira']),
+  services: [],
+  payment: sim('Cartão de crédito', 'Cartão de débito', 'Pix'),
+  accessibility: sim('Entrada acessível para cadeirantes'),
+  mapsUrl: 'https://maps.google.com/?cid=1000000000000000004', website: 'https://www.instagram.com/seuzeca.teste/', photos: [],
+  reviews: [
+    { rating: 5, when: 'há 1 semana', text: 'O degradê ficou perfeito e o atendimento é muito tranquilo. Já marquei o próximo.' },
+    { rating: 5, when: 'há 3 semanas', text: 'Barba feita na navalha com toalha quente, saí outro. Ambiente bom e café enquanto espera.' },
+    { rating: 5, when: 'há 1 mês', text: 'Pontual: cheguei no horário marcado e fui atendido na hora.' },
+    { rating: 4, when: 'há 2 meses', text: 'Corte muito bom, só achei difícil estacionar na rua.' }
+  ]
+};
+
+const PROJETO_BARBEARIA = {
+  analise: {
+    segmento: 'barbearia de bairro com hora marcada no Centro',
+    publico: 'Homens de Londrina que querem cortar o cabelo e fazer a barba com hora marcada, sem fila.',
+    dor: 'Não saber se tem horário livre e perder tempo esperando a vez.',
+    acao: 'agendamento',
+    posicionamento: 'Barbearia pontual, com o degradê e a barba na navalha elogiados nas avaliações.',
+    oportunidades: ['O perfil do Google tem 380 avaliações, mas não mostra os serviços.', 'Sem um jeito simples de pedir horário pelo WhatsApp.'],
+    argumento: 'Um site com os serviços e o pedido de horário direto pelo WhatsApp, que aproveita a nota 4,9 e a pontualidade elogiada.'
+  },
+  direcao: {
+    estilo: 'Clássico e noturno: preto, âmbar e creme, com títulos condensados em maiúsculas.',
+    fontes: 'urbano', paleta: 'noite', corMarca: '', cantos: 'retos', abertura: 'tipografica', topo: 'solido', capa: 0, foco: 'centro', fotos: []
+  },
+  secoes: [
+    { tipo: 'provas', variante: 'faixa' }, { tipo: 'catalogo', variante: 'grade' }, { tipo: 'avaliacoes', variante: 'destaque' },
+    { tipo: 'beneficios', variante: 'numerada' }, { tipo: 'passos', variante: 'numeros' }, { tipo: 'sobre', variante: 'citacao' },
+    { tipo: 'formulario', variante: 'cartao' }, { tipo: 'perguntas', variante: 'acordeao' }, { tipo: 'localizacao', variante: 'cartao' },
+    { tipo: 'final', variante: 'cor' }
+  ],
+  textos: {
+    abertura: { rotulo: 'Barbearia · Centro', titulo: 'Corte e barba *na hora marcada*', subtitulo: 'De terça a sábado, das 9h às 19h. Escolha o serviço e peça o seu horário pelo WhatsApp.', cta: 'Agendar horário' },
+    catalogo: {
+      rotulo: 'Serviços', titulo: 'Escolha o seu serviço', texto: 'Os serviços elogiados nas avaliações estão marcados. Escolha e peça o horário pelo WhatsApp.',
+      categorias: ['Cabelo', 'Barba', 'Combos'],
+      itens: [
+        { nome: 'Degradê', descricao: 'Laterais em degradê, do mais curto ao mais comprido.', categoria: 'Cabelo', icone: 'pente', origem: 'elogiado' },
+        { nome: 'Corte na tesoura', descricao: 'Corte de cabelo feito na tesoura.', categoria: 'Cabelo', icone: 'tesoura', origem: 'exemplo' },
+        { nome: 'Pezinho', descricao: 'Acabamento do contorno entre um corte e outro.', categoria: 'Cabelo', icone: 'navalha', origem: 'exemplo' },
+        { nome: 'Barba na navalha', descricao: 'Barba feita na navalha, com toalha quente.', categoria: 'Barba', icone: 'navalha', origem: 'elogiado' },
+        { nome: 'Barba e bigode', descricao: 'Acerto da barba e do bigode.', categoria: 'Barba', icone: 'bigode', origem: 'exemplo' },
+        { nome: 'Corte e barba', descricao: 'Cabelo e barba no mesmo horário.', categoria: 'Combos', icone: 'tesoura', origem: 'exemplo' }
+      ]
+    },
+    beneficios: {
+      rotulo: 'Por que vir aqui', titulo: 'Hora marcada, sem fila',
+      itens: [
+        { icone: 'relogio', titulo: 'Atendimento no horário', texto: 'Os clientes contam que são atendidos na hora marcada.' },
+        { icone: 'navalha', titulo: 'Barba na navalha', texto: 'Com toalha quente, como elogiam nas avaliações.' },
+        { icone: 'estrela', titulo: 'Nota 4,9 no Google', texto: 'Avaliada por 380 clientes no Google.' },
+        { icone: 'cafe', titulo: 'Café enquanto espera', texto: 'Um café para quem chega um pouco antes do horário.' }
+      ]
+    },
+    passos: {
+      rotulo: 'Como agendar', titulo: 'Do WhatsApp para a cadeira',
+      itens: [
+        { titulo: 'Escolha o serviço', texto: 'Veja os serviços e escolha o corte, a barba ou o combo.' },
+        { titulo: 'Peça o horário', texto: 'Preencha aqui no site: a mensagem vai pronta para o WhatsApp.' },
+        { titulo: 'Venha no horário', texto: 'A barbearia confirma o horário e é só chegar.' }
+      ]
+    },
+    sobre: {
+      rotulo: 'A barbearia', titulo: 'Barbearia no Centro de Londrina',
+      texto: 'A Barbearia Seu Zeca fica na Avenida Higienópolis e atende de terça a sábado, das 9h às 19h, com hora marcada pelo WhatsApp.',
+      destaque: 'Corte e barba com calma, no horário combinado.'
+    },
+    galeria: { rotulo: '', titulo: '' },
+    avaliacoes: {
+      rotulo: 'Avaliações', titulo: 'Quem senta na cadeira, volta',
+      elogios: ['Degradê perfeito e atendimento tranquilo', 'Barba na navalha com toalha quente', 'Atendido na hora marcada']
+    },
+    perguntas: {
+      rotulo: 'Dúvidas', titulo: 'Antes de agendar',
+      itens: [
+        { pergunta: 'Preciso agendar?', resposta: 'É o jeito mais fácil: peça o horário pelo WhatsApp e a barbearia confirma.' },
+        { pergunta: 'Qual é o horário?', resposta: 'De terça a sábado, das 9h às 19h. Aos domingos e segundas a barbearia fica fechada.' },
+        { pergunta: 'Quais formas de pagamento vocês aceitam?', resposta: 'Cartão de crédito, cartão de débito e Pix.' }
+      ]
+    },
+    formulario: { rotulo: 'Agendamento', titulo: 'Peça o seu horário', texto: 'Escolha o serviço e o melhor dia. A mensagem vai pronta para o WhatsApp.', botao: 'Pedir horário' },
+    localizacao: { rotulo: 'Onde estamos', titulo: 'Avenida Higienópolis, 1200' },
+    final: { titulo: 'Hora de dar um trato no visual?', texto: 'Peça o seu horário em poucos toques pelo WhatsApp.', botao: 'Agendar horário' },
+    seo: { titulo: 'Barbearia Seu Zeca: corte e barba no Centro de Londrina', descricao: 'Barbearia com hora marcada no Centro de Londrina. Veja os serviços e peça o seu horário pelo WhatsApp.' }
+  }
+};
+
+module.exports = { PIZZARIA, PROJETO_PIZZARIA, HAMBURGUERIA, PROJETO_HAMBURGUERIA, CLINICA, PROJETO_CLINICA, BARBEARIA, PROJETO_BARBEARIA };

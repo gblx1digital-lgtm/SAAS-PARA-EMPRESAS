@@ -1,6 +1,6 @@
 /**
  * Prospecção de Sites — encontra no Google Maps empresas SEM SITE (odontologia, pizzaria,
- * lanchonete), reúne todas as informações delas (contato, endereço, horário, avaliações e fotos)
+ * barbearia), reúne todas as informações delas (contato, endereço, horário, avaliações e fotos)
  * e, se você ligar, envia a primeira mensagem pelo WhatsApp sozinho, com limites.
  */
 const path = require('path');
@@ -23,7 +23,7 @@ const iaRegras = require('./src/ia-regras');
 const qa = require('./src/site/qa');
 const temas = require('./src/site/temas');
 const fotosSite = require('./src/site/fotos');
-const { SEGMENTS, DEFAULT_AREAS } = require('./src/segments');
+const { SEGMENTS, ANTIGOS, DEFAULT_AREAS } = require('./src/segments');
 
 const app = express();
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -169,6 +169,7 @@ function settings() {
 app.get('/api/config', (req, res) => {
   res.json({
     segments: SEGMENTS,
+    segmentosAntigos: ANTIGOS, // não são mais buscados; só para mostrar e filtrar as empresas que ficaram
     statuses: leads.STATUSES,
     settings: settings(),
     states: cities.states(),
@@ -548,11 +549,22 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Erro interno.' });
 });
 
+/** Apaga as empresas dos nichos antigos que nunca tiveram contato (com cópia em backup/). */
+function apagarNichosAntigos() {
+  try {
+    const r = leads.apagarNichosAntigos({ aoApagar: (l) => { if (l.previa && l.previa.slug) fotosSite.apagar(l.previa.slug); } });
+    if (r.apagadas) console.log(`[empresas] ${r.apagadas} empresa${r.apagadas === 1 ? '' : 's'} de nicho antigo (sem contato) apagada${r.apagadas === 1 ? '' : 's'}; cópia em ${path.relative(storage.DATA_DIR, r.copia)}`);
+  } catch (e) {
+    console.error('[empresas] não deu para apagar as empresas dos nichos antigos (nada foi apagado):', e.message);
+  }
+}
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`🔎 Prospecção de Sites rodando na porta ${PORT}`);
   if (!process.env.ADMIN_PASSWORD) console.warn('⚠️  Defina ADMIN_PASSWORD para conseguir entrar.');
   if (!google.isConfigured()) console.warn('⚠️  Defina GOOGLE_PLACES_API_KEY para buscar empresas no Google.');
+  apagarNichosAntigos(); // nicho que saiu da busca: apaga as empresas dele que nunca tiveram contato
   previa.iniciar();      // prévias antigas ganham o visual novo; montagens interrompidas viram erro
   whatsapp.autoStart();  // reconecta se já leu o QR antes
   autosend.start();      // motor de envio (só envia se estiver ligado na tela)

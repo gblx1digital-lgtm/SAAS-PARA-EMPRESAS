@@ -116,7 +116,8 @@ function mensagemFalsa(body) {
 function projetoFalso(body) {
   const texto = textoDo(body);
   const n = (body.messages?.[0]?.content || []).filter(b => b.type === 'image').length;
-  const base = /Segmento: Pizzaria/.test(texto) ? fx.PROJETO_PIZZARIA : /Segmento: Lanchonete/.test(texto) ? fx.PROJETO_HAMBURGUERIA : fx.PROJETO_CLINICA;
+  const base = /Segmento: Pizzaria/.test(texto) ? fx.PROJETO_PIZZARIA : /Segmento: Barbearia/.test(texto) ? fx.PROJETO_BARBEARIA
+    : /Segmento: Lanchonete/.test(texto) ? fx.PROJETO_HAMBURGUERIA : fx.PROJETO_CLINICA;
   const p = JSON.parse(JSON.stringify(base));
   const d = p.direcao;
   if (d.fotos.length === n) return p;
@@ -191,7 +192,7 @@ const iaServer = http.createServer((req, res) => {
 const RUIM = { ...BOA, mensagem: BOA.mensagem.replace('sem taxa de aplicativo', 'por apenas R$ 550') };
 
 // ─── Empresas de exemplo ────────────────────────────────────────────────────
-const SEGS = ['odontologia', 'pizzaria', 'lanchonete'];
+const SEGS = ['odontologia', 'pizzaria', 'barbearia'];
 function lead(i, extra = {}) {
   const now = new Date(Date.now() - (1000 - i) * 1000).toISOString();
   return {
@@ -256,7 +257,7 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
     check('padrão de chip novo: 10 por hora e 30 por dia', r.json.config.hourlyLimit === 10 && r.json.config.dailyLimit === 30 && r.json.status.hourLimit === 10, JSON.stringify(r.json.config));
     check('fila: só "Nova", celular, sem site próprio, aberta, sem anotação e sem "não enviar"', r.json.status.queue === QUEUE_ALL, r.json.status.queue);
     check('quantidade por estado e por nicho', r.json.available.byState.SC === QUEUE_ALL - 1 && r.json.available.byState.RS === 1 &&
-      r.json.available.bySegment.odontologia + r.json.available.bySegment.pizzaria + r.json.available.bySegment.lanchonete === QUEUE_ALL, JSON.stringify(r.json.available));
+      r.json.available.bySegment.odontologia + r.json.available.bySegment.pizzaria + r.json.available.bySegment.barbearia === QUEUE_ALL, JSON.stringify(r.json.available));
     check('próximo da fila é o de maior prioridade (a mensagem ainda não foi escrita)', r.json.next[0].id === 'emp-109' && r.json.next[0].message === null, JSON.stringify(r.json.next[0]));
     for (let i = 0; i < 3; i++) await call('GET', '/api/autosend');
     await call('GET', '/api/leads/emp-109');
@@ -427,6 +428,7 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
   } finally {
     await new Promise(r => { app.once('exit', r); app.kill('SIGTERM'); setTimeout(r, 2000); });
     if (fail) console.log('\n--- log do servidor ---\n' + appLog.slice(-3000));
+    await testesNichoAntigo();
     await testesDaIA();
     await testesSemChave();
     await testesDaPrevia();
@@ -437,6 +439,103 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
   }
 })();
 
+// ─── Nicho que saiu da busca (servidor próprio): as empresas sem contato são apagadas ao iniciar ───
+async function testesNichoAntigo() {
+  const D = path.join(TMP, 'data-nicho');
+  fs.mkdirSync(D, { recursive: true });
+  const agora = new Date().toISOString();
+  const futuro = new Date(Date.now() + 20 * 86400000).toISOString();
+  const site = (slug, aberturas) => ({ slug, criadaEm: agora, expiraEm: futuro, fotos: [], aberturas, contato: { nome: 'Ana', wa: '5531911112222' } });
+  const lanche = (i, extra) => lead(i, { segment: 'lanchonete', category: 'Lanchonete', ...extra });
+  const seedN = [
+    lanche(801, { name: 'Lanchonete Nova' }),
+    lanche(802, { name: 'Lanchonete Sem WhatsApp', status: 'invalido' }),
+    lanche(803, { name: 'Lanchonete Descartada', status: 'descartado' }),
+    lanche(804, { name: 'Lanchonete Site Nunca Aberto', previa: site('lanchonete-site-nunca-aberto-a1b2c3', 0) }),
+    lanche(811, { name: 'Lanchonete Contatada', status: 'contatado', contactedAt: agora }),
+    lanche(812, { name: 'Lanchonete WhatsApp Aberto', waOpenedAt: agora, autoSkip: true }),
+    lanche(813, { name: 'Lanchonete Respondeu', status: 'respondeu', contactedAt: agora, lastReply: { text: 'Oi, quem é?', at: agora } }),
+    lanche(814, { name: 'Lanchonete Site Aberto', previa: site('lanchonete-site-aberto-d4e5f6', 2) }),
+    lanche(815, { name: 'Lanchonete Conversou' }),
+    lanche(816, { name: 'Lanchonete Com Anotação', notes: 'Liguei, pediu para voltar depois' }),
+    lanche(817, { name: 'Lanchonete Sem Interesse', status: 'sem_interesse' }),
+    lead(821, { name: 'Barbearia Nova', segment: 'barbearia' }),
+    lead(822, { name: 'Pizzaria Nova', segment: 'pizzaria' })
+  ];
+  fs.writeFileSync(path.join(D, 'leads.json'), JSON.stringify(seedN));
+  fs.writeFileSync(path.join(D, 'contacted-phones.json'), JSON.stringify([phone(815)]));
+  fs.writeFileSync(path.join(D, 'settings.json'), JSON.stringify({ autosend: { segments: ['lanchonete'] } }));
+  const arquivoDoSite = (slug) => path.join(D, 'previas', slug, 'fotos', '0-480.jpg');
+  for (const slug of ['lanchonete-site-nunca-aberto-a1b2c3', 'lanchonete-site-aberto-d4e5f6']) {
+    fs.mkdirSync(path.dirname(arquivoDoSite(slug)), { recursive: true });
+    fs.writeFileSync(arquivoDoSite(slug), 'foto');
+  }
+  const P = PORT + 200;
+  const app = spawn(process.execPath, ['server.js'], {
+    cwd: ROOT,
+    env: { ...process.env, PORT: String(P), DATA_DIR: D, ADMIN_PASSWORD: PASSWORD, NODE_ENV: 'test', WHATSAPP_FAKE: '1', AUTOSEND_FAST: '1', ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: IA.url },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  let log = ''; app.stdout.on('data', d => { log += d; }); app.stderr.on('data', d => { log += d; });
+  for (let i = 0; i < 80; i++) { try { await fetch(`http://localhost:${P}/api/health`); break; } catch (e) { await sleep(100); } }
+  let ck = '';
+  const c = async (method, p, body) => {
+    const res = await fetch(`http://localhost:${P}${p}`, { method, headers: { 'Content-Type': 'application/json', ...(ck ? { Cookie: ck } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const json = await res.json().catch(() => null);
+    if (!ck) ck = (res.headers.get('set-cookie') || '').split(';')[0];
+    return { s: res.status, json };
+  };
+  try {
+    await c('POST', '/api/login', { password: PASSWORD });
+    const existe = async (i) => (await c('GET', `/api/leads/emp-${i}`)).s === 200;
+    const apagadas = [801, 802, 803, 804];
+    const ficam = [811, 812, 813, 814, 815, 816, 817, 821, 822];
+    const sumiram = [];
+    for (const i of apagadas) if (!(await existe(i))) sumiram.push(i);
+    check('nicho antigo: as lanchonetes sem contato foram apagadas ao iniciar (nova, sem WhatsApp, descartada, site nunca aberto)', sumiram.length === apagadas.length, `apagadas: ${sumiram.join(',')}`);
+    const ficaram = [];
+    for (const i of ficam) if (await existe(i)) ficaram.push(i);
+    check('nicho antigo: ficam as que tiveram contato (enviada, WhatsApp aberto, respondeu, site aberto, conversou, anotação, não quer contato) e as dos outros nichos',
+      ficaram.length === ficam.length, `ficaram: ${ficaram.join(',')}`);
+    const pasta = path.join(D, 'backup');
+    const copias = fs.existsSync(pasta) ? fs.readdirSync(pasta) : [];
+    const copia = copias.length === 1 ? JSON.parse(fs.readFileSync(path.join(pasta, copias[0]), 'utf8')) : [];
+    check('nicho antigo: antes de apagar, grava uma cópia só com as apagadas', copias.length === 1 && /^nicho-lanchonete-apagadas-.+\.json$/.test(copias[0]) &&
+      copia.map(l => l.id).sort().join() === apagadas.map(i => `emp-${i}`).join() && copia[0].name === 'Lanchonete Nova', JSON.stringify(copias));
+    check('nicho antigo: os arquivos do site da empresa apagada saem junto (os da que ficou, não)',
+      !fs.existsSync(path.join(D, 'previas', 'lanchonete-site-nunca-aberto-a1b2c3')) && fs.existsSync(arquivoDoSite('lanchonete-site-aberto-d4e5f6')));
+    check('nicho antigo: o log diz quantas foram apagadas e onde está a cópia', /4 empresas de nicho antigo \(sem contato\) apagadas; cópia em backup/.test(log), log.slice(-600));
+    let r = await c('GET', '/api/autosend');
+    check('nicho antigo: o filtro do robô que só tinha "lanchonete" volta a "todos os nichos"', Array.isArray(r.json.config.segments) && r.json.config.segments.length === 0, JSON.stringify(r.json.config.segments));
+    check('nicho antigo: a lanchonete que ficou (site aberto, sem contato) não entra na fila do robô', r.json.status.queue === 2 && !r.json.next.some(x => x.id === 'emp-814') &&
+      r.json.available.bySegment.lanchonete === undefined, JSON.stringify({ q: r.json.status.queue, by: r.json.available.bySegment }));
+    r = await c('GET', '/api/config');
+    check('nicho antigo: a tela recebe a lanchonete só como nicho antigo (para o nome e o filtro de Empresas)',
+      !r.json.segments.some(s => s.id === 'lanchonete') && r.json.segmentosAntigos.some(s => s.id === 'lanchonete' && s.label === 'Lanchonete'), JSON.stringify(r.json.segmentosAntigos));
+    r = await c('GET', '/api/leads?segment=lanchonete&pageSize=50');
+    check('nicho antigo: dá para filtrar as lanchonetes que ficaram na aba Empresas', r.json.total === 7, r.json.total);
+    r = await c('POST', '/api/google/plan', { segments: ['lanchonete'], areas: ['Joinville, SC'] });
+    check('nicho antigo: a busca no Google não aceita mais lanchonete', r.json.queries === 0, JSON.stringify(r.json));
+  } catch (e) {
+    fail++; console.log('FAIL erro inesperado (nicho antigo):', e);
+  } finally {
+    await new Promise(r => { app.once('exit', r); app.kill('SIGTERM'); setTimeout(r, 2000); });
+    if (fail) console.log('\n--- log do servidor (nicho antigo) ---\n' + log.slice(-2000));
+  }
+  // Segunda vez: não sobrou nada para apagar, não grava outra cópia
+  const app2 = spawn(process.execPath, ['server.js'], {
+    cwd: ROOT,
+    env: { ...process.env, PORT: String(P + 1), DATA_DIR: D, ADMIN_PASSWORD: PASSWORD, NODE_ENV: 'test', WHATSAPP_FAKE: '1', AUTOSEND_FAST: '1', ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: IA.url },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  let log2 = ''; app2.stdout.on('data', d => { log2 += d; }); app2.stderr.on('data', d => { log2 += d; });
+  for (let i = 0; i < 80; i++) { try { await fetch(`http://localhost:${P + 1}/api/health`); break; } catch (e) { await sleep(100); } }
+  const restantes = JSON.parse(fs.readFileSync(path.join(D, 'leads.json'), 'utf8'));
+  check('nicho antigo: ao reiniciar de novo, não apaga mais nada nem grava outra cópia',
+    restantes.length === 9 && fs.readdirSync(path.join(D, 'backup')).length === 1 && !/nicho antigo/.test(log2), `${restantes.length} ${log2.slice(-300)}`);
+  await new Promise(r => { app2.once('exit', r); app2.kill('SIGTERM'); setTimeout(r, 2000); });
+}
+
 // ─── Mensagens escritas pela IA (servidor próprio, IA falsa programável) ─────
 async function testesDaIA() {
   const D = path.join(TMP, 'data-ia');
@@ -445,8 +544,8 @@ async function testesDaIA() {
     lead(401, { name: 'Pizzaria Forno a Lenha - Delivery', segment: 'pizzaria', rating: 4.9, ratingCount: 410,
       reviews: [{ author: 'Carlos Pereira', rating: 5, when: 'há 1 mês', text: 'Massa perfeita e entrega rápida.' }] }),
     lead(402, { name: 'Clínica Sorriso Feliz', segment: 'odontologia', website: 'https://instagram.com/sorrisofeliz', ratingCount: 300 }),
-    lead(403, { name: 'Lanchonete do Bairro', segment: 'lanchonete', ratingCount: 250 }),
-    lead(404, { name: 'Hamburgueria Brasa', segment: 'lanchonete', ratingCount: 200 }),
+    lead(403, { name: 'Barbearia do Bairro', segment: 'barbearia', ratingCount: 250 }),
+    lead(404, { name: 'Barbearia Navalha Fina', segment: 'barbearia', ratingCount: 200 }),
     lead(405, { name: 'Pizzaria Nonna', segment: 'pizzaria', ratingCount: 150 }),
     lead(406, { name: 'Dra. Paula Reis', segment: 'odontologia', ratingCount: 100 }),
     lead(407, { name: 'Reserva Um', segment: 'pizzaria', ratingCount: 90, autoSkip: true }),
@@ -717,8 +816,8 @@ async function testesDaPrevia() {
   const seedP = [
     lead(601, { ...semId(fx.CLINICA), phone: phone(601), mobile: true, ratingCount: 900 }),
     lead(602, { ...semId(fx.PIZZARIA), phone: phone(602), ratingCount: 800 }),
-    lead(603, { ...semId(fx.HAMBURGUERIA), phone: phone(603), ratingCount: 700,
-      photos: [0, 1, 2].map(i => ({ name: `places/teste-burger/photos/${i}`, width: 1600, height: 1200, authors: [{ name: 'Cliente Teste' }] })) }),
+    lead(603, { ...semId(fx.BARBEARIA), phone: phone(603), ratingCount: 700,
+      photos: [0, 1, 2].map(i => ({ name: `places/teste-barba/photos/${i}`, width: 1600, height: 1200, authors: [{ name: 'Cliente Teste' }] })) }),
     lead(606, { name: 'Pizzaria Seis', segment: 'pizzaria', ratingCount: 300 }),
     lead(607, { name: 'Pizzaria Sete', segment: 'pizzaria', ratingCount: 200 }),
     lead(608, { name: 'Pizzaria Oito', segment: 'pizzaria', ratingCount: 100 }),
@@ -882,7 +981,7 @@ async function testesDaPrevia() {
     check('melhoria: o histórico registra a melhoria', f.previa.historico.some(h => h.tipo === 'melhorado'));
 
     // 3. "Escrever um exemplo": monta o site da próxima da fila e ele vai para Aprovar
-    await c('PUT', '/api/autosend', { segments: ['lanchonete'] });
+    await c('PUT', '/api/autosend', { segments: ['barbearia'] });
     r = await c('POST', '/api/ia/exemplo', {});
     check('exemplo: começa o site da próxima da fila, sem esperar (a tela manda para Aprovar)', r.s === 200 && r.json.montando === true && r.json.empresa.id === 'emp-603' && r.json.etapa && r.json.etapa.texto, JSON.stringify(r.json));
     f = await esperarSite('emp-603');

@@ -5,7 +5,7 @@
  */
 const fs = require('fs');
 const google = require('./google');
-const { BY_ID } = require('./segments');
+const { rotulo } = require('./segments');
 
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
 
@@ -64,7 +64,7 @@ function fichaTexto(l, fotos = []) {
   const se = (cond, texto) => (cond ? texto : null);
   const linhas = [
     `Nome no Google: ${l.name}`,
-    `Nicho: ${BY_ID[l.segment]?.label || l.segment}${l.category ? ` (categoria no Google: ${l.category})` : ''}`,
+    `Nicho: ${rotulo(l.segment)}${l.category ? ` (categoria no Google: ${l.category})` : ''}`,
     `Telefone: ${l.phoneFormatted || l.phone || '—'}${l.mobile ? ' (celular)' : ''}`,
     se(l.mobile, `WhatsApp: https://wa.me/55${l.phone}`),
     `Endereço: ${l.address || '—'}`,

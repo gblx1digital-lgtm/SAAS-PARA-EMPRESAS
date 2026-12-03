@@ -1,6 +1,6 @@
 /**
  * Ícones do site da prévia (SVG em linha, traço de 1,8 px, 24x24). Vários vêm do site da Lepper
- * (sites/dra-emili/src/icons.js); os de comida e entrega foram desenhados para as prévias.
+ * (sites/dra-emili/src/icons.js); os de comida, entrega e barbearia foram desenhados para as prévias.
  */
 const TOOTH = 'M7.2 3.6c-2.3 0-3.9 1.9-3.9 4.4 0 2 .8 3.1 1.3 4.7.5 1.7.7 7.6 2.5 7.6 1.6 0 1.4-4.8 4.4-4.8s2.8 4.8 4.4 4.8c1.8 0 2-5.9 2.5-7.6.5-1.6 1.3-2.7 1.3-4.7 0-2.5-1.6-4.4-3.9-4.4-1.6 0-2.6.9-4.3.9S8.8 3.6 7.2 3.6z';
 
@@ -45,6 +45,9 @@ const ICONES = {
   pao: '<path d="M4 13.5c0-4.2 3.6-7.5 8-7.5s8 3.3 8 7.5c0 2.8-1.5 4-3.5 4h-9C5.5 17.5 4 16.3 4 13.5z"/><path d="M9 9.5l1.5 2.5M12.5 8.5l1.5 2.5M16 10l1 2"/>',
   sorvete: '<path d="M8 10.5l4 10 4-10"/><path d="M7.2 10.5a4.8 4.8 0 1 1 9.6 0z"/>',
   tesoura: '<circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.4L20 17M8.6 15.6L20 7"/>',
+  navalha: '<path d="M6.3 5.2h12.9a1.6 1.6 0 0 1 1.6 1.7c-.2 1.8-1.7 3.2-3.5 3.2H8.6z"/><rect x="5" y="12.1" width="14" height="2.8" rx="1.4" transform="rotate(42 12 13.5)"/>',
+  pente: '<rect x="3.5" y="6" width="17" height="4.5" rx="1.2"/><path d="M6 10.5V18M9 10.5V18M12 10.5V18M15 10.5V18M18 10.5v4.5"/>',
+  bigode: '<path d="M12 10.6c-1.1-1.7-3.4-2.3-5-1.2-1.1.8-1.5 2-2.7 2.3-.8.2-1.5-.1-1.8-.6.1 2.7 2.5 4.6 5.4 4.2 1.9-.3 3.3-1.5 4.1-2.9.8 1.4 2.2 2.6 4.1 2.9 2.9.4 5.3-1.5 5.4-4.2-.3.5-1 .8-1.8.6-1.2-.3-1.6-1.5-2.7-2.3-1.6-1.1-3.9-.5-5 1.2z"/>',
   chave: '<path d="M14.7 6.3a4.5 4.5 0 0 0-5.9 5.9L3.5 17.5v3h3l5.3-5.3a4.5 4.5 0 0 0 5.9-5.9l-2.6 2.6-2.4-.6-.6-2.4z"/>',
   pincel: '<path d="M19.5 4.5l-8.8 8.8"/><path d="M10.7 13.3c-2.4-.5-4.2 1-4.2 3.2 0 1.6-1 2.6-2 3 3 1 7.5.2 7.6-3.3z"/><path d="M14 8l2 2"/>',
   haltere: '<path d="M7 8v8M17 8v8M4 10v4M20 10v4M7 12h10"/>',

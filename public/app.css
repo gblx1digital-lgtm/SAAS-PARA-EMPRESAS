@@ -123,7 +123,8 @@ label.block { display: flex; flex-direction: column; gap: 4px; margin-top: 10px;
 .badge { margin-left: 4px; vertical-align: 1px; }
 .seg-odontologia { background: #e0f2fe; color: #075985; }
 .seg-pizzaria { background: #fee2e2; color: #991b1b; }
-.seg-lanchonete { background: #fef3c7; color: #92400e; }
+.seg-barbearia { background: #e0e7ff; color: #3730a3; }
+.seg-lanchonete { background: #fef3c7; color: #92400e; } /* nicho antigo: só as empresas que tiveram contato */
 .site-nenhum { background: #dcfce7; color: #166534; }
 .site-social, .site-plataforma { background: #ecfccb; color: #3f6212; }
 .site-proprio { background: #f3f4f6; color: #6b7280; }

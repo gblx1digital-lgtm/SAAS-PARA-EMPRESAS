@@ -2,7 +2,7 @@
   "name": "prospeccao-sites",
   "version": "1.0.0",
   "private": true,
-  "description": "Encontra no Google Maps empresas sem site (odontologia, pizzaria, lanchonete) e reúne todas as informações delas.",
+  "description": "Encontra no Google Maps empresas sem site (odontologia, pizzaria, barbearia) e reúne todas as informações delas.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
