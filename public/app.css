@@ -196,7 +196,7 @@ dialog.viewer[open] { display: flex; flex-direction: column; }
 .as-status .dot { width: 12px; height: 12px; border-radius: 50%; background: #9ca3af; flex-shrink: 0; }
 .as-status.st-pronto .dot, .as-status.st-aguardando .dot { background: var(--green); box-shadow: 0 0 0 4px #dcfce7; }
 .as-status.st-limite_hora .dot, .as-status.st-limite_dia .dot, .as-status.st-fora_horario .dot { background: #f59e0b; }
-.as-status.st-sem_conexao .dot, .as-status.st-sem_fila .dot, .as-status.st-sem_nome .dot, .as-status.st-sem_ia .dot { background: var(--red); }
+.as-status.st-sem_conexao .dot, .as-status.st-sem_fila .dot, .as-status.st-sem_nome .dot, .as-status.st-sem_ia .dot, .as-status.st-falha_montagem .dot { background: var(--red); }
 .as-status.st-preparando .dot { background: var(--green); box-shadow: 0 0 0 4px #dcfce7; }
 .as-status.st-limite_ia .dot { background: #f59e0b; }
 .meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0 8px; }
@@ -381,8 +381,10 @@ dl.estrategia ul { margin: 0; padding-left: 16px; }
 
 /* Aba Aprovar */
 .ap-msg { margin: 6px 0 0; min-height: 1px; font-weight: 600; }
-#ap-montando, #ap-lista { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
-#ap-montando:empty, #ap-lista:empty { display: none; }
+#ap-falhas, #ap-montando, #ap-lista { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+#ap-falhas:empty, #ap-montando:empty, #ap-lista:empty { display: none; }
+.ap-card.ap-falha { border-color: #fecaca; }
+.ap-card.ap-falha .actions { margin-top: 10px; }
 .ap-card { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; background: #fff; }
 .ap-card.ap-montando { background: #fcfdff; }
 .ap-card.ap-montando .montando { background: transparent; border: 0; padding: 0; }

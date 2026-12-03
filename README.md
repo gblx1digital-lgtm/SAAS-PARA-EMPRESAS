@@ -175,6 +175,11 @@ Para cada empresa da fila, a IA monta um **site de demonstração completo, com 
 - **Abaixo do padrão:** algum critério abaixo de 9, ou sem nota. Dá para aprovar assim mesmo (o sistema pede confirmação) ou refazer.
 - **Com erro:** erro técnico ou link que não abriu. Não pode ser aprovado nem enviado; clique em **Refazer site**.
 
+**Quando não dá para montar:** se a IA recusar o pedido, faltar crédito ou o sistema reiniciar no meio (por exemplo, numa atualização do Railway), a empresa aparece no topo da aba **Aprovar** com "Não ficou pronto", a etapa em que parou, o motivo e o botão **Tentar de novo**. Nada é enviado.
+- O mesmo aviso aparece na ficha da empresa e na caixa de **Escrever um exemplo**.
+- Uma tentativa que falhou não conta nos sites do dia.
+- **Preparar a próxima** e o robô passam para a empresa seguinte. Só a montagem interrompida por um reinício volta sozinha.
+
 **Modo demonstração:** o site é uma **demonstração não oficial**.
 - No topo há uma faixa discreta "GBL · Demonstração não oficial", com o botão **Gostou? Fale com [seu nome]**.
 - Os botões de WhatsApp e de ligar e os formulários abrem uma janela mostrando como o pedido chegaria no WhatsApp da empresa, com o aviso "Demonstração: nada foi enviado".

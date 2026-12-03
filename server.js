@@ -301,8 +301,13 @@ app.get('/api/aprovar', (req, res) => res.json(autosend.painelAprovar()));
 
 // Prepara (monta) o site da próxima empresa da fila que ainda não tem, mesmo com o robô desligado
 app.post('/api/aprovar/preparar', iaLimiter, async (req, res) => {
-  const lead = autosend.queue().find(l => !autosend.preparada(l) && !previa.montando(l) && !previa.desativada(l));
-  if (!lead) return res.status(409).json({ error: 'Todas as empresas da fila já estão preparadas (ou a fila está vazia).' });
+  const fila = autosend.queue();
+  const lead = fila.find(l => !autosend.preparada(l) && !previa.montando(l) && !previa.desativada(l) && !autosend.falhaPendente(l));
+  if (!lead) {
+    return res.status(409).json({ error: fila.some(autosend.falhaPendente)
+      ? 'As empresas que faltam na fila não deram para montar: veja o motivo nos cartões abaixo e clique em Tentar de novo.'
+      : 'Todas as empresas da fila já estão preparadas (ou a fila está vazia).' });
+  }
   try {
     const p = previa.ligada() ? previa.preparar(lead, { motivo: 'manual' }) : ia.preparar(lead, { motivo: 'manual' });
     await Promise.race([p, new Promise(r => setTimeout(r, 300))]);
@@ -507,7 +512,7 @@ function autosendPayload() {
 }
 function contagemAprovar() {
   const p = autosend.painelAprovar();
-  return { aguardando: p.aguardando.length, aprovadas: p.aprovadas.length, montando: p.montando.length, aprovarAntes: p.aprovarAntes, sitesHoje: p.sitesHoje, sitesPorDia: p.sitesPorDia };
+  return { aguardando: p.aguardando.length, aprovadas: p.aprovadas.length, montando: p.montando.length, falhas: p.falhas.length, aprovarAntes: p.aprovarAntes, sitesHoje: p.sitesHoje, sitesPorDia: p.sitesPorDia };
 }
 
 app.get('/api/autosend', (req, res) => res.json(autosendPayload()));

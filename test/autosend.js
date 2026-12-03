@@ -724,7 +724,11 @@ async function testesDaPrevia() {
     lead(604, { name: 'Prévia Vencida', segment: 'pizzaria', ratingCount: 10, autoSkip: true,
       previa: { slug: 'previa-vencida-abc123', criadaEm: passado, expiraEm: passado, textos: TEXTOS_ANTIGOS, fotos: [], contato: { nome: 'Ana', wa: '5531911112222' } } }),
     lead(605, { name: 'Prévia Antiga', segment: 'pizzaria', ratingCount: 10, autoSkip: true,
-      previa: { slug: 'previa-antiga-def456', criadaEm: passado, expiraEm: futuro, textos: TEXTOS_ANTIGOS, fotos: [], contato: { nome: 'Ana', wa: '5531911112222' } } })
+      previa: { slug: 'previa-antiga-def456', criadaEm: passado, expiraEm: futuro, textos: TEXTOS_ANTIGOS, fotos: [], contato: { nome: 'Ana', wa: '5531911112222' } } }),
+    // O sistema reiniciou no meio da montagem: antes do site existir, e com a página já começada
+    lead(609, { name: 'Montagem Interrompida', segment: 'pizzaria', ratingCount: 10, autoSkip: true, montagem: { inicio: passado, motivo: 'envio' } }),
+    lead(610, { name: 'Página Interrompida', segment: 'pizzaria', ratingCount: 10, autoSkip: true, montagem: { inicio: passado, motivo: 'envio' },
+      previa: { slug: 'pagina-interrompida-a1b2c3', situacao: 'montando', criadaEm: passado, expiraEm: futuro, textos: TEXTOS_ANTIGOS, fotos: [], contato: { nome: 'Ana', wa: '5531911112222' } } })
   ];
   fs.writeFileSync(path.join(D, 'leads.json'), JSON.stringify(seedP));
   fs.writeFileSync(path.join(D, 'settings.json'), JSON.stringify({ senderName: 'Ana' }));
@@ -771,6 +775,12 @@ async function testesDaPrevia() {
     check('site: endereço público, IA dos sites Opus 5.5, 20 sites por dia e aprovação ligada', r.json.previa.configurada === true && r.json.previa.base === BASE &&
       r.json.settings.iaModeloSite === 'claude-opus-5-5' && r.json.settings.sitesPorDia === 20 && r.json.previa.sitesPorDiaMax === 200 && r.json.settings.aprovarAntes === true,
     JSON.stringify({ p: r.json.previa, s: { m: r.json.settings.iaModeloSite, d: r.json.settings.sitesPorDia, a: r.json.settings.aprovarAntes } }));
+    let f9 = await fichaDe('emp-609');
+    check('reinício no meio: a empresa sem site mostra "interrompida", com o motivo', !f9.montagem && !f9.previa.existe && f9.previa.falha && f9.previa.falha.tipo === 'interrompida' &&
+      /sistema reiniciou/.test(f9.previa.falha.motivo) && f9.previa.falha.inicio === passado, JSON.stringify({ m: f9.montagem, p: f9.previa }));
+    f9 = await fichaDe('emp-610');
+    check('reinício no meio: com a página começada, o site fica com erro (sem aviso repetido)', !f9.montagem && f9.previa.existe && !f9.previa.falha && /interrompida/.test(f9.previa.aviso),
+      JSON.stringify({ m: f9.montagem, falha: f9.previa.falha, aviso: f9.previa.aviso }));
     r = await c('PUT', '/api/settings', { sitesPorDia: 0 });
     check('site: sites por dia fora de 1 a 200 é recusado', r.s === 400 && /1 a 200/.test(r.json.error), JSON.stringify(r.json));
     r = await c('PUT', '/api/settings', { iaModeloSite: 'gpt-4' });
@@ -887,6 +897,27 @@ async function testesDaPrevia() {
     check('limite do dia: o exemplo também avisa', r.s === 429 && /limite de 3 sites/.test(r.json.error), JSON.stringify(r.json));
     await c('PUT', '/api/autosend', { segments: [], cities: [] });
     await c('PUT', '/api/settings', { sitesPorDia: 20 });
+
+    // Não deu para montar: o motivo aparece em Aprovar e na ficha, com Tentar de novo
+    const hojeAntes = (await c('GET', '/api/aprovar')).json.sitesHoje;
+    IA.queue.push({ status: 400, body: { type: 'error', error: { type: 'invalid_request_error', message: 'pedido inválido (teste)' } } });
+    await c('POST', '/api/leads/emp-606/previa', {});
+    f = await esperarSite('emp-606');
+    ap = (await c('GET', '/api/aprovar')).json;
+    check('falha: sem site, a ficha mostra o motivo legível e a etapa', !f.previa.existe && f.previa.falha && f.previa.falha.motivo === 'A IA recusou o pedido: pedido inválido (teste)' &&
+      f.previa.falha.etapa === 'projeto' && f.previa.falha.inicio, JSON.stringify(f.previa));
+    check('falha: aparece em Aprovar (e conta no aviso da aba), sem contar no limite do dia', ap.falhas.some(x => x.id === 'emp-606' && x.previa.falha) && !ap.aguardando.some(x => x.id === 'emp-606') &&
+      ap.sitesHoje === hojeAntes && (await c('GET', '/api/autosend')).json.aprovar.falhas >= 1, JSON.stringify({ falhas: ap.falhas.map(x => x.id), hoje: [hojeAntes, ap.sitesHoje] }));
+    // "Preparar a próxima" passa a que falhou (ela tem o próprio Tentar de novo): sem outra, avisa
+    for (const id of ['emp-607', 'emp-608']) await c('PATCH', `/api/leads/${id}`, { notes: 'fora da fila neste teste' });
+    r = await c('POST', '/api/aprovar/preparar', {});
+    check('falha: "Preparar a próxima" não repete a que falhou e diz o que fazer', r.s === 409 && /não deram para montar/.test(r.json.error) && /Tentar de novo/.test(r.json.error), JSON.stringify(r.json).slice(0, 300));
+    for (const id of ['emp-607', 'emp-608']) await c('PATCH', `/api/leads/${id}`, { notes: '' });
+    r = await c('POST', '/api/leads/emp-606/previa', {});
+    f = await esperarSite('emp-606');
+    ap = (await c('GET', '/api/aprovar')).json;
+    check('falha: Tentar de novo monta o site e a falha some', f.previa.existe && f.previa.situacao === 'publicada' && !f.previa.falha && !ap.falhas.some(x => x.id === 'emp-606') &&
+      ap.aguardando.some(x => x.id === 'emp-606') && ap.sitesHoje === hojeAntes + 1, JSON.stringify({ s: f.previa.situacao, falha: f.previa.falha, hoje: ap.sitesHoje }));
 
     // 4. Robô com a aprovação ligada: prepara até 5 à frente e não envia nada sozinho
     await c('POST', '/api/whatsapp/connect', {});

@@ -193,6 +193,14 @@ function preparada(l) {
 const emPreparo = (l) => previa.montando(l) || ia.escrevendo(l);
 
 /**
+ * Não deu para montar o site e espera você (Tentar de novo, na aba Aprovar): o robô e o
+ * "Preparar a próxima" passam para a seguinte. A montagem interrompida por um reinício volta sozinha.
+ */
+function falhaPendente(l) {
+  return previa.ligada() && Boolean(l.previaFalha) && l.previaFalha.tipo !== 'interrompida' && !preparada(l) && !previa.montando(l);
+}
+
+/**
  * Pode sair agora: mensagem pronta, site pronto (montado, sem erro, link validado, ativo) e aprovado
  * por você. Sem a aprovação ligada, só site com nota 9 ou mais em tudo ("publicada").
  */
@@ -219,7 +227,7 @@ function prepararAFrente(cfg, now = Date.now()) {
     return;
   }
   if (fila.filter(preparada).length >= PREPARAR_A_FRENTE) return;
-  const proxima = fila.find(l => !preparada(l) && !previa.desativada(l));
+  const proxima = fila.find(l => !preparada(l) && !previa.desativada(l) && !falhaPendente(l));
   if (!proxima) return;
   if (previa.ligada()) {
     if (previa.limiteDoDia(now)) return;
@@ -259,16 +267,19 @@ function painelAprovar(now = Date.now()) {
   const fila = queue(cfg);
   const pos = new Map(fila.map((l, i) => [l.id, i + 1]));
   const comSite = (l) => l.previa && l.previa.versao === 2 && (previa.valida(l, now) || previa.montando(l));
+  // Não deu para montar (erro ou o sistema reiniciou no meio) e a empresa ainda não tem site
+  const falhou = (l) => previa.ligada() && Boolean(l.previaFalha) && !previa.montando(l) && !comSite(l);
   const candidatas = leads.all().filter(l => !l.contactedAt && !l.autoSkip && l.status === 'novo' &&
-    (previa.montando(l) || comSite(l) || (!previa.ligada() && ia.pronta(l))));
+    (previa.montando(l) || comSite(l) || falhou(l) || (!previa.ligada() && ia.pronta(l))));
   const ordem = (a, b) => (pos.get(a.id) || 1e9) - (pos.get(b.id) || 1e9) || String(a.previa && a.previa.criadaEm).localeCompare(String(b.previa && b.previa.criadaEm));
   const lista = (f) => candidatas.filter(f).sort(ordem).map(l => resumo(l, pos, now));
   return {
     aprovarAntes: previa.aprovarAntes(), ligada: previa.ligada(), aFrente: PREPARAR_A_FRENTE,
     sitesHoje: previa.sitesHoje(now), sitesPorDia: previa.sitesPorDia(),
     montando: lista(l => previa.montando(l)),
-    aguardando: lista(l => !previa.montando(l) && !previa.aprovada(l)),
-    aprovadas: lista(l => !previa.montando(l) && previa.aprovada(l))
+    falhas: lista(falhou),
+    aguardando: lista(l => !previa.montando(l) && !falhou(l) && !previa.aprovada(l)),
+    aprovadas: lista(l => !previa.montando(l) && !falhou(l) && previa.aprovada(l))
   };
 }
 
@@ -305,9 +316,13 @@ function describe(now = Date.now()) {
     const et = previa.info(agora).etapa;
     return { ...base, state: 'preparando', message: `Preparando ${previa.ligada() ? 'o site' : 'a mensagem'} da ${agora.name}${et ? ` (${et.texto.charAt(0).toLowerCase()}${et.texto.slice(1)})` : ''}...${aprovar}` };
   }
-  if (esperando && (esperando >= PREPARAR_A_FRENTE || !fila.some(l => !preparada(l) && !previa.desativada(l)))) {
-    return { ...base, state: 'aguardando_aprovacao', message: previa.aprovarAntes() ? aprovar.trim() : `Nenhum site com nota 9 ou mais para enviar sozinho.${aprovar}` };
+  const falhas = fila.filter(falhaPendente).length;
+  const semMontar = falhas ? ` ${falhas === 1 ? '1 empresa não deu' : `${falhas} empresas não deram`} para montar: veja o motivo na aba Aprovar e clique em Tentar de novo.` : '';
+  const aPreparar = fila.some(l => !preparada(l) && !previa.desativada(l) && !falhaPendente(l));
+  if (esperando && (esperando >= PREPARAR_A_FRENTE || !aPreparar)) {
+    return { ...base, state: 'aguardando_aprovacao', message: (previa.aprovarAntes() ? aprovar.trim() : `Nenhum site com nota 9 ou mais para enviar sozinho.${aprovar}`) + semMontar };
   }
+  if (!aPreparar && falhas) return { ...base, state: 'falha_montagem', message: semMontar.trim() };
   // O limite de gasto só segura sites e mensagens novos: um já pronto (e pago) ainda sai
   const limiteIa = ia.limiteAtingido(now);
   if (limiteIa) return { ...base, state: 'limite_ia', message: `${limiteIa}${aprovar}` };
@@ -483,6 +498,6 @@ function start() {
 }
 
 module.exports = {
-  start, tick, describe, config, saveConfig, queue, available, preview, painelAprovar, preparada, podeEnviar, log, replies, handleIncoming, handleOutgoing,
+  start, tick, describe, config, saveConfig, queue, available, preview, painelAprovar, preparada, podeEnviar, falhaPendente, log, replies, handleIncoming, handleOutgoing,
   phoneVariants, LIMITS: { MIN_GAP_MS, HOUR_MS, MAX_PER_HOUR_CEILING, MAX_PER_DAY_CEILING, RECOMMENDED, SCALE, PREPARAR_A_FRENTE }
 };

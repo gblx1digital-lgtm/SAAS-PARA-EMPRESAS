@@ -280,6 +280,27 @@ function acoesSiteHtml(l, p, { abrir = true, attr = 'data-site' } = {}) {
 }
 
 /** O site desta empresa, na ficha. */
+/** Nome curto da etapa em que a montagem parou. */
+const nomeEtapa = (id) => (ETAPAS_ORDEM.find(([k]) => k === (id === 'melhorando' ? 'projeto' : id)) || [])[1] || '';
+
+/** Não deu para montar o site (sem site para mostrar). */
+function falhaSemSiteHtml(f) {
+  const et = nomeEtapa(f.etapa);
+  return `<p class="ap-erro small"><strong>Não deu para montar o site${et ? ` (parou na etapa ${esc(et)})` : ''}.</strong> ${esc(f.motivo || 'Erro desconhecido.')}</p>`;
+}
+
+/** A última montagem não terminou, e o site que aparece é o anterior? */
+const falhaNoAnterior = (p) => Boolean(p.falha && p.existe && p.falha.inicio && p.criadaEm && p.criadaEm < p.falha.inicio);
+
+/** Aviso da última montagem que não terminou, quando há um site para mostrar. */
+function falhaHtml(p) {
+  const f = p.falha;
+  if (!f || !p.existe) return '';
+  return falhaNoAnterior(p)
+    ? `<p class="ap-aviso small"><strong>A última tentativa de refazer não deu certo:</strong> ${esc(f.motivo)} O site abaixo é o anterior, que continua como estava.</p>`
+    : `<p class="ap-aviso small"><strong>A montagem não terminou:</strong> ${esc(f.motivo)}</p>`;
+}
+
 function previaHtml(l) {
   const p = l.previa || {};
   if (!CONFIG.previa.configurada) return '<p class="muted small">Para criar os sites, o sistema precisa de um endereço público (no Railway ele vem sozinho). Veja o README.</p>';
@@ -288,8 +309,9 @@ function previaHtml(l) {
       <p class="muted small">Leva alguns minutos: fotos, projeto da IA, conferência no navegador, nota, link validado e a mensagem. Pode fechar a ficha: o site aparece na aba Aprovar.</p>`;
   }
   if (!p.existe) {
-    return `<div class="actions">
-        <button class="btn btn-primary btn-sm" type="button" data-site="refazer">Criar o site</button>
+    return `${p.falha ? `${falhaSemSiteHtml(p.falha)}<p class="muted small">Em ${esc(when(p.falha.em))}. Nada foi enviado para a empresa.</p>` : ''}
+      <div class="actions">
+        <button class="btn btn-primary btn-sm" type="button" data-site="refazer">${p.falha ? 'Tentar de novo' : 'Criar o site'}</button>
         <span class="muted small" id="d-previa-msg" aria-live="polite"></span>
       </div>
       <p class="muted small">A IA analisa a ficha e as fotos desta empresa no Google, monta um site completo e personalizado (em modo demonstração), confere no navegador e dá nota de 0 a 10. Custa cerca de US$ 0,20 a 0,30.</p>`;
@@ -302,6 +324,7 @@ function previaHtml(l) {
     ${p.valida ? `<p class="previa-link"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a></p>` : ''}
     <p class="muted small">${status}</p>
     ${antiga ? '<p class="notice small">Site do modelo antigo (sem projeto da IA, conferência e nota). Clique em <strong>Refazer site</strong> para ganhar o visual novo; o link continua o mesmo.</p>' : ''}
+    ${falhaHtml(p)}
     ${p.aviso ? `<p class="ap-aviso small">${esc(p.aviso)}</p>` : ''}
     ${p.linkErro ? `<p class="ap-erro small">${esc(p.linkErro)}</p>` : ''}
     ${p.origem === 'padrao' && !antiga ? '<p class="muted small">Projeto padrão do nicho (a IA não conseguiu montar o projeto).</p>' : ''}
@@ -762,7 +785,7 @@ function renderWhatsapp(wa) {
 function renderAutosendStatus(st) {
   $('#as-message').textContent = st.message;
   // Falta algo que se resolve em outra aba: atalho direto
-  const ir = st.state === 'aguardando_aprovacao' || ((st.state === 'preparando' || st.state === 'limite_sites' || st.state === 'limite_ia') && /aprovação/.test(st.message)) ? 'aprovar'
+  const ir = st.state === 'aguardando_aprovacao' || st.state === 'falha_montagem' || ((st.state === 'preparando' || st.state === 'limite_sites' || st.state === 'limite_ia') && /aprovação/.test(st.message)) ? 'aprovar'
     : ['sem_nome', 'sem_ia', 'limite_ia', 'limite_sites'].includes(st.state) ? 'mensagens' : '';
   const goto = $('#as-goto');
   goto.hidden = !ir;
@@ -1092,8 +1115,8 @@ function exemploMontandoHtml(nome, p) {
 function exemploProntoHtml(l) {
   const p = l.previa || {};
   const m = l.mensagemIA || {};
-  if (!p.existe || p.situacao === 'com_erro' || !p.valida || p.desativadaEm) {
-    const motivo = p.aviso || p.linkErro || m.erro || 'Veja o motivo em Aprovar e clique em Refazer site.';
+  if (!p.existe || falhaNoAnterior(p) || p.situacao === 'com_erro' || !p.valida || p.desativadaEm) {
+    const motivo = (p.falha && p.falha.motivo) || p.aviso || p.linkErro || m.erro || 'Veja o motivo em Aprovar e clique em Refazer site.';
     return `<p class="ap-erro small"><strong>O site da ${esc(l.name)} não ficou pronto.</strong> ${esc(motivo)}</p>
       <p class="small">${EX_APROVAR}</p>`;
   }
@@ -1191,10 +1214,11 @@ const ETAPAS_ORDEM = [['fotos', 'Fotos'], ['projeto', 'Projeto'], ['conferindo',
 
 function setAprovarBadge(a) {
   const b = $('#ap-badge');
-  const n = a ? (Array.isArray(a.aguardando) ? a.aguardando.length : a.aguardando) || 0 : 0;
+  const conta = (x) => (Array.isArray(x) ? x.length : x) || 0;
+  const n = a ? conta(a.aguardando) + conta(a.falhas) : 0;
   b.hidden = !n;
   b.textContent = n;
-  b.title = `${n} empresa(s) esperam a sua aprovação`;
+  b.title = `${n} empresa(s) esperam por você na aba Aprovar`;
 }
 
 function passosHtml(p) {
@@ -1212,6 +1236,29 @@ function cardMontando(n) {
     </div>
     ${passosHtml(p)}
     <p class="muted small">Quando terminar, aparecem aqui as capturas, a nota e o botão <strong>Abrir site</strong>.</p>
+  </article>`;
+}
+
+/** Não deu para montar o site (erro da IA, do navegador ou o sistema reiniciou no meio). */
+function cardFalha(n) {
+  const f = (n.previa && n.previa.falha) || {};
+  const local = [n.bairro, [n.city, n.uf].filter(Boolean).join(' - ')].filter(Boolean).join(', ');
+  return `<article class="ap-card ap-falha" data-id="${esc(n.id)}">
+    <header class="ap-head">
+      <div class="ap-titulo">
+        <h3>${esc(n.name)}</h3>
+        <div class="ap-tags"><span class="tag seg-${esc(n.segment)}">${esc(segLabel(n.segment))}</span> <span class="pill sit-com_erro">Não ficou pronto</span></div>
+        <p class="muted small">${esc(local)}${f.em ? ` · ${esc(when(f.em))}` : ''}</p>
+      </div>
+    </header>
+    ${falhaSemSiteHtml(f)}
+    <p class="muted small">Nada foi enviado para a empresa.</p>
+    <div class="actions">
+      <button class="btn btn-primary" type="button" data-ap="tentar">Tentar de novo</button>
+      <button class="btn btn-ghost" type="button" data-ver="${esc(n.id)}">Ver ficha</button>
+      <button class="btn btn-ghost danger" type="button" data-ap="pular">Pular empresa</button>
+      <span class="muted small" data-ap-out aria-live="polite"></span>
+    </div>
   </article>`;
 }
 
@@ -1235,6 +1282,7 @@ function cardAprovar(n) {
       <div class="ap-site">
         ${capturasHtml(p)}
         ${p.valida ? `<p class="previa-link small"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a></p>` : ''}
+        ${falhaHtml(p)}
         ${p.aviso ? `<p class="ap-aviso small">${esc(p.aviso)}</p>` : ''}
         ${p.linkErro ? `<p class="ap-erro small">${esc(p.linkErro)}</p>` : ''}
         <div class="actions">${acoesSiteHtml(n, p, { attr: 'data-ap' })}</div>
@@ -1320,10 +1368,13 @@ function reconciliar(box, itens, html, forcar = '') {
 
 function renderAprovar(d, forcar = '') {
   AP = d;
+  const falhas = d.falhas || [];
   const total = d.aguardando.length;
   if (apAcompanha && !d.montando.some(x => x.id === apAcompanha.id)) {
     const pronto = d.aguardando.find(x => x.id === apAcompanha.id);
-    $('#ap-msg').textContent = pronto ? `Site da ${apAcompanha.name} pronto: confira abaixo.` : '';
+    const falhou = falhas.find(x => x.id === apAcompanha.id);
+    $('#ap-msg').textContent = pronto ? `Site da ${apAcompanha.name} pronto: confira abaixo.`
+      : falhou ? `Não deu para montar o site da ${apAcompanha.name}: veja o motivo abaixo.` : '';
     apAcompanha = null;
   }
   setAprovarBadge(d);
@@ -1331,9 +1382,10 @@ function renderAprovar(d, forcar = '') {
     d.aprovarAntes ? 'Com <strong>Aprovar antes</strong> ligado, o robô só envia as empresas que você aprovar aqui.' : '<strong>Aprovar antes</strong> está desligado: o robô envia sozinho só os sites com nota 9 ou mais em tudo (e os que você aprovar aqui).',
     d.ligada ? `Sites montados hoje: <strong>${d.sitesHoje} de ${d.sitesPorDia}</strong>. Com o robô ligado, ele deixa até ${d.aFrente} empresas preparadas à frente.` : 'O link do site está desligado (em Mensagens e IA): aqui aparecem só as mensagens.'
   ].join(' ');
+  reconciliar($('#ap-falhas'), falhas, cardFalha, forcar);
   reconciliar($('#ap-montando'), d.montando, cardMontando, forcar);
   reconciliar($('#ap-lista'), d.aguardando, cardAprovar, forcar);
-  const vazio = !d.montando.length && !total;
+  const vazio = !d.montando.length && !total && !falhas.length;
   $('#ap-vazio').hidden = !vazio;
   $('#ap-vazio').textContent = vazio ? (d.aprovadas.length
     ? 'Nada novo esperando a sua aprovação. As aprovadas estão abaixo, esperando a vez no envio.'
@@ -1376,7 +1428,7 @@ document.querySelector('.subpanel[data-sub="aprovar"]').addEventListener('click'
   if (!card) return;
   const acao = b.dataset.ap;
   const id = card.dataset.id;
-  const n = AP && [...AP.aguardando, ...AP.aprovadas, ...AP.montando].find(x => x.id === id);
+  const n = AP && [...AP.aguardando, ...AP.aprovadas, ...AP.montando, ...(AP.falhas || [])].find(x => x.id === id);
   if (!n) return;
   const p = n.previa || {};
   const out = (t) => { const o = card.querySelector('[data-ap-out]'); if (o) o.textContent = t; };
@@ -1395,20 +1447,21 @@ document.querySelector('.subpanel[data-sub="aprovar"]').addEventListener('click'
   const enc = encodeURIComponent(id);
   const rotas = {
     aprovar: `/api/leads/${enc}/aprovar`, desaprovar: `/api/leads/${enc}/desaprovar`, pular: `/api/leads/${enc}/pular`,
-    refazer: `/api/leads/${enc}/previa`, validar: `/api/leads/${enc}/previa/validar`, desativar: `/api/leads/${enc}/previa/desativar`,
+    refazer: `/api/leads/${enc}/previa`, tentar: `/api/leads/${enc}/previa`, validar: `/api/leads/${enc}/previa/validar`, desativar: `/api/leads/${enc}/previa/desativar`,
     reativar: `/api/leads/${enc}/previa/reativar`, escrever: `/api/leads/${enc}/mensagem`
   };
   if (!rotas[acao]) return;
   const botoes = [...card.querySelectorAll('button')].map(x => [x, x.disabled]);
   botoes.forEach(([x]) => { x.disabled = true; });
-  out({ aprovar: 'Aprovando...', validar: 'Conferindo o link...', escrever: 'A IA está escrevendo (leva alguns segundos)...', refazer: 'Começando...' }[acao] || '');
+  out({ aprovar: 'Aprovando...', validar: 'Conferindo o link...', escrever: 'A IA está escrevendo (leva alguns segundos)...', refazer: 'Começando...', tentar: 'Começando...' }[acao] || '');
   try {
     const ta = card.querySelector('textarea[data-ap-texto]');
     await api(rotas[acao], { method: 'POST', body: acao === 'aprovar' && ta ? { mensagem: ta.value } : acao === 'escrever' ? { nova: false } : undefined });
-    if (acao === 'refazer') apAcompanha = { id, name: n.name };
+    if (acao === 'refazer' || acao === 'tentar') apAcompanha = { id, name: n.name };
     $('#ap-msg').textContent = {
       aprovar: `${n.name}: aprovada ✓ Sai no envio automático, na vez dela.`, desaprovar: `${n.name}: aprovação desfeita.`,
-      pular: `${n.name} saiu do envio automático.`, refazer: `Refazendo o site da ${n.name}...`, validar: `${n.name}: link funcionando ✓`,
+      pular: `${n.name} saiu do envio automático.`, refazer: `Refazendo o site da ${n.name}...`,
+      tentar: `Montando de novo o site da ${n.name}: leva alguns minutos. Acompanhe aqui.`, validar: `${n.name}: link funcionando ✓`,
       desativar: `Site da ${n.name} desativado.`, reativar: `Site da ${n.name} no ar de novo ✓`, escrever: `Mensagem da ${n.name} escrita ✓`
     }[acao];
     await loadAprovar(id);

@@ -181,6 +181,8 @@ function classificar(e, modelo) {
   if (e && e.tipo) return e;
   const msg = String((e && e.message) || '');
   const status = e && e.status;
+  // O texto do erro da API (sem o JSON inteiro em volta), para aparecer legível na tela
+  const detalhe = String((e && e.error && e.error.error && e.error.error.message) || msg).slice(0, 200);
   if (status === 402 || /credit balance|insufficient (credit|funds)|billing/i.test(msg)) {
     return erro('pausa', 'Acabaram os créditos da IA. Adicione créditos em console.anthropic.com (Plans & Billing).');
   }
@@ -191,11 +193,11 @@ function classificar(e, modelo) {
     if (/spend/i.test(msg)) return erro('pausa', 'A sua conta da Anthropic chegou no limite de gasto definido lá. Aumente o limite em console.anthropic.com ou espere.');
     return erro('temporario', 'A IA está recebendo muitos pedidos agora. Tento de novo daqui a pouco.');
   }
-  if (e instanceof Anthropic.BadRequestError) return erro('pausa', `A IA recusou o pedido: ${msg.slice(0, 200)}`);
+  if (e instanceof Anthropic.BadRequestError) return erro('pausa', `A IA recusou o pedido: ${detalhe}`);
   if (e instanceof Anthropic.APIConnectionTimeoutError) return erro('temporario', 'A IA demorou demais para responder.');
   if (e instanceof Anthropic.APIConnectionError) return erro('temporario', 'Não consegui falar com a IA (conexão).');
   if (e instanceof Anthropic.APIError && status >= 500) return erro('temporario', 'A IA está instável no momento.');
-  if (e instanceof Anthropic.APIError) return erro('pausa', `Erro da IA (${status || 'sem código'}): ${msg.slice(0, 200)}`);
+  if (e instanceof Anthropic.APIError) return erro('pausa', `Erro da IA (${status || 'sem código'}): ${detalhe}`);
   return erro('temporario', `Erro ao escrever a mensagem: ${msg.slice(0, 200)}`);
 }
 

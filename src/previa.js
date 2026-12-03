@@ -138,7 +138,7 @@ const EVENTOS = {
   melhorado: 'Projeto melhorado', publicado: 'Publicado', link: 'Link validado', link_erro: 'Link com erro',
   mensagem: 'Mensagem escrita', mensagem_erro: 'Mensagem com erro', aprovado: 'Aprovado', enviado: 'Enviado',
   aberto: 'Primeira abertura', desativado: 'Desativado', reativado: 'Reativado', exportado: 'Exportado',
-  pulado: 'Empresa pulada', interrompido: 'Montagem interrompida', erro: 'Erro'
+  pulado: 'Empresa pulada', interrompido: 'Montagem interrompida', erro: 'Erro', falha: 'Não deu para montar'
 };
 function evento(lead, tipo, detalhe = '') {
   if (!lead.previa) return;
@@ -249,17 +249,50 @@ function preparar(lead, { motivo = 'site' } = {}) {
   const limite = limiteDoDia();
   if (limite) return Promise.reject(erro('limite', limite));
   etapa(lead, 'fila');
-  const p = fila.then(() => montar(lead, { motivo })).finally(() => { emAndamento.delete(lead.id); etapa(lead, null); });
+  const p = fila.then(() => montar(lead, { motivo }))
+    .then((r) => { if (r && lead.previaFalha) { delete lead.previaFalha; storage.save('leads'); } return r; },
+      (e) => { registrarFalha(lead, e); throw e; })
+    .finally(() => {
+      emAndamento.delete(lead.id);
+      etapa(lead, null);
+      if (lead.montagem) { delete lead.montagem; storage.save('leads'); }
+    });
   fila = p.catch(() => {});
   emAndamento.set(lead.id, p);
   return p;
+}
+
+/** A montagem falhou: o motivo fica na empresa e aparece na aba Aprovar e na ficha. */
+function registrarFalha(lead, e) {
+  if (leads.find(lead.id) !== lead) return;
+  const em = etapas.get(lead.id);
+  const motivo = String((e && e.message) || e || 'Erro desconhecido.').slice(0, 300);
+  if (lead.previa && lead.previa.situacao === 'montando') {
+    // Parou com a página já começada: o próprio site fica com erro (o cartão mostra o motivo e o Refazer)
+    lead.previa.situacao = 'com_erro';
+    lead.previa.aviso = [lead.previa.aviso, `A montagem parou no meio: ${motivo}`].filter(Boolean).join(' ');
+    delete lead.previaFalha;
+  } else {
+    lead.previaFalha = {
+      em: new Date().toISOString(),
+      inicio: (lead.montagem && lead.montagem.inicio) || null, // o site que aparece pode ser o anterior
+      etapa: em ? em.etapa : '', // id da etapa em que parou (fotos, projeto, conferindo...)
+      motivo,
+      tipo: (e && e.tipo) || 'erro'
+    };
+  }
+  evento(lead, 'falha', motivo);
+  storage.save('leads');
 }
 
 async function montar(lead, { motivo }) {
   if (leads.find(lead.id) !== lead) return null; // excluída enquanto esperava
   const limite = limiteDoDia();
   if (limite) throw erro('limite', limite);
-  registrarDia(lead, motivo);
+  // Fica no disco enquanto monta: se o sistema reiniciar no meio (atualização, falta de memória),
+  // ao voltar a empresa aparece como "montagem interrompida", com o botão Tentar de novo
+  lead.montagem = { inicio: new Date().toISOString(), motivo };
+  storage.save('leads');
   const antes = lead.previa || null;
   const v2 = antes && antes.versao === 2 ? antes : null;
   const slug = (antes && antes.slug) || novoSlug(lead);
@@ -294,6 +327,7 @@ async function montar(lead, { motivo }) {
     avisos.push(`A IA não montou o projeto (${String(e.message || e).slice(0, 160)}). Entrou o projeto padrão do nicho.`);
   }
   if (leads.find(lead.id) !== lead) { if (!antes) fotos.apagar(slug); return null; }
+  registrarDia(lead, motivo); // conta no limite do dia só o site que chegou a ter projeto
 
   // 3. Montagem: o projeto vai para a página (o link continua o mesmo ao refazer)
   const agora = new Date();
@@ -414,6 +448,14 @@ async function montar(lead, { motivo }) {
 function iniciar() {
   let mudou = false;
   for (const l of leads.all()) {
+    if (l.montagem) {
+      l.previaFalha = {
+        em: new Date().toISOString(), inicio: l.montagem.inicio || null, etapa: '', tipo: 'interrompida',
+        motivo: 'A montagem foi interrompida porque o sistema reiniciou (por exemplo, numa atualização). Nada foi enviado.'
+      };
+      delete l.montagem;
+      mudou = true;
+    }
     const p = l.previa;
     if (!p) continue;
     if (!p.projeto) {
@@ -427,6 +469,7 @@ function iniciar() {
       p.situacao = 'com_erro';
       p.aviso = 'A montagem foi interrompida (o sistema reiniciou). Clique em Refazer site.';
       (p.historico || (p.historico = [])).push({ em: new Date().toISOString(), tipo: 'interrompido', detalhe: p.aviso });
+      delete l.previaFalha; // o próprio site já diz o que houve
       mudou = true;
     }
   }
@@ -560,7 +603,8 @@ function info(lead) {
   const em = lead && etapas.get(lead.id);
   const comum = {
     configurada: configurada(), ligada: ligada(), montando: montando(lead),
-    etapa: em ? { id: em.etapa, texto: ETAPAS[em.etapa], rodada: em.rodada, desde: em.desde } : null
+    etapa: em ? { id: em.etapa, texto: ETAPAS[em.etapa], rodada: em.rodada, desde: em.desde } : null,
+    falha: (lead && lead.previaFalha) || null
   };
   if (!p) return { existe: false, valida: false, criando: comum.montando, ...comum };
   const pr = p.projeto || {};
