@@ -1,8 +1,10 @@
-/* Painel do dono da barbearia (demonstração): indicadores do dia e da semana, agenda (dia, semana e mês) com
-   novo agendamento, edição, remarcação, cancelamento, bloqueio, concluído e falta; clientes, profissionais,
-   serviços (preços, durações e combos) e funcionamento (horários, regras, feriados e datas especiais).
-   Tudo passa pelo motor de horários (AgendaMotor) e fica só neste aparelho (AgendaLoja): a página de
-   agendamento do cliente lê os mesmos dados. Nada é enviado para a barbearia nem para a GBL. */
+/* Painel do dono da barbearia: indicadores do dia e da semana, agenda (dia, semana e mês) com novo agendamento,
+   edição, remarcação, cancelamento, bloqueio, concluído e falta; clientes, profissionais, serviços (preços,
+   durações e combos) e funcionamento (horários, regras, feriados e datas especiais).
+   Tudo passa pelo motor de horários (AgendaMotor) e pela loja (AgendaLoja):
+   - demonstração (demo-loja.js): dados fictícios só neste aparelho; nada é enviado para a barbearia nem para a GBL;
+   - versão oficial (oficial-loja.js): os dados reais da barbearia, gravados no servidor; aqui também ficam abrir e
+     fechar a agenda para os clientes, a troca de senha e a exclusão dos dados de um cliente (LGPD). */
 (function () {
   'use strict';
   var M = window.AgendaMotor;
@@ -16,6 +18,8 @@
   var esc = UI.esc;
   var ico = UI.ico;
   var loja = Loja.criar(dados.base, { dono: true });
+  var OFICIAL = !!loja.oficial;
+  var SESSAO = (dados.conta && dados.conta.sessao) || 'dono'; // versão oficial: o dono ou a GBL
   var db = loja.carregar();
   var anuncio = UI.$('pn-anuncio');
   var toast = UI.$('pn-toast');
@@ -38,6 +42,7 @@
   function servs(todos) { return (db.servicos || []).filter(function (s) { return todos || s.ativo !== false; }); }
   function nomeProf(id) { var p = M.profissional(db, id); return p ? p.nome : 'A definir'; }
   function etqEx(sim, txt) { return sim ? ' <span class="etq etq-ex">' + esc(txt || 'exemplo') + '</span>' : ''; }
+  function etqRevisar(s) { return OFICIAL && s.revisar ? ' <span class="etq etq-rev">a revisar</span>' : ''; }
   function semAcento(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
   function hojeOuData(data) { return data === hoje() ? 'hoje' : UI.dataMini(data); }
   function avisar(texto) { UI.aviso(toast, texto); UI.anunciar(anuncio, texto); }
@@ -214,14 +219,46 @@
         '<span class="pn-rank-trilho" aria-hidden="true"><span class="pn-rank-barra" data-v="' + (t.total / max).toFixed(3) + '"></span></span></li>';
     }).join('') + '</ol>';
   }
+  /**
+   * Versão oficial: a agenda abre para os clientes só quando o dono revisou os serviços, cadastrou quem atende e
+   * confirmou o horário (as mesmas pendências que o servidor confere). Aberta, dá para fechar de novo.
+   */
+  var IR_PARA = { servicos: ['servicos', 'Abrir Serviços'], profissionais: ['profissionais', 'Abrir Profissionais'], horario: ['funcionamento', 'Abrir Funcionamento'] };
+  function cartaoAgendaOficial() {
+    if (!OFICIAL) return '';
+    var conta = (loja.conta && loja.conta()) || {};
+    var urlAgendar = (dados.rotas && dados.rotas.agendar) || '';
+    if (conta.situacao === 'suspensa') {
+      return '<section class="pn-card of-agenda is-suspensa" aria-labelledby="of-agenda-tit"><h2 class="pn-h2" id="of-agenda-tit">' + ico('alerta') + '<span>Conta suspensa</span></h2>' +
+        '<p class="pn-card-sub">O agendamento online está desligado. Fale com a GBL para reativar.</p></section>';
+    }
+    if (conta.agendaAberta) {
+      return '<section class="pn-card of-agenda is-aberta" aria-labelledby="of-agenda-tit"><div class="of-agenda-linha"><p class="of-agenda-txt" id="of-agenda-tit">' + ico('check') +
+        '<span><strong>Agenda aberta para clientes.</strong> Os clientes agendam pelo site' + (urlAgendar ? ': <a href="' + esc(urlAgendar) + '" target="_blank" rel="noopener">ver o agendamento online</a>' : '') + '.</span></p>' +
+        '<button type="button" class="btn btn-linha btn-sm" data-acao="agenda-fechar">' + ico('cadeado') + '<span>Fechar agenda</span></button></div></section>';
+    }
+    var pend = M.pendencias(db);
+    var tudoOk = pend.every(function (p) { return p.ok; });
+    var itens = pend.map(function (p) {
+      var ir = IR_PARA[p.id];
+      return '<li class="' + (p.ok ? 'is-ok' : 'is-falta') + '">' + ico(p.ok ? 'check' : 'alerta') + '<span>' + esc(p.ok ? ({ servicos: 'Serviços revisados.', profissionais: 'Profissional cadastrado.', horario: 'Horário confirmado.' }[p.id] || 'Pronto.') : p.texto) + '</span>' +
+        (!p.ok && ir ? '<a class="btn btn-linha btn-sm" href="#' + ir[0] + '">' + esc(ir[1]) + '</a>' : '') + '</li>';
+    }).join('');
+    return '<section class="pn-card of-agenda is-fechada" aria-labelledby="of-agenda-tit"><h2 class="pn-h2" id="of-agenda-tit">Agenda fechada para clientes</h2>' +
+      '<p class="pn-card-sub">' + (tudoOk ? 'Tudo pronto. Quando abrir, os clientes já podem agendar pelo site.' : 'Os clientes ainda não conseguem agendar pelo site. Para abrir a agenda:') + '</p>' +
+      '<ol class="of-pend">' + itens + '</ol>' +
+      '<div class="of-agenda-acoes"><button type="button" class="btn btn-cor" data-acao="agenda-abrir"' + (tudoOk ? '' : ' disabled aria-describedby="of-agenda-tit"') + '>' + ico('check') + '<span>Abrir agenda para clientes</span></button>' +
+      (urlAgendar ? '<a class="btn btn-linha" href="' + esc(urlAgendar) + '" target="_blank" rel="noopener">' + ico('calendario') + '<span>Testar o agendamento</span></a>' : '') + '</div>' +
+      '<p class="ag-ajuda">Enquanto a agenda está fechada, só quem entrou no painel consegue testar o agendamento online.</p></section>';
+  }
   TELAS.inicio = function () {
     var a = agora();
     var ref = diaDeReferencia(a);
     var r = M.resumo(db, { agora: a, data: ref.data });
     var dia = ref.ehHoje ? 'hoje' : 'no dia';
     var titulo = esc(UI.maiuscula(M.textoData(ref.data)));
-    var sub = ref.ehHoje ? 'Resumo de hoje e da semana. Os números usam dados fictícios da demonstração.' :
-      'A barbearia não atende mais hoje: este é o próximo dia de atendimento. Os números usam dados fictícios da demonstração.';
+    var sub = (ref.ehHoje ? 'Resumo de hoje e da semana.' : 'A barbearia não atende mais hoje: este é o próximo dia de atendimento.') +
+      (OFICIAL ? '' : ' Os números usam dados fictícios da demonstração.');
     var kpis = '<div class="pn-kpis">' +
       tile('Agendamentos ' + dia, String(r.hoje), esc(r.confirmados + ' a atender · ' + r.concluidos + ' concluídos')) +
       tile('Horários livres', String(r.livres), esc(ref.ehHoje ? 'de agora até o fim do dia' : 'no dia todo')) +
@@ -241,7 +278,7 @@
     var agenda = '<section class="pn-card pn-dia-card" aria-labelledby="pn-dia-tit"><div class="pn-card-cab"><div><h2 class="pn-h2" id="pn-dia-tit">' + (ref.ehHoje ? 'Agenda de hoje' : 'Agenda do dia') + '</h2>' +
       '<p class="pn-card-sub">' + esc(UI.plural(r.hoje, 'agendamento', 'agendamentos')) + (linhas.length > mostra.length ? ' · mostrando ' + mostra.length + ' de ' + linhas.length + ' linhas' : '') + '</p></div>' +
       '<button type="button" class="btn btn-linha btn-sm" data-acao="dia" data-data="' + ref.data + '">' + ico('calendario') + '<span>Agenda completa</span></button></div>' + lista +
-      '<p class="pn-rodape-card">' + ico('info') + '<span>Dados fictícios para exemplificar o painel.</span></p></section>';
+      (OFICIAL ? '' : '<p class="pn-rodape-card">' + ico('info') + '<span>Dados fictícios para exemplificar o painel.</span></p>') + '</section>';
     var semana = '<div class="pn-semana-nums">' +
       '<p><span>Agendamentos na semana</span><strong>' + r.semanaTotal + '</strong></p>' +
       '<p><span>Previsto na semana' + (r.previstoSemana.exemplo ? ' (fictício)' : '') + '</span><strong>' + esc(M.moeda(r.previstoSemana.v)) + '</strong></p>' +
@@ -249,7 +286,7 @@
       '<p><span>Cancelados na semana</span><strong>' + r.semanaCancelados + '</strong></p></div>';
     var top = '<section class="pn-card" aria-labelledby="pn-top-tit"><div class="pn-card-cab"><div><h2 class="pn-h2" id="pn-top-tit">Serviços mais agendados</h2><p class="pn-card-sub">Esta semana</p></div></div>' + rankingServicos(r) + '</section>';
     return cab(ref.ehHoje ? 'Hoje' : 'Próximo dia de atendimento', titulo, esc(sub), botaoNovo(' data-data="' + ref.data + '"') + botaoBloquear(' data-data="' + ref.data + '"')) +
-      kpis + '<div class="pn-inicio">' + '<div class="pn-col-a">' + agenda + '</div><div class="pn-col-b">' + graficoSemana(r, a) + semana + top + '</div></div>';
+      cartaoAgendaOficial() + kpis +'<div class="pn-inicio">' + '<div class="pn-col-a">' + agenda + '</div><div class="pn-col-b">' + graficoSemana(r, a) + semana + top + '</div></div>';
   };
 
   // ─── Agenda: dia, semana e mês ────────────────────────────────────────────
@@ -418,7 +455,7 @@
   // ─── Detalhes de um agendamento ───────────────────────────────────────────
   function linhaDl(rotulo, valor) { return '<div class="ag-rev-l"><dt>' + esc(rotulo) + '</dt><dd><div class="ag-rev-v">' + valor + '</div></dd></div>'; }
   function historicoHtml(x) {
-    var nomes = { criado: 'Criado', remarcado: 'Remarcado', editado: 'Editado', cancelado: 'Cancelado', concluido: 'Concluído', faltou: 'Não compareceu', confirmado: 'Reativado' };
+    var nomes = { criado: 'Criado', remarcado: 'Remarcado', editado: 'Editado', cancelado: 'Cancelado', concluido: 'Concluído', faltou: 'Não compareceu', confirmado: 'Reativado', 'dados-removidos': 'Dados do cliente removidos' };
     var l = (x.historico || []).slice().reverse().slice(0, 6);
     if (!l.length) return '';
     return '<ul class="pn-hist">' + l.map(function (h) {
@@ -438,7 +475,8 @@
     var c = x.cliente || {};
     var p = M.profissional(db, x.profissional);
     var valor = x.valor !== null && x.valor !== undefined ? '<strong>' + esc(M.moeda(x.valor)) + '</strong>' :
-      'O cliente vê: valor definido pela barbearia<span>Para os números do painel: ' + esc(M.moeda(vp.v)) + (vp.exemplo ? ' (fictício)' : '') + '</span>';
+      'O cliente vê: valor definido pela barbearia' + (vp.v > 0 || vp.exemplo ? '<span>Para os números do painel: ' + esc(M.moeda(vp.v)) + (vp.exemplo ? ' (fictício)' : '') + '</span>' :
+        '<span>Sem preço cadastrado: fica fora do faturamento do painel.</span>');
     var linhas = linhaDl('Serviços', esc(UI.nomesServicos(db, x.servicos)) + '<span>' + esc(M.textoDuracao(x.fim - x.ini)) + '</span>') +
       linhaDl('Data e horário', '<strong>' + esc(UI.maiuscula(M.textoData(x.data, true))) + '</strong><span>' + M.hhmm(x.ini) + ' às ' + M.hhmm(x.fim) + '</span>') +
       linhaDl('Profissional', esc(p ? p.nome : 'A definir') + (x.escolhaAutomatica ? '<span>O cliente escolheu "qualquer profissional"</span>' : '')) +
@@ -478,7 +516,8 @@
     abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">Cancelar o agendamento?</h2>' +
       '<p class="ag-dlg-txt"><strong>' + esc(x.cliente.nome) + '</strong> · ' + esc(UI.nomesServicos(db, x.servicos)) + '<br>' + esc(UI.maiuscula(M.textoData(x.data))) + ', às ' + M.hhmm(x.ini) + ' com ' + esc(nomeProf(x.profissional)) + '.</p>' +
       '<form data-form="cancelar" data-id="' + esc(id) + '" novalidate>' + campo('pn-motivo', 'Motivo', '<input id="pn-motivo" name="motivo" maxlength="140" autocomplete="off">', { opcional: true }) +
-      '<p class="ag-dlg-txt ag-suave">O horário fica livre na agenda e no agendamento online. Na demonstração, nenhuma mensagem é enviada ao cliente.</p>' +
+      '<p class="ag-dlg-txt ag-suave">O horário fica livre na agenda e no agendamento online. ' +
+      (OFICIAL ? 'O cliente não recebe mensagem automática: avise-o, se precisar.' : 'Na demonstração, nenhuma mensagem é enviada ao cliente.') + '</p>' +
       '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Manter</button><button type="submit" class="btn ag-btn-perigo-cheio">' + ico('fechar') + '<span>Sim, cancelar</span></button></div></form>');
   }
 
@@ -516,7 +555,8 @@
       campo('pn-f-nome', 'Nome', '<input id="pn-f-nome" name="nome" maxlength="80" autocomplete="off" required value="' + esc(c.nome) + '">') +
       campo('pn-f-whats', 'WhatsApp', '<input id="pn-f-whats" name="whats" type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="(11) 98765-4321" value="' + esc(c.whats ? M.formatarWhats(c.whats) : '') + '">', { opcional: true }) + '</div>' +
       campo('pn-f-obs', 'Observação', '<textarea id="pn-f-obs" name="obs" rows="2" maxlength="200">' + esc(c.obs || '') + '</textarea>', { opcional: true }) + '</fieldset>' +
-      '<p class="ag-nota">' + ico('cadeado') + '<span>Demonstração: fica só neste aparelho. Na versão oficial, o cliente pode receber a confirmação pelos canais que a barbearia autorizar.</span></p>' +
+      '<p class="ag-nota">' + ico('cadeado') + '<span>' + (OFICIAL ? 'Fica salvo na agenda da barbearia. O cliente não recebe mensagem automática: passe o dia, o horário e o código a ele, se precisar.' :
+        'Demonstração: fica só neste aparelho. Nenhuma mensagem é enviada ao cliente.') + '</span></p>' +
       '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Voltar</button><button type="submit" class="btn btn-cor">' + ico('check') + '<span>' + (x ? 'Salvar mudanças' : 'Salvar agendamento') + '</span></button></div></form>');
     UI.mascaraWhats(UI.$('pn-f-whats'));
     atualizarForm();
@@ -621,7 +661,8 @@
       (itens ? '<ul class="pn-clis">' + itens + '</ul>' : '<p class="ag-vazio-txt">Nenhum cliente encontrado.</p>');
   }
   TELAS.clientes = function () {
-    return cab('Clientes', 'Clientes', 'Montado a partir dos agendamentos: quem vem, quantas vezes e quando volta. Na demonstração, os clientes de exemplo são fictícios e não têm telefone.', botaoNovo()) +
+    return cab('Clientes', 'Clientes', 'Montado a partir dos agendamentos: quem vem, quantas vezes e quando volta.' +
+      (OFICIAL ? ' Se um cliente pedir, você pode excluir os dados dele.' : ' Na demonstração, os clientes de exemplo são fictícios e não têm telefone.'), botaoNovo()) +
       '<form class="pn-busca" role="search" data-form="busca" novalidate><label class="sr" for="pn-busca">Buscar cliente</label>' + ico('busca') +
       '<input type="search" id="pn-busca" placeholder="Buscar por nome ou WhatsApp" value="' + esc(buscaCliente) + '" autocomplete="off"></form>' +
       '<div id="pn-clientes-lista">' + listaClientes() + '</div>';
@@ -639,7 +680,26 @@
         return '<li><button type="button" class="pn-cli-ag" data-acao="ver" data-id="' + esc(x.id) + '"><span><strong>' + esc(UI.maiuscula(UI.dataMini(x.data))) + ' · ' + M.hhmm(x.ini) + '</strong>' +
           '<span>' + esc(UI.nomesServicos(db, x.servicos)) + ' · ' + esc(nomeProf(x.profissional)) + '</span></span>' + UI.pill(x.status) + '</button></li>';
       }).join('') + '</ul>' +
-      '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Fechar</button></div>');
+      '<div class="ag-dlg-acoes">' + (OFICIAL ? '<button type="button" class="btn btn-linha ag-btn-perigo" data-acao="cliente-excluir" data-chave="' + esc(c.chave) + '">' + ico('lixo') + '<span>Excluir dados do cliente</span></button>' : '') +
+      '<button type="button" class="btn btn-linha" data-fechar>Fechar</button></div>');
+  }
+  /** LGPD: o cliente pediu para apagar os dados. Nome, WhatsApp e observações saem; os horários ficam como "Cliente removido". */
+  function perguntarExcluirCliente(chave) {
+    var c = M.clientes(db).filter(function (x) { return x.chave === chave; })[0];
+    if (!c) { erro('Cliente não encontrado.'); return; }
+    abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">Excluir os dados de ' + esc(c.nome) + '?</h2>' +
+      '<p class="ag-dlg-txt">Use quando o cliente pedir. O nome, o WhatsApp e as observações saem de ' + esc(UI.plural(c.agendamentos.length, 'agendamento', 'agendamentos')) +
+      '. Os horários continuam na agenda como "Cliente removido". Não dá para desfazer.</p>' +
+      '<div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div>' +
+      '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Manter</button><button type="button" class="btn ag-btn-perigo-cheio" data-acao="cliente-excluir-sim" data-chave="' + esc(chave) + '">' + ico('lixo') + '<span>Sim, excluir os dados</span></button></div>');
+  }
+  function excluirCliente(chave) {
+    return executar('cliente-excluir', { chave: chave }).then(function (r) {
+      if (!r.ok) { if (UI.$('pn-form-erro')) mostrarErroForm(r.erros); else erro(r.erros.join(' ')); return; }
+      dlg.fechar();
+      avisar('Dados do cliente excluídos. Os horários ficaram na agenda como "Cliente removido".');
+      pintar(false);
+    });
   }
 
   // ─── Profissionais ────────────────────────────────────────────────────────
@@ -671,7 +731,8 @@
     }).join('');
     return cab('Equipe', 'Profissionais', 'Quem atende, em que horários e quais serviços faz. O agendamento online mostra para cada serviço só quem faz.',
       '<button type="button" class="btn btn-cor" data-acao="prof-editar" data-id="">' + ico('mais') + '<span>Novo profissional</span></button>') +
-      '<div class="pn-grade-cards">' + cards + '</div><p class="ag-nota">' + ico('info') + '<span>Os profissionais marcados como exemplo são fictícios. No painel oficial, a barbearia cadastra a própria equipe.</span></p>';
+      (cards ? '<div class="pn-grade-cards">' + cards + '</div>' : '<p class="ag-vazio-txt">Nenhum profissional cadastrado ainda. Cadastre quem atende e os serviços que cada um faz' + (OFICIAL ? ': sem isso, a agenda não abre para os clientes.' : '.') + '</p>') +
+      (OFICIAL ? '' : '<p class="ag-nota">' + ico('info') + '<span>Os profissionais marcados como exemplo são fictícios. No painel oficial, a barbearia cadastra a própria equipe.</span></p>');
   };
   function abrirProf(id) {
     var p = id ? M.profissional(db, id) : null;
@@ -741,7 +802,7 @@
         var quem = profs().filter(function (p) { return M.faz(p, s); }).map(function (p) { return p.nome; });
         var preco = UI.temPreco(s) ? '<strong>' + esc(M.moeda(Number(s.preco))) + '</strong>' : '<span class="pn-sem-preco">Sem preço: o cliente vê "valor definido pela barbearia"</span>';
         return '<li class="pn-serv' + (s.ativo === false ? ' is-inativo' : '') + '"><span class="ag-op-ico" aria-hidden="true">' + ico(s.icone || 'tesoura') + '</span>' +
-          '<div class="pn-serv-txt"><h3 class="pn-h3">' + esc(s.nome) + etqEx(s.exemplo) + (s.ativo === false ? ' <span class="etq">inativo</span>' : '') + '</h3>' +
+          '<div class="pn-serv-txt"><h3 class="pn-h3">' + esc(s.nome) + etqEx(s.exemplo) + etqRevisar(s) + (s.ativo === false && !(OFICIAL && s.revisar) ? ' <span class="etq">inativo</span>' : '') + '</h3>' +
           (s.descricao ? '<p>' + esc(s.descricao) + '</p>' : '') + ((s.itens || []).length ? '<p class="ag-op-inclui">Combo: inclui ' + esc(UI.nomesServicos(db, s.itens)) + '</p>' : '') +
           '<p class="pn-serv-meta"><span>' + ico('relogio') + esc(M.textoDuracao(s.duracao)) + '</span><span>' + preco + '</span>' +
           (!UI.temPreco(s) && s.precoExemplo ? '<span>Painel: ' + esc(M.moeda(s.precoExemplo)) + ' (fictício)</span>' : '') + '</p>' +
@@ -753,7 +814,8 @@
     return cab('Catálogo', 'Serviços', 'Nome, tempo e preço de cada serviço. O preço que você digitar aqui aparece no agendamento online; sem preço, o cliente vê "valor definido pela barbearia".',
       '<button type="button" class="btn btn-cor" data-acao="serv-editar" data-id="">' + ico('mais') + '<span>Novo serviço</span></button>' +
       '<button type="button" class="btn btn-linha" data-acao="serv-editar" data-id="" data-combo="1">' + ico('mais') + '<span>Novo combo</span></button>') +
-      '<div class="pn-servicos">' + grupos + '</div>';
+      (OFICIAL && servs(true).some(function (s) { return s.revisar; }) ? '<p class="of-aviso">' + ico('info') + '<span>Os serviços marcados "a revisar" vieram do site e estão desligados. Abra cada um, confira a duração e o preço, deixe "Ativo" marcado e salve para ele aparecer no agendamento online. O que a barbearia não faz pode ficar desligado.</span></p>' : '') +
+      (grupos ? '<div class="pn-servicos">' + grupos + '</div>' : '<p class="ag-vazio-txt">Nenhum serviço cadastrado ainda.</p>');
   };
   function abrirServ(id, combo) {
     var s = id ? M.servico(db, id) : null;
@@ -821,7 +883,9 @@
       campo('pn-r-ant', 'Antecedência mínima', '<select id="pn-r-ant" name="antecedenciaMin">' + opcoes([[0, 'Sem antecedência'], [30, '30 min'], [60, '1 hora'], [120, '2 horas'], [180, '3 horas'], [720, '12 horas'], [1440, '1 dia']], Number(c.antecedenciaMin) || 0) + '</select>') +
       campo('pn-r-hor', 'Agenda aberta para os próximos', '<select id="pn-r-hor" name="horizonteDias">' + opcoes([[7, '7 dias'], [15, '15 dias'], [30, '30 dias'], [60, '60 dias'], [90, '90 dias']], Number(c.horizonteDias) || 30) + '</select>') +
       campo('pn-r-can', 'Cancelar ou remarcar pelo site até', '<select id="pn-r-can" name="cancelamentoHoras">' + opcoes([[0, 'A qualquer momento antes'], [1, '1 hora antes'], [2, '2 horas antes'], [3, '3 horas antes'], [6, '6 horas antes'], [12, '12 horas antes'], [24, '24 horas antes']], Number(c.cancelamentoHoras) || 0) + '</select>') +
-      '</div>' + marcar('multiplos', '1', 'O cliente pode escolher mais de um serviço no mesmo agendamento', c.multiplos !== false);
+      '</div>' + marcar('multiplos', '1', 'O cliente pode escolher mais de um serviço no mesmo agendamento', c.multiplos !== false) +
+      marcar('clienteCancela', '1', 'O cliente pode cancelar pelo site', c.clienteCancela !== false) +
+      marcar('clienteRemarca', '1', 'O cliente pode remarcar pelo site', c.clienteRemarca !== false);
     var feriados = (c.feriados || []).filter(function (f) { return f.data >= a.data; }).sort(function (x, y) { return x.data < y.data ? -1 : 1; });
     var especiais = (c.especiais || []).filter(function (e) { return e.data >= a.data; }).sort(function (x, y) { return x.data < y.data ? -1 : 1; });
     var bloqueios = (c.bloqueios || []).filter(function (b) { return b.data >= a.data; }).sort(function (x, y) { return x.data === y.data ? M.paraMin(x.ini) - M.paraMin(y.ini) : (x.data < y.data ? -1 : 1); });
@@ -837,7 +901,11 @@
       return '<li><span><strong>' + esc(UI.maiuscula(UI.dataMini(b.data))) + '</strong> ' + esc(M.hhmm(M.paraMin(b.ini)) + '–' + M.hhmm(M.paraMin(b.fim)) + ' · ' + (b.profissional ? nomeProf(b.profissional) : 'todos') + (b.motivo ? ' · ' + b.motivo : '')) + '</span>' +
         '<button type="button" class="pn-ln-acao" data-acao="desbloquear" data-id="' + esc(b.id) + '" aria-label="' + esc('Remover o bloqueio de ' + UI.dataMini(b.data)) + '">' + ico('lixo') + '<span>Remover</span></button></li>';
     }), 'Nenhum horário bloqueado.');
-    return cab('Configurações', 'Funcionamento', 'Horário de cada dia, regras do agendamento online, feriados e datas especiais.' + (db.exemplo && db.exemplo.horario ? ' O horário abaixo é um exemplo: a empresa não tem horário no Google.' : ' O horário veio do Google da barbearia; ajuste se mudou.')) +
+    var algumDia = [0, 1, 2, 3, 4, 5, 6].some(function (k) { return M.normalizar((c.funcionamento || {})[k]).length; });
+    var subFunc = OFICIAL ?
+      (c.horarioConfirmado === false ? (algumDia ? ' O horário abaixo veio do Google: confira, ajuste o que mudou e salve para confirmar.' : ' Preencha o horário de atendimento de cada dia e salve.') : '') :
+      (db.exemplo && db.exemplo.horario ? ' O horário abaixo é um exemplo: a empresa não tem horário no Google.' : ' O horário veio do Google da barbearia; ajuste se mudou.');
+    return cab('Configurações', 'Funcionamento', 'Horário de cada dia, regras do agendamento online, feriados e datas especiais.' + subFunc) +
       '<form class="pn-card pn-form" data-form="funcionamento" novalidate><h2 class="pn-h2">Horário de atendimento</h2><div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div>' +
       '<div class="pn-dias-sem">' + ordemDias.map(linhaDiaSemana).join('') + '</div>' +
       '<h2 class="pn-h2 pn-h2-meio">Regras do agendamento online</h2>' + regras +
@@ -929,10 +997,54 @@
       '<p class="ag-dlg-txt">Apaga o que foi feito neste aparelho (agendamentos de teste, preços, profissionais e horários) e volta aos dados fictícios de hoje.</p>' +
       '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Manter como está</button><button type="button" class="btn btn-cor" data-acao="restaurar-sim">' + ico('refazer') + '<span>Restaurar</span></button></div>');
   }
+  // ─── Versão oficial: abrir e fechar a agenda, trocar a senha ──────────────
+  function mudarAgenda(abrir) {
+    return executar(abrir ? 'agenda-abrir' : 'agenda-fechar', {}).then(function (r) {
+      if (!r.ok) { if (dlg.aberta() && UI.$('pn-form-erro')) mostrarErroForm(r.erros); else erro(r.erros.join(' ')); pintar(false); return; }
+      dlg.fechar();
+      avisar(abrir ? 'Agenda aberta: os clientes já podem agendar pelo site.' : 'Agenda fechada: os clientes não agendam mais pelo site. Os agendamentos feitos continuam valendo.');
+      pintar(false);
+    });
+  }
+  function perguntarFecharAgenda() {
+    abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">Fechar a agenda para clientes?</h2>' +
+      '<p class="ag-dlg-txt">Os clientes deixam de agendar pelo site até você abrir de novo. Os agendamentos já feitos continuam valendo, e você segue usando o painel normalmente.</p>' +
+      '<div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div>' +
+      '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Manter aberta</button><button type="button" class="btn ag-btn-perigo-cheio" data-acao="agenda-fechar-sim">' + ico('cadeado') + '<span>Sim, fechar</span></button></div>');
+  }
+  function abrirSenha() {
+    var conta = (loja.conta && loja.conta()) || {};
+    abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">Trocar a senha do painel</h2>' +
+      (conta.senhaInicial ? '<p class="of-aviso">' + ico('info') + '<span>Você ainda usa a senha que a GBL passou. Troque por uma que só você saiba.</span></p>' : '') +
+      '<form class="pn-form" data-form="senha" novalidate><div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div>' +
+      '<input type="text" class="sr" name="usuario" autocomplete="username" value="' + esc(db.slug || '') + '" tabindex="-1" aria-hidden="true" readonly>' +
+      campo('pn-se-atual', 'Senha atual', '<input type="password" id="pn-se-atual" name="atual" autocomplete="current-password" maxlength="200" required>') +
+      campo('pn-se-nova', 'Nova senha', '<input type="password" id="pn-se-nova" name="nova" autocomplete="new-password" minlength="10" maxlength="200" required aria-describedby="pn-se-ajuda">', { ajuda: '<span id="pn-se-ajuda">Pelo menos 10 caracteres. Uma frase curta é fácil de lembrar e difícil de adivinhar.</span>' }) +
+      campo('pn-se-conf', 'Repita a nova senha', '<input type="password" id="pn-se-conf" name="confirma" autocomplete="new-password" maxlength="200" required>') +
+      marcar('mostrar', '1', 'Mostrar as senhas', false) +
+      '<p class="ag-nota">' + ico('cadeado') + '<span>Os outros aparelhos saem do painel e vão precisar da senha nova. Este continua dentro.</span></p>' +
+      '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Voltar</button><button type="submit" class="btn btn-cor">' + ico('check') + '<span>Trocar senha</span></button></div></form>');
+  }
+  function enviarSenha(f) {
+    var atual = f.elements.atual.value, nova = f.elements.nova.value, conf = f.elements.confirma.value;
+    if (!atual || !nova) { mostrarErroForm(['Preencha a senha atual e a nova.']); return Promise.resolve(); }
+    if (nova.length < 10) { mostrarErroForm(['A nova senha precisa ter pelo menos 10 caracteres.']); return Promise.resolve(); }
+    if (nova !== conf) { mostrarErroForm(['As duas senhas novas não são iguais.']); return Promise.resolve(); }
+    return loja.trocarSenha(atual, nova).then(function (r) {
+      if (!r.ok) return mostrarErroForm(r.erros && r.erros.length ? r.erros : ['Não foi possível trocar a senha.']);
+      var conta = loja.conta && loja.conta();
+      if (conta) conta.senhaInicial = false;
+      dlg.fechar();
+      avisar('Senha trocada. Os outros aparelhos saíram do painel.');
+      pintar(false);
+    });
+  }
+
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-acao]');
     if (!b) {
       if (e.target.closest('#pn-restaurar')) restaurarPerguntar();
+      if (OFICIAL && SESSAO === 'dono' && e.target.closest('#pn-senha')) { if (dlg.aberta()) dlg.fechar(); abrirSenha(); }
       return;
     }
     var acao = b.getAttribute('data-acao');
@@ -963,6 +1075,11 @@
         pintar(false);
       });
     }
+    if (OFICIAL && acao === 'agenda-abrir') return mudarAgenda(true);
+    if (OFICIAL && acao === 'agenda-fechar') return perguntarFecharAgenda();
+    if (OFICIAL && acao === 'agenda-fechar-sim') return mudarAgenda(false);
+    if (OFICIAL && acao === 'cliente-excluir') { dlg.fechar(); return perguntarExcluirCliente(b.getAttribute('data-chave')); }
+    if (OFICIAL && acao === 'cliente-excluir-sim') return excluirCliente(b.getAttribute('data-chave'));
     if (acao === 'restaurar-sim') {
       db = loja.restaurar(); // volta a ser o exemplo do dia (sem marcar como mudado pelo dono)
       ag.data = null;
@@ -980,6 +1097,7 @@
     });
   }
   var ENVIOS = { agendamento: enviarForm, bloqueio: enviarBloqueio, prof: enviarProf, serv: enviarServ, funcionamento: enviarFuncionamento, feriado: enviarFeriado, especial: enviarEspecial, cancelar: cancelarAgendamento };
+  if (OFICIAL && SESSAO === 'dono') ENVIOS.senha = enviarSenha;
   document.addEventListener('submit', function (e) {
     var f = e.target.closest('form[data-form]');
     if (!f) return;
@@ -1003,6 +1121,10 @@
     var t = e.target;
     limparErroForm(t);
     if (t.matches('[data-filtro]')) { ag[t.getAttribute('data-filtro')] = t.value; guardarPrefs(); pintar(false); return; }
+    if (t.name === 'mostrar' && t.closest('form[data-form="senha"]')) {
+      UI.todos('input[name="atual"], input[name="nova"], input[name="confirma"]', t.form).forEach(function (i) { i.type = t.checked ? 'text' : 'password'; });
+      return;
+    }
     if (t.id === 'pn-ir-data') { if (M.dataValida(t.value)) { ag.data = t.value; pintar(false); UI.anunciar(anuncio, periodo()); } return; }
     if (!form || !t.closest('form[data-form="agendamento"]')) return;
     if (t.name === 'servico') {
@@ -1036,8 +1158,21 @@
   });
 
   // ─── Outra aba (o agendamento do cliente) mudou os dados ──────────────────
+  /** Versão oficial: agendamentos feitos pelo site desde a última atualização (aviso de "novo agendamento"). */
+  function novosPeloSite(antes, depois) {
+    var vistos = {};
+    ((antes && antes.agendamentos) || []).forEach(function (x) { vistos[x.id] = 1; });
+    return ((depois && depois.agendamentos) || []).filter(function (x) { return !vistos[x.id] && x.origem === 'site' && x.status === 'confirmado'; });
+  }
   loja.aoMudar(function (novo) {
+    var novos = OFICIAL ? novosPeloSite(db, novo) : [];
     db = novo;
+    if (novos.length === 1) {
+      var n1 = novos[0];
+      avisar('Novo agendamento pelo site: ' + ((n1.cliente && n1.cliente.nome) || 'cliente') + ', ' + UI.dataMini(n1.data) + ' às ' + M.hhmm(n1.ini) + '.');
+    } else if (novos.length > 1) {
+      avisar(novos.length + ' novos agendamentos pelo site.');
+    }
     if (ocupadoEditando() || aba === 'funcionamento') { pendente = true; return; }
     pintar(false);
   });

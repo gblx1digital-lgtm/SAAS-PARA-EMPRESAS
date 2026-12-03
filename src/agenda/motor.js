@@ -165,8 +165,9 @@
     var exemplo = false;
     var v = servicosDe(db, ag ? ag.servicos : []).reduce(function (s, x) {
       if (temPreco(x)) return s + Number(x.preco);
+      if (!(Number(x.precoExemplo) > 0)) return s; // sem preço e sem valor de exemplo (versão oficial): fica fora da conta
       exemplo = true;
-      return s + (Number(x.precoExemplo) || 0);
+      return s + Number(x.precoExemplo);
     }, 0);
     return { v: Math.round(v * 100) / 100, exemplo: exemplo };
   }
@@ -383,7 +384,7 @@
     var ids = lista(pedido && pedido.servicos);
     var servs = servicosDe(db, ids);
     if (!ids.length) erros.push('Escolha pelo menos um serviço.');
-    else if (servs.length !== ids.length || servs.some(function (s) { return s.ativo === false; })) erros.push('Um dos serviços escolhidos não está mais disponível.');
+    else if (servs.length !== ids.length || servs.some(function (s) { return s.ativo === false || (s.revisar && !o.porDono); })) erros.push('Um dos serviços escolhidos não está mais disponível.');
     else if (ids.length > 1 && c.multiplos === false && !o.porDono) erros.push('Escolha só um serviço por agendamento.');
     else if (ids.filter(function (id, i) { return ids.indexOf(id) !== i; }).length) erros.push('O mesmo serviço foi escolhido duas vezes.');
     var data = pedido && pedido.data;

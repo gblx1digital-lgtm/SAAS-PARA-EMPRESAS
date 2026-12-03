@@ -147,9 +147,12 @@ const tomDe = (c, tom) => (tom === 'alt' ? 'secao-alt' : tom === 'inv' ? `bb-inv
 const comTom = (c, tom) => { const t = tomDe(c, tom); return t ? ` ${t}` : ''; };
 const imgDentro = (c, f, opts) => `<span class="bb-foto-in">${P.img(c, f, opts)}</span>`;
 
-/** "Agendar" de cada serviço: na demonstração, o agendamento com o serviço escolhido; no site exportado, o formulário. */
+/**
+ * "Agendar" de cada serviço: o agendamento com o serviço já escolhido (na demonstração, o da prévia; no site oficial
+ * com a versão oficial ativa, o de verdade). Sem agendamento online (site exportado sem a versão oficial), o formulário.
+ */
 function agendarItem(c, i, k) {
-  if (c.agenda) return `<a class="item-agendar" href="${esc(`${c.urlAgendar}?servico=s${k + 1}`)}" aria-label="${esc(`Agendar: ${i.nome}`)}"><span>Agendar</span>${icone('seta')}</a>`;
+  if (c.agenda) return `<a class="item-agendar" href="${esc(`${c.urlAgendar}?servico=${i.id || `s${k + 1}`}`)}" aria-label="${esc(`Agendar: ${i.nome}`)}"><span>Agendar</span>${icone('seta')}</a>`;
   return `<a class="item-agendar" href="#${esc(c.idForm)}" aria-label="${esc(`Agendar: ${i.nome}`)}" data-servico="${esc(i.nome)}"><span>Agendar</span>${icone('seta')}</a>`;
 }
 
@@ -266,10 +269,12 @@ function provas(c) {
   </section>`;
 }
 
+const temPreco = (s) => Boolean(s) && s.preco !== null && s.preco !== undefined && s.preco !== '' && isFinite(s.preco) && Number(s.preco) >= 0;
 function itemServico(c, i, k, n, s, lay) {
   const etq = i.origem === 'exemplo' ? '<span class="etq etq-ex">exemplo</span>' : '';
   const dur = c.agenda && s ? `<span class="bb-dur">${icone('relogio')}<span>${esc(M.textoDuracao(s.duracao))}</span></span>` : '';
-  const valor = c.agenda ? '<span class="bb-valor">Valor a definir</span>' : '';
+  // Site oficial: o preço que a barbearia cadastrou (sem preço, "Consulte"); demonstração: a definir
+  const valor = !c.agenda ? '' : c.agendaReal ? `<span class="bb-valor">${esc(temPreco(s) ? M.moeda(Number(s.preco)) : 'Consulte')}</span>` : '<span class="bb-valor">Valor a definir</span>';
   const carta = lay === 'carta' || lay === 'categorias';
   const num = lay === 'numerada' ? `<span class="bb-item-n" aria-hidden="true">${String(k + 1).padStart(2, '0')}</span>` : '';
   return `<li class="bb-item rv rv-d${(n % 3) + 1}" data-cat="${esc(i.categoria)}">${num}<span class="bb-item-ico" aria-hidden="true">${icone(i.icone)}</span>
@@ -281,10 +286,19 @@ function itemServico(c, i, k, n, s, lay) {
         </li>`;
 }
 
+/** Site oficial com a versão oficial: os serviços ativos e revisados da agenda de verdade, no formato do catálogo. */
+function servicosDaAgenda(c) {
+  const ativos = (c.demo().servicos || []).filter(s => s.ativo !== false && !s.revisar);
+  const itens = ativos.map(s => ({ id: s.id, nome: s.nome, descricao: s.descricao || '', categoria: s.categoria || 'Serviços', icone: s.icone || 'tesoura', origem: 'barbearia' }));
+  const categorias = [];
+  for (const i of itens) if (!categorias.includes(i.categoria)) categorias.push(i.categoria);
+  return { itens, categorias, dados: ativos };
+}
 function servicos(c, tom) {
-  const t = c.t.catalogo;
+  const real = c.agendaReal ? servicosDaAgenda(c) : null;
+  const t = real ? { ...c.t.catalogo, itens: real.itens, categorias: real.categorias } : c.t.catalogo;
   const lay = c.bb.idt.servicos;
-  const dados = exemplo.servicosDoSite(c.projeto);
+  const dados = real ? real.dados : exemplo.servicosDoSite(c.projeto);
   const cats = t.categorias.filter(cat => t.itens.some(i => i.categoria === cat));
   const comExemplo = t.itens.some(i => i.origem === 'exemplo');
   const agrupar = lay === 'categorias' && cats.length > 1;
@@ -296,7 +310,9 @@ function servicos(c, tom) {
   const corpo = agrupar
     ? `<div class="bb-grupos">${cats.map(cat => `<div class="bb-grupo" data-cat="${esc(cat)}"><h3 class="bb-grupo-tit rv">${esc(cat)}</h3>${lista(pares.filter(([i]) => i.categoria === cat))}</div>`).join('')}</div>`
     : lista(pares);
-  const nota = c.agenda
+  const nota = real
+    ? `<p class="bb-nota rv">${icone('info')}<span>Valores e horários podem mudar: o agendamento online mostra sempre os atuais.</span></p>`
+    : c.agenda
     ? `<p class="bb-nota rv">${icone('info')}<span>Demonstração: as durações são estimadas e os valores ficam a definir pela barbearia.${comExemplo ? ' Os itens marcados como <strong>exemplo</strong> mostram como a lista vai ficar.' : ''} No site oficial entram os serviços, os tempos e os preços da barbearia.</span></p>`
     : comExemplo ? `<p class="bb-nota rv">${icone('info')}<span>Os itens marcados como <strong>exemplo</strong> mostram como a lista vai ficar. No site oficial entram os serviços reais da barbearia.</span></p>` : '';
   return `<section class="secao bb-servicos${comTom(c, tom)}" id="catalogo" aria-labelledby="cat-tit">
@@ -367,7 +383,10 @@ function galeria(c, tom) {
   </section>`;
 }
 
-/** Equipe: na demonstração, os profissionais de exemplo (os mesmos do agendamento), com a inicial no lugar da foto. */
+/**
+ * Equipe, com a inicial no lugar da foto: na demonstração, os profissionais de exemplo (os mesmos do agendamento);
+ * no site oficial, a equipe que a barbearia cadastrou na versão oficial.
+ */
 function equipe(c, tom) {
   const profs = c.demo().profissionais.filter(p => p.ativo !== false);
   if (!profs.length) return '';
@@ -389,7 +408,8 @@ function equipe(c, tom) {
 /** Agende online: os passos, os botões e os próximos horários livres (cada um já abre o agendamento). */
 function agende(c, tom) {
   const db = c.demo();
-  const px = exemplo.proximosHorarios(db, { agora: c.agora, max: 8 });
+  // Site oficial: sem a lista de horários (o arquivo é estático; o agendamento mostra os livres na hora)
+  const px = c.agendaReal ? null : exemplo.proximosHorarios(db, { agora: c.agora, max: 8 });
   const quando = px ? (px.ehHoje ? 'hoje' : M.textoData(px.data)) : '';
   const passos = [['tesoura', 'Serviço e profissional'], ['calendario', 'Dia e horário livre'], ['check', 'Confirmação na hora, com código']];
   const horas = px ? `<div class="bb-horas rv rv-d2">

@@ -26,6 +26,9 @@ const temas = require('./src/site/temas');
 const fotosSite = require('./src/site/fotos');
 const agendaPaginas = require('./src/agenda/paginas');
 const agendaExemplo = require('./src/agenda/exemplo');
+const agendaContas = require('./src/agenda/contas');
+const pj = require('./src/site/projeto');
+const agendaRotas = require('./src/agenda/rotas');
 const { SEGMENTS, ANTIGOS, DEFAULT_AREAS } = require('./src/segments');
 
 const app = express();
@@ -44,7 +47,9 @@ app.use(helmet({
     }
   }
 }));
-app.use(express.json({ limit: '200kb' }));
+// /s/ (agendamento oficial das barbearias) tem limites de tamanho próprios, rota a rota
+const jsonGeral = express.json({ limit: '200kb' });
+app.use((req, res, next) => (req.path.startsWith('/s/') ? next() : jsonGeral(req, res, next)));
 app.use((req, res, next) => { res.set('X-Robots-Tag', 'noindex, nofollow'); next(); });
 // Robôs de busca: o painel fica fechado; os sites de demonstração podem ser lidos só para verem o "noindex"
 app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nAllow: /p/\nDisallow: /\n'));
@@ -184,6 +189,9 @@ async function enviarFoto(req, res, k, largura) {
 app.get('/p/:slug/foto/:k/:w', previaLimiter, (req, res) => enviarFoto(req, res, Number(req.params.k), Number(req.params.w)));
 app.get('/p/:slug/foto/:n', previaLimiter, (req, res) => enviarFoto(req, res, Number(req.params.n), 1200));
 
+// Versão oficial do agendamento das barbearias (página do cliente e painel do dono, com a senha da barbearia)
+app.use('/s', agendaRotas.criar({ csp: CSP_PREVIA, leads }));
+
 // Daqui para baixo, só com login
 app.use(auth.requireLogin);
 app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html' }));
@@ -295,7 +303,28 @@ function fichaCompleta(id) {
   const lead = leads.full(id);
   if (!lead) return null;
   const raw = leads.find(id);
-  return { ...lead, ia: undefined, iaErro: undefined, aprovacao: undefined, previa: previa.info(raw), mensagemIA: mensagemIA(raw), aprovada: previa.aprovada(raw) };
+  return { ...lead, ia: undefined, iaErro: undefined, aprovacao: undefined, previa: previa.info(raw), mensagemIA: mensagemIA(raw), aprovada: previa.aprovada(raw), oficial: oficialDe(raw) };
+}
+
+// ─── Versão oficial do agendamento (barbearias que fecharam) ──────────────────
+/** O que falta para ativar (vazio = pode ativar). */
+function motivosParaNaoAtivar(lead) {
+  const m = [];
+  if (!agendaExemplo.temAgenda(lead)) m.push('Só barbearias com o site novo têm a versão oficial do agendamento.');
+  if (!previa.configurada()) m.push('Falta o endereço público do sistema (PREVIA_URL ou o domínio do Railway): sem ele, os links do agendamento não funcionam.');
+  if (!volume.atual().persistente) m.push('Crie o volume do Railway antes: sem ele, os agendamentos sumiriam a cada publicação.');
+  return m;
+}
+/** O quadro "Versão oficial" da ficha. */
+function oficialDe(lead) {
+  if (!lead) return null;
+  const codigo = lead.oficial && lead.oficial.codigo;
+  if (codigo) {
+    const r = agendaContas.resumo(codigo, { base: previa.base() });
+    if (r) return r;
+  }
+  if (!pj.segmentoDe(lead).agenda) return null;
+  return { existe: false, podeAtivar: motivosParaNaoAtivar(lead).length === 0, motivos: motivosParaNaoAtivar(lead) };
 }
 
 app.get('/api/leads/:id', (req, res) => {
@@ -490,8 +519,84 @@ app.post('/api/leads/:id/whatsapp-aberto', (req, res) => {
 });
 
 app.delete('/api/leads/:id', (req, res) => {
+  const lead = leads.find(req.params.id);
+  if (lead && lead.oficial && lead.oficial.codigo) return res.status(409).json({ error: 'Esta barbearia tem a versão oficial do agendamento ativada: ela não pode ser apagada.' });
   if (!leads.remove(req.params.id)) return res.status(404).json({ error: 'Empresa não encontrada.' });
   res.json({ ok: true });
+});
+
+app.get('/api/leads/:id/oficial', (req, res) => {
+  const lead = leads.find(req.params.id);
+  if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
+  res.json(oficialDe(lead));
+});
+
+// Ativa: cria a conta (agenda fechada para clientes) e mostra a senha inicial do dono uma vez só
+app.post('/api/leads/:id/oficial/ativar', async (req, res) => {
+  const lead = leads.find(req.params.id);
+  if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
+  if (lead.oficial && lead.oficial.codigo) return res.status(409).json({ error: 'A versão oficial desta barbearia já está ativada.' });
+  const motivos = motivosParaNaoAtivar(lead);
+  if (motivos.length) return res.status(400).json({ error: motivos[0], motivos });
+  try {
+    const r = await storage.withLock(`ativar:${lead.id}`, async () => {
+      if (lead.oficial && lead.oficial.codigo) return null;
+      const x = await agendaContas.ativar(lead);
+      lead.oficial = { codigo: x.conta.codigo, ativadaEm: x.conta.criadaEm };
+      storage.save('leads');
+      try { storage.flush(); } catch (e) { console.error('[barbearias] a ficha grava em seguida:', e.message); }
+      return x;
+    });
+    if (!r) return res.status(409).json({ error: 'A versão oficial desta barbearia já está ativada.' });
+    res.json({ ficha: fichaCompleta(lead.id), senha: r.senha });
+  } catch (e) {
+    console.error('[barbearias] ativação falhou:', e.message);
+    res.status(e.status || 500).json({ error: e.status ? e.message : 'Não foi possível ativar agora. Nada foi criado: tente de novo.' });
+  }
+});
+
+function contaDoLead(req, res) {
+  const lead = leads.find(req.params.id);
+  if (!lead) { res.status(404).json({ error: 'Empresa não encontrada.' }); return null; }
+  if (!lead.oficial || !lead.oficial.codigo || !agendaContas.conta(lead.oficial.codigo)) {
+    if (lead.oficial && lead.oficial.codigo && agendaContas.danificada(lead.oficial.codigo) && req.params.acao === 'restaurar') return lead;
+    res.status(404).json({ error: 'A versão oficial desta barbearia não está ativada.' });
+    return null;
+  }
+  return lead;
+}
+app.post('/api/leads/:id/oficial/:acao(senha|abrir|fechar|suspender|reativar|restaurar|visual)', async (req, res) => {
+  const lead = contaDoLead(req, res);
+  if (!lead) return;
+  const codigo = lead.oficial.codigo;
+  try {
+    const acao = req.params.acao;
+    let senha;
+    if (acao === 'senha') senha = await agendaContas.novaSenha(codigo);
+    else if (acao === 'abrir' || acao === 'fechar') {
+      const x = await agendaContas.abrirAgenda(codigo, acao === 'abrir', 'gbl');
+      if (!x.ok) return res.status(422).json({ error: `Antes de abrir: ${x.erros.join(' ')}`, ficha: fichaCompleta(lead.id) });
+    } else if (acao === 'suspender' || acao === 'reativar') await agendaContas.definirSituacao(codigo, acao === 'suspender' ? 'suspensa' : 'ativa');
+    else if (acao === 'restaurar') {
+      const x = await agendaContas.restaurar(codigo);
+      if (!x.ok) return res.status(409).json({ error: x.erro, ficha: fichaCompleta(lead.id) });
+    } else if (acao === 'visual') await agendaContas.atualizarVisual(codigo, lead);
+    res.json({ ficha: fichaCompleta(lead.id), ...(senha ? { senha } : {}) });
+  } catch (e) {
+    console.error('[barbearias]', req.params.acao, e.message);
+    res.status(e.status || 500).json({ error: e.status ? e.message : 'Não foi possível salvar agora. Nada foi alterado: tente de novo.' });
+  }
+});
+app.put('/api/leads/:id/oficial', async (req, res) => {
+  const lead = contaDoLead(req, res);
+  if (!lead) return;
+  try {
+    const x = await agendaContas.definirSite(lead.oficial.codigo, req.body && req.body.siteUrl);
+    if (!x.ok) return res.status(400).json({ error: x.erro });
+    res.json({ ficha: fichaCompleta(lead.id) });
+  } catch (e) {
+    res.status(e.status || 500).json({ error: e.status ? e.message : 'Não foi possível salvar agora. Nada foi alterado: tente de novo.' });
+  }
 });
 
 app.post('/api/leads/:id/refresh', async (req, res) => {
@@ -606,6 +711,11 @@ if (whatsapp.FAKE) {
   app.post('/api/test/wa/logged-out', (req, res) => res.json(whatsapp.fake.logoutFromPhone()));
   app.post('/api/test/wa/typing', (req, res) => { whatsapp.fake.digitandoMs = Number(req.body.ms) || 0; res.json({ ok: true }); });
   app.get('/api/test/wa/typing', (req, res) => res.json({ phone: whatsapp.fake.digitando }));
+}
+if (process.env.NODE_ENV === 'test') {
+  // Testes: as próximas n gravações da agenda oficial falham (para conferir que nada é confirmado)
+  app.post('/api/test/agenda/falhar', (req, res) => { agendaContas.falharGravacoes(Number(req.body && req.body.n) || 0); res.json({ ok: true }); });
+  app.post('/api/test/agenda/esquecer', (req, res) => { agendaContas.esquecer(req.body && req.body.codigo); res.json({ ok: true }); });
 }
 
 app.use((err, req, res, next) => {

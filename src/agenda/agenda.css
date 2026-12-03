@@ -655,5 +655,55 @@ button.pn-item:hover { background: var(--alt); transform: translateX(2px); }
 .pn-aviso-flutuante.is-erro { background: #B42318; color: #FFFFFF; }
 @keyframes subir-aviso { from { opacity: 0; transform: translate(-50%, 16px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
+/* ── Versão oficial (/s/<código>): entrar, avisos, privacidade e peças do painel ── */
+.btn:disabled { opacity: .55; box-shadow: none; transform: none; cursor: not-allowed; }
+.btn[aria-busy="true"], .btn[aria-busy="true"]:disabled { opacity: .8; cursor: progress; }
+.of-corpo { min-height: 100vh; min-height: 100dvh; background: var(--fundo); color: var(--tinta); }
+.of-entrar { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; padding: 32px var(--g); }
+.of-cartao { width: 100%; max-width: 440px; padding: 28px 22px; border: 1px solid var(--linha); border-radius: var(--r); background: var(--superficie); box-shadow: 0 24px 56px -32px rgba(0, 0, 0, .35); }
+@media (min-width: 480px) { .of-cartao { padding: 36px 32px; } }
+.of-cartao > .logo, .of-texto > .logo { margin-bottom: 28px; }
+.of-cartao .rotulo { margin-bottom: 8px; }
+.of-h1 { margin: 0; font-size: calc(clamp(1.75rem, 1.45rem + 1.2vw, 2.25rem) * var(--tit-escala)); line-height: 1.1; overflow-wrap: anywhere; }
+.of-sub { margin: 10px 0 22px; color: var(--tinta-2); max-width: 52ch; }
+.of-form { display: grid; gap: 16px; margin: 0; }
+.of-form .btn-bloco { justify-content: center; }
+.of-cartao .ag-nota { margin-top: 22px; }
+.of-cartao .ag-alerta, .of-cartao .ag-sucesso { margin-bottom: 18px; }
+.of-texto { max-width: 720px; margin-inline: auto; padding: 32px var(--g) 80px; }
+.of-texto p { color: var(--tinta-2); max-width: 66ch; }
+.of-h2 { margin: 32px 0 8px; font-family: var(--f-txt); font-size: 1.125rem; font-weight: var(--txt-forte); letter-spacing: 0; text-transform: none; }
+.of-voltar { margin-top: 36px; }
+.of-privacidade a, .of-agenda-txt a { color: var(--cor-texto); text-decoration: underline; text-underline-offset: 3px; }
+.of-previa { background: var(--cor-suave); }
+.of-faixa-gbl { display: flex; gap: 10px; align-items: flex-start; padding: 10px max(var(--g), calc((100% - 1440px) / 2 + var(--g))); background: #1F2A44; color: #FFFFFF; font-size: .875rem; }
+.of-faixa-gbl .ico { width: 18px; height: 18px; margin-top: 1px; flex-shrink: 0; }
+.of-faixa-gbl p { margin: 0; max-width: none; }
+.of-sair { display: flex; margin: 0; }
+.of-aviso { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 20px; padding: 14px 16px; border: 1px solid var(--linha); border-radius: var(--r-sm); background: var(--alt); color: var(--tinta); font-size: .9375rem; line-height: 1.5; max-width: none; }
+.of-aviso .ico { width: 20px; height: 20px; margin-top: 1px; flex-shrink: 0; color: var(--cor-texto); }
+.etq-rev { background: #FEF0C7; color: #7A2E0E; }
+.base-escuro .etq-rev { background: rgba(253, 176, 34, .16); color: #FEC84B; }
+/* Painel oficial: abrir a agenda para os clientes */
+.of-agenda { margin-bottom: 16px; }
+.of-agenda.is-fechada { box-shadow: inset 4px 0 0 var(--cor); }
+.of-agenda .pn-h2 { display: flex; align-items: center; gap: 8px; }
+.of-pend { display: grid; gap: 10px; margin: 16px 0 18px; padding: 0; list-style: none; }
+.of-pend li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border-radius: var(--r-sm); background: var(--alt); font-size: .9375rem; line-height: 1.45; }
+.of-pend li > span { flex: 1 1 220px; min-width: 0; }
+.of-pend .ico, .of-agenda-txt .ico, .of-agenda .pn-h2 .ico { width: 20px; height: 20px; flex-shrink: 0; }
+.of-pend .is-ok { color: var(--tinta-2); }
+.of-pend .is-ok .ico, .of-agenda-txt .ico { color: #1E7B45; }
+.of-pend .is-falta .ico { color: #B54708; }
+.base-escuro .of-pend .is-ok .ico, .base-escuro .of-agenda-txt .ico { color: #6CE3A0; }
+.base-escuro .of-pend .is-falta .ico { color: #FDB022; }
+.of-agenda-acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 479px) { .of-agenda-acoes .btn, .of-pend .btn { flex: 1 1 100%; justify-content: center; } }
+.of-agenda .ag-ajuda { margin: 12px 0 0; }
+.of-agenda-linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.of-agenda-txt { display: flex; gap: 10px; align-items: flex-start; margin: 0; max-width: none; }
+.of-agenda-txt .ico { margin-top: 2px; }
+.of-agenda.is-suspensa .pn-h2 .ico { color: #B42318; }
+
 @media (prefers-reduced-motion: reduce) { .ag-op:hover, .ag-dia:hover, .ag-hora:hover, button.pn-item:hover, .pn-cli:hover { transform: none; } .pn-col-barra, .pn-rank-barra { transition: none; } }
 @media print { .ag-barra, .ag-aviso, .ag-progresso, .ag-acoes-ag, .ag-fim, .ag-nav { display: none !important; } }

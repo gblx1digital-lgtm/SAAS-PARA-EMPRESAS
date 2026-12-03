@@ -50,7 +50,7 @@ const ROTAS_EXPORTACAO = {
 };
 
 /** Tudo o que as seções precisam, calculado uma vez. */
-function contexto(lead, { base = '', agora = new Date(), modo = 'demo', rotas } = {}) {
+function contexto(lead, { base = '', agora = new Date(), modo = 'demo', rotas, agendaOficial = null } = {}) {
   const l = lead;
   const pv = l.previa || {};
   const projeto = pv.projeto;
@@ -78,11 +78,15 @@ function contexto(lead, { base = '', agora = new Date(), modo = 'demo', rotas } 
   const galeria = usaveis.filter(f => f.uso === 'galeria' || f.uso === 'sobre');
   const digitos = String(l.phone || '').replace(/\D/g, '');
   const wa = l.mobile && digitos ? `55${digitos}` : '';
-  const horario = linhasHorario(l);
-  const hoje = DIAS[brt(agora).getUTCDay()];
+  // Barbearia com a versão oficial (site exportado): o horário da agenda de verdade, que o dono confirmou
+  const horario = agendaOficial && (agendaOficial.horario || []).length ? agendaOficial.horario : linhasHorario(l);
+  // O site exportado da barbearia não marca "hoje": o arquivo é estático e o dia seria o da exportação
+  const hoje = oficial && seg.agenda ? '' : DIAS[brt(agora).getUTCDay()];
   const contato = pv.contato || {};
-  // Agendamento online (barbearia, só na demonstração por enquanto): os botões de agendar vão para a página de agendamento
-  const agenda = !oficial && Boolean(seg.agenda) && Boolean(pv.slug);
+  // Agendamento online (barbearia): na demonstração, a página de agendamento da prévia; no site oficial (.zip), o
+  // agendamento de verdade (/s/<código>/agendar), quando a versão oficial está ativa e com a agenda aberta
+  const agendaReal = oficial && Boolean(seg.agenda) && Boolean(agendaOficial && agendaOficial.urlAgendar && agendaOficial.db);
+  const agenda = agendaReal || (!oficial && Boolean(seg.agenda) && Boolean(pv.slug));
   // A seção de avaliações dos projetos antigos não aparece mais
   const secoes = projeto.secoes.filter(s => s.tipo !== 'avaliacoes');
   let banco = null;
@@ -90,14 +94,17 @@ function contexto(lead, { base = '', agora = new Date(), modo = 'demo', rotas } 
     l, pv, projeto, t, d, acao, at: pj.ACAO_TXT[acao], seg, n, oficial, r, base, agora,
     fotos, usaveis, capa, fotoSobre, galeria, wa, telefone: l.phone || '', tel: digitos ? `tel:+55${digitos}` : '',
     mapa: seguro(l.mapsUrl), endereco: l.address || [l.bairro, l.city, l.uf].filter(Boolean).join(', '),
-    insta: seguro(intel.instagramOf(l)), horario, hoje, hojeLinha: horario.find(h => h.dia.toLowerCase().startsWith(hoje)),
+    insta: seguro(intel.instagramOf(l)), horario, hoje, hojeLinha: hoje ? horario.find(h => h.dia.toLowerCase().startsWith(hoje)) : null,
     idForm: ID_FORM[acao] || 'mensagem', msgPadrao: `Olá! Vim pelo site da ${pj.comPonto(n)}`,
     primeiroNome: String(contato.nome || '').trim().split(/\s+/)[0], contatoGbl: contato.wa || '',
     creditos: [...new Set(usaveis.map(f => f.autor).filter(Boolean))],
     secoes, tem: (tipo) => secoes.some(s => s.tipo === tipo),
-    agenda, urlAgendar: agenda ? `/p/${pv.slug}/agendar` : '', urlPainel: agenda ? `/p/${pv.slug}/painel` : '',
-    // Dados da demonstração (os mesmos que a página de agendamento e o painel carregam), montados só se precisar
-    demo: () => banco || (banco = exemplo.demonstracao(l, { agora }))
+    agenda, agendaReal,
+    urlAgendar: agendaReal ? agendaOficial.urlAgendar : agenda ? `/p/${pv.slug}/agendar` : '',
+    urlPainel: agenda && !agendaReal ? `/p/${pv.slug}/painel` : '',
+    // Dados da agenda: na demonstração, os de exemplo (os mesmos que a página de agendamento e o painel carregam),
+    // montados só se precisar; no site oficial, os da versão oficial (serviços revisados, equipe e horário reais)
+    demo: () => (agendaReal ? agendaOficial.db : banco || (banco = exemplo.demonstracao(l, { agora })))
   };
 }
 
@@ -491,7 +498,7 @@ function localizacao(c, v, tom = '') {
   const enderecoMapa = c.l.address || [c.n, c.l.bairro, c.l.city, c.l.uf].filter(Boolean).join(', ');
   const embed = `https://www.google.com/maps?q=${encodeURIComponent(enderecoMapa)}&output=embed`;
   const horas = c.horario.length
-    ? `<table class="horarios"><caption>Horário de atendimento</caption><tbody>${c.horario.map(h => `<tr${h.dia.toLowerCase().startsWith(c.hoje) ? ' class="hoje"' : ''}><th scope="row">${esc(maiuscula(h.dia))}</th><td>${esc(h.horas)}${h.dia.toLowerCase().startsWith(c.hoje) ? ' <span class="hoje-tag">hoje</span>' : ''}</td></tr>`).join('')}</tbody></table>`
+    ? `<table class="horarios"><caption>Horário de atendimento</caption><tbody>${c.horario.map(h => `<tr${c.hoje && h.dia.toLowerCase().startsWith(c.hoje) ? ' class="hoje"' : ''}><th scope="row">${esc(maiuscula(h.dia))}</th><td>${esc(h.horas)}${c.hoje && h.dia.toLowerCase().startsWith(c.hoje) ? ' <span class="hoje-tag">hoje</span>' : ''}</td></tr>`).join('')}</tbody></table>`
     : '<p class="suave">Consulte o horário pelo WhatsApp.</p>';
   const info = `<div class="local-linha">${icone('local')}<address>${esc(c.endereco || 'Endereço não informado')}</address></div>
         ${c.telefone ? `<div class="local-linha">${icone('telefone')}<span>${esc(c.telefone)}</span></div>` : ''}`;

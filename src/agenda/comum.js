@@ -1,4 +1,4 @@
-/* Peças comuns da página de agendamento e do painel do dono (demonstração): dados da página, ícones,
+/* Peças comuns da página de agendamento e do painel do dono (demonstração e versão oficial): dados da página, ícones,
    textos, janela (dialog), avisos para leitores de tela, cópia, máscara do WhatsApp e "adicionar à agenda"
    (.ics e Google Agenda). Sem estilo em linha: a política de segurança das prévias não permite. */
 (function (raiz) {
@@ -199,7 +199,7 @@
   }
   /** Evento da agenda: { uid, titulo, inicio: Date, fim: Date, local, descricao }. */
   function ics(o) {
-    var l = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//GBL//Agendamento (demonstracao)//PT-BR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    var l = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//GBL//Agendamento' + (dados.oficial ? '' : ' (demonstracao)') + '//PT-BR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
       'UID:' + o.uid, 'DTSTAMP:' + dataIcs(new Date()), 'DTSTART:' + dataIcs(o.inicio), 'DTEND:' + dataIcs(o.fim),
       'SUMMARY:' + escIcs(o.titulo), 'LOCATION:' + escIcs(o.local), 'DESCRIPTION:' + escIcs(o.descricao),
       'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + escIcs(o.titulo), 'TRIGGER:-PT1H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'];
@@ -209,15 +209,16 @@
     return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(o.titulo) +
       '&dates=' + dataIcs(o.inicio) + '/' + dataIcs(o.fim) + '&details=' + encodeURIComponent(o.descricao) + '&location=' + encodeURIComponent(o.local);
   }
-  /** Evento de um agendamento (o título diz que é demonstração). */
+  /** Evento de um agendamento (na demonstração, o título diz que é demonstração). */
   function eventoDe(db, ag) {
     var nome = (db.empresa && db.empresa.nome) || 'Barbearia';
     var p = M.profissional(db, ag.profissional);
-    var titulo = nomesServicos(db, ag.servicos) + ' · ' + nome + ' (demonstração)';
-    var desc = ['Agendamento de demonstração (não reservado na barbearia).', 'Código: ' + M.codigoTexto(ag.codigo),
+    var oficial = !!dados.oficial;
+    var titulo = nomesServicos(db, ag.servicos) + ' · ' + nome + (oficial ? '' : ' (demonstração)');
+    var desc = [oficial ? 'Agendamento na ' + nome + '.' : 'Agendamento de demonstração (não reservado na barbearia).', 'Código: ' + M.codigoTexto(ag.codigo),
       'Profissional: ' + (p ? p.nome : 'a definir'), 'Serviços: ' + nomesServicos(db, ag.servicos)].join('\n');
     var fuso = db.config.fuso;
-    return { uid: ag.id + '@gbl-demonstracao', titulo: titulo, inicio: instante(fuso, ag.data, ag.ini), fim: instante(fuso, ag.data, ag.fim), local: [nome, db.empresa && db.empresa.endereco].filter(Boolean).join(', '), descricao: desc };
+    return { uid: ag.id + (oficial ? '@gbl-agenda-' + db.slug : '@gbl-demonstracao'), titulo: titulo, inicio: instante(fuso, ag.data, ag.ini), fim: instante(fuso, ag.data, ag.fim), local: [nome, db.empresa && db.empresa.endereco].filter(Boolean).join(', '), descricao: desc };
   }
   function baixar(nome, conteudo, tipo) {
     var url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));

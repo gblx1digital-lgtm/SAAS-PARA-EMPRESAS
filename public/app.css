@@ -442,3 +442,17 @@ dl.estrategia ul { margin: 0; padding-left: 16px; }
   .ap-linha .next-actions { justify-content: flex-start; }
   .m-sites { margin-left: 0; }
 }
+
+/* Versão oficial do agendamento (ficha da barbearia) */
+.of-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+.of-senha { margin: 10px 0; padding: 12px 14px; border: 1px solid #86efac; background: #f0fdf4; border-radius: 10px; }
+.of-senha p { margin: 0 0 6px; }
+.of-senha-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.of-senha code { padding: 4px 10px; border: 1px solid #bbf7d0; border-radius: 6px; background: #fff; font-size: 1.15rem; font-weight: 700; letter-spacing: .06em; user-select: all; }
+.of-motivos { margin: 8px 0 0; padding-left: 18px; color: #92400e; }
+.of-pend { margin: 4px 0 8px; padding: 0; list-style: none; display: grid; gap: 4px; }
+.of-pend .ok { color: #166534; }
+.of-pend .falta { color: #92400e; }
+.of-site { margin-top: 12px; }
+.of-site label { display: block; margin-bottom: 4px; font-weight: 600; }
+.of-site .insta-edit { max-width: 520px; }

@@ -414,6 +414,94 @@ function iaHtml(l) {
     <p class="muted small">No envio automático, é esta a mensagem que a empresa recebe (a saudação acompanha o horário). Abrir no WhatsApp por aqui tira a empresa do envio automático.</p>`;
 }
 
+// ─── Versão oficial do agendamento (barbearia que fechou) ──────────────────────
+// A senha inicial (ou a nova) aparece uma vez só: fica aqui até fechar a ficha.
+let SENHA_MOSTRADA = null;
+const PEND_OK = { servicos: 'Serviços revisados', profissionais: 'Profissional cadastrado', horario: 'Horário confirmado' };
+
+function oficialHtml(l) {
+  const o = l.oficial;
+  if (!o) return '';
+  const msg = '<span class="muted small" id="d-oficial-msg" aria-live="polite"></span>';
+  if (!o.existe) {
+    return `<p class="small">Para quando a barbearia fechar com você. Liga o <strong>agendamento de verdade</strong> (grava no servidor, sem horário duplicado, com código para consultar, cancelar e remarcar) e o <strong>painel do dono com senha</strong>. A agenda começa fechada para clientes: o dono revisa os serviços (duração e preço), cadastra a equipe, confere o horário e abre.</p>
+      ${o.motivos && o.motivos.length ? `<ul class="of-motivos small">${o.motivos.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
+      <div class="actions"><button class="btn btn-primary btn-sm" type="button" data-oficial="ativar"${o.podeAtivar ? '' : ' disabled'}>Ativar versão oficial</button>${msg}</div>`;
+  }
+  if (o.danificada) {
+    return `<p class="ap-erro small"><strong>O arquivo da agenda está danificado.</strong> O agendamento online e o painel ficam fora do ar (nada é apagado) até você restaurar a última cópia de segurança, que é feita todo dia.</p>
+      <div class="actions"><button class="btn btn-primary btn-sm" type="button" data-oficial="restaurar">Restaurar a última cópia</button>${msg}</div>`;
+  }
+  const u = o.urls || {};
+  const senha = SENHA_MOSTRADA && SENHA_MOSTRADA.id === l.id ? SENHA_MOSTRADA.senha : '';
+  const estado = o.situacao === 'suspensa' ? '<span class="pill pill-error">Conta suspensa</span>'
+    : o.agendaAberta ? '<span class="pill pill-connected">Agenda aberta para clientes</span>' : '<span class="pill pill-qr">Agenda fechada para clientes</span>';
+  const pend = o.pendencias || [];
+  const pronta = pend.length > 0 && pend.every(p => p.ok);
+  const c = o.contagens || {};
+  const botao = (acao, texto, extra = '') => `<button class="btn btn-ghost btn-sm" type="button" data-oficial="${acao}"${extra}>${texto}</button>`;
+  const link = (rotulo, url, chave) => (url ? `<dt>${rotulo}</dt><dd><a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a> ${botao(`copiar-${chave}`, 'Copiar')}</dd>` : '');
+  return `<p class="of-estado">${estado} <span class="muted small">ativada em ${esc(dataCurta(o.criadaEm))}</span></p>
+    ${senha ? `<div class="of-senha" role="status"><p><strong>Senha do painel do dono</strong> (aparece só agora):</p>
+      <p class="of-senha-linha"><code id="d-oficial-senha">${esc(senha)}</code> ${botao('copiar-senha', 'Copiar senha')}</p>
+      <p class="muted small">Passe ao dono junto com o link do painel e peça para ele trocar por uma senha só dele (botão "Senha" no painel). Se perder, gere outra.</p></div>` : ''}
+    <dl class="info of-links">
+      ${link('Agendamento', u.agendar, 'agendar')}
+      ${link('Painel do dono', u.painel, 'painel')}
+      ${u.curto ? `<dt>Link curto</dt><dd>${esc(u.curto)} <span class="muted small">(leva ao site do cliente, se informado abaixo; sem ele, ao agendamento)</span></dd>` : ''}
+      <dt>Senha</dt><dd>${o.senhaInicial ? 'o dono ainda usa a senha inicial' : `trocada pelo dono${o.senhaTrocadaEm ? ` em ${esc(dataCurta(o.senhaTrocadaEm))}` : ''}`}</dd>
+      <dt>Números</dt><dd>${c.servicosAtivos || 0} ${c.servicosAtivos === 1 ? 'serviço ativo' : 'serviços ativos'}${c.servicosRevisar ? ` (${c.servicosRevisar} a revisar)` : ''} · ${c.profissionaisAtivos || 0} ${c.profissionaisAtivos === 1 ? 'profissional' : 'profissionais'} · ${c.futuros || 0} ${c.futuros === 1 ? 'agendamento futuro' : 'agendamentos futuros'} · ${c.pelaInternet30 || 0} pelo site nos últimos 30 dias</dd>
+    </dl>
+    ${!o.agendaAberta && o.situacao !== 'suspensa' ? `<p class="small"><strong>Para abrir a agenda:</strong></p><ul class="of-pend small">${pend.map(p => `<li class="${p.ok ? 'ok' : 'falta'}">${p.ok ? '✓' : '✕'} ${esc(p.ok ? (PEND_OK[p.id] || 'Pronto') : p.texto)}</li>`).join('')}</ul>
+      <p class="muted small">Quem completa isso é o dono, no painel. Você também pode entrar no painel daqui (logado no sistema), com o aviso "Acesso da GBL".</p>` : ''}
+    <div class="of-site"><label class="small" for="d-oficial-site">Endereço do site do cliente (opcional)</label>
+      <div class="insta-edit"><input id="d-oficial-site" type="url" inputmode="url" placeholder="https://www.barbearia.com.br" value="${esc(o.siteUrl || '')}">${botao('site', 'Salvar')}</div></div>
+    <div class="actions">
+      ${o.situacao === 'suspensa' ? '' : o.agendaAberta ? botao('fechar', 'Fechar agenda') : botao('abrir', 'Abrir agenda', pronta ? '' : ' disabled title="Falta completar a lista acima"')}
+      ${botao('senha', 'Gerar nova senha')}
+      ${o.situacao === 'suspensa' ? botao('reativar', 'Reativar conta') : botao('suspender', 'Suspender conta')}
+      ${msg}
+    </div>
+    <p class="muted small">O site oficial continua saindo pelo "Exportar (.zip)" em "Site da empresa": com a versão oficial ativa, os botões de agendar do .zip levam a este agendamento de verdade.</p>
+    ${(o.eventos || []).length ? `<details class="small hist"><summary>Histórico da versão oficial (${o.eventos.length})</summary>
+      <ul>${o.eventos.map(e => `<li><span class="muted">${esc(when(e.em))}</span> ${esc(e.texto)}${e.por === 'dono' ? ' <span class="muted">(dono)</span>' : ''}</li>`).join('')}</ul></details>` : ''}`;
+}
+
+/** Botões do quadro "Versão oficial". */
+async function acaoOficial(t, acao) {
+  const l = CURRENT;
+  const id = encodeURIComponent(l.id);
+  const o = l.oficial || {};
+  const out = (s) => { const m = $('#d-oficial-msg'); if (m) m.textContent = s; };
+  if (acao.startsWith('copiar-')) {
+    const v = acao === 'copiar-senha' ? (SENHA_MOSTRADA && SENHA_MOSTRADA.senha) : (o.urls || {})[acao.slice(7)];
+    try { await navigator.clipboard.writeText(v || ''); out('Copiado ✓'); } catch (err) { out('Não deu para copiar: selecione e copie.'); }
+    return;
+  }
+  const confirma = {
+    ativar: `Ativar a versão oficial da ${l.name}? O agendamento de verdade e o painel com senha passam a existir, com a agenda fechada para clientes até o dono revisar tudo e abrir.`,
+    senha: 'Gerar uma nova senha? A senha atual para de valer e todos os aparelhos do dono saem do painel.',
+    fechar: 'Fechar a agenda para clientes? Ninguém agenda pelo site até abrir de novo. Os agendamentos feitos continuam valendo.',
+    suspender: 'Suspender a conta? O agendamento online e o painel do dono saem do ar até você reativar. Nada é apagado.',
+    restaurar: 'Restaurar a última cópia de segurança da agenda? O que mudou depois dela se perde (o arquivo danificado fica guardado).'
+  }[acao];
+  if (confirma && !confirm(confirma)) return;
+  const rota = acao === 'site' ? `/api/leads/${id}/oficial` : `/api/leads/${id}/oficial/${acao}`;
+  const body = acao === 'site' ? { siteUrl: ($('#d-oficial-site') || {}).value || '' } : undefined;
+  t.disabled = true;
+  out(acao === 'ativar' ? 'Ativando...' : 'Salvando...');
+  try {
+    const r = await api(rota, { method: acao === 'site' ? 'PUT' : 'POST', body });
+    if (r.senha) SENHA_MOSTRADA = { id: l.id, senha: r.senha };
+    atualizarFicha(r.ficha);
+    out({ ativar: 'Versão oficial ativada ✓ Copie a senha agora.', senha: 'Nova senha gerada ✓ Copie agora.', abrir: 'Agenda aberta ✓', fechar: 'Agenda fechada.', suspender: 'Conta suspensa.', reativar: 'Conta reativada ✓', restaurar: 'Agenda restaurada ✓', site: 'Endereço salvo ✓' }[acao] || 'Pronto ✓');
+  } catch (err) {
+    t.disabled = false;
+    if (err.data && err.data.ficha) { atualizarFicha(err.data.ficha); }
+    out(err.message);
+  }
+}
+
 function renderDetail(l) {
   CURRENT = l;
   $('#d-name').textContent = l.name;
@@ -498,7 +586,7 @@ function renderDetail(l) {
     <div class="actions">
       <button class="btn btn-primary btn-sm" id="d-save">Salvar</button>
       <button class="btn btn-ghost btn-sm" id="d-refresh">Atualizar dados do Google</button>
-      <button class="btn btn-ghost btn-sm danger" id="d-delete">Excluir empresa</button>
+      <button class="btn btn-ghost btn-sm danger" id="d-delete"${l.oficial && l.oficial.existe ? ' disabled title="Barbearia com a versão oficial ativada: não pode ser excluída"' : ''}>Excluir empresa</button>
       <span class="muted small" id="d-msg"></span>
     </div>`;
 
@@ -509,6 +597,7 @@ function renderDetail(l) {
     </div>
     ${section('Mensagem de prospecção', `<div id="d-ia">${iaHtml(l)}</div>`)}
     ${section('Site da empresa', `<div id="d-previa">${previaHtml(l)}</div>`)}
+    ${l.oficial ? section('Versão oficial do agendamento', `<div id="d-oficial">${oficialHtml(l)}</div>`) : ''}
     ${section(`Fotos (${photos.length})`, gallery + kitBox)}
     <div class="d-cols">
       ${section('Contato', contact)}
@@ -538,6 +627,7 @@ async function openDetail(id) {
 }
 
 $('#d-close').addEventListener('click', () => $('#detail').close());
+$('#detail').addEventListener('close', () => { SENHA_MOSTRADA = null; });
 $('#detail').addEventListener('close', () => { clearTimeout(fichaTimer); loadLeads(); if (activeTab() === 'whatsapp') { loadAutosend(); if (SUB === 'aprovar') loadAprovar(); } });
 
 // Abriu o WhatsApp de uma empresa por aqui: ela sai do envio automático (para não receber duas mensagens)
@@ -561,6 +651,7 @@ let fichaTimer = null;
 function atualizarFicha(l, { forcar = false } = {}) {
   CURRENT = l;
   if ($('#d-previa')) $('#d-previa').innerHTML = previaHtml(l);
+  if ($('#d-oficial')) $('#d-oficial').innerHTML = oficialHtml(l);
   const ta = $('#d-ia-texto');
   if (forcar || !ta || !ta.dataset.dirty) { if ($('#d-ia')) $('#d-ia').innerHTML = iaHtml(l); }
   acompanharFicha();
@@ -632,6 +723,7 @@ $('#d-body').addEventListener('click', async (e) => {
   if (t.dataset.photo) return openViewer(Number(t.dataset.photo));
   if (t.id === 'd-ia-escrever') return escreverMensagem(false);
   if (t.dataset.site) return acaoSite(t, t.dataset.site);
+  if (t.dataset.oficial) return acaoOficial(t, t.dataset.oficial);
   if (t.id === 'd-ia-outra') {
     if (CURRENT.mensagemIA?.editada && !confirm('Escrever outra no lugar da sua edição?')) return;
     return escreverMensagem(true);

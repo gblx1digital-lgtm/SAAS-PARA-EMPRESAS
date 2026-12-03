@@ -589,7 +589,7 @@ function reativar(lead) {
 
 async function exportar(lead) {
   if (!lead.previa || !lead.previa.projeto) throw erro('', 'Esta empresa ainda não tem site.', 404);
-  const r = await exportador.exportar(lead);
+  const r = await exportador.exportar(lead, { base: base() }); // base: o agendamento de verdade da barbearia (versão oficial)
   evento(lead, 'exportado', `${r.nome} (${r.arquivos.length} arquivos).`);
   return r;
 }

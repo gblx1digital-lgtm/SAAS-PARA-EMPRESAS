@@ -25,6 +25,9 @@ const CSS = 'text/css; charset=utf-8';
 const PACOTES = {
   'agendar.js': { tipo: JS, partes: ['motor.js', 'demo-loja.js', 'comum.js', 'agendar.js'] },
   'painel.js': { tipo: JS, partes: ['motor.js', 'demo-loja.js', 'comum.js', 'painel.js'] },
+  // Versão oficial: as mesmas telas com a loja do servidor (oficial-loja.js, o único arquivo com acesso à rede)
+  'oficial-agendar.js': { tipo: JS, partes: ['motor.js', 'oficial-loja.js', 'comum.js', 'agendar.js'] },
+  'oficial-painel.js': { tipo: JS, partes: ['motor.js', 'oficial-loja.js', 'comum.js', 'painel.js'] },
   'agenda.css': { tipo: CSS, partes: ['agenda.css'] },
   // Estilo do site das barbearias (src/site/barbearia.css): com a versão no endereço, como os outros
   'barbearia.css': { tipo: CSS, partes: ['../site/barbearia.css'] }
@@ -55,17 +58,22 @@ const corpoIcone = (n) => icone(n).replace(/^<svg[^>]*>|<\/svg>$/g, '');
 const SEPARADORES = new RegExp('[' + String.fromCharCode(0x2028) + String.fromCharCode(0x2029) + ']', 'g');
 const jsonSeguro = (o) => JSON.stringify(o).replace(/</g, '\\u003c').replace(SEPARADORES, (c) => (c.charCodeAt(0) === 0x2028 ? '\\u2028' : '\\u2029'));
 
+/** Os desenhos dos ícones que a tela usa (os de sempre e os dos serviços da barbearia). */
+function iconesPara(db) {
+  const nomes = new Set([...ICONES_TELA, ...(db.servicos || []).map(s => s.icone).filter(Boolean)]);
+  return Object.fromEntries([...nomes].map(n => [n, corpoIcone(n)]));
+}
+
 /** Dados que a página entrega para a tela: o banco inicial da demonstração, os ícones e os endereços. */
 function dadosDaPagina(lead, { agora = new Date() } = {}) {
   const slug = lead.previa.slug;
   const db = exemplo.demonstracao(lead, { agora });
   const mapa = /^https:\/\//i.test(String(lead.mapsUrl || '')) ? String(lead.mapsUrl) : '';
-  const nomes = new Set([...ICONES_TELA, ...db.servicos.map(s => s.icone).filter(Boolean)]);
   return {
     base: db,
     rotas: { site: `/p/${slug}`, agendar: `/p/${slug}/agendar`, painel: `/p/${slug}/painel` },
     mapa,
-    icones: Object.fromEntries([...nomes].map(n => [n, corpoIcone(n)]))
+    icones: iconesPara(db)
   };
 }
 
@@ -194,4 +202,4 @@ ${pagina.faixaGbl(c)}
 </html>`;
 }
 
-module.exports = { paginaAgendar, paginaPainel, pacote, rota, dadosDaPagina, PACOTES, jsonSeguro };
+module.exports = { paginaAgendar, paginaPainel, pacote, rota, dadosDaPagina, PACOTES, jsonSeguro, iconesPara };

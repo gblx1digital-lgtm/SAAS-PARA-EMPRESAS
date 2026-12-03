@@ -1,7 +1,8 @@
-/* Página de agendamento da barbearia (demonstração): o cliente escolhe serviço, profissional, dia e horário
-   livre, informa nome e WhatsApp, revisa e confirma. Depois consulta, remarca ou cancela pelo código.
-   O motor de horários (AgendaMotor) confere tudo de novo no momento de gravar; os dados ficam só neste
-   aparelho (AgendaLoja). Nada é enviado para a barbearia nem para a GBL. */
+/* Página de agendamento da barbearia: o cliente escolhe serviço, profissional, dia e horário livre, informa
+   nome e WhatsApp, revisa e confirma. Depois consulta, remarca ou cancela pelo código.
+   O motor de horários (AgendaMotor) confere tudo de novo no momento de gravar. Na demonstração, os dados ficam
+   só neste aparelho (demo-loja.js) e nada é enviado; na versão oficial, a loja do servidor (oficial-loja.js) só
+   confirma depois que a barbearia gravou o agendamento. */
 (function () {
   'use strict';
   var M = window.AgendaMotor;
@@ -59,6 +60,7 @@
   // Profissional escolhido no site ("Agendar com ..."): entra já marcado quando a pessoa chega nessa etapa
   var preferido = '';
   var erroRevisao = null;
+  var erroRede = false; // versão oficial: a confirmação não chegou ao servidor (o botão continua para tentar de novo)
   var focoCal = null;
   var ocupado = false;
 
@@ -436,7 +438,9 @@
         'Com DDD. Com ele e o código do agendamento você consulta, remarca ou cancela.') +
       campo('obs', 'Observação', '<textarea id="ag-obs" name="obs" maxlength="200" rows="3" placeholder="Ex.: prefiro máquina 2 nas laterais" aria-describedby="ag-h-obs ag-e-obs">' + esc(c.obs) + '</textarea>',
         '<span id="ag-obs-n">' + c.obs.length + '</span> de 200 letras', true) +
-      '<p class="ag-nota">' + ico('cadeado') + '<span>Demonstração: o que você digitar fica só neste aparelho. Nada é enviado para a barbearia nem para a GBL.</span></p>' +
+      (loja.oficial
+        ? '<p class="ag-nota">' + ico('cadeado') + '<span>Seus dados vão só para a ' + esc(nomeBarbearia()) + ', para cuidar do seu agendamento.' + (rotas.privacidade ? ' <a href="' + esc(rotas.privacidade) + '">Como seus dados são usados</a>' : '') + '</span></p>'
+        : '<p class="ag-nota">' + ico('cadeado') + '<span>Demonstração: o que você digitar fica só neste aparelho. Nada é enviado para a barbearia nem para a GBL.</span></p>') +
       '</form>' + msg();
   };
   function enviarDados() {
@@ -470,7 +474,9 @@
     var agora = UI.agora(db);
     var v = M.validar(db, pedidoAtual(), { agora: agora, semCliente: !!estado.remarcar, ignorar: estado.remarcar });
     var erros = erroRevisao || (v.ok ? null : v.erros);
+    var rede = erroRede && !!erroRevisao;
     erroRevisao = null;
+    erroRede = false;
     var p = v.profissional ? M.profissional(db, v.profissional) : M.profissional(db, estado.profissional);
     var dur = M.duracaoTotal(db, estado.servicos);
     var cab = cabecalho('revisao', estado.remarcar ? 'Revise a remarcação' : 'Revise o seu agendamento', 'Confira tudo antes de confirmar.');
@@ -497,12 +503,12 @@
     var horas = Number(db.config.cancelamentoHoras) || 0;
     var politica = horas > 0 ? 'Você pode cancelar ou remarcar até ' + UI.plural(horas, 'hora', 'horas') + ' antes do horário, com o código do agendamento.' : 'Você pode cancelar ou remarcar com o código do agendamento.';
     var erroHtml = erros ? '<div class="ag-alerta" role="alert">' + ico('alerta') + '<div><p>' + erros.map(esc).join('<br>') + '</p>' +
-      '<button type="button" class="btn btn-linha btn-sm" data-acao="ir" data-etapa="' + (v.campos && Object.keys(v.campos).length ? 'dados' : 'horario') + '">' +
-      (v.campos && Object.keys(v.campos).length ? 'Corrigir os dados' : 'Escolher outro horário') + '</button></div></div>' : '';
-    var botao = erros ? '' : '<button type="button" class="btn btn-cor btn-lg btn-bloco ag-confirmar" id="ag-confirmar" data-acao="confirmar">' + ico('check') +
-      '<span>' + (estado.remarcar ? 'Confirmar a remarcação' : 'Confirmar meu agendamento') + '</span></button>';
+      (rede ? '' : '<button type="button" class="btn btn-linha btn-sm" data-acao="ir" data-etapa="' + (v.campos && Object.keys(v.campos).length ? 'dados' : 'horario') + '">' +
+      (v.campos && Object.keys(v.campos).length ? 'Corrigir os dados' : 'Escolher outro horário') + '</button>') + '</div></div>' : '';
+    var botao = erros && !rede ? '' : '<button type="button" class="btn btn-cor btn-lg btn-bloco ag-confirmar" id="ag-confirmar" data-acao="confirmar">' + ico(rede ? 'refazer' : 'check') +
+      '<span>' + (rede ? 'Tentar de novo' : estado.remarcar ? 'Confirmar a remarcação' : 'Confirmar meu agendamento') + '</span></button>';
     return cab + antes + '<dl class="ag-rev">' + linhas + '</dl>' + '<p class="ag-nota">' + ico('info') + '<span>' + esc(politica) + '</span></p>' + erroHtml + botao +
-      '<p class="ag-nota ag-nota-demo">' + ico('cadeado') + '<span>Demonstração: nenhum horário é reservado na barbearia e nada é enviado.</span></p>';
+      (loja.oficial ? '' : '<p class="ag-nota ag-nota-demo">' + ico('cadeado') + '<span>Demonstração: nenhum horário é reservado na barbearia e nada é enviado.</span></p>');
   };
   function confirmar(botao) {
     if (ocupado) return;
@@ -520,7 +526,16 @@
       r = r || { ok: false };
       db = r.db || loja.carregar();
       if (!r.ok) {
+        // O horário acabou de ser ocupado (por outra pessoa, agora): volta para Horário, com os horários atualizados
+        if (r.conflito) {
+          estado.ini = null;
+          aviso = (r.erros && r.erros[0]) || 'Esse horário acabou de ser ocupado. Escolha outro horário.';
+          guardar();
+          ir('horario');
+          return;
+        }
         erroRevisao = r.erros && r.erros.length ? r.erros : ['Não foi possível confirmar. Tente de novo.'];
+        erroRede = !!r.rede;
         mostrar(false);
         UI.focar(tela.querySelector('.ag-alerta'));
         return;
@@ -541,16 +556,19 @@
   }
 
   // ─── 7. Confirmado ────────────────────────────────────────────────────────
-  function acoesDoAgendamento(ag, pode) {
+  /** Agenda do celular, Google Agenda e, se a barbearia deixa (e ainda dá tempo), remarcar e cancelar. */
+  function acoesDoAgendamento(ag, agora) {
     var ev = UI.eventoDe(db, ag);
+    var re = M.podeAlterar(db, ag, { agora: agora, acao: 'remarcar' });
+    var ca = M.podeAlterar(db, ag, { agora: agora, acao: 'cancelar' });
     var h = '<div class="ag-acoes-ag">' +
       '<button type="button" class="btn btn-cor" data-acao="ics" data-id="' + esc(ag.id) + '">' + ico('baixar') + '<span>Adicionar à agenda do celular</span></button>' +
       '<a class="btn btn-linha" href="' + esc(UI.linkGoogle(ev)) + '" target="_blank" rel="noopener">' + ico('calendario') + '<span>Google Agenda</span></a>';
-    if (pode.ok) {
-      h += '<button type="button" class="btn btn-linha" data-acao="remarcar" data-id="' + esc(ag.id) + '">' + ico('refazer') + '<span>Remarcar</span></button>' +
-        '<button type="button" class="btn btn-linha ag-btn-perigo" data-acao="cancelar" data-id="' + esc(ag.id) + '">' + ico('fechar') + '<span>Cancelar</span></button>';
-    }
-    return h + '</div>' + (pode.ok ? '' : '<p class="ag-nota">' + ico('info') + '<span>' + esc(pode.motivo) + '</span></p>');
+    if (re.ok) h += '<button type="button" class="btn btn-linha" data-acao="remarcar" data-id="' + esc(ag.id) + '">' + ico('refazer') + '<span>Remarcar</span></button>';
+    if (ca.ok) h += '<button type="button" class="btn btn-linha ag-btn-perigo" data-acao="cancelar" data-id="' + esc(ag.id) + '">' + ico('fechar') + '<span>Cancelar</span></button>';
+    var motivos = [re, ca].filter(function (x) { return !x.ok; }).map(function (x) { return x.motivo; })
+      .filter(function (m, i, l) { return m && l.indexOf(m) === i; });
+    return h + '</div>' + motivos.map(function (m) { return '<p class="ag-nota">' + ico('info') + '<span>' + esc(m) + '</span></p>'; }).join('');
   }
   function linhasDoAgendamento(ag) {
     var p = M.profissional(db, ag.profissional);
@@ -581,11 +599,11 @@
       '<button type="button" class="btn btn-linha btn-sm" data-acao="copiar" data-texto="' + esc(codigo) + '">' + ico('copiar') + '<span>Copiar</span></button></div>' +
       '<p class="ag-ok-guarde">' + ico('info') + '<span>Guarde o código: com ele e o seu WhatsApp você consulta, remarca ou cancela em <a href="#consultar">Meus agendamentos</a>.</span></p>' +
       linhasDoAgendamento(ag) +
-      acoesDoAgendamento(ag, M.podeAlterar(db, ag, { agora: agora })) +
+      acoesDoAgendamento(ag, agora) +
       '<div class="ag-fim"><a class="btn btn-linha" href="#consultar">' + ico('lista') + '<span>Meus agendamentos</span></a>' +
       '<button type="button" class="btn btn-linha" data-acao="novo">' + ico('mais') + '<span>Fazer outro agendamento</span></button>' +
       '<a class="btn btn-linha" href="' + esc(rotas.site || '/') + '">' + ico('casa') + '<span>Voltar ao início</span></a></div>' +
-      '<p class="ag-nota ag-nota-demo">' + ico('cadeado') + '<span>Demonstração: este horário ficou reservado só neste aparelho. A ' + esc(nomeBarbearia()) + ' não recebeu nada e nenhuma mensagem foi enviada.</span></p>' +
+      (loja.oficial ? '' : '<p class="ag-nota ag-nota-demo">' + ico('cadeado') + '<span>Demonstração: este horário ficou reservado só neste aparelho. A ' + esc(nomeBarbearia()) + ' não recebeu nada e nenhuma mensagem foi enviada.</span></p>') +
       '</div>';
   };
 
@@ -639,7 +657,7 @@
       ? '<p class="ag-nota">' + ico('info') + '<span>' + (cancel && cancel.por === 'dono' ? 'Cancelado pela barbearia' : 'Cancelado') +
         (cancel && cancel.motivo ? ' · motivo: ' + esc(cancel.motivo) : '') + '. O horário ficou livre para outra pessoa.</span></p>' +
         '<div class="ag-acoes-ag"><button type="button" class="btn btn-cor" data-acao="novo">' + ico('mais') + '<span>Fazer um novo agendamento</span></button></div>'
-      : s.st === 'confirmado' ? acoesDoAgendamento(ag, pode) : '<p class="ag-nota">' + ico('info') + '<span>' + esc(pode.motivo || 'Este horário já passou.') + '</span></p>';
+      : s.st === 'confirmado' ? acoesDoAgendamento(ag, agora) : '<p class="ag-nota">' + ico('info') + '<span>' + esc(pode.motivo || 'Este horário já passou.') + '</span></p>';
     return '<div class="ag-etapa-cab">' + volta + '<h2 class="ag-h2" tabindex="-1">Seu agendamento</h2></div>' + avisos() +
       '<div class="ag-detalhe"><div class="ag-detalhe-topo">' + UI.pill(s.st, s.txt) + '<span class="ag-cod">Código <strong>' + esc(M.codigoTexto(ag.codigo)) + '</strong></span></div>' +
       linhasDoAgendamento(ag) + '</div>' + corpo;
@@ -672,7 +690,7 @@
   function perguntarCancelar(id) {
     var ag = M.agendamento(db, id);
     if (!ag) return;
-    var pode = M.podeAlterar(db, ag, { agora: UI.agora(db) });
+    var pode = M.podeAlterar(db, ag, { agora: UI.agora(db), acao: 'cancelar' });
     if (!pode.ok) {
       dlg.abrir('<h2 class="ag-dlg-tit" id="ag-dialogo-tit">Não dá para cancelar por aqui</h2><p class="ag-dlg-txt">' + esc(pode.motivo) + '</p>' +
         '<div class="ag-dlg-acoes"><button type="button" class="btn btn-cor" data-fechar>Entendi</button></div>');
@@ -704,7 +722,7 @@
   function remarcar(id) {
     var ag = M.agendamento(db, id);
     if (!ag) return;
-    var pode = M.podeAlterar(db, ag, { agora: UI.agora(db) });
+    var pode = M.podeAlterar(db, ag, { agora: UI.agora(db), acao: 'remarcar' });
     if (!pode.ok) { aviso = pode.motivo; mostrar(true); return; }
     recomecar();
     estado.remarcar = id;
@@ -899,7 +917,7 @@
   });
 
   // ─── Início: ?servico=s2 (botão "Agendar" do serviço no site) e, opcional, &data=AAAA-MM-DD&hora=HH:MM ──
-  (function inicio() {
+  function inicio() {
     var q = {};
     location.search.slice(1).split('&').forEach(function (par) {
       var kv = par.split('=');
@@ -934,5 +952,8 @@
     }
     if (location.search) history.replaceState(null, '', location.pathname + (destino ? '#' + destino : location.hash));
     mostrar(false);
-  })();
+  }
+  // Versão oficial: antes, busca no servidor os agendamentos feitos neste aparelho (para "Meus agendamentos")
+  if (loja.pronto) loja.pronto().then(function () { db = loja.carregar(); inicio(); }, inicio);
+  else inicio();
 })();

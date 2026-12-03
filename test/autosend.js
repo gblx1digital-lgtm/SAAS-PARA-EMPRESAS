@@ -1598,7 +1598,8 @@ async function testesBarbeariaAntiga() {
     r = await srv.c('POST', '/api/leads/emp-701/aprovar', {});
     check('barbearia antiga: aprovada de novo', r.s === 200 && r.json.aprovada === true, JSON.stringify(r.json.error || ''));
     await srv.conectar();
-    await srv.c('PUT', '/api/autosend', { enabled: true });
+    // O dia todo, todos os dias: o teste não depende da hora em que roda
+    await srv.c('PUT', '/api/autosend', { start: '00:00', end: '23:59', days: [0, 1, 2, 3, 4, 5, 6], enabled: true });
     const env = await esperar(async () => { const e = (await srv.c('GET', '/api/test/wa/sent')).json; return e && e.length ? e : null; }, 10000);
     const linhas = String((env && env[0] && env[0].text) || '').split('\n').map(x => x.trim());
     check('barbearia antiga: o envio leva os 2 links, cada um na sua linha', Boolean(env) && env.length === 1 && env[0].phone === phone(701) && linhas.includes(U) && linhas.includes(`${U}/painel`) &&

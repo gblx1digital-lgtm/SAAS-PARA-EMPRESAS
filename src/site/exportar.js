@@ -35,7 +35,26 @@ async function bytesDaFoto(lead, k, w, { baixar } = {}) {
   }
 }
 
-function leiaMe(lead, { semFotos = [], exemplos = [] } = {}) {
+/**
+ * Barbearia com a versão oficial ativa e a agenda aberta para clientes: os botões de agendar do site levam ao
+ * agendamento de verdade (/s/<código>/agendar, endereço completo), com os serviços, os preços, a equipe e o horário
+ * da agenda. Agenda fechada, conta suspensa ou arquivo com problema: o site sai como antes (formulário do WhatsApp).
+ * Devolve { situacao: 'ligada' | 'fechada' | 'sem', urlAgendar, db, horario }.
+ */
+function agendaOficialDe(lead, base) {
+  const codigo = lead.oficial && lead.oficial.codigo;
+  if (!codigo || !pj.segmentoDe(lead).agenda) return { situacao: 'sem' };
+  const contas = require('../agenda/contas');
+  const c = contas.conta(codigo);
+  if (!c || c.situacao !== 'ativa' || !c.agendaAberta || !base) return { situacao: 'fechada' };
+  let db;
+  try { db = contas.agenda(codigo).db; } catch (e) { return { situacao: 'fechada' }; }
+  if (!db.servicos.some(s => s.ativo !== false && !s.revisar)) return { situacao: 'fechada' };
+  const { linhasDoHorario } = require('../agenda/oficial-paginas');
+  return { situacao: 'ligada', urlAgendar: `${base}/s/${codigo}/agendar`, db, horario: linhasDoHorario(db) };
+}
+
+function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem' }, agora = new Date() } = {}) {
   const n = regras.nomeCurto(lead.name);
   const odonto = lead.segment === 'odontologia';
   const digitos = String(lead.phone || '').replace(/\D/g, '');
@@ -61,11 +80,26 @@ function leiaMe(lead, { semFotos = [], exemplos = [] } = {}) {
     linhas.push(`- Itens marcados como "exemplo" (${exemplos.slice(0, 8).join(', ')}${exemplos.length > 8 ? '...' : ''}): troque pelo cardápio ou`);
     linhas.push('  pelos serviços reais, com os preços, se a empresa quiser mostrar. Procure por "etq-ex" no index.html.');
   }
-  linhas.push('- Horário, endereço, telefone e perguntas frequentes: confirme com a empresa.');
+  linhas.push(agenda.situacao === 'ligada' ? '- Endereço, telefone e perguntas frequentes: confirme com a empresa.' : '- Horário, endereço, telefone e perguntas frequentes: confirme com a empresa.');
   if (odonto) linhas.push('- Odontologia: coloque o nome e o CRO do responsável técnico no rodapé (exigência do CFO).');
   if (!(lead.mobile && digitos)) linhas.push('- A empresa não tem celular no Google: os botões viram "Ligar". Para receber pelo WhatsApp, coloque o número em data-wa no <body> do index.html (só números, com 55 e DDD).');
   if (semFotos.length) linhas.push(`- Atenção: ${semFotos.length} foto(s) não puderam ser incluídas. Coloque as fotos oficiais na pasta fotos/.`);
   const barbearia = Boolean(pj.segmentoDe(lead).agenda);
+  if (barbearia) {
+    linhas.push('', 'AGENDAMENTO ONLINE');
+    if (agenda.situacao === 'ligada') {
+      linhas.push('- Os botões "Agendar" levam ao agendamento de verdade da barbearia:', `  ${agenda.urlAgendar}`);
+      linhas.push(`- Serviços, preços, equipe e horário vieram da agenda em ${agora.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}. Quando o dono muda algo no painel,`);
+      linhas.push('  o agendamento mostra na hora; para o site mostrar também, exporte o .zip de novo.');
+    } else if (agenda.situacao === 'fechada') {
+      linhas.push('- A versão oficial está ativada, mas a agenda ainda não está aberta para clientes (ou a conta está suspensa).');
+      linhas.push('  Por enquanto os botões "Agendar" abrem o formulário do WhatsApp. Quando o dono abrir a agenda no painel,');
+      linhas.push('  exporte o .zip de novo: os botões passam a levar ao agendamento de verdade.');
+    } else {
+      linhas.push('- Os botões "Agendar" abrem o formulário que manda a mensagem pelo WhatsApp da barbearia.');
+      linhas.push('  Com a versão oficial ativada e a agenda aberta, exporte de novo para levar ao agendamento de verdade.');
+    }
+  }
   linhas.push('', 'ARQUIVOS', '- index.html: a página.', `- assets/: estilo (site.css${barbearia ? ', barbearia.css' : ''} e tema.css), script (site.js), fontes e ícone.`, '- fotos/: as fotos em três tamanhos (o navegador escolhe a certa para cada tela).', '');
   return linhas.join('\r\n');
 }
@@ -74,13 +108,14 @@ function leiaMe(lead, { semFotos = [], exemplos = [] } = {}) {
  * Monta o .zip do site em modo oficial. Devolve { zip, nome, arquivos }.
  * baixar(name) → { file }: só para prévias antigas, sem as fotos preparadas (os testes trocam).
  */
-async function exportar(lead, { agora = new Date(), baixar } = {}) {
+async function exportar(lead, { agora = new Date(), baixar, base = '' } = {}) {
   const pv = lead.previa;
   if (!pv || !pv.projeto) throw Object.assign(new Error('Esta empresa ainda não tem site.'), { status: 404 });
   const rotas = pagina.ROTAS_EXPORTACAO;
   const arquivos = [];
   const add = (name, data) => arquivos.push({ name, data });
-  add('index.html', pagina.pagina(lead, { modo: 'oficial', rotas, agora }));
+  const agenda = agendaOficialDe(lead, base);
+  add('index.html', pagina.pagina(lead, { modo: 'oficial', rotas, agora, agendaOficial: agenda.situacao === 'ligada' ? agenda : null }));
   add('assets/site.css', fs.readFileSync(path.join(PASTA, 'estilo.css')));
   add('assets/site.js', fs.readFileSync(path.join(PASTA, 'site.js')));
   // Barbearia: o estilo próprio do site (src/site/barbearia.css)
@@ -101,8 +136,9 @@ async function exportar(lead, { agora = new Date(), baixar } = {}) {
       else if (!semFotos.includes(k)) semFotos.push(k);
     }
   }
-  const exemplos = pv.projeto.textos.catalogo.itens.filter(i => i.origem === 'exemplo').map(i => i.nome);
-  add('LEIA-ME.txt', leiaMe(lead, { semFotos, exemplos }));
+  // Com a agenda de verdade, os serviços do site são os da barbearia (sem itens de exemplo)
+  const exemplos = agenda.situacao === 'ligada' ? [] : pv.projeto.textos.catalogo.itens.filter(i => i.origem === 'exemplo').map(i => i.nome);
+  add('LEIA-ME.txt', leiaMe(lead, { semFotos, exemplos, agenda, agora }));
   const nome = `site-${kit.slug(regras.nomeCurto(lead.name))}.zip`;
   return { zip: kit.makeZip(arquivos, agora), nome, arquivos: arquivos.map(a => a.name) };
 }
