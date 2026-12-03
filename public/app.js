@@ -1074,9 +1074,73 @@ $('#m-padrao').addEventListener('click', () => {
   if (confirm('Trocar as instruções pelas instruções padrão da GBL?')) $('#m-instrucoes').value = CONFIG.ia.instrucoesPadrao;
 });
 
+// ─── Escrever um exemplo: acompanha a montagem do site e, no fim, mostra o site ─
+let exTimer = null;
+let exAte = 0;
+const EX_APROVAR = '<button class="btn btn-ghost btn-sm" type="button" data-ex="aprovar">Ver em Aprovar</button>';
+
+function exemploMontandoHtml(nome, p) {
+  return `<div class="montando"><span class="spin" aria-hidden="true"></span>
+      <div><strong>A IA está montando o site da ${esc(nome)}</strong>
+        <div class="muted small">${esc(etapaTexto(p))} Leva alguns minutos: análise, projeto, conferência no navegador, nota, link validado e a mensagem. Nada é enviado.</div></div>
+    </div>
+    ${passosHtml(p)}
+    <p class="muted small">Quando ficar pronto, o botão <strong>Abrir o site</strong> aparece aqui.</p>
+    <p class="small">${EX_APROVAR}</p>`;
+}
+
+function exemploProntoHtml(l) {
+  const p = l.previa || {};
+  const m = l.mensagemIA || {};
+  if (!p.existe || p.situacao === 'com_erro' || !p.valida || p.desativadaEm) {
+    const motivo = p.aviso || p.linkErro || m.erro || 'Veja o motivo em Aprovar e clique em Refazer site.';
+    return `<p class="ap-erro small"><strong>O site da ${esc(l.name)} não ficou pronto.</strong> ${esc(motivo)}</p>
+      <p class="small">${EX_APROVAR}</p>`;
+  }
+  const q = p.qualidade;
+  const texto = m.texto
+    ? `<p class="muted small">Mensagem que a IA escreveu (só sai depois que você aprovar):</p><div class="bubble">${esc(m.texto)}</div>`
+    : m.escrevendo ? '<p class="muted small"><span class="spin spin-sm" aria-hidden="true"></span> A IA está escrevendo a mensagem...</p>'
+      : m.erro ? `<p class="error small">A mensagem não foi escrita: ${esc(m.erro)}</p>` : '';
+  return `<p class="small"><strong>Site da ${esc(l.name)} pronto.</strong> ${situacaoPill(p)}${q && q.media != null ? ` <span class="muted">· nota ${nota(q.media)}</span>` : ''}</p>
+    ${p.situacao === 'abaixo_do_padrao' ? '<p class="muted small">Algum critério ficou abaixo de 9. Em Aprovar você vê o motivo e pode refazer o site ou aprovar assim mesmo.</p>' : ''}
+    <p class="small"><a class="btn btn-primary btn-sm" href="${esc(p.url)}" target="_blank" rel="noopener">Abrir o site</a> ${EX_APROVAR}</p>
+    ${texto}
+    <p class="muted small">Nada foi enviado: a empresa só recebe depois que você aprovar na aba Aprovar.</p>`;
+}
+
+function acompanharExemplo(id) {
+  clearTimeout(exTimer);
+  exTimer = setTimeout(async () => {
+    const box = $('#m-exemplo');
+    if (box.dataset.id !== id) return;
+    let l = null;
+    try { l = await api(`/api/leads/${encodeURIComponent(id)}`); } catch (e) { /* tenta de novo no próximo ciclo */ }
+    if (box.dataset.id !== id) return;
+    if (l && l.previa) {
+      const p = l.previa;
+      const escrevendo = Boolean(l.mensagemIA && l.mensagemIA.escrevendo);
+      if (p.montando) box.innerHTML = exemploMontandoHtml(l.name, p);
+      else {
+        box.innerHTML = exemploProntoHtml(l);
+        if (!escrevendo) { box.dataset.id = ''; return; } // terminou
+      }
+    }
+    if (Date.now() < exAte) acompanharExemplo(id);
+  }, 3000);
+}
+
+$('#m-exemplo').addEventListener('click', (e) => {
+  if (!e.target.closest('[data-ex="aprovar"]')) return;
+  abrirSub('aprovar');
+  window.scrollTo({ top: 0 });
+});
+
 $('#btn-exemplo').addEventListener('click', async () => {
   const box = $('#m-exemplo');
   const b = $('#btn-exemplo');
+  clearTimeout(exTimer);
+  box.dataset.id = '';
   box.hidden = false;
   b.disabled = true;
   box.innerHTML = `<p class="muted small">${$('#m-previa').checked ? 'Começando (se a próxima da fila ainda não tem site, a IA monta o site dela primeiro)...' : 'A IA está escrevendo um exemplo (leva alguns segundos)...'}</p>`;
@@ -1084,17 +1148,19 @@ $('#btn-exemplo').addEventListener('click', async () => {
     const r = await api('/api/ia/exemplo', { method: 'POST', body: { instrucoes: $('#m-instrucoes').value, modelo: $('#m-modelo').value } });
     const who = r.empresa.ficticia ? `uma empresa fictícia (${esc(r.empresa.name)}), porque a fila está vazia` : `a próxima da fila: <strong>${esc(r.empresa.name)}</strong>`;
     if (r.montando) {
-      box.innerHTML = `
-        <p class="small">A IA está montando o site da ${who.replace('a próxima da fila: ', '')} (${esc(etapaTexto({ etapa: r.etapa }).toLowerCase())}). Leva alguns minutos: análise, projeto, conferência no navegador, nota, link validado e a mensagem. Nada é enviado.</p>
-        <p class="small"><button class="btn btn-primary btn-sm" type="button" id="m-ir-aprovar">Acompanhar em Aprovar</button></p>`;
-      $('#m-ir-aprovar').addEventListener('click', () => { abrirSub('aprovar'); window.scrollTo({ top: 0 }); });
+      box.innerHTML = exemploMontandoHtml(r.empresa.name, { etapa: r.etapa });
+      if (r.empresa.id) {
+        box.dataset.id = r.empresa.id;
+        exAte = Date.now() + 15 * 60000;
+        acompanharExemplo(r.empresa.id);
+      }
       b.disabled = false;
       return;
     }
     box.innerHTML = `
       <p class="muted small">Exemplo com ${who}. Esta mensagem não é enviada nem guardada${r.previaUrl ? ' (o site é o mesmo que vai no envio)' : ''}.</p>
       <div class="bubble">${esc(r.mensagem)}</div>
-      ${r.previaUrl ? `<p class="small"><a class="btn btn-primary btn-sm" href="${esc(r.previaUrl)}" target="_blank" rel="noopener">Abrir o site</a></p>` : ''}
+      ${r.previaUrl ? `<p class="small"><a class="btn btn-primary btn-sm" href="${esc(r.previaUrl)}" target="_blank" rel="noopener">Abrir o site</a>${r.empresa.id ? ` ${EX_APROVAR}` : ''}</p>` : ''}
       <p class="muted small">Argumento: ${esc(r.argumento || '—')} · ${r.palavras} palavras · custo estimado US$ ${usd(r.custo)}${r.tentativas > 1 ? ' (a 1ª versão não passou na conferência e a IA reescreveu)' : ''}</p>
       ${r.dadosUsados && r.dadosUsados.length ? `<p class="muted small">Dados usados: ${esc(r.dadosUsados.join('; '))}</p>` : ''}`;
     renderGasto(r.gasto);
@@ -1145,6 +1211,7 @@ function cardMontando(n) {
         <div class="muted small">${esc(etapaTexto(p))}</div></div>
     </div>
     ${passosHtml(p)}
+    <p class="muted small">Quando terminar, aparecem aqui as capturas, a nota e o botão <strong>Abrir site</strong>.</p>
   </article>`;
 }
 
