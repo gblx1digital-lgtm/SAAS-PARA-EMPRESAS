@@ -84,7 +84,8 @@ check('prévia: oferecer montar quando o site já está pronto, recusa', regras.
 // Por padrão escreve uma mensagem que passa na conferência, com os dados do pedido. Para os sites:
 // o projeto é o da empresa fictícia do mesmo nicho (test/fixtures/sites.js, escrito como a IA
 // escreveria), ajustado ao número de fotos; a revisão dá a nota da vez (IA.notas, padrão 9).
-// IA.queue: próximas respostas programadas ({ status, body } = erro HTTP; { json, stop_reason, usage } = resposta).
+// IA.queue: próximas respostas programadas ({ status, body } = erro HTTP; { json, stop_reason, usage, cerca } = resposta;
+// cerca: o JSON vem dentro de ```json, como a IA às vezes responde quando o pedido vai sem o schema).
 const IA = { calls: [], queue: [], notas: [], url: '' };
 const KEY = 'sk-ant-teste-chave-falsa-123';
 const sistemaDe = (body) => String(body.system?.[0]?.text || '');
@@ -144,8 +145,8 @@ function revisaoFalsa(nota) {
   };
 }
 /** Resposta como a API manda: JSON ou, com stream: true, eventos (o SDK junta com finalMessage). */
-function responder(res, body, { json, stop_reason, stop_details, usage }) {
-  const texto = JSON.stringify(json);
+function responder(res, body, { json, stop_reason, stop_details, usage, cerca }) {
+  const texto = cerca ? `\`\`\`json\n${JSON.stringify(json, null, 2)}\n\`\`\`` : JSON.stringify(json);
   const msg = { id: 'msg_teste', type: 'message', role: 'assistant', model: body.model, stop_reason, stop_sequence: null, stop_details,
     content: [{ type: 'thinking', thinking: '', signature: 'x' }, { type: 'text', text: texto }], usage };
   if (!body.stream) {
@@ -184,7 +185,7 @@ const iaServer = http.createServer((req, res) => {
       : mensagemFalsa(body);
     const usage = (next && next.usage) || (tipo === 'mensagem' ? { input_tokens: 900, output_tokens: 300, cache_creation_input_tokens: 0, cache_read_input_tokens: 2000 }
       : { input_tokens: 6000, output_tokens: 4000, cache_creation_input_tokens: 0, cache_read_input_tokens: 5000 });
-    responder(res, body, { json, stop_reason: (next && next.stop_reason) || 'end_turn', stop_details: (next && next.stop_details) || null, usage });
+    responder(res, body, { json, stop_reason: (next && next.stop_reason) || 'end_turn', stop_details: (next && next.stop_details) || null, usage, cerca: Boolean(next && next.cerca) });
   });
 });
 const RUIM = { ...BOA, mensagem: BOA.mensagem.replace('sem taxa de aplicativo', 'por apenas R$ 550') };
@@ -728,7 +729,10 @@ async function testesDaPrevia() {
     // O sistema reiniciou no meio da montagem: antes do site existir, e com a página já começada
     lead(609, { name: 'Montagem Interrompida', segment: 'pizzaria', ratingCount: 10, autoSkip: true, montagem: { inicio: passado, motivo: 'envio' } }),
     lead(610, { name: 'Página Interrompida', segment: 'pizzaria', ratingCount: 10, autoSkip: true, montagem: { inicio: passado, motivo: 'envio' },
-      previa: { slug: 'pagina-interrompida-a1b2c3', situacao: 'montando', criadaEm: passado, expiraEm: futuro, textos: TEXTOS_ANTIGOS, fotos: [], contato: { nome: 'Ana', wa: '5531911112222' } } })
+      previa: { slug: 'pagina-interrompida-a1b2c3', situacao: 'montando', criadaEm: passado, expiraEm: futuro, textos: TEXTOS_ANTIGOS, fotos: [], contato: { nome: 'Ana', wa: '5531911112222' } } }),
+    // A API recusa o schema (gramática grande demais): o pedido segue sem ele
+    lead(611, { name: 'Pizzaria Formato Um', segment: 'pizzaria', ratingCount: 10, autoSkip: true }),
+    lead(612, { name: 'Pizzaria Formato Dois', segment: 'pizzaria', ratingCount: 10, autoSkip: true })
   ];
   fs.writeFileSync(path.join(D, 'leads.json'), JSON.stringify(seedP));
   fs.writeFileSync(path.join(D, 'settings.json'), JSON.stringify({ senderName: 'Ana' }));
@@ -810,7 +814,8 @@ async function testesDaPrevia() {
     check('site: a IA dos sites (Opus 5.5) recebe a ficha e as 5 fotos numeradas, em streaming', proj1 && proj1.body.model === 'claude-opus-5-5' && proj1.body.stream === true &&
       proj1.body.max_tokens === 32000 && imagensDo(proj1.body).length === 5 && proj1.body.messages[0].content.some(b => b.type === 'text' && b.text === 'Foto 1') &&
       /<ficha>/.test(textoDo(proj1.body)) && /Foto 1 \(publicada pela empresa\)/.test(textoDo(proj1.body)) && /Foto 5 \(publicada por cliente\)/.test(textoDo(proj1.body)) &&
-      proj1.body.output_config.format.type === 'json_schema' && proj1.body.output_config.effort === 'medium' && proj1.body.system[0].cache_control.ttl === '1h',
+      proj1.body.output_config.format.type === 'json_schema' && !JSON.stringify(proj1.body.output_config.format.schema).includes('"enum"') &&
+      proj1.body.output_config.effort === 'medium' && proj1.body.system[0].cache_control.ttl === '1h',
     JSON.stringify(proj1 ? { ...proj1.body, messages: undefined, system: undefined } : null));
     check('site: as fotos vão para a IA em miniatura JPEG', imagensDo(proj1.body).every(b => b.source.type === 'base64' && b.source.media_type === 'image/jpeg' && b.source.data.length > 500));
     check('site: cada foto do Google é baixada uma vez, em 1600 px', fotosPedidas.length === 5 && fotosPedidas.every(u => /maxWidthPx=1600/.test(u)), JSON.stringify(fotosPedidas));
@@ -1060,6 +1065,29 @@ async function testesDaPrevia() {
     check('site desligado: a mensagem oferece a demonstração, sem link', r.s === 200 && r.json.mensagemIA.texto && !r.json.mensagemIA.texto.includes('/p/') &&
       /ainda não existe/.test(IA.calls[IA.calls.length - 1].body.messages[0].content), JSON.stringify(r.json.mensagemIA || r.json));
     await c('PUT', '/api/settings', { previaLigada: true });
+
+    // 11. A API recusa o schema ("compiled grammar is too large"): o pedido segue sem ele, com o molde do JSON
+    const GRAMATICA = { status: 400, body: { type: 'error', error: { type: 'invalid_request_error', message: 'The compiled grammar is too large, which would cause performance issues. Simplify your tool schemas or reduce the number of strict tools.' } } };
+    let n1 = IA.calls.length;
+    IA.queue.push(GRAMATICA, { cerca: true }, GRAMATICA);
+    await c('POST', '/api/leads/emp-611/previa', {});
+    f = await esperarSite('emp-611');
+    let chF = IA.calls.slice(n1);
+    const temFormato = (x) => Boolean(x && x.body.output_config && x.body.output_config.format);
+    const ultimoTexto = (x) => { const cc = x && x.body.messages[0].content; return Array.isArray(cc) ? (cc.filter(b => b.type === 'text').pop() || {}).text || '' : String(cc || ''); };
+    check('formato recusado: o projeto e a revisão são pedidos de novo sem o schema', chF.map(x => `${x.tipo}${temFormato(x) ? '+schema' : ''}`).join() === 'projeto+schema,projeto,revisao+schema,revisao,mensagem+schema',
+      chF.map(x => `${x.tipo}${temFormato(x) ? '+schema' : ''}`).join());
+    check('formato recusado: o pedido sem schema leva a instrução e o molde do JSON no fim', /Formato da resposta: responda só com um objeto JSON válido/.test(ultimoTexto(chF[1])) &&
+      ultimoTexto(chF[1]).includes('"analise":{"segmento"') && chF[1].body.output_config.effort === 'medium' && /"notas":\{"impacto":\{"nota":0/.test(ultimoTexto(chF[3])), ultimoTexto(chF[1]).slice(-300));
+    check('formato recusado: o JSON entre ``` é lido e o site sai com o projeto da IA, nota e mensagem', f.previa.situacao === 'publicada' && f.previa.origem === 'ia' && !f.previa.falha &&
+      f.previa.qualidade && f.previa.qualidade.media === 9 && (f.mensagemIA.texto || '').includes(f.previa.url), JSON.stringify({ s: f.previa.situacao, o: f.previa.origem, falha: f.previa.falha, q: f.previa.qualidade && f.previa.qualidade.media }));
+    check('formato recusado: o servidor registra a troca', /A API recusou o formato do pedido \(projeto do site\)/.test(log) && /A API recusou o formato do pedido \(revisão do site\)/.test(log), log.slice(-800));
+    n1 = IA.calls.length;
+    await c('POST', '/api/leads/emp-612/previa', {});
+    f = await esperarSite('emp-612');
+    chF = IA.calls.slice(n1);
+    check('formato recusado: o próximo site já vai direto sem o schema (sem outro 400)', chF.map(x => `${x.tipo}${temFormato(x) ? '+schema' : ''}`).join() === 'projeto,revisao,mensagem+schema' &&
+      f.previa.situacao === 'publicada' && !f.previa.falha, chF.map(x => `${x.tipo}${temFormato(x) ? '+schema' : ''}`).join());
     check('nenhum erro inesperado no servidor', !/TypeError|ReferenceError|SyntaxError/.test(log), log.slice(-1500));
   } catch (e) {
     fail++; console.log('FAIL erro inesperado no teste dos sites:', e);

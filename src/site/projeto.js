@@ -69,8 +69,6 @@ const SECOES = {
   localizacao: ['mapa', 'cartao'],
   final: ['foto', 'cor']
 };
-const TIPOS = Object.keys(SECOES);
-const VARIANTES = [...new Set(Object.values(SECOES).flat())];
 const FOCOS = ['centro', 'topo', 'baixo', 'esquerda', 'direita'];
 const ORIGENS = ['elogiado', 'citado', 'exemplo'];
 const USOS = ['galeria', 'sobre', 'nao_usar'];
@@ -107,7 +105,7 @@ O objetivo: o dono abrir o link e sentir que o site foi pensado para o negócio 
 - cantos: "retos" (mais editorial e sofisticado) ou "suaves" (mais amigável).
 - abertura (o topo do site): "imersiva" (foto em tela cheia com o título por cima: só com uma foto forte, nítida e bonita), "dividida" (texto de um lado e foto do outro), "editorial" (título grande e foto larga embaixo), "mosaico" (texto e 3 fotos: precisa de 3 fotos boas) ou "tipografica" (sem foto: quando nenhuma foto é boa).
 - topo: "transparente" (menu sobre a foto, só com a abertura imersiva) ou "solido".
-- capa: o número da foto da abertura (0 se não houver foto boa). foco: a parte da foto que não pode ser cortada.
+- capa: o número da foto da abertura (0 se não houver foto boa). foco: a parte da foto que não pode ser cortada (${FOCOS.map(f => `"${f}"`).join(', ')}).
 - fotos: para cada foto recebida, o uso ("galeria", "sobre" ou "nao_usar") e o texto alternativo (descrição objetiva do que aparece, para quem não vê a imagem).
   - "nao_usar" para fotos borradas, escuras, tortas, com pessoas em destaque (rostos de clientes ou funcionários), prints de tela, cardápios ou notas fotografados, fotos de outro lugar e fotos que deixam o negócio com cara pior.
   - Odontologia e saúde: nada de fotos de pacientes, de boca, de procedimentos ou de "antes e depois".
@@ -133,7 +131,7 @@ Varie as escolhas: empresas diferentes merecem sites diferentes.
 - Títulos com benefício real ou fato da empresa. Proibido: "Bem-vindo", "qualidade e excelência", "a melhor escolha", "venha conferir", "experiência única", "sabor inigualável", "preço justo", "o melhor da cidade", "número 1", "garantido", "satisfação garantida", "feito com amor".
 - Sem emojis, links, telefones, preços e números que não estejam na ficha. Não cite nomes de clientes nem copie avaliações.
 - No título da abertura, você pode marcar UMA palavra ou expressão curta entre asteriscos para destaque, como *massa fininha*. Nos outros textos, não use asteriscos.
-- catalogo.itens (de 6 a 10): {nome, descricao, categoria, icone, origem}.
+- catalogo.itens (de 6 a 10): {nome, descricao, categoria, icone, origem}. O icone (aqui e nos benefícios) é um nome da lista de ícones, no fim.
   - origem "elogiado": SÓ para itens que as avaliações elogiam (ex.: "a calabresa é perfeita"). Use no nome a mesma palavra da avaliação. O site mostra a etiqueta "Elogiado pelos clientes".
   - origem "citado": itens que aparecem na ficha (descrição, serviços ou avaliações) sem elogio claro.
   - origem "exemplo": itens comuns do segmento, para mostrar como o cardápio ou a lista vai ficar (o dono troca pelos dele). Use nomes simples e comuns. O site mostra a etiqueta "exemplo".
@@ -151,27 +149,34 @@ Varie as escolhas: empresas diferentes merecem sites diferentes.
 ${Object.entries(temas.PARES).map(([id, p]) => `- ${id}: ${p.resumo}`).join('\n')}
 
 ## Paletas
-${Object.entries(temas.PALETAS).map(([id, p]) => `- ${id} (${p.base}): ${p.clima}`).join('\n')}`;
+${Object.entries(temas.PALETAS).map(([id, p]) => `- ${id} (${p.base}): ${p.clima}`).join('\n')}
 
-// ─── Schema (structured outputs: sem limites numéricos; a conferência mede) ──
+## Ícones (campo icone)
+${ICONES.join(', ')}
+
+Nos campos de opção (acao, fontes, paleta, cantos, abertura, topo, foco, uso, tipo, variante, icone e origem), escreva exatamente um dos valores indicados acima, como está escrito.`;
+
+// ─── Schema (structured outputs) ─────────────────────────────────────────────
+// Só a estrutura: sem listas de opções (enum) e sem limites numéricos. A API compila o schema numa
+// gramática com limite de tamanho (sem número publicado), e com as listas o pedido era recusado
+// ("compiled grammar is too large"). As opções estão no SISTEMA; a conferência valida cada valor
+// e troca o que sair das listas pelo padrão do nicho.
 const obj = (props) => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false });
 const str = { type: 'string' };
 const int = { type: 'integer' };
 const lista = (items) => ({ type: 'array', items });
-const enumDe = (vals) => ({ type: 'string', enum: vals });
 const cab = { rotulo: str, titulo: str };
 const SCHEMA = obj({
-  analise: obj({ segmento: str, publico: str, dor: str, acao: enumDe(ACOES), posicionamento: str, oportunidades: lista(str), argumento: str }),
+  analise: obj({ segmento: str, publico: str, dor: str, acao: str, posicionamento: str, oportunidades: lista(str), argumento: str }),
   direcao: obj({
-    estilo: str, fontes: enumDe(Object.keys(temas.PARES)), paleta: enumDe(Object.keys(temas.PALETAS)), corMarca: str,
-    cantos: enumDe(['retos', 'suaves']), abertura: enumDe(ABERTURAS), topo: enumDe(['transparente', 'solido']),
-    capa: int, foco: enumDe(FOCOS), fotos: lista(obj({ n: int, uso: enumDe(USOS), alt: str }))
+    estilo: str, fontes: str, paleta: str, corMarca: str, cantos: str, abertura: str, topo: str,
+    capa: int, foco: str, fotos: lista(obj({ n: int, uso: str, alt: str }))
   }),
-  secoes: lista(obj({ tipo: enumDe(TIPOS), variante: enumDe(VARIANTES) })),
+  secoes: lista(obj({ tipo: str, variante: str })),
   textos: obj({
     abertura: obj({ rotulo: str, titulo: str, subtitulo: str, cta: str }),
-    catalogo: obj({ ...cab, texto: str, categorias: lista(str), itens: lista(obj({ nome: str, descricao: str, categoria: str, icone: enumDe(ICONES), origem: enumDe(ORIGENS) })) }),
-    beneficios: obj({ ...cab, itens: lista(obj({ icone: enumDe(ICONES), titulo: str, texto: str })) }),
+    catalogo: obj({ ...cab, texto: str, categorias: lista(str), itens: lista(obj({ nome: str, descricao: str, categoria: str, icone: str, origem: str })) }),
+    beneficios: obj({ ...cab, itens: lista(obj({ icone: str, titulo: str, texto: str })) }),
     passos: obj({ ...cab, itens: lista(obj({ titulo: str, texto: str })) }),
     sobre: obj({ ...cab, texto: str, destaque: str }),
     galeria: obj(cab),

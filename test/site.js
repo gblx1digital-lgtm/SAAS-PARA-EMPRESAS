@@ -4,7 +4,8 @@
  * - regras do projeto da IA (o que o sistema arruma sozinho e o que volta para a reescrita);
  * - todas as aberturas e variantes de seção montam, em modo demonstração e oficial;
  * - escurecido da foto da abertura conforme o brilho dela;
- * - nota final = a menor entre a da IA e o teto das medições, com o motivo medido.
+ * - nota final = a menor entre a da IA e o teto das medições, com o motivo medido;
+ * - formato do pedido: schema sem listas de opções e o plano B sem schema (molde e leitura do JSON).
  * A conferência no navegador (Chromium) roda na demonstração local e no sistema publicado.
  */
 const fs = require('fs');
@@ -13,6 +14,9 @@ const pj = require('../src/site/projeto');
 const pagina = require('../src/site/pagina');
 const revisao = require('../src/site/revisao');
 const exportar = require('../src/site/exportar');
+const { CONTEUDO: ICONES } = require('../src/site/icones');
+const formato = require('../src/ia-formato');
+const regras = require('../src/ia-regras');
 const fx = require('./fixtures/sites');
 
 let ok = 0;
@@ -221,6 +225,39 @@ check('abertura: foto escura não muda o escurecido padrão', pagina.veuDaAbertu
   const odonto = exportar.leiaMe(fx.CLINICA);
   const pizza = exportar.leiaMe(fx.PIZZARIA);
   check('exportar: LEIA-ME com Hostinger, fotos oficiais e o CRO na odontologia', /public_html/.test(odonto) && /CRO/.test(odonto) && /foto/i.test(odonto) && !/CRO/.test(pizza), odonto.slice(0, 200));
+}
+
+// ─── 7. Formato do pedido (schema) e plano B sem schema ───────────────────────
+{
+  const texto = JSON.stringify(pj.SCHEMA);
+  const chaves = (o) => Object.keys(o.properties).join();
+  check('schema do projeto: sem listas de opções (a gramática da API tem limite de tamanho)', !texto.includes('"enum"') && texto.length < 5500, `${texto.length} bytes`);
+  check('schema do projeto: a mesma estrutura de antes', chaves(pj.SCHEMA) === 'analise,direcao,secoes,textos' &&
+    chaves(pj.SCHEMA.properties.analise) === 'segmento,publico,dor,acao,posicionamento,oportunidades,argumento' &&
+    chaves(pj.SCHEMA.properties.direcao) === 'estilo,fontes,paleta,corMarca,cantos,abertura,topo,capa,foco,fotos' &&
+    chaves(pj.SCHEMA.properties.textos) === 'abertura,catalogo,beneficios,passos,sobre,galeria,avaliacoes,perguntas,formulario,localizacao,final,seo',
+  chaves(pj.SCHEMA));
+  const faltam = [...ICONES, ...Object.keys(temas.PARES), ...Object.keys(temas.PALETAS), ...pj.ABERTURAS, ...pj.ACOES, ...pj.ORIGENS,
+    'centro', 'topo', 'baixo', 'esquerda', 'direita', 'galeria', 'sobre', 'nao_usar', 'retos', 'suaves', 'transparente', 'solido',
+    ...Object.entries(pj.SECOES).flatMap(([tipo, vs]) => [tipo, ...vs])].filter(v => !pj.SISTEMA.includes(v));
+  check('instruções do projeto: todas as opções estão escritas (ícones, foco, fontes, paletas, seções...)', !faltam.length, faltam.join(', '));
+  // Sem schema: molde e leitura tolerante
+  const molde = formato.moldeDe(pj.SCHEMA);
+  check('plano B: o molde tem os mesmos campos do schema', JSON.stringify(Object.keys(molde)) === JSON.stringify(Object.keys(pj.SCHEMA.properties)) &&
+    Object.keys(molde.textos).join() === chaves(pj.SCHEMA.properties.textos) && molde.direcao.capa === 0 && Array.isArray(molde.secoes) && molde.secoes[0].tipo === '',
+  JSON.stringify(molde).slice(0, 200));
+  const inst = formato.instrucaoJson(regras.SCHEMA);
+  check('plano B: a instrução pede só o JSON, com o molde (e a descrição de cada campo)', /só com um objeto JSON válido/.test(inst) && /sem ```/.test(inst) && inst.includes('"mensagem":"Somente a mensagem final') && /"dados_usados":\[/.test(inst), inst);
+  const blocos = formato.comInstrucaoJson([{ type: 'text', text: 'Foto 1' }], pj.SCHEMA);
+  check('plano B: a instrução vai no fim (texto ou blocos)', blocos.length === 2 && blocos[1].type === 'text' && /Formato da resposta/.test(blocos[1].text) &&
+    /^Pedido\n\nFormato da resposta/.test(formato.comInstrucaoJson('Pedido', regras.SCHEMA)));
+  const lidos = [formato.lerJson('{"a":1}'), formato.lerJson('```json\n{"a":1}\n```'), formato.lerJson('Aqui está o projeto:\n{"a":1}\nPronto.')];
+  check('plano B: lê o JSON direto, entre cercas ``` e com texto em volta', lidos.every(x => x && x.a === 1), JSON.stringify(lidos));
+  check('plano B: resposta sem JSON vira erro (não um projeto vazio)', formato.lerJson('Não consigo ajudar com isso.') === null && formato.lerJson('[1,2]') === null && formato.lerJson('') === null);
+  check('plano B: só a recusa do formato aciona (não falta de crédito nem instabilidade)',
+    formato.formatoRecusado(400, 'The compiled grammar is too large, which would cause performance issues. Simplify your tool schemas or reduce the number of strict tools.') &&
+    formato.formatoRecusado(400, 'Schema is too complex for compilation.') &&
+    !formato.formatoRecusado(400, 'Your credit balance is too low to access the Anthropic API.') && !formato.formatoRecusado(500, 'grammar') && !formato.formatoRecusado(undefined, 'schema'));
 }
 
 console.log(`\n${ok} ok, ${falhas} falhas`);

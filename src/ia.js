@@ -16,6 +16,7 @@ const storage = require('./storage');
 const leads = require('./leads');
 const messages = require('./messages');
 const regras = require('./ia-regras');
+const formato = require('./ia-formato');
 const pj = require('./site/projeto');
 const revisao = require('./site/revisao');
 
@@ -182,7 +183,7 @@ function classificar(e, modelo) {
   const msg = String((e && e.message) || '');
   const status = e && e.status;
   // O texto do erro da API (sem o JSON inteiro em volta), para aparecer legível na tela
-  const detalhe = String((e && e.error && e.error.error && e.error.error.message) || msg).slice(0, 200);
+  const detalhe = String((e && (e.apiMessage || (e.error && e.error.error && e.error.error.message))) || msg).slice(0, 200);
   if (status === 402 || /credit balance|insufficient (credit|funds)|billing/i.test(msg)) {
     return erro('pausa', 'Acabaram os créditos da IA. Adicione créditos em console.anthropic.com (Plans & Billing).');
   }
@@ -201,21 +202,28 @@ function classificar(e, modelo) {
   return erro('temporario', `Erro ao escrever a mensagem: ${msg.slice(0, 200)}`);
 }
 
+// Schemas que a API recusou (gramática grande demais): até o sistema reiniciar, esses pedidos vão
+// direto sem o formato, com o molde do JSON na mensagem (src/ia-formato.js)
+const semFormato = new Set();
+const nomeDoPedido = (schema) => (schema === pj.SCHEMA ? 'projeto do site' : schema === revisao.SCHEMA ? 'revisão do site' : 'mensagem');
+
 /**
  * Uma chamada à IA com resposta em JSON. O prompt de sistema fica guardado em cache por 1 hora
  * (é igual para todas as empresas). user: texto ou blocos (texto e imagens).
  * stream: para respostas grandes (o projeto do site), recebe aos poucos e junta no fim.
+ * Se a API recusar o schema, repete uma vez sem ele (a conferência da resposta é a mesma).
  * Devolve { json, custo, servidoPor }.
  */
 async function chamarIA({ modelo, system, schema, user, motivo, leadId, maxTokens = 16000, stream = false }) {
   const limite = limiteAtingido();
   if (limite) throw erro('limite', limite);
+  const comFormato = !semFormato.has(schema);
   const params = {
     model: modelo,
     max_tokens: maxTokens,
-    output_config: { effort: EFFORT, format: { type: 'json_schema', schema } },
+    output_config: comFormato ? { effort: EFFORT, format: { type: 'json_schema', schema } } : { effort: EFFORT },
     system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral', ttl: '1h' } }],
-    messages: [{ role: 'user', content: user }]
+    messages: [{ role: 'user', content: comFormato ? user : formato.comInstrucaoJson(user, schema) }]
   };
   // Se o modelo recusar o pedido, outro modelo responde no lugar (o Haiku não tem essa opção)
   if (modelo !== 'claude-haiku-5-5') { params.betas = [FALLBACK_BETA]; params.fallbacks = 'default'; }
@@ -223,6 +231,11 @@ async function chamarIA({ modelo, system, schema, user, motivo, leadId, maxToken
   try {
     res = stream ? await cliente().beta.messages.stream(params).finalMessage() : await cliente().beta.messages.create(params);
   } catch (e) {
+    if (comFormato && formato.formatoRecusado(e && e.status, e && (e.apiMessage || e.message))) {
+      semFormato.add(schema);
+      console.warn(`[ia] A API recusou o formato do pedido (${nomeDoPedido(schema)}): ${String(e.apiMessage || e.message).slice(0, 200)} Repetindo sem o formato.`);
+      return chamarIA({ modelo, system, schema, user, motivo, leadId, maxTokens, stream });
+    }
     throw classificar(e, modelo);
   }
   const custo = registrar(res, modelo, motivo, leadId);
@@ -232,9 +245,8 @@ async function chamarIA({ modelo, system, schema, user, motivo, leadId, maxToken
   }
   if (res.stop_reason === 'max_tokens') throw erro('empresa', 'A resposta da IA veio cortada.');
   const bloco = (res.content || []).find(b => b.type === 'text');
-  let json = null;
-  try { json = JSON.parse(bloco ? bloco.text : ''); } catch (e) { /* fora do formato */ }
-  if (!json || typeof json !== 'object') throw erro('empresa', 'A IA respondeu fora do formato combinado.');
+  const json = formato.lerJson(bloco ? bloco.text : '');
+  if (!json) throw erro('empresa', 'A IA respondeu fora do formato combinado.');
   return { json, custo, servidoPor: res.model || modelo };
 }
 

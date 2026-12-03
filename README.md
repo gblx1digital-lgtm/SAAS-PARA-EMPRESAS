@@ -156,7 +156,7 @@ Para cada empresa da fila, a IA monta um **site de demonstração completo, com 
    - os **textos**.
 
    A IA não escreve código: o sistema monta o site com uma biblioteca de componentes testados (5 tipos de abertura, 16 paletas, 8 pares de fontes e variantes de cada seção). Para empresas parecidas não ficarem iguais, a IA recebe as combinações usadas nos últimos sites do mesmo nicho.
-3. **Conferência do projeto:** o sistema arruma o que dá sozinho (sem fotos boas, abertura sem foto; galeria só com 3 fotos boas ou mais; avaliações só se houver) e devolve para a IA reescrever o que sair das regras: preço, telefone, link, emoji, chavão ("Bem-vindo", "qualidade e excelência"...) e item "favorito" que ninguém elogiou.
+3. **Conferência do projeto:** o sistema arruma o que dá sozinho (sem fotos boas, abertura sem foto; galeria só com 3 fotos boas ou mais; avaliações só se houver) e devolve para a IA reescrever o que sair das regras: preço, telefone, link, emoji, chavão ("Bem-vindo", "qualidade e excelência"...) e item "favorito" que ninguém elogiou. Se a API recusar o formato do pedido (o "molde" do JSON), o sistema repete sem ele, pedindo o JSON pelo texto, e a conferência é a mesma.
 4. **Conferência no navegador:** o Chromium abre o site no celular (360 px), no tablet (768 px) e no computador (1440 px), tira as capturas e mede:
    - rolagem lateral, texto cortado, contraste, imagens quebradas e erros;
    - tamanho dos botões no celular;
