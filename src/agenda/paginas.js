@@ -1,0 +1,195 @@
+/**
+ * Páginas da demonstração do agendamento (só barbearias): /p/<código>/agendar (o cliente agenda em 6 etapas)
+ * e /p/<código>/painel (o painel do dono). Mesmo tema, fontes e ícone do site da empresa.
+ *
+ * - O HTML traz os dados iniciais (src/agenda/exemplo.js) num bloco JSON; o resto roda no navegador,
+ *   com o mesmo motor de horários (src/agenda/motor.js) e os dados guardados só no aparelho (demo-loja.js).
+ * - Sem estilo nem script em linha (a política de segurança das prévias não permite): os scripts são pacotes
+ *   servidos pelo sistema (motor + loja + tela), com a versão no endereço para o cache não segurar o antigo.
+ */
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const pagina = require('../site/pagina');
+const temas = require('../site/temas');
+const { icone } = require('../site/icones');
+const exemplo = require('./exemplo');
+
+const esc = pagina.esc;
+const AQUI = __dirname;
+
+// ─── Pacotes (scripts e estilos) ──────────────────────────────────────────────
+const JS = 'application/javascript; charset=utf-8';
+const CSS = 'text/css; charset=utf-8';
+const PACOTES = {
+  'agendar.js': { tipo: JS, partes: ['motor.js', 'demo-loja.js', 'comum.js', 'agendar.js'] },
+  'painel.js': { tipo: JS, partes: ['motor.js', 'demo-loja.js', 'comum.js', 'painel.js'] },
+  'agenda.css': { tipo: CSS, partes: ['agenda.css'] },
+  'site-agenda.css': { tipo: CSS, partes: ['site-agenda.css'] }
+};
+const cache = new Map();
+/** Conteúdo do pacote (lido uma vez por processo) e a versão (pedaço do hash do conteúdo). */
+function pacote(nome) {
+  const def = PACOTES[nome];
+  if (!def) return null;
+  // Fora de produção, refaz quando um dos arquivos muda (em produção os arquivos não mudam com o sistema no ar)
+  const assinatura = process.env.NODE_ENV === 'production' ? '' : def.partes.map(p => fs.statSync(path.join(AQUI, p)).mtimeMs).join(',');
+  const atual = cache.get(nome);
+  if (!atual || atual.assinatura !== assinatura) {
+    const partes = def.partes.map(p => fs.readFileSync(path.join(AQUI, p), 'utf8'));
+    const conteudo = def.tipo === CSS ? partes.join('\n') : partes.join('\n;\n');
+    cache.set(nome, { conteudo, tipo: def.tipo, assinatura, versao: crypto.createHash('sha1').update(conteudo).digest('hex').slice(0, 10) });
+  }
+  return cache.get(nome);
+}
+const rota = (nome) => `/p/arquivos/v2/${nome}?v=${pacote(nome).versao}`;
+
+// Ícones que as telas montam no navegador (o desenho vai junto com os dados; os dos serviços também)
+const ICONES_TELA = ['check', 'seta', 'anterior', 'proxima', 'relogio', 'calendario', 'pessoas', 'usuario', 'local', 'navegar', 'info', 'alerta', 'fechar',
+  'mais', 'editar', 'lixo', 'bloqueio', 'grafico', 'busca', 'baixar', 'ajustes', 'lista', 'refazer', 'copiar', 'tesoura', 'navalha', 'pente', 'bigode',
+  'estrela', 'cadeado', 'conversa', 'casa', 'cartao', 'whatsapp', 'olho', 'telefone'];
+const corpoIcone = (n) => icone(n).replace(/^<svg[^>]*>|<\/svg>$/g, '');
+/** JSON seguro dentro de <script type="application/json"> (não fecha a tag nem quebra a linha). */
+const SEPARADORES = new RegExp('[' + String.fromCharCode(0x2028) + String.fromCharCode(0x2029) + ']', 'g');
+const jsonSeguro = (o) => JSON.stringify(o).replace(/</g, '\\u003c').replace(SEPARADORES, (c) => (c.charCodeAt(0) === 0x2028 ? '\\u2028' : '\\u2029'));
+
+/** Dados que a página entrega para a tela: o banco inicial da demonstração, os ícones e os endereços. */
+function dadosDaPagina(lead, { agora = new Date() } = {}) {
+  const slug = lead.previa.slug;
+  const db = exemplo.demonstracao(lead, { agora });
+  const mapa = /^https:\/\//i.test(String(lead.mapsUrl || '')) ? String(lead.mapsUrl) : '';
+  const nomes = new Set([...ICONES_TELA, ...db.servicos.map(s => s.icone).filter(Boolean)]);
+  return {
+    base: db,
+    rotas: { site: `/p/${slug}`, agendar: `/p/${slug}/agendar`, painel: `/p/${slug}/painel` },
+    mapa,
+    icones: Object.fromEntries([...nomes].map(n => [n, corpoIcone(n)]))
+  };
+}
+
+// ─── Moldura comum (cabeça, faixa da GBL, topo e rodapé) ─────────────────────
+function cabeca(c, { titulo, script }) {
+  const { preload } = temas.fontesDoPar(c.d.fontes, '');
+  const cores = temas.cores(c.d.paleta, c.d.corMarca);
+  const slug = c.pv.slug;
+  return `<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>${esc(titulo)}</title>
+<meta name="theme-color" content="${esc(cores.v.fundo)}">
+<link rel="preload" href="${esc(c.r.fonteHtml(preload))}" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="/p/${esc(slug)}/icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/p/arquivos/v2/site.css">
+<link rel="stylesheet" href="${esc(rota('agenda.css'))}">
+<link rel="stylesheet" href="/p/${esc(slug)}/tema.css">
+<script src="${esc(rota(script))}" defer></script>
+</head>`;
+}
+function classes(c, extra) {
+  const cores = temas.cores(c.d.paleta, c.d.corMarca);
+  return [`cantos-${c.d.cantos}`, `base-${cores.base}`, `par-${c.d.fontes}`, extra].join(' ');
+}
+function marca(c, href) {
+  return `<a class="logo${c.n.length > 26 ? ' logo-longo' : ''}" href="${esc(href)}" aria-label="${esc(c.n)}, voltar ao site"><span class="logo-marca">${icone(c.seg.icone)}</span><span class="logo-nome">${esc(c.n)}</span></a>`;
+}
+function rodape(c) {
+  const ano = new Date().getUTCFullYear();
+  return `<footer class="rodape ag-rodape">
+  <div class="wrap">
+    <div class="rodape-in">
+      <div class="rodape-marca">${marca(c, `/p/${c.pv.slug}`)}<p>${esc(c.endereco)}</p></div>
+      <div><h2 class="rodape-tit">Horário</h2>${c.horario.length ? c.horario.map(h => `<p>${esc(h.dia.charAt(0).toUpperCase() + h.dia.slice(1))}: ${esc(h.horas)}</p>`).join('') : '<p>Horário de exemplo nesta demonstração.</p>'}</div>
+    </div>
+    <div class="rodape-base"><p>© ${ano} ${esc(c.n)}. Demonstração não oficial criada pela GBL, ainda não publicada pela empresa.</p></div>
+  </div>
+</footer>`;
+}
+
+// ─── /p/<código>/agendar ─────────────────────────────────────────────────────
+function paginaAgendar(lead, { agora = new Date() } = {}) {
+  const c = pagina.contexto(lead, { modo: 'demo', agora });
+  const slug = c.pv.slug;
+  const dados = dadosDaPagina(lead, { agora });
+  return `<!doctype html>
+<html lang="pt-BR" class="${classes(c, 'pg-agendar')}">
+${cabeca(c, { titulo: `Agendar horário · ${c.n}`, script: 'agendar.js' })}
+<body class="ag-corpo" data-modo="demo" data-previa="${esc(slug)}" data-pagina="agendar" data-nome="${esc(c.n)}">
+<a class="pular" href="#ag-tela">Pular para o agendamento</a>
+${pagina.faixaGbl(c)}
+<header class="topo topo-solido ag-topo" id="topo">
+  <div class="wrap topo-in">
+    ${marca(c, `/p/${slug}`)}
+    <nav class="ag-nav" aria-label="Agendamento">
+      <a class="btn btn-linha btn-sm" href="#consultar" id="ag-meus">${icone('calendario')}<span>Meus agendamentos</span></a>
+    </nav>
+  </div>
+</header>
+<div class="ag-aviso" role="note"><div class="wrap">${icone('info')}<p><strong>Demonstração:</strong> o agendamento funciona de verdade, mas nenhum horário é reservado na ${esc(c.n)} e nada é enviado. Os dados ficam só neste aparelho.</p></div></div>
+<main id="conteudo" class="ag">
+  <div class="wrap ag-grade">
+    <div class="ag-principal">
+      <header class="ag-cab">
+        <p class="rotulo">Agendamento online</p>
+        <h1 class="ag-h1">Agende seu próximo corte</h1>
+        <p class="ag-sub">${icone('local')}<span>${esc(c.n)}${c.endereco ? ` · ${esc(c.endereco)}` : ''}</span></p>
+      </header>
+      <ol class="ag-progresso" id="ag-progresso" aria-label="Etapas do agendamento"></ol>
+      <div class="ag-tela" id="ag-tela" tabindex="-1">
+        <p class="ag-carregando">${icone('relogio')}<span>Carregando os horários livres…</span></p>
+        <noscript><p class="ag-erro-geral">Para agendar, ative o JavaScript do navegador.</p></noscript>
+      </div>
+    </div>
+    <aside class="ag-resumo" id="ag-resumo" aria-label="Resumo do agendamento"></aside>
+  </div>
+</main>
+<div class="ag-barra" id="ag-barra" hidden></div>
+<p class="sr" id="ag-anuncio" aria-live="polite"></p>
+${rodape(c)}
+<dialog class="ag-dialogo" id="ag-dialogo" aria-labelledby="ag-dialogo-tit"></dialog>
+<script type="application/json" id="agenda-dados">${jsonSeguro(dados)}</script>
+</body>
+</html>`;
+}
+
+// ─── /p/<código>/painel ──────────────────────────────────────────────────────
+function paginaPainel(lead, { agora = new Date() } = {}) {
+  const c = pagina.contexto(lead, { modo: 'demo', agora });
+  const slug = c.pv.slug;
+  const dados = dadosDaPagina(lead, { agora });
+  const abas = [['inicio', 'Início', 'grafico'], ['agenda', 'Agenda', 'calendario'], ['clientes', 'Clientes', 'pessoas'], ['profissionais', 'Profissionais', 'usuario'], ['servicos', 'Serviços', 'tesoura'], ['funcionamento', 'Funcionamento', 'relogio']];
+  return `<!doctype html>
+<html lang="pt-BR" class="${classes(c, 'pg-painel')}">
+${cabeca(c, { titulo: `Painel da barbearia · ${c.n}`, script: 'painel.js' })}
+<body class="pn-corpo" data-modo="demo" data-previa="${esc(slug)}" data-pagina="painel" data-nome="${esc(c.n)}">
+<a class="pular" href="#pn-conteudo">Pular para o conteúdo</a>
+${pagina.faixaGbl(c)}
+<header class="pn-topo" id="topo">
+  <div class="pn-topo-in">
+    ${marca(c, `/p/${slug}`)}
+    <p class="pn-titulo"><span>Painel da barbearia</span><span class="pn-selo">Demonstração</span></p>
+    <div class="pn-topo-acoes">
+      <a class="btn btn-linha btn-sm" href="/p/${esc(slug)}/agendar" target="_blank" rel="noopener">${icone('olho')}<span>Ver como cliente</span></a>
+      <button class="btn btn-linha btn-sm" type="button" id="pn-restaurar">${icone('refazer')}<span>Restaurar exemplo</span></button>
+    </div>
+  </div>
+</header>
+<div class="pn-aviso" role="note">${icone('info')}<p><strong>Painel de demonstração com dados fictícios.</strong> Tudo o que você mudar fica só neste aparelho. Na versão oficial, o painel tem login com senha e os agendamentos dos clientes chegam de verdade.</p></div>
+<div class="pn">
+  <nav class="pn-abas" aria-label="Seções do painel">
+    <ul>${abas.map(([id, nome, ico]) => `<li><a class="pn-aba" href="#${id}" data-aba="${id}">${icone(ico)}<span>${esc(nome)}</span></a></li>`).join('')}</ul>
+  </nav>
+  <main class="pn-conteudo" id="pn-conteudo" tabindex="-1">
+    <p class="ag-carregando">${icone('relogio')}<span>Carregando a agenda…</span></p>
+    <noscript><p class="ag-erro-geral">Para usar o painel, ative o JavaScript do navegador.</p></noscript>
+  </main>
+</div>
+<p class="sr" id="pn-anuncio" aria-live="polite"></p>
+<div class="pn-aviso-flutuante" id="pn-toast" role="status" aria-live="polite" hidden></div>
+<dialog class="ag-dialogo pn-dialogo" id="pn-dialogo" aria-labelledby="pn-dialogo-tit"></dialog>
+<script type="application/json" id="agenda-dados">${jsonSeguro(dados)}</script>
+</body>
+</html>`;
+}
+
+module.exports = { paginaAgendar, paginaPainel, pacote, rota, dadosDaPagina, PACOTES, jsonSeguro };

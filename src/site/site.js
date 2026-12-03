@@ -51,7 +51,8 @@
   var transparente = topo && topo.classList.contains('topo-transparente');
   var hero = document.querySelector('.hero');
   var final = document.getElementById('final');
-  var flutuante = document.querySelector('.flutuante');
+  // Botão flutuante do WhatsApp e, no site com agendamento online, a barra "Agendar" do celular
+  var flutuantes = [].slice.call(document.querySelectorAll('.flutuante, .barra-agendar'));
   var midia = document.querySelector('.hero-midia');
   var ultimo = window.pageYOffset || 0;
   var agendado = false;
@@ -65,10 +66,10 @@
       if (y > ultimo + 6 && y > fimHero && !menuAberto) topo.classList.add('oculto');
       else if (y < ultimo - 6 || y <= fimHero) topo.classList.remove('oculto');
     }
-    if (flutuante) {
+    if (flutuantes.length) {
       var mostra = y > fimHero;
       if (mostra && final && final.getBoundingClientRect().top < window.innerHeight * 0.9) mostra = false;
-      flutuante.classList.toggle('visivel', mostra);
+      flutuantes.forEach(function (f) { f.classList.toggle('visivel', mostra); });
     }
     if (midia && !reduzido && window.innerWidth >= 768 && y < window.innerHeight * 1.2) {
       midia.style.transform = 'translate3d(0,' + (y * 0.22).toFixed(1) + 'px,0)';

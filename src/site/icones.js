@@ -66,7 +66,20 @@ const ICONES = {
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8h.01"/>',
   cadeado: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2.5"/>',
   estetoscopio: '<path d="M6 3.5v5a4 4 0 0 0 8 0v-5"/><path d="M10 12.5v2a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="10.5" r="2"/>',
-  olho: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'
+  olho: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  // Interface do agendamento e do painel do dono
+  lixo: '<path d="M4.5 7h15M10 11v6M14 11v6"/><path d="M6.5 7l.9 12.2a1.5 1.5 0 0 0 1.5 1.3h6.2a1.5 1.5 0 0 0 1.5-1.3L17.5 7"/><path d="M9.5 7V4.8c0-.7.6-1.3 1.3-1.3h2.4c.7 0 1.3.6 1.3 1.3V7"/>',
+  editar: '<path d="M4 20h4L19.3 8.7a2.1 2.1 0 0 0 0-3l-1-1a2.1 2.1 0 0 0-3 0L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  bloqueio: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
+  grafico: '<path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/>',
+  usuario: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/>',
+  busca: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>',
+  baixar: '<path d="M12 4v11M7 10.5l5 5 5-5"/><path d="M5 19.5h14"/>',
+  alerta: '<path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5M12 17.2h.01"/>',
+  ajustes: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+  lista: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>',
+  refazer: '<path d="M4.5 12a7.5 7.5 0 0 1 12.9-5.2L19.5 9"/><path d="M19.5 4v5h-5"/><path d="M19.5 12a7.5 7.5 0 0 1-12.9 5.2L4.5 15"/><path d="M4.5 20v-5h5"/>',
+  copiar: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>'
 };
 
 /** <svg> de um ícone (ou do ícone padrão, se o nome não existir). */
@@ -76,7 +89,8 @@ function icone(nome, cls = 'ico') {
 }
 
 // Ícones de interface (não servem para itens e benefícios)
-const INTERFACE = new Set(['seta', 'menu', 'fechar', 'ampliar', 'anterior', 'proxima', 'aspas', 'mais', 'info', 'navegar', 'whatsapp', 'instagram']);
+const INTERFACE = new Set(['seta', 'menu', 'fechar', 'ampliar', 'anterior', 'proxima', 'aspas', 'mais', 'info', 'navegar', 'whatsapp', 'instagram',
+  'lixo', 'editar', 'bloqueio', 'grafico', 'usuario', 'busca', 'baixar', 'alerta', 'ajustes', 'lista', 'refazer', 'copiar']);
 /** Ícones que a IA pode escolher para itens, benefícios e provas. */
 const CONTEUDO = Object.keys(ICONES).filter(n => !INTERFACE.has(n));
 

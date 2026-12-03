@@ -172,7 +172,8 @@ Para cada empresa da fila, a IA monta um **site de demonstração completo, com 
    - tamanho dos botões no celular;
    - se o menu, o filtro, as fotos, as perguntas e o formulário funcionam;
    - as animações, inclusive com movimento reduzido;
-   - o peso e a estabilidade da página.
+   - o peso e a estabilidade da página;
+   - na barbearia: um agendamento completo, até a confirmação, e o painel do dono, no celular (veja [Barbearias](#barbearias-agendamento-online-e-painel-do-dono)).
 5. **Nota:** a IA vê as capturas e as medições e dá nota de 0 a 10 em 10 critérios: impacto visual, personalização, identidade, celular, textos, fluidez, animações, funcionalidades, desempenho e potencial comercial.
    - Onde o navegador mediu um problema, vale a nota menor, com o motivo medido.
    - Se algum critério ficar abaixo de 9, a IA refaz o projeto sabendo o que corrigir e o site é conferido de novo. São no máximo 2 rodadas, e fica a melhor.
@@ -282,6 +283,42 @@ Para cada empresa da fila, a IA monta um **site de demonstração completo, com 
 
 > ⚠️ Mensagem com link para quem não tem o seu número aumenta a chance de denúncia e de bloqueio do chip. Mantenha poucas por dia (como 20), o chip só de prospecção e as proteções do envio. O site de demonstração não substitui o site definitivo, feito com o material da empresa para quem se interessar (veja [Sites dos clientes](#sites-dos-clientes)).
 
+## Barbearias: agendamento online e painel do dono
+
+Nos sites de **barbearia**, o botão principal **Agendar horário** abre a página de agendamento do próprio site, e não o WhatsApp. O mesmo vale para os botões do menu, do final, da barra fixa do celular e o **Agendar** de cada serviço. O WhatsApp fica para dúvidas.
+
+Muda o seguinte no site:
+- a seção do formulário vira **Agende online**, com os próximos horários livres: tocar num horário já abre o agendamento nele;
+- entra a seção **Como o dono acompanha a agenda**, uma prévia do painel com dados fictícios.
+
+As barbearias que já têm site ganham isso sozinhas, sem gastar IA, porque a página é montada na hora.
+
+**Por enquanto, é só demonstração.** A versão oficial, com os agendamentos guardados no servidor e login do dono, fica para a próxima etapa.
+- **Nada é reservado nem enviado:** o que a pessoa faz no agendamento e no painel fica só no navegador dela, separado por empresa. Nenhum dado digitado sai do aparelho.
+- **Exemplos marcados:** os profissionais e os agendamentos de exemplo são fictícios e vêm marcados como tal, sem fotos de pessoas.
+- **Preços:** o cliente não vê preço inventado; o agendamento mostra "Valor definido pela barbearia". O faturamento do painel usa valores fictícios, marcados. Se o dono digitar um preço no painel, ele aparece no agendamento.
+- **Site exportado:** o .zip continua com o formulário do WhatsApp até a versão oficial. Por isso, os textos da IA falam em "agendar o horário" sem dizer por onde.
+
+**Páginas** (o endereço do site e mais):
+
+| Página | O que tem |
+|---|---|
+| `/agendar` | **Agendamento em 7 etapas:** serviço, profissional, data, horário, dados, revisão e confirmação com código.<br>**Depois de agendar:** consultar, remarcar, cancelar e adicionar à agenda (arquivo .ics ou Google Agenda). |
+| `/painel` | **Início:** os números do dia e da semana.<br>**Agenda:** por dia, semana e mês, com filtros. Dá para criar, remarcar, cancelar, bloquear horário, concluir e marcar falta.<br>**Cadastros:** clientes, profissionais (horários, almoço, folgas e férias), serviços (duração, preço e combos) e funcionamento (horários, intervalo entre atendimentos, antecedência, limite de dias, política de cancelamento, feriados e datas especiais).<br>**Botões:** "Ver como cliente" e "Restaurar exemplo". |
+
+**Horários livres:** um motor só (`src/agenda/motor.js`) calcula os horários do agendamento e do painel.
+- **Respeita:**
+  - o horário da barbearia e o de cada profissional;
+  - almoço, folgas, férias e bloqueios;
+  - feriados, inclusive a Sexta-feira Santa;
+  - antecedência mínima, limite de dias e intervalo entre atendimentos.
+- **Nunca encaixa** dois atendimentos ao mesmo tempo com o mesmo profissional, e confere tudo de novo na hora de confirmar.
+- **Fuso:** vem do estado da barbearia.
+
+**Visual:** cada barbearia ganha um estilo pela identidade dela, e preto com dourado não é o padrão.
+- **Estilos:** clássica, tradicional, moderna, luxo, urbana, minimalista ou jovem.
+- **Paletas:** além das gerais, 2 só para barbearia: couro com creme e verde inglês com latão.
+
 ## Dicas de busca
 
 - Cada busca do Google traz no máximo 60 empresas. Em cidades grandes, acrescente bairros: `Centro, Joinville`, `América, Joinville`...
@@ -318,6 +355,17 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
   - todas as aberturas e variantes;
   - o modo demonstração e a versão oficial;
   - a nota.
+- O `test/agenda.js` confere o agendamento das barbearias:
+  - o motor de horários;
+  - os dados de exemplo;
+  - as páginas do agendamento e do painel;
+  - que os outros nichos continuam iguais.
+
+Para testar o agendamento e o painel num navegador de verdade, no celular e no computador (usa o mesmo Chromium da conferência):
+
+```bash
+npm run test:navegador
+```
 
 ## Variáveis opcionais
 

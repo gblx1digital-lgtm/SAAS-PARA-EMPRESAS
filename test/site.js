@@ -202,15 +202,28 @@ for (const c of CASOS) {
   check('ícones: navalha, pente e bigode existem e a IA pode escolher', ['navalha', 'pente', 'bigode'].every(n => ICONES.includes(n)));
   const padrao = pj.conferir(pj.projetoPadrao(fx.BARBEARIA, { totalFotos: 3 }), fx.BARBEARIA, { totalFotos: 3 }).projeto;
   const t = padrao.textos;
-  check('barbearia: projeto padrão com agendamento, fontes urbano e paleta noite', padrao.analise.acao === 'agendamento' && padrao.direcao.fontes === 'urbano' &&
-    padrao.direcao.paleta === 'noite' && padrao.direcao.abertura === 'dividida', JSON.stringify(padrao.direcao).slice(0, 200));
+  // Visual do projeto padrão: um dos estilos do nicho, escolhido pelo nome (a mesma empresa sempre com o mesmo; não é sempre preto e dourado)
+  const estilos = pj.segmentoDe(fx.BARBEARIA).estilos;
+  const doEstilo = (d) => estilos.some(e => e.fontes === d.fontes && e.paleta === d.paleta && e.cantos === d.cantos);
+  check('barbearia: projeto padrão com agendamento e um dos estilos do nicho', padrao.analise.acao === 'agendamento' && doEstilo(padrao.direcao) &&
+    padrao.direcao.abertura === 'dividida', JSON.stringify(padrao.direcao).slice(0, 200));
+  const nomes = ['Barbearia do Zé', 'Navalha de Ouro', 'Barbearia Central', 'Dom Bigode', 'Corte Fino', 'Barbearia 1979', 'Estilo Urbano', 'Barbearia Família'];
+  const visuais = nomes.map(n => pj.projetoPadrao({ ...fx.BARBEARIA, name: n }, { totalFotos: 0 }).direcao);
+  check('barbearia: o projeto padrão varia o visual entre empresas (pelo menos 3 combinações em 8 nomes)', visuais.every(doEstilo) && new Set(visuais.map(d => d.paleta)).size >= 3,
+    visuais.map(d => d.paleta).join(', '));
+  check('barbearia: a mesma empresa ganha sempre o mesmo visual padrão', JSON.stringify(pj.visualPadrao(fx.BARBEARIA)) === JSON.stringify(pj.visualPadrao(copia(fx.BARBEARIA))));
   check('barbearia: projeto padrão com os textos do nicho (nada de sorriso nem lanche)', /Corte e barba/.test(t.abertura.titulo) && t.passos.titulo === 'Como agendar' &&
     t.final.titulo === 'Hora de dar um trato no visual?' && !/sorriso|lanche|card[aá]pio/i.test(JSON.stringify(t)), t.abertura.titulo);
   check('barbearia: serviços de exemplo nas categorias Cabelo, Barba e Combos, todos com a etiqueta "exemplo"',
     t.catalogo.categorias.join() === 'Cabelo,Barba,Combos' && t.catalogo.itens.length === 6 && t.catalogo.itens.every(i => i.origem === 'exemplo'), JSON.stringify(t.catalogo.itens.map(i => i.nome)));
-  const html = pagina.pagina(leadCom(CASOS[3], pj.conferir(copia(fx.PROJETO_BARBEARIA), fx.BARBEARIA, { totalFotos: 0 }).projeto, 0), { base: 'https://exemplo.com.br' });
-  check('barbearia: o formulário pede o "Serviço" (com o rótulo para a mensagem do WhatsApp)', /<label for="f-motivo">Serviço<\/label>/.test(html) &&
-    /data-rotulo="Serviço"/.test(html) && /Escolha o serviço\./.test(html) && /<option>Degradê<\/option>/.test(html), (html.match(/<div class="campo" id="campo-motivo">.{0,300}/) || [''])[0]);
+  const leadB = leadCom(CASOS[3], pj.conferir(copia(fx.PROJETO_BARBEARIA), fx.BARBEARIA, { totalFotos: 0 }).projeto, 0);
+  const html = pagina.pagina(leadB, { base: 'https://exemplo.com.br' });
+  // O site exportado (.zip) continua com o formulário do WhatsApp até a versão oficial do agendamento
+  const htmlOficial = pagina.pagina(leadB, { base: 'https://exemplo.com.br', modo: 'oficial', rotas: pagina.ROTAS_EXPORTACAO });
+  check('barbearia (site exportado): o formulário pede o "Serviço" (com o rótulo para a mensagem do WhatsApp)', /<label for="f-motivo">Serviço<\/label>/.test(htmlOficial) &&
+    /data-rotulo="Serviço"/.test(htmlOficial) && /Escolha o serviço\./.test(htmlOficial) && /<option>Degradê<\/option>/.test(htmlOficial), (htmlOficial.match(/<div class="campo" id="campo-motivo">.{0,300}/) || [''])[0]);
+  check('barbearia (demonstração): sem o formulário do WhatsApp; "Agendar horário" leva ao agendamento online', !/id="form-acao"/.test(html) &&
+    /<a class="btn btn-cor btn-lg" href="\/p\/teste-barbearia-abc123\/agendar"><span>Agendar horário<\/span>/.test(html));
   const corpo = (n) => icones.icone(n).replace(/^<svg[^>]*>|<\/svg>$/g, '');
   check('barbearia: os ícones próprios aparecem no site (pente, navalha e bigode)', ['pente', 'navalha', 'bigode'].every(n => html.includes(corpo(n))));
   const htmlClinica = pagina.pagina(leadCom(CASOS[2], pj.conferir(copia(fx.PROJETO_CLINICA), fx.CLINICA, { totalFotos: 0 }).projeto, 0), { base: 'https://exemplo.com.br' });
@@ -261,10 +274,16 @@ check('abertura: foto escura não muda o escurecido padrão', pagina.veuDaAbertu
     chaves(pj.SCHEMA.properties.direcao) === 'estilo,fontes,paleta,corMarca,cantos,abertura,topo,capa,foco,fotos' &&
     chaves(pj.SCHEMA.properties.textos) === 'abertura,catalogo,beneficios,passos,sobre,galeria,avaliacoes,perguntas,formulario,localizacao,final,seo',
   chaves(pj.SCHEMA));
-  const faltam = [...ICONES, ...Object.keys(temas.PARES), ...Object.keys(temas.PALETAS), ...pj.ABERTURAS, ...pj.ACOES, ...pj.ORIGENS,
+  // As paletas exclusivas de um nicho ficam fora das instruções gerais (os outros nichos continuam com a mesma lista)
+  const gerais = Object.keys(temas.PALETAS).filter(id => !temas.PALETAS[id].nichos);
+  const faltam = [...ICONES, ...Object.keys(temas.PARES), ...gerais, ...pj.ABERTURAS, ...pj.ACOES, ...pj.ORIGENS,
     'centro', 'topo', 'baixo', 'esquerda', 'direita', 'galeria', 'sobre', 'nao_usar', 'retos', 'suaves', 'transparente', 'solido',
     ...Object.entries(pj.SECOES).flatMap(([tipo, vs]) => [tipo, ...vs])].filter(v => !pj.SISTEMA.includes(v));
   check('instruções do projeto: todas as opções estão escritas (ícones, foco, fontes, paletas, seções...)', !faltam.length, faltam.join(', '));
+  const exclusivas = Object.entries(temas.PALETAS).filter(([, p]) => p.nichos);
+  check('instruções do projeto: as paletas exclusivas aparecem no guia do nicho delas, e não nas instruções gerais',
+    exclusivas.length > 0 && exclusivas.every(([id, p]) => p.nichos.every(n => pj.guiaDoNicho({ segment: n }).includes(`- ${id} (`)) && !new RegExp(`\\b${id}\\b`).test(pj.SISTEMA)),
+    exclusivas.map(([id]) => id).join(', '));
   // Sem schema: molde e leitura tolerante
   const molde = formato.moldeDe(pj.SCHEMA);
   check('plano B: o molde tem os mesmos campos do schema', JSON.stringify(Object.keys(molde)) === JSON.stringify(Object.keys(pj.SCHEMA.properties)) &&

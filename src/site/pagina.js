@@ -15,6 +15,8 @@ const intel = require('../intel');
 const temas = require('./temas');
 const pj = require('./projeto');
 const { icone } = require('./icones');
+const M = require('../agenda/motor');
+const exemplo = require('../agenda/exemplo');
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LARGURAS = [480, 800, 1200];
@@ -77,6 +79,9 @@ function contexto(lead, { base = '', agora = new Date(), modo = 'demo', rotas } 
   const horario = linhasHorario(l);
   const hoje = DIAS[brt(agora).getUTCDay()];
   const contato = pv.contato || {};
+  // Agendamento online (barbearia, só na demonstração por enquanto): os botões de agendar vão para a página de agendamento
+  const agenda = !oficial && Boolean(seg.agenda) && Boolean(pv.slug);
+  let banco = null;
   return {
     l, pv, projeto, t, d, acao, at: pj.ACAO_TXT[acao], seg, n, oficial, r, base, agora,
     fotos, usaveis, capa, fotoSobre, galeria, wa, telefone: l.phone || '', tel: digitos ? `tel:+55${digitos}` : '',
@@ -86,7 +91,10 @@ function contexto(lead, { base = '', agora = new Date(), modo = 'demo', rotas } 
     idForm: ID_FORM[acao] || 'mensagem', msgPadrao: `Olá! Vim pelo site da ${n}.`, publico: pj.publicoDe(l),
     primeiroNome: String(contato.nome || '').trim().split(/\s+/)[0], contatoGbl: contato.wa || '',
     creditos: [...new Set(usaveis.map(f => f.autor).filter(Boolean))],
-    secoes: projeto.secoes, tem: (tipo) => projeto.secoes.some(s => s.tipo === tipo)
+    secoes: projeto.secoes, tem: (tipo) => projeto.secoes.some(s => s.tipo === tipo),
+    agenda, urlAgendar: agenda ? `/p/${pv.slug}/agendar` : '', urlPainel: agenda ? `/p/${pv.slug}/painel` : '',
+    // Dados da demonstração (os mesmos que a página de agendamento e o painel carregam), montados só se precisar
+    demo: () => banco || (banco = exemplo.demonstracao(l, { agora }))
   };
 }
 
@@ -116,7 +124,14 @@ function botaoLigar(c, { cls = 'btn btn-linha' } = {}) {
 }
 const botaoMapa = (c, cls = 'btn btn-linha') => (c.mapa ? `<a class="${cls}" href="${esc(c.mapa)}" target="_blank" rel="noopener">${icone('navegar')}<span>Como chegar</span></a>` : '');
 const botaoInsta = (c, cls = 'btn btn-linha') => (c.insta ? `<a class="${cls}" href="${esc(c.insta)}" target="_blank" rel="noopener">${icone('instagram')}<span>Instagram</span></a>` : '');
-const ctaForm = (c, texto, cls = 'btn btn-cor') => `<a class="${cls}" href="#${c.idForm}"><span>${esc(texto || c.t.abertura.cta)}</span>${icone('seta')}</a>`;
+const ctaForm = (c, texto, cls = 'btn btn-cor') => `<a class="${cls}" href="${c.agenda ? esc(c.urlAgendar) : `#${c.idForm}`}"><span>${esc(texto || c.t.abertura.cta)}</span>${icone('seta')}</a>`;
+/** "Agendar" de cada serviço do catálogo (já abre o agendamento com o serviço escolhido: s1, s2... na ordem do catálogo). */
+function agendarItem(c, i) {
+  if (!c.agenda) return '';
+  const k = c.t.catalogo.itens.indexOf(i);
+  if (k < 0) return '';
+  return `<a class="item-agendar" href="${esc(`${c.urlAgendar}?servico=s${k + 1}`)}" aria-label="${esc(`Agendar: ${i.nome}`)}"><span>Agendar</span>${icone('seta')}</a>`;
+}
 const cabeca = (c, cab, { id, centro = false, texto = '', claro = false } = {}) => `<div class="cab${centro ? ' cab-centro' : ''} rv">
       ${cab.rotulo ? `<p class="rotulo${claro ? ' rotulo-claro' : ''}">${esc(cab.rotulo)}</p>` : ''}
       <h2 id="${id}">${esc(cab.titulo)}</h2>
@@ -272,6 +287,8 @@ function catalogo(c, v) {
   // "citado" (item real, sem elogio claro) não leva etiqueta
   const etiqueta = (i) => (i.origem === 'elogiado' ? `<span class="etq etq-fav">Elogiado pelos ${c.publico}</span>`
     : i.origem === 'exemplo' ? '<span class="etq etq-ex">exemplo</span>' : '');
+  // Com o agendamento online: a etiqueta e o "Agendar" lado a lado, num rodapé do item (sem ele, só a etiqueta, como antes)
+  const pe = (i) => (c.agenda ? `<div class="item-pe">${etiqueta(i)}${agendarItem(c, i)}</div>` : etiqueta(i));
   const filtro = cats.length > 1 && (v === 'cardapio' || v === 'cartoes')
     ? `<div class="filtro rv" role="group" aria-label="Filtrar por categoria"><button type="button" class="filtro-btn" aria-pressed="true" data-cat="*">Tudo</button>${cats.map(cat => `<button type="button" class="filtro-btn" aria-pressed="false" data-cat="${esc(cat)}">${esc(cat)}</button>`).join('')}</div>`
     : '';
@@ -281,14 +298,14 @@ function catalogo(c, v) {
       const itens = t.itens.filter(i => i.categoria === cat);
       if (!itens.length) return '';
       return `<div class="grupo" data-cat="${esc(cat)}">${cats.length > 1 ? `<h3 class="grupo-tit rv">${esc(cat)}</h3>` : ''}
-        <ul class="pratos">${itens.map((i, k) => `<li class="prato rv rv-d${(k % 3) + 1}"><div class="prato-topo"><h4>${esc(i.nome)}</h4><span class="prato-linha" aria-hidden="true"></span>${etiqueta(i)}</div><p>${esc(i.descricao)}</p></li>`).join('')}</ul></div>`;
+        <ul class="pratos">${itens.map((i, k) => `<li class="prato rv rv-d${(k % 3) + 1}"><div class="prato-topo"><h4>${esc(i.nome)}</h4><span class="prato-linha" aria-hidden="true"></span>${etiqueta(i)}</div><p>${esc(i.descricao)}</p>${agendarItem(c, i)}</li>`).join('')}</ul></div>`;
     }).join('')}</div>`;
   } else if (v === 'cartoes') {
-    corpo = `<ul class="cartoes">${t.itens.map((i, k) => `<li class="cartao rv rv-d${(k % 3) + 1}" data-cat="${esc(i.categoria)}"><span class="cartao-ico">${icone(i.icone)}</span>${cats.length > 1 ? `<span class="cartao-cat">${esc(i.categoria)}</span>` : ''}<h3>${esc(i.nome)}</h3><p>${esc(i.descricao)}</p>${etiqueta(i)}</li>`).join('')}</ul>`;
+    corpo = `<ul class="cartoes">${t.itens.map((i, k) => `<li class="cartao rv rv-d${(k % 3) + 1}" data-cat="${esc(i.categoria)}"><span class="cartao-ico">${icone(i.icone)}</span>${cats.length > 1 ? `<span class="cartao-cat">${esc(i.categoria)}</span>` : ''}<h3>${esc(i.nome)}</h3><p>${esc(i.descricao)}</p>${pe(i)}</li>`).join('')}</ul>`;
   } else if (v === 'editorial') {
-    corpo = `<ol class="lista-num">${t.itens.map((i, k) => `<li class="rv rv-d${(k % 2) + 1}"><span class="lista-n" aria-hidden="true">${String(k + 1).padStart(2, '0')}</span><div><h3>${esc(i.nome)} ${etiqueta(i)}</h3><p>${esc(i.descricao)}</p></div></li>`).join('')}</ol>`;
+    corpo = `<ol class="lista-num">${t.itens.map((i, k) => `<li class="rv rv-d${(k % 2) + 1}"><span class="lista-n" aria-hidden="true">${String(k + 1).padStart(2, '0')}</span><div><h3>${esc(i.nome)} ${etiqueta(i)}</h3><p>${esc(i.descricao)}</p>${agendarItem(c, i)}</div></li>`).join('')}</ol>`;
   } else {
-    corpo = `<ul class="servicos">${t.itens.map((i, k) => `<li class="servico rv rv-d${(k % 3) + 1}"><span class="servico-ico">${icone(i.icone)}</span><div><h3>${esc(i.nome)}</h3><p>${esc(i.descricao)}</p>${etiqueta(i)}</div></li>`).join('')}</ul>`;
+    corpo = `<ul class="servicos">${t.itens.map((i, k) => `<li class="servico rv rv-d${(k % 3) + 1}"><span class="servico-ico">${icone(i.icone)}</span><div><h3>${esc(i.nome)}</h3><p>${esc(i.descricao)}</p>${pe(i)}</div></li>`).join('')}</ul>`;
   }
   const nomeLista = comida ? 'o cardápio' : `a lista de ${String(t.rotulo || c.seg.catalogo).toLowerCase()}`;
   const aviso = temExemplo
@@ -519,6 +536,74 @@ function formulario(c, v) {
   </section>`;
 }
 
+// ─── Agendamento online (barbearia) ──────────────────────────────────────────
+/** No lugar do formulário do WhatsApp: como funciona, o botão e os próximos horários livres (cada um já abre o agendamento). */
+function agendeOnline(c) {
+  const db = c.demo();
+  const px = exemplo.proximosHorarios(db, { agora: c.agora, max: 8 });
+  const passos = [
+    ['tesoura', 'Serviço', 'Um ou mais, com o tempo de cada um'],
+    ['pessoas', 'Profissional', 'Quem você preferir ou o primeiro disponível'],
+    ['calendario', 'Dia e horário', 'Só aparecem os horários livres'],
+    ['check', 'Confirmação na hora', 'Com código para consultar, remarcar ou cancelar']
+  ];
+  const quando = px ? (px.ehHoje ? 'hoje' : M.textoData(px.data)) : '';
+  const cartao = px ? `<div class="agende-cartao rv rv-d2">
+        <div class="agende-cartao-topo"><span class="agende-cartao-ico">${icone('relogio')}</span><div><p class="agende-cartao-tit">Próximos horários livres</p><p class="agende-cartao-sub">${esc(px.servico.nome)} · ${esc(M.textoDuracao(px.servico.duracao))} · ${esc(quando)}</p></div></div>
+        <ul class="agende-horas">${px.horarios.map(ini => `<li><a href="${esc(`${c.urlAgendar}?servico=${px.servico.id}&data=${px.data}&hora=${M.hhmm(ini)}`)}" aria-label="${esc(`Agendar ${px.servico.nome} ${quando} às ${M.hhmm(ini)}`)}">${M.hhmm(ini)}</a></li>`).join('')}</ul>
+        <p class="agende-nota">${icone('info')}<span>Toque num horário para continuar. Demonstração: a agenda tem atendimentos fictícios e nenhum horário é reservado de verdade.</span></p>
+      </div>` : '';
+  return `<section class="secao secao-alt agende" id="${c.idForm}" aria-labelledby="agende-tit">
+    <div class="wrap${cartao ? ' duas' : ''}">
+      <div class="rv">
+        <p class="rotulo">Agendamento online</p>
+        <h2 id="agende-tit">Agende o seu horário em poucos toques</h2>
+        <p class="cab-texto">Escolha o serviço, o profissional, o dia e um horário livre. A confirmação aparece na hora, sem precisar esperar resposta.</p>
+        <ol class="agende-passos">${passos.map(([ico, tit, txt], i) => `<li><span class="agende-n" aria-hidden="true">${icone(ico)}</span><div><strong>${i + 1}. ${esc(tit)}</strong><span>${esc(txt)}</span></div></li>`).join('')}</ol>
+        <div class="acoes">${ctaForm(c, c.t.abertura.cta, 'btn btn-cor btn-lg')}<a class="btn btn-linha btn-lg" href="${esc(`${c.urlAgendar}#consultar`)}"><span>Consultar meu agendamento</span></a></div>
+      </div>
+      ${cartao}
+    </div>
+  </section>`;
+}
+
+/** Só na demonstração: o que o dono vê no painel (mesmos dados fictícios do painel), no modelo do pedido do cliente. */
+function donoAgenda(c) {
+  const pr = exemplo.previaDoPainel(c.demo(), { agora: c.agora });
+  const st = { confirmado: 'Confirmado', concluido: 'Concluído', faltou: 'Não compareceu', livre: 'Livre' };
+  const kpi = (rot, html) => `<div class="dono-kpi"><dt>${esc(rot)}</dt><dd>${html}</dd></div>`;
+  // "R$" menor, para o valor caber numa linha só
+  const dinheiro = (v) => { const m = /^(R\$)\s*(.+)$/.exec(M.moeda(v)); return m ? `<span class="dono-moeda">${m[1]}</span>${esc(m[2])}` : esc(M.moeda(v)); };
+  const linhas = pr.linhas.map(l => `<li class="dono-ln dono-${l.status}"><span class="dono-h">${M.hhmm(l.ini)}</span><span class="dono-txt"><strong>${esc(l.cliente || 'Horário disponível')}</strong><small>${esc([l.servico, l.profissional].filter(Boolean).join(' · '))}</small></span><span class="dono-pill">${esc(st[l.status] || l.status)}</span></li>`).join('');
+  return `<section class="secao dono" id="painel-do-dono" aria-labelledby="dono-tit">
+    <div class="wrap duas">
+      <div class="rv">
+        <p class="rotulo">Painel da barbearia</p>
+        <h2 id="dono-tit">Como o dono acompanha a agenda</h2>
+        <p class="cab-texto">Cada agendamento feito pelo site entra num painel só da barbearia: a agenda do dia, da semana e do mês, por profissional, com os horários livres e os números do dia.</p>
+        <ul class="lista-check">
+          <li>${icone('check')}<span>Remarcar, cancelar, bloquear horários e marcar quem já foi atendido</span></li>
+          <li>${icone('check')}<span>Serviços, preços, profissionais e horário de funcionamento num só lugar</span></li>
+          <li>${icone('check')}<span>Histórico de cada cliente, com as visitas e as faltas</span></li>
+        </ul>
+        <div class="acoes"><a class="btn btn-cor btn-lg" href="${esc(c.urlPainel)}"><span>Abrir o painel de demonstração</span>${icone('seta')}</a></div>
+      </div>
+      <figure class="dono-painel rv rv-d2">
+        <div class="dono-topo"><span class="dono-topo-ico">${icone('calendario')}</span><div><p class="dono-topo-tit">${pr.ehHoje ? 'Agenda de hoje' : 'Agenda do dia'}</p><p class="dono-topo-sub">${esc(maiuscula(M.textoData(pr.data)))}</p></div><span class="etq etq-ex">fictício</span></div>
+        <dl class="dono-kpis">${kpi(pr.ehHoje ? 'Agendamentos hoje' : 'Agendamentos no dia', String(pr.agendamentos))}${kpi('Horários livres', String(pr.livres))}${kpi('Concluídos', String(pr.concluidos))}${kpi('Faturamento previsto', dinheiro(pr.previsto.v))}</dl>
+        <ol class="dono-lns">${linhas}</ol>
+        <figcaption>${icone('info')}<span>Dados fictícios para exemplificar o painel.</span></figcaption>
+      </figure>
+    </div>
+  </section>`;
+}
+
+/** Barra fixa do celular: agendar (principal) e WhatsApp (dúvidas). */
+function barraAgendar(c) {
+  if (!c.agenda) return '';
+  return `<div class="barra-agendar" id="barra-agendar"><a class="btn btn-cor" href="${esc(c.urlAgendar)}">${icone('calendario')}<span>${esc(c.t.abertura.cta)}</span></a>${botaoWhats(c, { cls: 'btn btn-linha barra-wa', texto: 'Falar no WhatsApp', oculto: true })}</div>`;
+}
+
 function localizacao(c, v) {
   const t = c.t.localizacao;
   const enderecoMapa = c.l.address || [c.n, c.l.bairro, c.l.city, c.l.uf].filter(Boolean).join(', ');
@@ -625,8 +710,21 @@ function pagina(lead, opts = {}) {
     : '';
   const url = c.base && !c.oficial ? `${c.base}/p/${c.pv.slug}` : '';
   const ogImg = c.base && !c.oficial && c.capa ? `${c.base}/p/${c.pv.slug}/foto/${c.capa.k}/1200` : '';
-  const secoes = c.secoes.map(s => (RENDER[s.tipo] ? RENDER[s.tipo](c, s.variante) : '')).join('\n  ');
-  const classes = [`cantos-${c.d.cantos}`, `base-${cores.base}`, `par-${c.d.fontes}`, `ab-${c.d.abertura}`].join(' ');
+  const blocos = c.secoes.map(s => {
+    if (c.agenda && s.tipo === 'formulario') return `${agendeOnline(c)}\n  ${donoAgenda(c)}`;
+    // "Agende online" já mostra os passos do agendamento: a seção "Como funciona" ficaria repetida
+    if (c.agenda && s.tipo === 'passos') return '';
+    return RENDER[s.tipo] ? RENDER[s.tipo](c, s.variante) : '';
+  });
+  if (c.agenda && !c.tem('formulario')) {
+    // Sem a seção do formulário no projeto: as duas entram antes da localização (ou do final)
+    const antes = c.secoes.findIndex(s => s.tipo === 'localizacao' || s.tipo === 'final');
+    blocos.splice(antes < 0 ? blocos.length : antes, 0, `${agendeOnline(c)}\n  ${donoAgenda(c)}`);
+  }
+  const secoes = blocos.join('\n  ');
+  const classes = [`cantos-${c.d.cantos}`, `base-${cores.base}`, `par-${c.d.fontes}`, `ab-${c.d.abertura}`, c.agenda ? 'com-agenda' : ''].filter(Boolean).join(' ');
+  // Estilo das seções do agendamento (arquivo à parte: os outros nichos não carregam); a versão vem do conteúdo
+  const cssAgenda = c.agenda ? require('../agenda/paginas').rota('site-agenda.css') : '';
   return `<!doctype html>
 <html lang="pt-BR" class="${classes}">
 <head>
@@ -646,7 +744,7 @@ ${capaPreload}
 <link rel="icon" href="${esc(c.r.icone)}" type="image/svg+xml">
 <link rel="stylesheet" href="${esc(c.r.css)}">
 <link rel="stylesheet" href="${esc(c.r.tema)}">
-<script src="${esc(c.r.js)}" defer></script>
+${cssAgenda ? `<link rel="stylesheet" href="${esc(cssAgenda)}">\n` : ''}<script src="${esc(c.r.js)}" defer></script>
 </head>
 <body data-modo="${c.oficial ? 'oficial' : 'demo'}" data-nome="${esc(c.n)}"${c.oficial && c.wa ? ` data-wa="${esc(c.wa)}"` : ''}${c.oficial ? '' : ` data-previa="${esc(c.pv.slug || '')}"`}>
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
@@ -658,7 +756,7 @@ ${topo(c)}
 </main>
 ${rodape(c)}
 ${botaoWhats(c, { cls: 'flutuante', texto: 'Falar no WhatsApp', oculto: true })}
-${janelas(c)}
+${c.agenda ? `${barraAgendar(c)}\n` : ''}${janelas(c)}
 </body>
 </html>`;
 }
@@ -732,4 +830,4 @@ function paginaNaoEncontrada() {
 }
 
 module.exports = {
-  veuDaAbertura, pagina, css, contexto, rotasPrevia, ROTAS_EXPORTACAO, iconeSvg, paginaExpirada, paginaDesativada, paginaNaoEncontrada, esc, LARGURAS, linhasHorario, dataCurta };
+  veuDaAbertura, pagina, css, contexto, rotasPrevia, ROTAS_EXPORTACAO, iconeSvg, paginaExpirada, paginaDesativada, paginaNaoEncontrada, esc, LARGURAS, linhasHorario, dataCurta, faixaGbl };

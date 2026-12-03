@@ -244,8 +244,11 @@ function capturasHtml(p) {
   const img = (c, cls, alt) => (c ? `<a class="cap ${cls}" href="${esc(c.url)}" target="_blank" rel="noopener" title="Abrir em tamanho real"><img loading="lazy" src="${esc(c.url)}" alt="${esc(alt)}"></a>` : '');
   const pagina = (nome, txt) => { const c = cap(nome); return c ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${txt}</a>` : ''; };
   const inteiras = [pagina('celular-pagina.jpg', 'celular'), pagina('computador-pagina.jpg', 'computador')].filter(Boolean);
+  // Barbearia: o agendamento online e o painel do dono (demonstração), no celular
+  const agenda = [pagina('celular-agendar.jpg', 'agendamento'), pagina('celular-painel.jpg', 'painel do dono')].filter(Boolean);
   return `<div class="caps">${img(cel, 'cap-cel', 'O site no celular')}${img(pc, 'cap-pc', 'O site no computador')}</div>
-    ${inteiras.length ? `<p class="muted small">Página inteira: ${inteiras.join(' · ')}</p>` : ''}`;
+    ${inteiras.length ? `<p class="muted small">Página inteira: ${inteiras.join(' · ')}</p>` : ''}
+    ${agenda.length ? `<p class="muted small">No celular: ${agenda.join(' · ')}</p>` : ''}`;
 }
 
 function estrategiaHtml(p) {

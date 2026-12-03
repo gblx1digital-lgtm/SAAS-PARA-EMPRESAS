@@ -1,0 +1,1116 @@
+/* Painel do dono da barbearia (demonstração): indicadores do dia e da semana, agenda (dia, semana e mês) com
+   novo agendamento, edição, remarcação, cancelamento, bloqueio, concluído e falta; clientes, profissionais,
+   serviços (preços, durações e combos) e funcionamento (horários, regras, feriados e datas especiais).
+   Tudo passa pelo motor de horários (AgendaMotor) e fica só neste aparelho (AgendaLoja): a página de
+   agendamento do cliente lê os mesmos dados. Nada é enviado para a barbearia nem para a GBL. */
+(function () {
+  'use strict';
+  var M = window.AgendaMotor;
+  var UI = window.AgendaUI;
+  var Loja = window.AgendaLoja;
+  var raiz = document.getElementById('pn-conteudo');
+  if (!M || !UI || !Loja || !raiz) return;
+  var dados = UI.dados;
+  if (!dados.base) { raiz.innerHTML = '<p class="ag-erro-geral">Não foi possível carregar a agenda. Recarregue a página.</p>'; return; }
+
+  var esc = UI.esc;
+  var ico = UI.ico;
+  var loja = Loja.criar(dados.base);
+  var db = loja.carregar();
+  var anuncio = UI.$('pn-anuncio');
+  var toast = UI.$('pn-toast');
+  var dlg = UI.janela(UI.$('pn-dialogo'));
+  var prefs = UI.guardado('gbl-painel:' + db.slug);
+  var ABAS = ['inicio', 'agenda', 'clientes', 'profissionais', 'servicos', 'funcionamento'];
+  var VISOES = ['dia', 'semana', 'mes'];
+  var aba = '';
+  var pendente = false; // outra aba mudou os dados enquanto o dono editava algo aqui
+
+  var p0 = prefs.ler({}) || {};
+  var ag = { visao: VISOES.indexOf(p0.visao) >= 0 ? p0.visao : 'dia', data: null, prof: String(p0.prof || ''), serv: String(p0.serv || ''), status: String(p0.status || '') };
+  var buscaCliente = '';
+  function guardarPrefs() { prefs.gravar({ visao: ag.visao, prof: ag.prof, serv: ag.serv, status: ag.status }); }
+
+  // ─── Utilidades ───────────────────────────────────────────────────────────
+  function agora() { return UI.agora(db); }
+  function hoje() { return agora().data; }
+  function profs(todos) { return (db.profissionais || []).filter(function (p) { return todos || p.ativo !== false; }); }
+  function servs(todos) { return (db.servicos || []).filter(function (s) { return todos || s.ativo !== false; }); }
+  function nomeProf(id) { var p = M.profissional(db, id); return p ? p.nome : 'A definir'; }
+  function etqEx(sim, txt) { return sim ? ' <span class="etq etq-ex">' + esc(txt || 'exemplo') + '</span>' : ''; }
+  function semAcento(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  function hojeOuData(data) { return data === hoje() ? 'hoje' : UI.dataMini(data); }
+  function avisar(texto) { UI.aviso(toast, texto); UI.anunciar(anuncio, texto); }
+  function salvar(texto) {
+    loja.salvar(db);
+    if (texto) avisar(texto);
+  }
+  function erro(texto) { UI.aviso(toast, texto, 'erro'); UI.anunciar(anuncio, texto); }
+  function abre(data) { return M.faixasDaBarbearia(db, data).length > 0; }
+  /** Dia que o painel mostra no início: hoje, ou o próximo dia de atendimento se hoje está fechado ou já acabou. */
+  function diaDeReferencia(a) {
+    var fimDoDia = function (d) { return Math.max.apply(null, [0].concat(M.faixasDaBarbearia(db, d).map(function (f) { return f[1]; }))); };
+    if (abre(a.data) && a.min < fimDoDia(a.data)) return { data: a.data, ehHoje: true };
+    for (var k = 1; k <= 14; k++) { var d = M.somarDias(a.data, k); if (abre(d)) return { data: d, ehHoje: false }; }
+    return { data: a.data, ehHoje: true };
+  }
+  /** Menor duração entre os serviços ativos (uma janela livre menor que isso não serve para nada). */
+  function menorDuracao() {
+    var l = servs().map(function (s) { return Number(s.duracao) || 0; }).filter(function (n) { return n > 0; });
+    return l.length ? Math.min.apply(null, l) : 30;
+  }
+  /** Janelas livres de um profissional no dia (a partir de agora, se for hoje). */
+  function livresDoProf(p, data, a) {
+    if (data < a.data) return [];
+    var f = M.janelas(db, p, data);
+    M.ocupacoes(db, p.id, data).forEach(function (o) { f = M.subtrair(f, [o.ini, o.fim]); });
+    if (data === a.data) f = M.subtrair(f, [0, a.min]);
+    var min = menorDuracao();
+    return f.filter(function (x) { return x[1] - x[0] >= min; });
+  }
+  function passaFiltro(x) {
+    if (ag.prof && x.profissional !== ag.prof) return false;
+    if (ag.serv && x.servicos.indexOf(ag.serv) < 0) return false;
+    if (ag.status === 'todos') return true;
+    if (!ag.status) return x.status !== 'cancelado';
+    return x.status === ag.status;
+  }
+  function ordemAg(a, b) { return a.data === b.data ? a.ini - b.ini : (a.data < b.data ? -1 : 1); }
+  function campo(id, rotulo, controle, o) {
+    o = o || {};
+    return '<div class="campo' + (o.cls ? ' ' + o.cls : '') + '"><label for="' + id + '">' + esc(rotulo) + (o.opcional ? ' <span class="opcional">(opcional)</span>' : '') + '</label>' + controle +
+      (o.ajuda ? '<p class="ag-ajuda">' + o.ajuda + '</p>' : '') + '</div>';
+  }
+  function opcoes(lista, atual) {
+    return lista.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(atual) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('');
+  }
+  function marcar(nome, valor, rotulo, sim, extra) {
+    return '<label class="pn-marca"><input type="checkbox" name="' + esc(nome) + '" value="' + esc(valor) + '"' + (sim ? ' checked' : '') + '><span>' + rotulo + '</span>' + (extra || '') + '</label>';
+  }
+  function cab(rotulo, titulo, sub, acoes) {
+    return '<header class="pn-cab"><div class="pn-cab-txt"><p class="rotulo">' + esc(rotulo) + '</p><h1 class="pn-h1" tabindex="-1">' + titulo + '</h1>' +
+      (sub ? '<p class="pn-sub">' + sub + '</p>' : '') + '</div>' + (acoes ? '<div class="pn-cab-acoes">' + acoes + '</div>' : '') + '</header>';
+  }
+  function botaoNovo(extra) { return '<button type="button" class="btn btn-cor" data-acao="novo"' + (extra || '') + '>' + ico('mais') + '<span>Novo agendamento</span></button>'; }
+  function botaoBloquear(extra) { return '<button type="button" class="btn btn-linha" data-acao="bloquear"' + (extra || '') + '>' + ico('bloqueio') + '<span>Bloquear horário</span></button>'; }
+  var ORIGEM = { site: 'Agendado pelo site', painel: 'Criado no painel', exemplo: 'Agendamento fictício' };
+  var DIAS_TXT = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+
+  // ─── Navegação entre as seções (cada uma tem o seu endereço) ──────────────
+  function abaAtual() { var h = location.hash.slice(1); return ABAS.indexOf(h) >= 0 ? h : 'inicio'; }
+  window.addEventListener('hashchange', function () { if (ABAS.indexOf(location.hash.slice(1)) >= 0) pintar(true); });
+  var TELAS = {};
+  function lembrarFoco() {
+    var a = document.activeElement;
+    if (!a || a === document.body || !raiz.contains(a)) return null;
+    var sel = ['data-acao', 'data-id', 'data-data', 'data-v', 'data-d', 'id', 'name'].filter(function (n) { return a.hasAttribute(n); })
+      .map(function (n) { return '[' + n + '="' + String(a.getAttribute(n)).replace(/["\\]/g, '\\$&') + '"]'; }).join('');
+    return sel || null;
+  }
+  function pintar(mover) {
+    aba = abaAtual();
+    pendente = false;
+    UI.todos('.pn-aba').forEach(function (el) {
+      if (el.getAttribute('data-aba') === aba) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
+    });
+    document.body.setAttribute('data-aba', aba);
+    var foco = mover ? null : lembrarFoco();
+    var y = window.pageYOffset;
+    raiz.innerHTML = TELAS[aba]();
+    depois(aba);
+    if (mover) {
+      var pn = document.querySelector('.pn');
+      var topo = pn ? pn.getBoundingClientRect().top + window.pageYOffset : 0;
+      if (window.pageYOffset > topo) window.scrollTo(0, topo);
+      UI.focar(raiz.querySelector('.pn-h1'));
+    } else {
+      if (Math.abs(window.pageYOffset - y) > 2) window.scrollTo(0, y);
+      if (foco) { var el = raiz.querySelector(foco); if (el && !el.disabled) UI.focar(el); }
+    }
+  }
+  /** Alguém preenchendo uma janela ou um formulário da tela (filtros, data e busca não contam: só mudam o que se vê). */
+  function ocupadoEditando() {
+    var a = document.activeElement;
+    var f = a && raiz.contains(a) && a.closest ? a.closest('form[data-form]') : null;
+    return dlg.aberta() || !!(f && f.getAttribute('data-form') !== 'busca');
+  }
+
+  // ─── Início: indicadores e agenda do dia ──────────────────────────────────
+  function tile(rotulo, valor, sub, ficticio) {
+    return '<div class="pn-kpi"><p class="pn-kpi-rot">' + esc(rotulo) + '</p><p class="pn-kpi-v">' + esc(valor) + '</p>' +
+      '<p class="pn-kpi-sub">' + sub + '</p>' + (ficticio ? '<span class="etq etq-ex pn-kpi-etq">fictício</span>' : '') + '</div>';
+  }
+  /** Linhas da agenda de um dia (todos os profissionais): agendamentos e janelas livres, em ordem. */
+  function linhasDoDia(data, a) {
+    var l = (db.agendamentos || []).filter(function (x) { return x.data === data && x.status !== 'cancelado'; })
+      .map(function (x) { return { ini: x.ini, ag: x }; });
+    if (data >= a.data) {
+      profs().forEach(function (p) { livresDoProf(p, data, a).forEach(function (f) { l.push({ ini: f[0], fim: f[1], livre: p }); }); });
+    }
+    return l.sort(function (x, y) { return x.ini - y.ini || (x.livre ? 1 : 0) - (y.livre ? 1 : 0); });
+  }
+  function linhaDoDia(l) {
+    if (l.livre) {
+      return '<li class="pn-ln pn-ln-livre"><span class="pn-ln-h">' + M.hhmm(l.ini) + '</span>' +
+        '<span class="pn-ln-txt"><strong>Horário disponível</strong><span>' + esc(l.livre.nome) + ' · até ' + M.hhmm(l.fim) + '</span></span>' +
+        '<button type="button" class="pn-ln-acao" data-acao="novo" data-prof="' + esc(l.livre.id) + '" data-data="' + esc(l.data) + '" data-ini="' + l.ini + '" aria-label="' + esc('Agendar às ' + M.hhmm(l.ini) + ' com ' + l.livre.nome) + '">' + ico('mais') + '<span>Agendar</span></button>' +
+        UI.pill('livre', 'Livre') + '</li>';
+    }
+    var x = l.ag;
+    return '<li class="pn-ln"><button type="button" class="pn-ln-btn" data-acao="ver" data-id="' + esc(x.id) + '">' +
+      '<span class="pn-ln-h">' + M.hhmm(x.ini) + '</span>' +
+      '<span class="pn-ln-txt"><strong>' + esc(x.cliente.nome) + '</strong><span>' + esc(UI.nomesServicos(db, x.servicos)) + ' · ' + esc(nomeProf(x.profissional)) + '</span></span>' +
+      UI.pill(x.status) + '</button></li>';
+  }
+  /** Gráfico de colunas da semana (uma cor só: a do tema). O número fica no topo de cada coluna; a tabela repete tudo. */
+  function graficoSemana(r, a) {
+    var dias = [];
+    for (var d = r.semana.ini; d <= r.semana.fim; d = M.somarDias(d, 1)) {
+      var l = (db.agendamentos || []).filter(function (x) { return x.data === d; });
+      var ativos = l.filter(function (x) { return x.status !== 'cancelado'; });
+      var prev = ativos.filter(function (x) { return x.status !== 'faltou'; }).reduce(function (s, x) { var v = M.valorNoPainel(db, x); return { v: s.v + v.v, ex: s.ex || v.exemplo }; }, { v: 0, ex: false });
+      dias.push({ data: d, total: ativos.length, concluidos: l.filter(function (x) { return x.status === 'concluido'; }).length,
+        cancelados: l.filter(function (x) { return x.status === 'cancelado'; }).length, previsto: prev, aberto: abre(d) });
+    }
+    var max = Math.max.apply(null, [1].concat(dias.map(function (x) { return x.total; })));
+    var ficticio = dias.some(function (x) { return x.previsto.ex; });
+    var cols = dias.map(function (x) {
+      var nome = UI.maiuscula(M.textoData(x.data));
+      var txt = x.aberto || x.total ? UI.plural(x.total, 'agendamento', 'agendamentos') : 'fechado';
+      return '<li><button type="button" class="pn-col' + (x.data === a.data ? ' is-hoje' : '') + (x.aberto || x.total ? '' : ' is-fechado') + '" data-acao="dia" data-data="' + x.data + '"' +
+        ' data-dica="' + esc(x.aberto || x.total || x.cancelados ? txt + '|' + nome + '|' + UI.plural(x.concluidos, 'concluído', 'concluídos') + ' · ' + UI.plural(x.cancelados, 'cancelado', 'cancelados') + '|Previsto: ' + M.moeda(x.previsto.v) + (x.previsto.ex ? ' (fictício)' : '') : 'Fechado|' + nome) + '"' +
+        ' aria-label="' + esc(nome + ': ' + txt + '. Abrir o dia na agenda.') + '">' +
+        '<span class="pn-col-trilho" aria-hidden="true"><span class="pn-col-v">' + (x.aberto || x.total ? x.total : '–') + '</span>' +
+        '<span class="pn-col-barra" data-v="' + (x.total / max).toFixed(3) + '"></span></span>' +
+        '<span class="pn-col-dia" aria-hidden="true">' + esc(M.DIAS_CURTOS[M.diaDaSemana(x.data)]) + '<b>' + Number(x.data.slice(8)) + '</b></span></button></li>';
+    }).join('');
+    var tabela = '<details class="pn-tabela"><summary>Ver os números em tabela</summary><div class="pn-tabela-rolar"><table><thead><tr><th scope="col">Dia</th><th scope="col">Agendamentos</th><th scope="col">Concluídos</th><th scope="col">Cancelados</th><th scope="col">Previsto' + (ficticio ? '<small>fictício</small>' : '') + '</th></tr></thead><tbody>' +
+      dias.map(function (x) { return '<tr><th scope="row">' + esc(UI.dataMini(x.data)) + '</th><td>' + (x.aberto || x.total ? x.total : 'Fechado') + '</td><td>' + x.concluidos + '</td><td>' + x.cancelados + '</td><td>' + esc(M.moeda(x.previsto.v)) + '</td></tr>'; }).join('') +
+      '</tbody></table></div></details>';
+    return '<section class="pn-card pn-grafico" aria-labelledby="pn-sem-tit"><div class="pn-card-cab"><div><h2 class="pn-h2" id="pn-sem-tit">Agendamentos na semana</h2>' +
+      '<p class="pn-card-sub">' + esc(M.dataCurta(r.semana.ini) + ' a ' + M.dataCurta(r.semana.fim)) + ' · sem os cancelados · toque num dia para abrir</p></div></div>' +
+      '<div class="pn-colunas-caixa"><ol class="pn-colunas">' + cols + '</ol><div class="pn-dica" role="presentation" hidden></div></div>' + tabela + '</section>';
+  }
+  function rankingServicos(r) {
+    if (!r.top.length) return '<p class="ag-vazio-txt">Nenhum agendamento nesta semana ainda.</p>';
+    var max = r.top[0].total || 1;
+    return '<ol class="pn-rank">' + r.top.map(function (t) {
+      return '<li><span class="pn-rank-nome">' + esc(t.nome) + '</span><span class="pn-rank-v">' + t.total + '</span>' +
+        '<span class="pn-rank-trilho" aria-hidden="true"><span class="pn-rank-barra" data-v="' + (t.total / max).toFixed(3) + '"></span></span></li>';
+    }).join('') + '</ol>';
+  }
+  TELAS.inicio = function () {
+    var a = agora();
+    var ref = diaDeReferencia(a);
+    var r = M.resumo(db, { agora: a, data: ref.data });
+    var dia = ref.ehHoje ? 'hoje' : 'no dia';
+    var titulo = esc(UI.maiuscula(M.textoData(ref.data)));
+    var sub = ref.ehHoje ? 'Resumo de hoje e da semana. Os números usam dados fictícios da demonstração.' :
+      'A barbearia não atende mais hoje: este é o próximo dia de atendimento. Os números usam dados fictícios da demonstração.';
+    var kpis = '<div class="pn-kpis">' +
+      tile('Agendamentos ' + dia, String(r.hoje), esc(r.confirmados + ' a atender · ' + r.concluidos + ' concluídos')) +
+      tile('Horários livres', String(r.livres), esc(ref.ehHoje ? 'de agora até o fim do dia' : 'no dia todo')) +
+      tile('Concluídos', String(r.concluidos), esc(UI.plural(r.faltas, 'falta', 'faltas') + ' · ' + UI.plural(r.cancelados, 'cancelado', 'cancelados'))) +
+      tile('Faturamento previsto', M.moeda(r.previsto.v), esc('Recebido: ' + M.moeda(r.recebido.v)), r.previsto.exemplo) + '</div>';
+    var linhas = linhasDoDia(ref.data, a);
+    linhas.forEach(function (l) { l.data = ref.data; });
+    var inicio = 0;
+    if (ref.ehHoje) {
+      var i = -1;
+      for (var k = 0; k < linhas.length; k++) { if (linhas[k].ini >= a.min - 60) { i = k; break; } }
+      inicio = i < 0 ? Math.max(0, linhas.length - 8) : Math.max(0, Math.min(i, linhas.length - 8));
+    }
+    var mostra = linhas.slice(inicio, inicio + 8);
+    var lista = mostra.length ? '<ol class="pn-lns">' + mostra.map(linhaDoDia).join('') + '</ol>' :
+      '<p class="ag-vazio-txt">Nenhum agendamento neste dia.</p>';
+    var agenda = '<section class="pn-card pn-dia-card" aria-labelledby="pn-dia-tit"><div class="pn-card-cab"><div><h2 class="pn-h2" id="pn-dia-tit">' + (ref.ehHoje ? 'Agenda de hoje' : 'Agenda do dia') + '</h2>' +
+      '<p class="pn-card-sub">' + esc(UI.plural(r.hoje, 'agendamento', 'agendamentos')) + (linhas.length > mostra.length ? ' · mostrando ' + mostra.length + ' de ' + linhas.length + ' linhas' : '') + '</p></div>' +
+      '<button type="button" class="btn btn-linha btn-sm" data-acao="dia" data-data="' + ref.data + '">' + ico('calendario') + '<span>Agenda completa</span></button></div>' + lista +
+      '<p class="pn-rodape-card">' + ico('info') + '<span>Dados fictícios para exemplificar o painel.</span></p></section>';
+    var semana = '<div class="pn-semana-nums">' +
+      '<p><span>Agendamentos na semana</span><strong>' + r.semanaTotal + '</strong></p>' +
+      '<p><span>Previsto na semana' + (r.previstoSemana.exemplo ? ' (fictício)' : '') + '</span><strong>' + esc(M.moeda(r.previstoSemana.v)) + '</strong></p>' +
+      '<p><span>Recebido na semana' + (r.recebidoSemana.exemplo ? ' (fictício)' : '') + '</span><strong>' + esc(M.moeda(r.recebidoSemana.v)) + '</strong></p>' +
+      '<p><span>Cancelados na semana</span><strong>' + r.semanaCancelados + '</strong></p></div>';
+    var top = '<section class="pn-card" aria-labelledby="pn-top-tit"><div class="pn-card-cab"><div><h2 class="pn-h2" id="pn-top-tit">Serviços mais agendados</h2><p class="pn-card-sub">Esta semana</p></div></div>' + rankingServicos(r) + '</section>';
+    return cab(ref.ehHoje ? 'Hoje' : 'Próximo dia de atendimento', titulo, esc(sub), botaoNovo(' data-data="' + ref.data + '"') + botaoBloquear(' data-data="' + ref.data + '"')) +
+      kpis + '<div class="pn-inicio">' + '<div class="pn-col-a">' + agenda + '</div><div class="pn-col-b">' + graficoSemana(r, a) + semana + top + '</div></div>';
+  };
+
+  // ─── Agenda: dia, semana e mês ────────────────────────────────────────────
+  function periodo() {
+    var d = ag.data || hoje();
+    if (ag.visao === 'dia') return UI.maiuscula(M.textoData(d, true));
+    if (ag.visao === 'semana') {
+      var i = M.inicioDaSemana(d), f = M.somarDias(i, 6);
+      var dm = function (x, ano) { return Number(x.slice(8)) + ' de ' + M.MESES[Number(x.slice(5, 7)) - 1] + (ano ? ' de ' + x.slice(0, 4) : ''); };
+      if (i.slice(0, 4) !== f.slice(0, 4)) return 'Semana de ' + dm(i, true) + ' a ' + dm(f, true);
+      if (i.slice(5, 7) !== f.slice(5, 7)) return 'Semana de ' + dm(i) + ' a ' + dm(f, true);
+      return 'Semana de ' + Number(i.slice(8)) + ' a ' + dm(f, true);
+    }
+    return UI.maiuscula(M.MESES[Number(d.slice(5, 7)) - 1]) + ' de ' + d.slice(0, 4);
+  }
+  function filtrosHtml() {
+    var p = [['', 'Todos']].concat(profs(true).map(function (x) { return [x.id, x.nome + (x.ativo === false ? ' (inativo)' : '')]; }));
+    var s = [['', 'Todos']].concat(servs(true).map(function (x) { return [x.id, x.nome]; }));
+    var st = [['', 'Ativos (sem cancelados)'], ['confirmado', 'Confirmados'], ['concluido', 'Concluídos'], ['faltou', 'Não compareceu'], ['cancelado', 'Cancelados'], ['todos', 'Todos, com cancelados']];
+    return '<div class="pn-filtros">' +
+      campo('pn-f-prof', 'Profissional', '<select id="pn-f-prof" data-filtro="prof">' + opcoes(p, ag.prof) + '</select>') +
+      campo('pn-f-serv', 'Serviço', '<select id="pn-f-serv" data-filtro="serv">' + opcoes(s, ag.serv) + '</select>') +
+      campo('pn-f-status', 'Situação', '<select id="pn-f-status" data-filtro="status">' + opcoes(st, ag.status) + '</select>') + '</div>';
+  }
+  function ferramentas() {
+    var nomes = { dia: 'Dia', semana: 'Semana', mes: 'Mês' };
+    var passo = { dia: ['Dia anterior', 'Próximo dia'], semana: ['Semana anterior', 'Próxima semana'], mes: ['Mês anterior', 'Próximo mês'] }[ag.visao];
+    return '<div class="pn-ferr"><div class="pn-seg" role="group" aria-label="Visualização">' + VISOES.map(function (v) {
+      return '<button type="button" data-acao="visao" data-v="' + v + '" aria-pressed="' + (ag.visao === v) + '">' + nomes[v] + '</button>';
+    }).join('') + '</div>' +
+      '<div class="pn-nav-data"><button type="button" class="ag-cal-nav" data-acao="navegar" data-d="-1" aria-label="' + passo[0] + '">' + ico('anterior') + '</button>' +
+      '<button type="button" class="btn btn-linha btn-sm" data-acao="navegar" data-d="0">Hoje</button>' +
+      '<button type="button" class="ag-cal-nav" data-acao="navegar" data-d="1" aria-label="' + passo[1] + '">' + ico('proxima') + '</button>' +
+      '<label class="pn-ir"><span class="sr">Ir para a data</span><input type="date" id="pn-ir-data" value="' + esc(ag.data || hoje()) + '"></label></div></div>';
+  }
+  function itemAgendamento(x, compacto) {
+    var cls = 'pn-item pn-st-' + x.status;
+    if (compacto) {
+      return '<li><button type="button" class="pn-mini ' + cls + '" data-acao="ver" data-id="' + esc(x.id) + '"><span class="pn-mini-h">' + M.hhmm(x.ini) + '</span>' +
+        '<span class="pn-mini-txt">' + esc(x.cliente.nome) + '</span><span class="sr">, ' + esc(UI.nomesServicos(db, x.servicos)) + ', ' + esc(M.STATUS_TXT[x.status]) + '</span></button></li>';
+    }
+    return '<li><button type="button" class="' + cls + '" data-acao="ver" data-id="' + esc(x.id) + '">' +
+      '<span class="pn-item-h">' + M.hhmm(x.ini) + '<small>' + M.hhmm(x.fim) + '</small></span>' +
+      '<span class="pn-item-txt"><strong>' + esc(x.cliente.nome) + '</strong><span>' + esc(UI.nomesServicos(db, x.servicos)) + '</span></span>' + UI.pill(x.status) + '</button></li>';
+  }
+  function colunaDoDia(p, data, a) {
+    var dia = M.diaDaSemana(data);
+    var jan = M.janelas(db, p, data);
+    var nota = '';
+    if (!abre(data)) nota = 'Barbearia fechada';
+    else if (p.ativo === false) nota = 'Profissional inativo';
+    else if (!jan.length) nota = (p.folgas || []).indexOf(dia) >= 0 ? 'Folga' : 'Férias ou sem expediente';
+    var itens = [];
+    (db.agendamentos || []).forEach(function (x) { if (x.profissional === p.id && x.data === data && passaFiltro(x)) itens.push({ t: 'ag', ini: x.ini, x: x }); });
+    ((db.config && db.config.bloqueios) || []).forEach(function (b) {
+      if ((!b.profissional || b.profissional === p.id) && b.data === data) itens.push({ t: 'bl', ini: M.paraMin(b.ini), fim: M.paraMin(b.fim), b: b });
+    });
+    if (jan.length) {
+      (p.intervalos || []).forEach(function (iv) {
+        if (iv.dias && iv.dias.length && iv.dias.indexOf(dia) < 0) return;
+        var ini = M.paraMin(iv.ini), fim = M.paraMin(iv.fim);
+        if (M.interseccao([[ini, fim]], M.faixasDaBarbearia(db, data)).length) itens.push({ t: 'iv', ini: ini, fim: fim, nome: iv.nome || 'Intervalo' });
+      });
+    }
+    var livres = !ag.serv && (!ag.status || ag.status === 'todos') ? livresDoProf(p, data, a) : [];
+    livres.forEach(function (f) { itens.push({ t: 'livre', ini: f[0], fim: f[1] }); });
+    if (data === a.data && jan.length) itens.push({ t: 'agora', ini: a.min });
+    var peso = { agora: 0, bl: 1, iv: 2, ag: 3, livre: 4 };
+    itens.sort(function (x, y) { return x.ini - y.ini || peso[x.t] - peso[y.t]; });
+    var nAg = itens.filter(function (i) { return i.t === 'ag' && i.x.status !== 'cancelado'; }).length;
+    var horas = jan.length ? M.hhmm(jan[0][0]) + '–' + M.hhmm(jan[jan.length - 1][1]) : '';
+    var corpo = itens.map(function (i) {
+      if (i.t === 'ag') return itemAgendamento(i.x);
+      if (i.t === 'agora') return '<li class="pn-agora"><span>Agora · ' + M.hhmm(i.ini) + '</span></li>';
+      if (i.t === 'iv') return '<li class="pn-item pn-iv"><span class="pn-item-h">' + M.hhmm(i.ini) + '<small>' + M.hhmm(i.fim) + '</small></span><span class="pn-item-txt"><strong>' + esc(i.nome) + '</strong></span></li>';
+      if (i.t === 'bl') {
+        return '<li class="pn-item pn-bl"><span class="pn-item-h">' + M.hhmm(i.ini) + '<small>' + M.hhmm(i.fim) + '</small></span><span class="pn-item-txt"><strong>Bloqueado</strong>' +
+          '<span>' + esc(i.b.motivo || 'Sem motivo informado') + (i.b.profissional ? '' : ' · todos') + '</span></span>' +
+          '<button type="button" class="pn-ln-acao" data-acao="desbloquear" data-id="' + esc(i.b.id) + '" aria-label="' + esc('Desbloquear ' + M.hhmm(i.ini) + ' a ' + M.hhmm(i.fim)) + '">' + ico('fechar') + '<span>Desbloquear</span></button></li>';
+      }
+      return '<li class="pn-item pn-livre"><span class="pn-item-h">' + M.hhmm(i.ini) + '<small>' + M.hhmm(i.fim) + '</small></span><span class="pn-item-txt"><strong>Livre</strong><span>' + esc(M.textoDuracao(i.fim - i.ini)) + ' livres</span></span>' +
+        '<button type="button" class="pn-ln-acao" data-acao="novo" data-prof="' + esc(p.id) + '" data-data="' + data + '" data-ini="' + i.ini + '" aria-label="' + esc('Agendar às ' + M.hhmm(i.ini) + ' com ' + p.nome) + '">' + ico('mais') + '<span>Agendar</span></button></li>';
+    }).join('');
+    return '<section class="pn-prof-col" aria-labelledby="pn-col-' + esc(p.id) + '"><header class="pn-prof-cab">' + UI.avatar(p, 'ag-av-p') +
+      '<div><h3 id="pn-col-' + esc(p.id) + '">' + esc(p.nome) + etqEx(p.exemplo) + '</h3><p>' + esc(nota || (UI.plural(nAg, 'agendamento', 'agendamentos') + ' · ' + horas)) + '</p></div></header>' +
+      (corpo ? '<ol class="pn-itens">' + corpo + '</ol>' : '<p class="pn-col-vazio">' + esc(nota ? 'Sem atendimento neste dia.' : 'Nenhum agendamento com esses filtros.') + '</p>') + '</section>';
+  }
+  function visaoDia(data, a) {
+    var lista = profs(true).filter(function (p) { return ag.prof ? p.id === ag.prof : (p.ativo !== false || (db.agendamentos || []).some(function (x) { return x.profissional === p.id && x.data === data && x.status !== 'cancelado'; })); });
+    var fer = M.feriadoDe(db, data), esp = M.especialDe(db, data);
+    var aviso = !abre(data) ? '<p class="ag-alerta">' + ico('info') + '<span>' + esc(esp ? 'Fechado: ' + (esp.nome || 'data especial') : fer ? 'Feriado: ' + fer.nome : 'A barbearia não abre neste dia da semana.') + '</span></p>' :
+      esp ? '<p class="ag-sucesso">' + ico('info') + '<span>' + esc('Data especial: ' + (esp.nome || 'horário diferente')) + '</span></p>' : '';
+    var doDia = (db.agendamentos || []).filter(function (x) { return x.data === data && passaFiltro(x); });
+    var nAtivos = doDia.filter(function (x) { return x.status !== 'cancelado'; }).length;
+    var resumoTxt = UI.plural(nAtivos, 'agendamento', 'agendamentos') + (data >= a.data && abre(data) ? ' · ' + UI.plural(M.livresNoDia(db, data, a, ag.prof || undefined), 'horário livre', 'horários livres') : '');
+    return aviso + '<p class="pn-periodo-sub">' + esc(resumoTxt) + '</p><div class="pn-dia pn-dia-' + Math.min(lista.length, 4) + '">' + lista.map(function (p) { return colunaDoDia(p, data, a); }).join('') + '</div>';
+  }
+  function visaoSemana(data, a) {
+    var ini = M.inicioDaSemana(data);
+    var dias = [];
+    for (var k = 0; k < 7; k++) dias.push(M.somarDias(ini, k));
+    return '<div class="pn-semana">' + dias.map(function (d) {
+      var l = (db.agendamentos || []).filter(function (x) { return x.data === d && passaFiltro(x); }).sort(ordemAg);
+      var fer = M.feriadoDe(db, d);
+      var fechado = !abre(d);
+      var n = l.filter(function (x) { return x.status !== 'cancelado'; }).length;
+      return '<section class="pn-sem-dia' + (d === a.data ? ' is-hoje' : '') + (fechado ? ' is-fechado' : '') + '" aria-label="' + esc(UI.maiuscula(M.textoData(d))) + '">' +
+        '<header><button type="button" data-acao="dia" data-data="' + d + '"><span>' + esc(M.DIAS_CURTOS[M.diaDaSemana(d)]) + '</span><strong>' + Number(d.slice(8)) + '</strong></button>' +
+        '<span class="pn-sem-n">' + (fechado && !l.length ? esc(fer ? 'Feriado' : 'Fechado') : UI.plural(n, 'agend.', 'agend.')) + '</span></header>' +
+        (l.length ? '<ol class="pn-minis">' + l.map(function (x) { return itemAgendamento(x, true); }).join('') + '</ol>' : '<p class="pn-col-vazio">' + (fechado ? esc(fer ? fer.nome : 'Fechado') : 'Sem agendamentos') + '</p>') + '</section>';
+    }).join('') + '</div>';
+  }
+  function visaoMes(data, a) {
+    var ano = Number(data.slice(0, 4)), mes = Number(data.slice(5, 7));
+    var primeiro = data.slice(0, 7) + '-01';
+    var vazios = '';
+    for (var k = 0; k < M.diaDaSemana(primeiro); k++) vazios += '<span class="pn-mes-vazio" aria-hidden="true"></span>';
+    var dias = [];
+    for (var d = primeiro; d.slice(0, 7) === primeiro.slice(0, 7); d = M.somarDias(d, 1)) dias.push(d);
+    var contagem = dias.map(function (d) { return (db.agendamentos || []).filter(function (x) { return x.data === d && passaFiltro(x); }).length; });
+    var max = Math.max.apply(null, [1].concat(contagem));
+    return '<div class="pn-mes"><div class="pn-mes-sem" aria-hidden="true">' + M.DIAS_CURTOS.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div>' +
+      '<div class="pn-mes-dias">' + vazios + dias.map(function (d, i) {
+        var n = contagem[i];
+        var fer = M.feriadoDe(db, d);
+        var fechado = !abre(d);
+        var txt = fechado && !n ? (fer ? 'Feriado' : 'Fechado') : UI.plural(n, 'agendamento', 'agendamentos');
+        return '<button type="button" class="pn-mes-dia' + (d === a.data ? ' is-hoje' : '') + (fechado ? ' is-fechado' : '') + (d < a.data ? ' is-passado' : '') + '" data-acao="dia" data-data="' + d + '"' +
+          ' aria-label="' + esc(UI.maiuscula(M.textoData(d)) + ': ' + txt + (fer ? ' (' + fer.nome + ')' : '')) + '">' +
+          '<span class="pn-mes-n">' + Number(d.slice(8)) + '</span>' +
+          (fechado && !n ? '<span class="pn-mes-c pn-mes-off" aria-hidden="true">' + esc(fer ? 'Feriado' : 'Fechado') + '</span>' :
+            '<span class="pn-mes-c" aria-hidden="true"><b>' + n + '</b><small>agend.</small></span><span class="pn-mes-trilho" aria-hidden="true"><span class="pn-mes-barra" data-v="' + (n / max).toFixed(3) + '"></span></span>') + '</button>';
+      }).join('') + '</div></div><p class="ag-nota">' + ico('info') + '<span>Toque num dia para ver a agenda completa dele. ' + esc(M.MESES[mes - 1].charAt(0).toUpperCase() + M.MESES[mes - 1].slice(1) + ' de ' + ano) + '.</span></p>';
+  }
+  TELAS.agenda = function () {
+    var a = agora();
+    if (!ag.data) ag.data = a.data;
+    var data = ag.data;
+    var corpo = ag.visao === 'dia' ? visaoDia(data, a) : ag.visao === 'semana' ? visaoSemana(data, a) : visaoMes(data, a);
+    var extra = ag.visao === 'dia' ? ' data-data="' + data + '"' + (ag.prof ? ' data-prof="' + esc(ag.prof) + '"' : '') : '';
+    return cab('Agenda', 'Agenda', 'Toque num agendamento para concluir, marcar falta, remarcar, editar ou cancelar.', botaoNovo(extra) + botaoBloquear(extra)) +
+      ferramentas() + filtrosHtml() + '<h2 class="pn-periodo" id="pn-periodo" aria-live="polite">' + esc(periodo()) + '</h2>' + corpo;
+  };
+  function navegar(d) {
+    var base = ag.data || hoje();
+    if (d === 0) ag.data = hoje();
+    else if (ag.visao === 'dia') ag.data = M.somarDias(base, d);
+    else if (ag.visao === 'semana') ag.data = M.somarDias(base, 7 * d);
+    else {
+      var ano = Number(base.slice(0, 4)), mes = Number(base.slice(5, 7)) + d;
+      if (mes < 1) { mes = 12; ano--; }
+      if (mes > 12) { mes = 1; ano++; }
+      ag.data = ano + '-' + M.pad(mes) + '-01';
+    }
+    pintar(false);
+    UI.anunciar(anuncio, periodo());
+  }
+  function irParaDia(data) {
+    if (!M.dataValida(data)) return;
+    ag.data = data;
+    ag.visao = 'dia';
+    guardarPrefs();
+    if (abaAtual() === 'agenda') pintar(true); else location.hash = 'agenda';
+  }
+
+  // ─── Detalhes de um agendamento ───────────────────────────────────────────
+  function linhaDl(rotulo, valor) { return '<div class="ag-rev-l"><dt>' + esc(rotulo) + '</dt><dd><div class="ag-rev-v">' + valor + '</div></dd></div>'; }
+  function historicoHtml(x) {
+    var nomes = { criado: 'Criado', remarcado: 'Remarcado', editado: 'Editado', cancelado: 'Cancelado', concluido: 'Concluído', faltou: 'Não compareceu', confirmado: 'Reativado' };
+    var l = (x.historico || []).slice().reverse().slice(0, 6);
+    if (!l.length) return '';
+    return '<ul class="pn-hist">' + l.map(function (h) {
+      var quando = '';
+      try { quando = new Date(h.em).toLocaleString('pt-BR', { timeZone: db.config.fuso, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { quando = ''; }
+      return '<li><strong>' + esc(nomes[h.acao] || h.acao) + '</strong> ' + esc((h.por === 'dono' ? 'pela barbearia' : 'pelo cliente') + (quando ? ' · ' + quando : '') + (h.de ? ' · antes: ' + h.de : '') + (h.motivo ? ' · motivo: ' + h.motivo : '')) + '</li>';
+    }).join('') + '</ul>';
+  }
+  function abrirJanela(html) {
+    dlg.abrir(html, { aoFechar: function () { if (pendente) pintar(false); } });
+  }
+  function abrirDetalhe(id) {
+    var x = M.agendamento(db, id);
+    if (!x) return;
+    var a = agora();
+    var vp = M.valorNoPainel(db, x);
+    var c = x.cliente || {};
+    var p = M.profissional(db, x.profissional);
+    var valor = x.valor !== null && x.valor !== undefined ? '<strong>' + esc(M.moeda(x.valor)) + '</strong>' :
+      'O cliente vê: valor definido pela barbearia<span>Para os números do painel: ' + esc(M.moeda(vp.v)) + (vp.exemplo ? ' (fictício)' : '') + '</span>';
+    var linhas = linhaDl('Serviços', esc(UI.nomesServicos(db, x.servicos)) + '<span>' + esc(M.textoDuracao(x.fim - x.ini)) + '</span>') +
+      linhaDl('Data e horário', '<strong>' + esc(UI.maiuscula(M.textoData(x.data, true))) + '</strong><span>' + M.hhmm(x.ini) + ' às ' + M.hhmm(x.fim) + '</span>') +
+      linhaDl('Profissional', esc(p ? p.nome : 'A definir') + (x.escolhaAutomatica ? '<span>O cliente escolheu "qualquer profissional"</span>' : '')) +
+      linhaDl('Valor', valor) +
+      linhaDl('Cliente', esc(c.nome) + '<span>' + esc(c.whats ? M.formatarWhats(c.whats) : (x.origem === 'exemplo' ? 'Cliente fictício, sem WhatsApp' : 'Sem WhatsApp')) + '</span>' + (c.obs ? '<span>Obs.: ' + esc(c.obs) + '</span>' : '')) +
+      linhaDl('Histórico', historicoHtml(x) || '—');
+    var passou = x.data < a.data || (x.data === a.data && x.ini <= a.min);
+    var acoes = [];
+    if (x.status === 'confirmado') {
+      if (x.data <= a.data) {
+        acoes.push('<button type="button" class="btn btn-cor" data-acao="status" data-status="concluido" data-id="' + esc(x.id) + '">' + ico('check') + '<span>Concluído</span></button>');
+        acoes.push('<button type="button" class="btn btn-linha" data-acao="status" data-status="faltou" data-id="' + esc(x.id) + '">' + ico('alerta') + '<span>Não compareceu</span></button>');
+      }
+      if (!passou) {
+        acoes.push('<button type="button" class="btn btn-linha" data-acao="editar" data-id="' + esc(x.id) + '">' + ico('refazer') + '<span>Remarcar ou editar</span></button>');
+      }
+      acoes.push('<button type="button" class="btn btn-linha ag-btn-perigo" data-acao="cancelar" data-id="' + esc(x.id) + '">' + ico('fechar') + '<span>Cancelar</span></button>');
+    } else {
+      acoes.push('<button type="button" class="btn btn-linha" data-acao="status" data-status="confirmado" data-id="' + esc(x.id) + '">' + ico('refazer') + '<span>' + (x.status === 'cancelado' ? 'Reativar' : 'Voltar para confirmado') + '</span></button>');
+    }
+    acoes.push('<button type="button" class="btn btn-linha" data-acao="cliente" data-chave="' + esc(chaveCliente(c)) + '">' + ico('usuario') + '<span>Ver cliente</span></button>');
+    abrirJanela('<div class="pn-dlg-topo">' + UI.pill(x.status) + '<span class="ag-cod">Código <strong>' + esc(M.codigoTexto(x.codigo)) + '</strong></span><span class="pn-origem">' + esc(ORIGEM[x.origem] || '') + '</span></div>' +
+      '<h2 class="ag-dlg-tit" id="pn-dialogo-tit">' + esc(c.nome || 'Agendamento') + '</h2>' +
+      '<div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div><dl class="ag-rev pn-rev">' + linhas + '</dl><div class="pn-dlg-acoes">' + acoes.join('') + '</div>');
+  }
+  function mudarStatus(id, status) {
+    db = loja.carregar();
+    var r = M.marcarStatus(db, id, status, { agora: agora() });
+    if (!r.ok) { if (dlg.aberta() && UI.$('pn-form-erro')) mostrarErroForm(r.erros); else erro(r.erros.join(' ')); return; }
+    var txt = { concluido: 'Marcado como concluído.', faltou: 'Marcado: o cliente não compareceu.', confirmado: 'Agendamento de volta para confirmado.' }[status];
+    salvar(txt);
+    dlg.fechar();
+    pintar(false);
+  }
+  function perguntarCancelar(id) {
+    var x = M.agendamento(db, id);
+    if (!x) return;
+    abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">Cancelar o agendamento?</h2>' +
+      '<p class="ag-dlg-txt"><strong>' + esc(x.cliente.nome) + '</strong> · ' + esc(UI.nomesServicos(db, x.servicos)) + '<br>' + esc(UI.maiuscula(M.textoData(x.data))) + ', às ' + M.hhmm(x.ini) + ' com ' + esc(nomeProf(x.profissional)) + '.</p>' +
+      '<form data-form="cancelar" data-id="' + esc(id) + '" novalidate>' + campo('pn-motivo', 'Motivo', '<input id="pn-motivo" name="motivo" maxlength="140" autocomplete="off">', { opcional: true }) +
+      '<p class="ag-dlg-txt ag-suave">O horário fica livre na agenda e no agendamento online. Na demonstração, nenhuma mensagem é enviada ao cliente.</p>' +
+      '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Manter</button><button type="submit" class="btn ag-btn-perigo-cheio">' + ico('fechar') + '<span>Sim, cancelar</span></button></div></form>');
+  }
+
+  // ─── Novo agendamento, remarcar e editar (o motor confere tudo) ───────────
+  var form = null; // { id, servicos, profissional, data, ini }
+  function abrirForm(id, preset) {
+    preset = preset || {};
+    var x = id ? M.agendamento(db, id) : null;
+    form = {
+      id: id || null,
+      servicos: x ? x.servicos.slice() : [],
+      profissional: x ? (x.escolhaAutomatica ? 'qualquer' : x.profissional) : (preset.prof || 'qualquer'),
+      data: x ? x.data : (preset.data && preset.data >= hoje() ? preset.data : hoje()),
+      ini: x ? x.ini : (preset.ini !== undefined && preset.ini !== null && preset.ini !== '' ? Number(preset.ini) : null)
+    };
+    if (!x && preset.prof) {
+      var p = M.profissional(db, preset.prof);
+      var primeiro = servs().filter(function (s) { return p && M.faz(p, s); })[0];
+      if (primeiro) form.servicos = [primeiro.id];
+    }
+    var c = x ? x.cliente : { nome: '', whats: '', obs: '' };
+    var lista = servs().concat(x ? M.servicosDe(db, x.servicos).filter(function (s) { return s.ativo === false; }) : []);
+    var marcas = lista.map(function (s) {
+      return marcar('servico', s.id, esc(s.nome) + ' <small>' + esc(M.textoDuracao(s.duracao)) + '</small>', form.servicos.indexOf(s.id) >= 0);
+    }).join('');
+    var maxData = M.somarDias(hoje(), 366);
+    abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">' + (x ? 'Remarcar ou editar' : 'Novo agendamento') + '</h2>' +
+      (x ? '<p class="ag-dlg-txt">Agora: ' + esc(UI.maiuscula(UI.dataMini(x.data))) + ' às ' + M.hhmm(x.ini) + ' com ' + esc(nomeProf(x.profissional)) + ' · código ' + esc(M.codigoTexto(x.codigo)) + '</p>' : '') +
+      '<form class="pn-form" data-form="agendamento" novalidate><div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div>' +
+      '<fieldset class="pn-grupo"><legend>Serviços</legend><div class="pn-marcas" id="pn-servicos">' + marcas + '</div><p class="ag-ajuda" id="pn-servicos-total"></p></fieldset>' +
+      '<div class="pn-form-2">' + campo('pn-f-pro', 'Profissional', '<select id="pn-f-pro" name="profissional"></select>') +
+      campo('pn-f-data', 'Data', '<input type="date" id="pn-f-data" name="data" min="' + hoje() + '" max="' + maxData + '" value="' + esc(form.data) + '" required>') + '</div>' +
+      campo('pn-f-hora', 'Horário livre', '<select id="pn-f-hora" name="ini"></select>', { ajuda: '<span id="pn-hora-ajuda"></span>' }) +
+      '<fieldset class="pn-grupo"><legend>Cliente</legend><div class="pn-form-2">' +
+      campo('pn-f-nome', 'Nome', '<input id="pn-f-nome" name="nome" maxlength="80" autocomplete="off" required value="' + esc(c.nome) + '">') +
+      campo('pn-f-whats', 'WhatsApp', '<input id="pn-f-whats" name="whats" type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="(11) 98765-4321" value="' + esc(c.whats ? M.formatarWhats(c.whats) : '') + '">', { opcional: true }) + '</div>' +
+      campo('pn-f-obs', 'Observação', '<textarea id="pn-f-obs" name="obs" rows="2" maxlength="200">' + esc(c.obs || '') + '</textarea>', { opcional: true }) + '</fieldset>' +
+      '<p class="ag-nota">' + ico('cadeado') + '<span>Demonstração: fica só neste aparelho. Na versão oficial, o cliente pode receber a confirmação pelos canais que a barbearia autorizar.</span></p>' +
+      '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Voltar</button><button type="submit" class="btn btn-cor">' + ico('check') + '<span>' + (x ? 'Salvar mudanças' : 'Salvar agendamento') + '</span></button></div></form>');
+    UI.mascaraWhats(UI.$('pn-f-whats'));
+    atualizarForm();
+  }
+  /** Profissionais que fazem os serviços marcados e os horários livres do dia (sem colidir com o próprio agendamento). */
+  function atualizarForm() {
+    if (!form) return;
+    var selPro = UI.$('pn-f-pro'), selHora = UI.$('pn-f-hora');
+    if (!selPro || !selHora) return;
+    var aptos = M.profissionaisAptos(db, form.servicos);
+    if (form.profissional !== 'qualquer' && !aptos.some(function (p) { return p.id === form.profissional; })) form.profissional = 'qualquer';
+    selPro.innerHTML = opcoes([['qualquer', 'Qualquer disponível']].concat(aptos.map(function (p) { return [p.id, p.nome]; })), form.profissional);
+    var total = UI.$('pn-servicos-total');
+    var dur = M.duracaoTotal(db, form.servicos);
+    if (total) total.textContent = form.servicos.length ? 'Duração: ' + M.textoDuracao(dur) + (form.servicos.length && !aptos.length ? ' · nenhum profissional faz todos esses serviços juntos' : '') : 'Marque pelo menos um serviço.';
+    var ajuda = UI.$('pn-hora-ajuda');
+    var g = form.servicos.length && M.dataValida(form.data) ? M.horariosLivres(db, { data: form.data, servicos: form.servicos, profissional: form.profissional, agora: agora(), porDono: true, ignorar: form.id }) : [];
+    if (form.ini !== null && !g.some(function (s) { return s.ini === form.ini; })) form.ini = g.length ? g[0].ini : null;
+    if (form.ini === null && g.length) form.ini = g[0].ini;
+    selHora.innerHTML = g.length ? g.map(function (s) {
+      var quem = form.profissional === 'qualquer' ? ' · ' + s.profissionais.map(nomeProf).join(', ') : '';
+      return '<option value="' + s.ini + '"' + (s.ini === form.ini ? ' selected' : '') + '>' + M.hhmm(s.ini) + ' às ' + M.hhmm(s.fim) + esc(quem) + '</option>';
+    }).join('') : '<option value="">Sem horário livre</option>';
+    selHora.disabled = !g.length;
+    if (ajuda) {
+      var s = M.situacaoDoDia(db, { data: form.data, servicos: form.servicos, profissional: form.profissional, agora: agora(), porDono: true, ignorar: form.id });
+      ajuda.textContent = !form.servicos.length ? 'Escolha os serviços para ver os horários.' : g.length ? UI.plural(g.length, 'horário livre', 'horários livres') + ' neste dia.' : (s.motivo || 'Nenhum horário livre neste dia.') + ' Escolha outra data.';
+    }
+  }
+  function enviarForm(f) {
+    var erroEl = UI.$('pn-form-erro');
+    var cliente = { nome: f.elements.nome.value, whats: f.elements.whats.value, obs: f.elements.obs.value };
+    var pedido = { servicos: form.servicos.slice(), profissional: form.profissional, data: form.data, ini: form.ini, cliente: cliente };
+    db = loja.carregar();
+    var o = { agora: agora(), porDono: true, origem: 'painel' };
+    var r = form.id ? M.reagendar(db, form.id, pedido, o) : M.reservar(db, pedido, o);
+    if (!r.ok) {
+      erroEl.innerHTML = ico('alerta') + '<span>' + (r.erros || ['Não foi possível salvar.']).map(esc).join('<br>') + '</span>';
+      erroEl.hidden = false;
+      UI.focar(erroEl);
+      atualizarForm();
+      return;
+    }
+    var x = r.agendamento;
+    salvar(form.id ? 'Agendamento atualizado: ' + UI.dataMini(x.data) + ' às ' + M.hhmm(x.ini) + '.' : 'Agendamento criado: ' + UI.dataMini(x.data) + ' às ' + M.hhmm(x.ini) + ' com ' + nomeProf(x.profissional) + '.');
+    form = null;
+    dlg.fechar();
+    if (abaAtual() === 'agenda' && ag.visao === 'dia') ag.data = x.data;
+    pintar(false);
+  }
+
+  // ─── Bloquear horário ─────────────────────────────────────────────────────
+  function abrirBloqueio(preset) {
+    preset = preset || {};
+    var pro = [['', 'Todos os profissionais']].concat(profs().map(function (p) { return [p.id, p.nome]; }));
+    var ini = preset.ini !== undefined && preset.ini !== '' && preset.ini !== null ? M.hhmm(Number(preset.ini)) : '';
+    var fim = ini ? M.hhmm(Math.min(1440, Number(preset.ini) + 60)) : '';
+    abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">Bloquear horário</h2><p class="ag-dlg-txt">O horário bloqueado some do agendamento online. Bom para compromissos, cursos ou manutenção.</p>' +
+      '<form class="pn-form" data-form="bloqueio" novalidate><div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div>' +
+      '<div class="pn-form-2">' + campo('pn-b-pro', 'Profissional', '<select id="pn-b-pro" name="profissional">' + opcoes(pro, preset.prof || '') + '</select>') +
+      campo('pn-b-data', 'Data', '<input type="date" id="pn-b-data" name="data" min="' + hoje() + '" value="' + esc(preset.data && preset.data >= hoje() ? preset.data : hoje()) + '" required>') + '</div>' +
+      '<div class="pn-form-2">' + campo('pn-b-ini', 'Das', '<input type="time" id="pn-b-ini" name="ini" step="900" value="' + ini + '" required>') +
+      campo('pn-b-fim', 'Até', '<input type="time" id="pn-b-fim" name="fim" step="900" value="' + fim + '" required>') + '</div>' +
+      campo('pn-b-motivo', 'Motivo', '<input id="pn-b-motivo" name="motivo" maxlength="80" autocomplete="off" placeholder="Ex.: consulta médica">', { opcional: true }) +
+      '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Voltar</button><button type="submit" class="btn btn-cor">' + ico('bloqueio') + '<span>Bloquear</span></button></div></form>');
+  }
+  function enviarBloqueio(f) {
+    var erroEl = UI.$('pn-form-erro');
+    db = loja.carregar();
+    var b = { profissional: f.elements.profissional.value || null, data: f.elements.data.value, ini: f.elements.ini.value, fim: f.elements.fim.value, motivo: f.elements.motivo.value };
+    var r = M.dataValida(b.data) && b.data < hoje() ? { ok: false, erros: ['Essa data já passou.'] } : M.bloquear(db, b, {});
+    if (!r.ok) {
+      erroEl.innerHTML = ico('alerta') + '<span>' + r.erros.map(esc).join('<br>') + '</span>';
+      erroEl.hidden = false;
+      UI.focar(erroEl);
+      return;
+    }
+    salvar('Horário bloqueado: ' + UI.dataMini(b.data) + ', ' + M.hhmm(r.bloqueio.ini) + ' às ' + M.hhmm(r.bloqueio.fim) + '.');
+    dlg.fechar();
+    pintar(false);
+  }
+
+  // ─── Clientes ─────────────────────────────────────────────────────────────
+  function chaveCliente(c) { var w = M.normalizarWhats(c && c.whats); return w || ('nome:' + String((c && c.nome) || '').replace(/\s+/g, ' ').trim().toLowerCase()); }
+  function listaClientes() {
+    var termo = semAcento(buscaCliente).trim();
+    var digitos = buscaCliente.replace(/\D/g, '');
+    var todos = M.clientes(db);
+    var l = todos.filter(function (c) { return !termo || semAcento(c.nome).indexOf(termo) >= 0 || (digitos.length >= 3 && c.whats && c.whats.indexOf(digitos) >= 0); });
+    var a = agora();
+    var itens = l.map(function (c) {
+      var prox = c.agendamentos.filter(function (x) { return x.status === 'confirmado' && M.minutosAte(a, x.data, x.ini) >= 0; })[0];
+      var partes = [UI.plural(c.visitas, 'visita', 'visitas')];
+      if (c.ultima) partes.push('última: ' + UI.dataMini(c.ultima.data));
+      if (c.faltas) partes.push(UI.plural(c.faltas, 'falta', 'faltas'));
+      return '<li><button type="button" class="pn-cli" data-acao="cliente" data-chave="' + esc(c.chave) + '"><span class="ag-av ag-av-todos pn-cli-av" aria-hidden="true">' + esc(UI.iniciais(c.nome)) + '</span>' +
+        '<span class="pn-cli-txt"><strong>' + esc(c.nome) + etqEx(c.exemplo, 'fictício') + '</strong><span>' + esc(c.whats ? M.formatarWhats(c.whats) : 'Sem WhatsApp') + ' · ' + esc(partes.join(' · ')) + '</span></span>' +
+        (prox ? '<span class="pn-cli-prox"><small>Próximo</small>' + esc(hojeOuData(prox.data)) + ' · ' + M.hhmm(prox.ini) + '</span>' : '') + ico('proxima', 'ico pn-cli-seta') + '</button></li>';
+    }).join('');
+    return '<p class="pn-periodo-sub">' + esc(l.length === todos.length ? UI.plural(todos.length, 'cliente', 'clientes') : l.length + ' de ' + todos.length + ' clientes') + '</p>' +
+      (itens ? '<ul class="pn-clis">' + itens + '</ul>' : '<p class="ag-vazio-txt">Nenhum cliente encontrado.</p>');
+  }
+  TELAS.clientes = function () {
+    return cab('Clientes', 'Clientes', 'Montado a partir dos agendamentos: quem vem, quantas vezes e quando volta. Na demonstração, os clientes de exemplo são fictícios e não têm telefone.', botaoNovo()) +
+      '<form class="pn-busca" role="search" data-form="busca" novalidate><label class="sr" for="pn-busca">Buscar cliente</label>' + ico('busca') +
+      '<input type="search" id="pn-busca" placeholder="Buscar por nome ou WhatsApp" value="' + esc(buscaCliente) + '" autocomplete="off"></form>' +
+      '<div id="pn-clientes-lista">' + listaClientes() + '</div>';
+  };
+  function abrirCliente(chave) {
+    var c = M.clientes(db).filter(function (x) { return x.chave === chave; })[0];
+    if (!c) { erro('Cliente não encontrado.'); return; }
+    var hist = c.agendamentos.slice().sort(function (a, b) { return ordemAg(b, a); });
+    var gasto = c.agendamentos.filter(function (x) { return x.status === 'concluido'; }).reduce(function (s, x) { var v = M.valorNoPainel(db, x); return { v: s.v + v.v, ex: s.ex || v.exemplo }; }, { v: 0, ex: false });
+    abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">' + esc(c.nome) + '</h2>' +
+      '<p class="ag-dlg-txt">' + esc(c.whats ? M.formatarWhats(c.whats) : 'Sem WhatsApp') + (c.exemplo ? ' · cliente fictício' : '') + '</p>' +
+      '<div class="pn-cli-nums"><p><strong>' + c.visitas + '</strong><span>' + (c.visitas === 1 ? 'visita' : 'visitas') + '</span></p><p><strong>' + c.faltas + '</strong><span>' + (c.faltas === 1 ? 'falta' : 'faltas') + '</span></p>' +
+      '<p><strong>' + esc(M.moeda(gasto.v)) + '</strong><span>em atendimentos' + (gasto.ex ? ' (fictício)' : '') + '</span></p></div>' +
+      '<h3 class="pn-h3">Histórico</h3><ul class="pn-cli-hist">' + hist.map(function (x) {
+        return '<li><button type="button" class="pn-cli-ag" data-acao="ver" data-id="' + esc(x.id) + '"><span><strong>' + esc(UI.maiuscula(UI.dataMini(x.data))) + ' · ' + M.hhmm(x.ini) + '</strong>' +
+          '<span>' + esc(UI.nomesServicos(db, x.servicos)) + ' · ' + esc(nomeProf(x.profissional)) + '</span></span>' + UI.pill(x.status) + '</button></li>';
+      }).join('') + '</ul>' +
+      '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Fechar</button></div>');
+  }
+
+  // ─── Profissionais ────────────────────────────────────────────────────────
+  function resumoHorario(p) {
+    var f = (db.config && db.config.funcionamento) || {};
+    var dias = [];
+    for (var d = 0; d < 7; d++) { if ((f[d] || []).length && (p.folgas || []).indexOf(d) < 0) dias.push(d); }
+    var txtDias = dias.length ? dias.map(function (d) { return M.DIAS_CURTOS[d]; }).join(', ') : 'nenhum dia';
+    var proprio = p.horarios && p.horarios[dias[0]] && p.horarios[dias[0]].length ? M.hhmm(p.horarios[dias[0]][0][0]) + '–' + M.hhmm(p.horarios[dias[0]][0][1]) : 'horário da barbearia';
+    return txtDias + ' · ' + proprio;
+  }
+  TELAS.profissionais = function () {
+    var a = agora();
+    var cards = profs(true).map(function (p) {
+      var servicosP = servs(true).filter(function (s) { return M.faz(p, s); });
+      var iv = (p.intervalos || [])[0];
+      var futuros = (db.agendamentos || []).filter(function (x) { return x.profissional === p.id && x.status === 'confirmado' && M.minutosAte(a, x.data, x.ini) >= 0; }).length;
+      var ferias = (p.ferias || []).filter(function (f) { return f.fim >= a.data; });
+      return '<article class="pn-card pn-pro' + (p.ativo === false ? ' is-inativo' : '') + '"><header class="pn-pro-cab">' + UI.avatar(p) +
+        '<div><h2 class="pn-h2">' + esc(p.nome) + etqEx(p.exemplo) + (p.ativo === false ? ' <span class="etq">inativo</span>' : '') + '</h2><p>' + esc((p.especialidades || []).join(' · ') || 'Sem especialidades cadastradas') + '</p></div></header>' +
+        '<dl class="pn-pro-dl"><div><dt>Atende</dt><dd>' + esc(resumoHorario(p)) + '</dd></div>' +
+        '<div><dt>Intervalo</dt><dd>' + esc(iv ? (iv.nome || 'Intervalo') + ' ' + M.hhmm(M.paraMin(iv.ini)) + '–' + M.hhmm(M.paraMin(iv.fim)) : 'Sem intervalo') + '</dd></div>' +
+        '<div><dt>Folga</dt><dd>' + esc((p.folgas || []).length ? p.folgas.map(function (d) { return M.DIAS[d]; }).join(', ') : 'Sem folga fixa') + '</dd></div>' +
+        (ferias.length ? '<div><dt>Férias</dt><dd>' + esc(ferias.map(function (f) { return M.dataCurta(f.ini) + ' a ' + M.dataCurta(f.fim); }).join(', ')) + '</dd></div>' : '') +
+        '<div><dt>Serviços</dt><dd>' + esc(servicosP.map(function (s) { return s.nome; }).join(', ') || 'Nenhum') + '</dd></div>' +
+        '<div><dt>Próximos</dt><dd>' + esc(UI.plural(futuros, 'agendamento confirmado', 'agendamentos confirmados')) + '</dd></div></dl>' +
+        '<div class="pn-card-acoes"><button type="button" class="btn btn-linha btn-sm" data-acao="prof-editar" data-id="' + esc(p.id) + '">' + ico('editar') + '<span>Editar</span></button>' +
+        '<button type="button" class="btn btn-linha btn-sm" data-acao="dia" data-data="' + a.data + '" data-prof="' + esc(p.id) + '">' + ico('calendario') + '<span>Agenda</span></button></div></article>';
+    }).join('');
+    return cab('Equipe', 'Profissionais', 'Quem atende, em que horários e quais serviços faz. O agendamento online mostra para cada serviço só quem faz.',
+      '<button type="button" class="btn btn-cor" data-acao="prof-editar" data-id="">' + ico('mais') + '<span>Novo profissional</span></button>') +
+      '<div class="pn-grade-cards">' + cards + '</div><p class="ag-nota">' + ico('info') + '<span>Os profissionais marcados como exemplo são fictícios. No painel oficial, a barbearia cadastra a própria equipe.</span></p>';
+  };
+  function abrirProf(id) {
+    var p = id ? M.profissional(db, id) : null;
+    var novo = !p;
+    p = p || { nome: '', especialidades: [], cor: (profs(true).length % 6) + 1, servicos: servs().map(function (s) { return s.id; }), horarios: null, intervalos: [], folgas: [], ferias: [], ativo: true };
+    var iv = (p.intervalos || [])[0];
+    var diaRef = [0, 1, 2, 3, 4, 5, 6].filter(function (d) { return p.horarios && p.horarios[d] && p.horarios[d].length; })[0];
+    var hp = diaRef !== undefined ? p.horarios[diaRef][0] : null;
+    var cores = [1, 2, 3, 4, 5, 6].map(function (n) {
+      return '<label class="pn-cor"><input type="radio" name="cor" value="' + n + '"' + (Number(p.cor) === n ? ' checked' : '') + '><span class="ag-av cor-' + n + '" aria-hidden="true">' + esc(UI.iniciais(p.nome || 'A')) + '</span><span class="sr">Cor ' + n + '</span></label>';
+    }).join('');
+    var marcasServ = servs(true).filter(function (s) { return !(s.itens || []).length; }).map(function (s) {
+      return marcar('servicos', s.id, esc(s.nome) + (s.ativo === false ? ' <small>(inativo)</small>' : ''), (p.servicos || []).indexOf(s.id) >= 0);
+    }).join('');
+    var folgas = [0, 1, 2, 3, 4, 5, 6].map(function (d) { return marcar('folgas', d, DIAS_TXT[d], (p.folgas || []).indexOf(d) >= 0); }).join('');
+    var ferias = (p.ferias || []).map(function (f, i) { return marcar('ferias-remover', i, 'Remover férias de ' + esc(M.dataCurta(f.ini)) + ' a ' + esc(M.dataCurta(f.fim)), false); }).join('');
+    abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">' + (novo ? 'Novo profissional' : 'Editar ' + esc(p.nome)) + '</h2>' +
+      '<form class="pn-form" data-form="prof" data-id="' + esc(id || '') + '" novalidate><div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div>' +
+      '<div class="pn-form-2">' + campo('pn-p-nome', 'Nome', '<input id="pn-p-nome" name="nome" maxlength="40" required autocomplete="off" value="' + esc(p.nome) + '">') +
+      campo('pn-p-esp', 'Especialidades', '<input id="pn-p-esp" name="especialidades" maxlength="80" autocomplete="off" placeholder="Ex.: Degradê, Barba" value="' + esc((p.especialidades || []).join(', ')) + '">', { opcional: true }) + '</div>' +
+      '<fieldset class="pn-grupo"><legend>Cor do avatar</legend><div class="pn-cores">' + cores + '</div></fieldset>' +
+      '<fieldset class="pn-grupo"><legend>Serviços que faz</legend><div class="pn-marcas">' + marcasServ + '</div><p class="ag-ajuda">Combos valem para quem faz todos os serviços incluídos.</p></fieldset>' +
+      '<fieldset class="pn-grupo"><legend>Horário</legend>' + marcar('proprio', '1', 'Horário diferente do da barbearia', !!hp) +
+      '<div class="pn-form-2">' + campo('pn-p-ent', 'Entra às', '<input type="time" id="pn-p-ent" name="entra" step="900" value="' + (hp ? M.hhmm(hp[0]) : '') + '">') +
+      campo('pn-p-sai', 'Sai às', '<input type="time" id="pn-p-sai" name="sai" step="900" value="' + (hp ? M.hhmm(hp[1]) : '') + '">') + '</div>' +
+      '<div class="pn-form-2">' + campo('pn-p-ai', 'Intervalo (almoço) das', '<input type="time" id="pn-p-ai" name="almocoIni" step="900" value="' + (iv ? M.hhmm(M.paraMin(iv.ini)) : '') + '">', { opcional: true }) +
+      campo('pn-p-af', 'até', '<input type="time" id="pn-p-af" name="almocoFim" step="900" value="' + (iv ? M.hhmm(M.paraMin(iv.fim)) : '') + '">', { opcional: true }) + '</div></fieldset>' +
+      '<fieldset class="pn-grupo"><legend>Folga fixa</legend><div class="pn-marcas pn-marcas-dias">' + folgas + '</div></fieldset>' +
+      '<fieldset class="pn-grupo"><legend>Férias</legend>' + (ferias ? '<div class="pn-marcas">' + ferias + '</div>' : '') +
+      '<div class="pn-form-2">' + campo('pn-p-fi', 'De', '<input type="date" id="pn-p-fi" name="feriasIni">', { opcional: true }) + campo('pn-p-ff', 'Até', '<input type="date" id="pn-p-ff" name="feriasFim">', { opcional: true }) + '</div></fieldset>' +
+      marcar('ativo', '1', 'Ativo: aparece no agendamento online', p.ativo !== false) +
+      '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Voltar</button><button type="submit" class="btn btn-cor">' + ico('check') + '<span>Salvar</span></button></div></form>');
+  }
+  function valoresMarcados(f, nome) { return UI.todos('input[name="' + nome + '"]:checked', f).map(function (i) { return i.value; }); }
+  function mostrarErroForm(lista) {
+    var el = UI.$('pn-form-erro');
+    if (!el) return;
+    el.innerHTML = ico('alerta') + '<span>' + lista.map(esc).join('<br>') + '</span>';
+    el.hidden = false;
+    UI.focar(el);
+  }
+  function enviarProf(f) {
+    var id = f.getAttribute('data-id');
+    var erros = [];
+    var nome = f.elements.nome.value.replace(/\s+/g, ' ').trim();
+    if ((nome.match(/[A-Za-zÀ-ÿ]/g) || []).length < 2) erros.push('Informe o nome do profissional.');
+    var proprio = f.elements.proprio.checked;
+    var ent = M.paraMin(f.elements.entra.value), sai = M.paraMin(f.elements.sai.value);
+    if (proprio && !(ent >= 0 && sai > ent)) erros.push('Confira o horário: a saída precisa ser depois da entrada.');
+    var ai = f.elements.almocoIni.value, af = f.elements.almocoFim.value;
+    if ((ai || af) && !(M.paraMin(af) > M.paraMin(ai))) erros.push('Confira o intervalo: o fim precisa ser depois do início.');
+    var fi = f.elements.feriasIni.value, ff = f.elements.feriasFim.value;
+    if ((fi || ff) && !(M.dataValida(fi) && M.dataValida(ff) && ff >= fi)) erros.push('Confira as férias: informe o primeiro e o último dia.');
+    var servicosP = valoresMarcados(f, 'servicos');
+    if (!servicosP.length) erros.push('Marque pelo menos um serviço.');
+    if (erros.length) return mostrarErroForm(erros);
+    db = loja.carregar();
+    var p = id ? M.profissional(db, id) : null;
+    if (!p) {
+      p = { id: M.novoId('p'), exemplo: false, descricao: '' };
+      db.profissionais.push(p);
+    }
+    if (p.nome !== nome) p.exemplo = false; // com o nome de alguém da equipe, deixa de ser fictício
+    p.nome = nome;
+    p.iniciais = UI.iniciais(nome).charAt(0);
+    p.especialidades = f.elements.especialidades.value.split(',').map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean).slice(0, 4);
+    p.cor = Number((f.querySelector('input[name="cor"]:checked') || {}).value) || 1;
+    // Mantém os combos que ele já fazia por conta própria; os serviços simples vêm das marcações
+    var combos = (p.servicos || []).filter(function (sid) { var s = M.servico(db, sid); return s && (s.itens || []).length; });
+    p.servicos = servicosP.concat(combos);
+    p.horarios = null;
+    if (proprio) { p.horarios = {}; for (var d = 0; d < 7; d++) p.horarios[d] = [[ent, sai]]; }
+    p.intervalos = ai && af ? [{ dias: [], ini: M.paraMin(ai), fim: M.paraMin(af), nome: 'Almoço' }] : [];
+    p.folgas = valoresMarcados(f, 'folgas').map(Number);
+    var remover = valoresMarcados(f, 'ferias-remover').map(Number);
+    p.ferias = (p.ferias || []).filter(function (x, i) { return remover.indexOf(i) < 0; });
+    if (fi && ff) p.ferias.push({ ini: fi, fim: ff });
+    p.ativo = f.elements.ativo.checked;
+    var futuros = (db.agendamentos || []).filter(function (x) { return x.profissional === p.id && x.status === 'confirmado' && M.minutosAte(agora(), x.data, x.ini) >= 0; }).length;
+    salvar(id ? 'Profissional atualizado.' : 'Profissional cadastrado.');
+    if (!p.ativo && futuros) erro(p.nome + ' tem ' + UI.plural(futuros, 'agendamento futuro', 'agendamentos futuros') + ': eles continuam na agenda. Remarque ou cancele.');
+    dlg.fechar();
+    pintar(false);
+  }
+
+  // ─── Serviços ─────────────────────────────────────────────────────────────
+  TELAS.servicos = function () {
+    var cats = [];
+    servs(true).forEach(function (s) { var c = s.categoria || 'Serviços'; if (cats.indexOf(c) < 0) cats.push(c); });
+    var grupos = cats.map(function (cat) {
+      var itens = servs(true).filter(function (s) { return (s.categoria || 'Serviços') === cat; }).map(function (s) {
+        var quem = profs().filter(function (p) { return M.faz(p, s); }).map(function (p) { return p.nome; });
+        var preco = UI.temPreco(s) ? '<strong>' + esc(M.moeda(Number(s.preco))) + '</strong>' : '<span class="pn-sem-preco">Sem preço: o cliente vê "valor definido pela barbearia"</span>';
+        return '<li class="pn-serv' + (s.ativo === false ? ' is-inativo' : '') + '"><span class="ag-op-ico" aria-hidden="true">' + ico(s.icone || 'tesoura') + '</span>' +
+          '<div class="pn-serv-txt"><h3 class="pn-h3">' + esc(s.nome) + etqEx(s.exemplo) + (s.ativo === false ? ' <span class="etq">inativo</span>' : '') + '</h3>' +
+          (s.descricao ? '<p>' + esc(s.descricao) + '</p>' : '') + ((s.itens || []).length ? '<p class="ag-op-inclui">Combo: inclui ' + esc(UI.nomesServicos(db, s.itens)) + '</p>' : '') +
+          '<p class="pn-serv-meta"><span>' + ico('relogio') + esc(M.textoDuracao(s.duracao)) + '</span><span>' + preco + '</span>' +
+          (!UI.temPreco(s) && s.precoExemplo ? '<span>Painel: ' + esc(M.moeda(s.precoExemplo)) + ' (fictício)</span>' : '') + '</p>' +
+          '<p class="pn-serv-quem">' + ico('pessoas') + '<span>' + esc(quem.length ? quem.join(', ') : 'Nenhum profissional ativo faz este serviço') + '</span></p></div>' +
+          '<button type="button" class="btn btn-linha btn-sm" data-acao="serv-editar" data-id="' + esc(s.id) + '">' + ico('editar') + '<span>Editar</span></button></li>';
+      }).join('');
+      return '<section class="pn-card"><h2 class="pn-h2">' + esc(cat) + '</h2><ul class="pn-servs">' + itens + '</ul></section>';
+    }).join('');
+    return cab('Catálogo', 'Serviços', 'Nome, tempo e preço de cada serviço. O preço que você digitar aqui aparece no agendamento online; sem preço, o cliente vê "valor definido pela barbearia".',
+      '<button type="button" class="btn btn-cor" data-acao="serv-editar" data-id="">' + ico('mais') + '<span>Novo serviço</span></button>' +
+      '<button type="button" class="btn btn-linha" data-acao="serv-editar" data-id="" data-combo="1">' + ico('mais') + '<span>Novo combo</span></button>') +
+      '<div class="pn-servicos">' + grupos + '</div>';
+  };
+  function abrirServ(id, combo) {
+    var s = id ? M.servico(db, id) : null;
+    var novo = !s;
+    s = s || { nome: '', descricao: '', categoria: combo ? 'Combos' : '', duracao: combo ? 60 : 30, preco: null, itens: [], ativo: true };
+    var ehCombo = combo || (s.itens || []).length > 0;
+    var duracoes = [];
+    for (var m = 5; m <= 240; m += 5) duracoes.push([m, M.textoDuracao(m)]);
+    if (duracoes.every(function (d) { return d[0] !== Number(s.duracao); })) duracoes.push([Number(s.duracao), M.textoDuracao(s.duracao)]);
+    var cats = [];
+    servs(true).forEach(function (x) { if (x.categoria && cats.indexOf(x.categoria) < 0) cats.push(x.categoria); });
+    var simples = servs(true).filter(function (x) { return !(x.itens || []).length && x.id !== id; });
+    var quem = profs(true).map(function (p) { return marcar('profs', p.id, esc(p.nome), novo ? !ehCombo : (p.servicos || []).indexOf(s.id) >= 0); }).join('');
+    abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">' + (novo ? (ehCombo ? 'Novo combo' : 'Novo serviço') : 'Editar ' + esc(s.nome)) + '</h2>' +
+      '<form class="pn-form" data-form="serv" data-id="' + esc(id || '') + '" novalidate><div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div>' +
+      campo('pn-s-nome', 'Nome', '<input id="pn-s-nome" name="nome" maxlength="60" required autocomplete="off" value="' + esc(s.nome) + '">') +
+      campo('pn-s-desc', 'Descrição', '<textarea id="pn-s-desc" name="descricao" rows="2" maxlength="160">' + esc(s.descricao || '') + '</textarea>', { opcional: true }) +
+      '<div class="pn-form-2">' + campo('pn-s-cat', 'Categoria', '<input id="pn-s-cat" name="categoria" maxlength="30" list="pn-s-cats" autocomplete="off" value="' + esc(s.categoria || '') + '"><datalist id="pn-s-cats">' + cats.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist>', { opcional: true }) +
+      campo('pn-s-dur', 'Duração', '<select id="pn-s-dur" name="duracao">' + opcoes(duracoes, Number(s.duracao)) + '</select>') + '</div>' +
+      campo('pn-s-preco', 'Preço', '<input id="pn-s-preco" name="preco" inputmode="decimal" maxlength="12" autocomplete="off" placeholder="Ex.: 45,00" value="' + (UI.temPreco(s) ? esc(String(s.preco).replace('.', ',')) : '') + '">',
+        { opcional: true, ajuda: 'Com preço, o cliente vê o valor no agendamento. Vazio: "valor definido pela barbearia".' }) +
+      (ehCombo ? '<fieldset class="pn-grupo"><legend>O combo inclui</legend><div class="pn-marcas">' + simples.map(function (x) { return marcar('itens', x.id, esc(x.nome) + ' <small>' + esc(M.textoDuracao(x.duracao)) + '</small>', (s.itens || []).indexOf(x.id) >= 0); }).join('') + '</div>' +
+        '<p class="ag-ajuda">Quem faz todos os serviços incluídos também faz o combo.</p></fieldset>' :
+        '<fieldset class="pn-grupo"><legend>Quem faz</legend><div class="pn-marcas">' + quem + '</div></fieldset>') +
+      marcar('ativo', '1', 'Ativo: aparece no agendamento online', s.ativo !== false) +
+      '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Voltar</button><button type="submit" class="btn btn-cor">' + ico('check') + '<span>Salvar</span></button></div></form>');
+    var f = document.querySelector('form[data-form="serv"]');
+    if (f) f.setAttribute('data-combo', ehCombo ? '1' : '');
+  }
+  function enviarServ(f) {
+    var id = f.getAttribute('data-id');
+    var ehCombo = f.getAttribute('data-combo') === '1';
+    var erros = [];
+    var nome = f.elements.nome.value.replace(/\s+/g, ' ').trim();
+    if (nome.length < 2) erros.push('Informe o nome do serviço.');
+    var precoTxt = f.elements.preco.value.trim();
+    var preco = precoTxt ? UI.lerValor(precoTxt) : null;
+    if (precoTxt && (preco === null || preco > 100000)) erros.push('Confira o preço: use só números, como 45,00.');
+    var itens = ehCombo ? valoresMarcados(f, 'itens') : [];
+    if (ehCombo && itens.length < 2) erros.push('Marque pelo menos dois serviços para o combo.');
+    var duracao = Number(f.elements.duracao.value) || 30;
+    if (erros.length) return mostrarErroForm(erros);
+    db = loja.carregar();
+    var s = id ? M.servico(db, id) : null;
+    if (!s) {
+      var n = (db.servicos || []).length + 1;
+      while (M.servico(db, 's' + n)) n++;
+      s = { id: 's' + n, exemplo: false, origem: 'painel', icone: ehCombo ? 'tesoura' : 'tesoura', precoExemplo: null };
+      db.servicos.push(s);
+    }
+    s.exemplo = false; // o dono conferiu e salvou: deixa de ser exemplo
+    s.nome = nome;
+    s.descricao = f.elements.descricao.value.replace(/\s+/g, ' ').trim();
+    s.categoria = f.elements.categoria.value.replace(/\s+/g, ' ').trim() || (ehCombo ? 'Combos' : 'Serviços');
+    s.duracao = duracao;
+    s.preco = preco;
+    s.itens = itens;
+    s.ativo = f.elements.ativo.checked;
+    if (!ehCombo) {
+      var quem = valoresMarcados(f, 'profs');
+      (db.profissionais || []).forEach(function (p) {
+        var tem = (p.servicos || []).indexOf(s.id) >= 0;
+        var quer = quem.indexOf(p.id) >= 0;
+        if (quer && !tem) p.servicos = (p.servicos || []).concat([s.id]);
+        if (!quer && tem) p.servicos = p.servicos.filter(function (x) { return x !== s.id; });
+      });
+    }
+    salvar(id ? 'Serviço atualizado. O agendamento online já mostra a mudança.' : 'Serviço cadastrado. Ele já aparece no agendamento online.');
+    dlg.fechar();
+    pintar(false);
+  }
+
+  // ─── Funcionamento ────────────────────────────────────────────────────────
+  function linhaDiaSemana(d) {
+    var f = M.normalizar(((db.config && db.config.funcionamento) || {})[d] || []);
+    var aberto = f.length > 0;
+    var abreEm = aberto ? M.hhmm(f[0][0]) : '';
+    var fecha = aberto ? M.hhmm(f[f.length - 1][1]) : '';
+    var pausa = f.length > 1 ? [M.hhmm(f[0][1]), M.hhmm(f[1][0])] : ['', ''];
+    return '<div class="pn-dia-sem" role="group" aria-labelledby="pn-dn-' + d + '"><p class="pn-dia-nome" id="pn-dn-' + d + '">' + DIAS_TXT[d] + '</p>' + marcar('aberto-' + d, '1', 'Aberto', aberto) +
+      '<div class="pn-horas">' + campo('pn-h-a' + d, 'Abre', '<input type="time" id="pn-h-a' + d + '" name="abre-' + d + '" step="900" value="' + abreEm + '">') +
+      campo('pn-h-f' + d, 'Fecha', '<input type="time" id="pn-h-f' + d + '" name="fecha-' + d + '" step="900" value="' + fecha + '">') +
+      campo('pn-h-pi' + d, 'Pausa das', '<input type="time" id="pn-h-pi' + d + '" name="pausaIni-' + d + '" step="900" value="' + pausa[0] + '">', { opcional: true }) +
+      campo('pn-h-pf' + d, 'até', '<input type="time" id="pn-h-pf' + d + '" name="pausaFim-' + d + '" step="900" value="' + pausa[1] + '">', { opcional: true }) + '</div></div>';
+  }
+  TELAS.funcionamento = function () {
+    var c = db.config;
+    var a = agora();
+    var ordemDias = [1, 2, 3, 4, 5, 6, 0];
+    var regras = '<div class="pn-regras">' +
+      campo('pn-r-int', 'Intervalo entre atendimentos', '<select id="pn-r-int" name="intervaloMin">' + opcoes([[0, 'Sem intervalo'], [5, '5 min'], [10, '10 min'], [15, '15 min'], [20, '20 min'], [30, '30 min']], Number(c.intervaloMin) || 0) + '</select>') +
+      campo('pn-r-passo', 'Horários de quanto em quanto tempo', '<select id="pn-r-passo" name="passoMin">' + opcoes([[10, 'A cada 10 min'], [15, 'A cada 15 min'], [20, 'A cada 20 min'], [30, 'A cada 30 min'], [60, 'A cada 1h']], Number(c.passoMin) || 15) + '</select>') +
+      campo('pn-r-ant', 'Antecedência mínima', '<select id="pn-r-ant" name="antecedenciaMin">' + opcoes([[0, 'Sem antecedência'], [30, '30 min'], [60, '1 hora'], [120, '2 horas'], [180, '3 horas'], [720, '12 horas'], [1440, '1 dia']], Number(c.antecedenciaMin) || 0) + '</select>') +
+      campo('pn-r-hor', 'Agenda aberta para os próximos', '<select id="pn-r-hor" name="horizonteDias">' + opcoes([[7, '7 dias'], [15, '15 dias'], [30, '30 dias'], [60, '60 dias'], [90, '90 dias']], Number(c.horizonteDias) || 30) + '</select>') +
+      campo('pn-r-can', 'Cancelar ou remarcar pelo site até', '<select id="pn-r-can" name="cancelamentoHoras">' + opcoes([[0, 'A qualquer momento antes'], [1, '1 hora antes'], [2, '2 horas antes'], [3, '3 horas antes'], [6, '6 horas antes'], [12, '12 horas antes'], [24, '24 horas antes']], Number(c.cancelamentoHoras) || 0) + '</select>') +
+      '</div>' + marcar('multiplos', '1', 'O cliente pode escolher mais de um serviço no mesmo agendamento', c.multiplos !== false);
+    var feriados = (c.feriados || []).filter(function (f) { return f.data >= a.data; }).sort(function (x, y) { return x.data < y.data ? -1 : 1; });
+    var especiais = (c.especiais || []).filter(function (e) { return e.data >= a.data; }).sort(function (x, y) { return x.data < y.data ? -1 : 1; });
+    var bloqueios = (c.bloqueios || []).filter(function (b) { return b.data >= a.data; }).sort(function (x, y) { return x.data === y.data ? M.paraMin(x.ini) - M.paraMin(y.ini) : (x.data < y.data ? -1 : 1); });
+    var lista = function (itens, vazio) { return itens.length ? '<ul class="pn-datas">' + itens.join('') + '</ul>' : '<p class="ag-vazio-txt">' + vazio + '</p>'; };
+    var listaFer = lista(feriados.slice(0, 8).map(function (f) {
+      return '<li><span><strong>' + esc(UI.maiuscula(UI.dataMini(f.data))) + '</strong> ' + esc(f.nome) + (f.nacional === false ? '' : '') + '</span><button type="button" class="pn-ln-acao" data-acao="feriado-remover" data-data="' + f.data + '" aria-label="' + esc('Remover ' + f.nome + ' (' + UI.dataMini(f.data) + ')') + '">' + ico('lixo') + '<span>Remover</span></button></li>';
+    }), 'Nenhum feriado cadastrado.') + (feriados.length > 8 ? '<p class="pn-card-sub">E mais ' + UI.plural(feriados.length - 8, 'feriado cadastrado', 'feriados cadastrados') + ' depois desses.</p>' : '');
+    var listaEsp = lista(especiais.map(function (e) {
+      var horas = M.normalizar(e.faixas).map(function (f) { return M.hhmm(f[0]) + '–' + M.hhmm(f[1]); }).join(', ') || 'fechado';
+      return '<li><span><strong>' + esc(UI.maiuscula(UI.dataMini(e.data))) + '</strong> ' + esc((e.nome || 'Data especial') + ' · ' + horas) + '</span><button type="button" class="pn-ln-acao" data-acao="especial-remover" data-data="' + e.data + '" aria-label="' + esc('Remover a data especial de ' + UI.dataMini(e.data)) + '">' + ico('lixo') + '<span>Remover</span></button></li>';
+    }), 'Nenhuma data especial.');
+    var listaBl = lista(bloqueios.map(function (b) {
+      return '<li><span><strong>' + esc(UI.maiuscula(UI.dataMini(b.data))) + '</strong> ' + esc(M.hhmm(M.paraMin(b.ini)) + '–' + M.hhmm(M.paraMin(b.fim)) + ' · ' + (b.profissional ? nomeProf(b.profissional) : 'todos') + (b.motivo ? ' · ' + b.motivo : '')) + '</span>' +
+        '<button type="button" class="pn-ln-acao" data-acao="desbloquear" data-id="' + esc(b.id) + '" aria-label="' + esc('Remover o bloqueio de ' + UI.dataMini(b.data)) + '">' + ico('lixo') + '<span>Remover</span></button></li>';
+    }), 'Nenhum horário bloqueado.');
+    return cab('Configurações', 'Funcionamento', 'Horário de cada dia, regras do agendamento online, feriados e datas especiais.' + (db.exemplo && db.exemplo.horario ? ' O horário abaixo é um exemplo: a empresa não tem horário no Google.' : ' O horário veio do Google da barbearia; ajuste se mudou.')) +
+      '<form class="pn-card pn-form" data-form="funcionamento" novalidate><h2 class="pn-h2">Horário de atendimento</h2><div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div>' +
+      '<div class="pn-dias-sem">' + ordemDias.map(linhaDiaSemana).join('') + '</div>' +
+      '<h2 class="pn-h2 pn-h2-meio">Regras do agendamento online</h2>' + regras +
+      '<div class="pn-form-fim"><button type="submit" class="btn btn-cor">' + ico('check') + '<span>Salvar funcionamento</span></button></div></form>' +
+      '<div class="pn-func-listas">' +
+      '<section class="pn-card"><h2 class="pn-h2">Feriados</h2><p class="pn-card-sub">Fechado nesses dias. Os nacionais já vêm cadastrados; remova se a barbearia abrir.</p>' + listaFer +
+      '<form class="pn-form pn-form-linha" data-form="feriado" novalidate>' + campo('pn-fe-data', 'Data', '<input type="date" id="pn-fe-data" name="data" min="' + a.data + '" required>') +
+      campo('pn-fe-nome', 'Nome', '<input id="pn-fe-nome" name="nome" maxlength="50" autocomplete="off" placeholder="Ex.: aniversário da cidade" required>') +
+      '<button type="submit" class="btn btn-linha">' + ico('mais') + '<span>Adicionar</span></button></form></section>' +
+      '<section class="pn-card"><h2 class="pn-h2">Datas especiais</h2><p class="pn-card-sub">Um dia com horário diferente (ou fechado), como véspera de feriado.</p>' + listaEsp +
+      '<form class="pn-form" data-form="especial" novalidate>' + campo('pn-es-data', 'Data', '<input type="date" id="pn-es-data" name="data" min="' + a.data + '" required>') +
+      campo('pn-es-nome', 'Nome', '<input id="pn-es-nome" name="nome" maxlength="50" autocomplete="off" placeholder="Ex.: véspera de Natal">', { opcional: true }) +
+      marcar('fechado', '1', 'Fechado o dia todo', false) +
+      '<div class="pn-form-2">' + campo('pn-es-a', 'Abre', '<input type="time" id="pn-es-a" name="abre" step="900">') + campo('pn-es-f', 'Fecha', '<input type="time" id="pn-es-f" name="fecha" step="900">') + '</div>' +
+      '<button type="submit" class="btn btn-linha">' + ico('mais') + '<span>Adicionar data especial</span></button></form></section>' +
+      '<section class="pn-card"><h2 class="pn-h2">Horários bloqueados</h2><p class="pn-card-sub">Compromissos e pausas que tiram o horário do agendamento online.</p>' + listaBl +
+      '<button type="button" class="btn btn-linha" data-acao="bloquear">' + ico('bloqueio') + '<span>Bloquear horário</span></button></section></div>';
+  };
+  function enviarFuncionamento(f) {
+    var erros = [];
+    var func = {};
+    for (var d = 0; d < 7; d++) {
+      if (!f.elements['aberto-' + d].checked) { func[d] = []; continue; }
+      var a = M.paraMin(f.elements['abre-' + d].value), fe = M.paraMin(f.elements['fecha-' + d].value);
+      if (!(a >= 0 && fe > a)) { erros.push(DIAS_TXT[d] + ': o horário de fechar precisa ser depois do de abrir.'); continue; }
+      var faixas = [[a, fe]];
+      var pi = f.elements['pausaIni-' + d].value, pf = f.elements['pausaFim-' + d].value;
+      if (pi || pf) {
+        var x = M.paraMin(pi), y = M.paraMin(pf);
+        if (!(x > a && y > x && y < fe)) { erros.push(DIAS_TXT[d] + ': a pausa precisa ficar dentro do horário.'); continue; }
+        faixas = M.subtrair(faixas, [x, y]);
+      }
+      func[d] = faixas;
+    }
+    if (!Object.keys(func).some(function (k) { return func[k].length; })) erros.push('Marque pelo menos um dia aberto.');
+    if (erros.length) return mostrarErroForm(erros);
+    db = loja.carregar();
+    var c = db.config;
+    c.funcionamento = func;
+    ['intervaloMin', 'passoMin', 'antecedenciaMin', 'horizonteDias', 'cancelamentoHoras'].forEach(function (k) { c[k] = Number(f.elements[k].value) || 0; });
+    c.multiplos = f.elements.multiplos.checked;
+    if (db.exemplo) db.exemplo.horario = false;
+    salvar('Funcionamento salvo. O agendamento online já segue o novo horário.');
+    pintar(false);
+  }
+  function enviarFeriado(f) {
+    var data = f.elements.data.value, nome = f.elements.nome.value.replace(/\s+/g, ' ').trim();
+    if (!M.dataValida(data) || data < hoje()) return erro('Escolha uma data a partir de hoje.');
+    if (nome.length < 2) return erro('Dê um nome para o feriado.');
+    db = loja.carregar();
+    db.config.feriados = (db.config.feriados || []).filter(function (x) { return x.data !== data; }).concat([{ data: data, nome: nome }]);
+    var futuros = (db.agendamentos || []).filter(function (x) { return x.data === data && x.status === 'confirmado'; }).length;
+    salvar('Feriado adicionado: ' + UI.dataMini(data) + '.');
+    if (futuros) erro('Já existem ' + UI.plural(futuros, 'agendamento', 'agendamentos') + ' nesse dia: eles continuam na agenda. Remarque ou cancele.');
+    pintar(false);
+  }
+  function enviarEspecial(f) {
+    var data = f.elements.data.value;
+    if (!M.dataValida(data) || data < hoje()) return erro('Escolha uma data a partir de hoje.');
+    var fechado = f.elements.fechado.checked;
+    var a = M.paraMin(f.elements.abre.value), fe = M.paraMin(f.elements.fecha.value);
+    if (!fechado && !(a >= 0 && fe > a)) return erro('Informe o horário do dia (ou marque "fechado o dia todo").');
+    db = loja.carregar();
+    db.config.especiais = (db.config.especiais || []).filter(function (x) { return x.data !== data; })
+      .concat([{ data: data, nome: f.elements.nome.value.replace(/\s+/g, ' ').trim() || (fechado ? 'Fechado' : 'Horário especial'), faixas: fechado ? [] : [[a, fe]] }]);
+    salvar('Data especial salva: ' + UI.dataMini(data) + '.');
+    pintar(false);
+  }
+
+  // ─── Depois de montar cada tela ───────────────────────────────────────────
+  function depois(id) {
+    UI.todos('[data-v]', raiz).forEach(function (el) { el.style.setProperty('--v', el.getAttribute('data-v')); });
+    if (id === 'inicio') ligarDicas();
+  }
+  /** Dica (tooltip) das colunas do gráfico: no mouse e no foco do teclado; a tabela tem os mesmos números. */
+  function ligarDicas() {
+    var caixa = raiz.querySelector('.pn-colunas-caixa');
+    var dica = raiz.querySelector('.pn-dica');
+    if (!caixa || !dica) return;
+    var mostrar = function (b) {
+      var partes = String(b.getAttribute('data-dica') || '').split('|');
+      dica.textContent = '';
+      partes.forEach(function (t, i) {
+        var el = document.createElement(i === 0 ? 'strong' : 'span');
+        el.textContent = t;
+        dica.appendChild(el);
+      });
+      dica.hidden = false;
+      var rb = b.getBoundingClientRect(), rc = caixa.getBoundingClientRect();
+      var w = dica.offsetWidth;
+      var x = rb.left - rc.left + rb.width / 2;
+      x = Math.max(w / 2, Math.min(rc.width - w / 2, x));
+      dica.style.setProperty('--x', x + 'px');
+    };
+    var esconder = function () { dica.hidden = true; };
+    UI.todos('.pn-col', caixa).forEach(function (b) {
+      b.addEventListener('pointerenter', function () { mostrar(b); });
+      b.addEventListener('focus', function () { mostrar(b); });
+      b.addEventListener('pointerleave', esconder);
+      b.addEventListener('blur', esconder);
+    });
+  }
+
+  // ─── Ações ────────────────────────────────────────────────────────────────
+  function restaurarPerguntar() {
+    abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">Restaurar o exemplo?</h2>' +
+      '<p class="ag-dlg-txt">Apaga o que foi feito neste aparelho (agendamentos de teste, preços, profissionais e horários) e volta aos dados fictícios de hoje.</p>' +
+      '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Manter como está</button><button type="button" class="btn btn-cor" data-acao="restaurar-sim">' + ico('refazer') + '<span>Restaurar</span></button></div>');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-acao]');
+    if (!b) {
+      if (e.target.closest('#pn-restaurar')) restaurarPerguntar();
+      return;
+    }
+    var acao = b.getAttribute('data-acao');
+    var id = b.getAttribute('data-id');
+    var preset = { prof: b.getAttribute('data-prof') || '', data: b.getAttribute('data-data') || '', ini: b.getAttribute('data-ini') };
+    if (acao === 'novo') { if (dlg.aberta()) dlg.fechar(); return abrirForm(null, preset); }
+    if (acao === 'bloquear') { if (dlg.aberta()) dlg.fechar(); return abrirBloqueio(preset); }
+    if (acao === 'ver') { if (dlg.aberta()) dlg.fechar(); return abrirDetalhe(id); }
+    if (acao === 'editar') { dlg.fechar(); return abrirForm(id); }
+    if (acao === 'status') return mudarStatus(id, b.getAttribute('data-status'));
+    if (acao === 'cancelar') { dlg.fechar(); return perguntarCancelar(id); }
+    if (acao === 'cliente') { dlg.fechar(); return abrirCliente(b.getAttribute('data-chave')); }
+    if (acao === 'desbloquear') {
+      db = loja.carregar();
+      if (M.desbloquear(db, id).ok) { salvar('Horário desbloqueado.'); pintar(false); }
+      return;
+    }
+    if (acao === 'visao') { ag.visao = b.getAttribute('data-v'); guardarPrefs(); pintar(false); UI.anunciar(anuncio, 'Visualização: ' + b.textContent + '. ' + periodo()); return; }
+    if (acao === 'navegar') return navegar(Number(b.getAttribute('data-d')));
+    if (acao === 'dia') {
+      if (b.getAttribute('data-prof')) { ag.prof = b.getAttribute('data-prof'); }
+      return irParaDia(b.getAttribute('data-data'));
+    }
+    if (acao === 'prof-editar') return abrirProf(id);
+    if (acao === 'serv-editar') return abrirServ(id, b.getAttribute('data-combo') === '1');
+    if (acao === 'feriado-remover') {
+      db = loja.carregar();
+      db.config.feriados = (db.config.feriados || []).filter(function (x) { return x.data !== b.getAttribute('data-data'); });
+      salvar('Feriado removido: o dia segue o horário normal.');
+      return pintar(false);
+    }
+    if (acao === 'especial-remover') {
+      db = loja.carregar();
+      db.config.especiais = (db.config.especiais || []).filter(function (x) { return x.data !== b.getAttribute('data-data'); });
+      salvar('Data especial removida.');
+      return pintar(false);
+    }
+    if (acao === 'restaurar-sim') {
+      db = loja.restaurar(); // volta a ser o exemplo do dia (sem marcar como mudado pelo dono)
+      ag.data = null;
+      dlg.fechar();
+      avisar('Exemplo restaurado.');
+      pintar(true);
+    }
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target.closest('form[data-form]');
+    if (!f) return;
+    e.preventDefault();
+    var tipo = f.getAttribute('data-form');
+    if (tipo === 'agendamento') return enviarForm(f);
+    if (tipo === 'bloqueio') return enviarBloqueio(f);
+    if (tipo === 'prof') return enviarProf(f);
+    if (tipo === 'serv') return enviarServ(f);
+    if (tipo === 'funcionamento') return enviarFuncionamento(f);
+    if (tipo === 'feriado') return enviarFeriado(f);
+    if (tipo === 'especial') return enviarEspecial(f);
+    if (tipo === 'cancelar') {
+      db = loja.carregar();
+      var r = M.cancelar(db, f.getAttribute('data-id'), { agora: agora(), porDono: true, motivo: f.elements.motivo.value });
+      dlg.fechar();
+      if (!r.ok) return erro(r.erros.join(' '));
+      salvar('Agendamento cancelado. O horário ficou livre.');
+      return pintar(false);
+    }
+  });
+  function limparErroForm(t) {
+    var el = UI.$('pn-form-erro');
+    if (el && !el.hidden && t.closest && t.closest('#pn-dialogo form, form[data-form="funcionamento"]')) el.hidden = true;
+  }
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    limparErroForm(t);
+    if (t.matches('[data-filtro]')) { ag[t.getAttribute('data-filtro')] = t.value; guardarPrefs(); pintar(false); return; }
+    if (t.id === 'pn-ir-data') { if (M.dataValida(t.value)) { ag.data = t.value; pintar(false); UI.anunciar(anuncio, periodo()); } return; }
+    if (!form || !t.closest('form[data-form="agendamento"]')) return;
+    if (t.name === 'servico') {
+      var s = M.servico(db, t.value);
+      if (t.checked && s) {
+        var combo = M.servicosDe(db, form.servicos).filter(function (x) { return (x.itens || []).indexOf(s.id) >= 0; })[0];
+        if (combo) {
+          t.checked = false;
+          var tot = UI.$('pn-servicos-total');
+          if (tot) tot.textContent = s.nome + ' já está incluído em ' + combo.nome + '.';
+          UI.anunciar(anuncio, s.nome + ' já está incluído em ' + combo.nome + '.');
+          return;
+        }
+        form.servicos = form.servicos.filter(function (x) { return (s.itens || []).indexOf(x) < 0; }).concat([s.id]);
+        UI.todos('input[name="servico"]', t.form).forEach(function (i) { i.checked = form.servicos.indexOf(i.value) >= 0; });
+      } else {
+        form.servicos = form.servicos.filter(function (x) { return x !== t.value; });
+      }
+    }
+    if (t.name === 'profissional') form.profissional = t.value;
+    if (t.name === 'data') form.data = t.value;
+    if (t.name === 'ini') { form.ini = t.value === '' ? null : Number(t.value); return; }
+    atualizarForm();
+  });
+  document.addEventListener('input', function (e) {
+    limparErroForm(e.target);
+    if (e.target.id !== 'pn-busca') return;
+    buscaCliente = e.target.value;
+    var l = UI.$('pn-clientes-lista');
+    if (l) l.innerHTML = listaClientes();
+  });
+
+  // ─── Outra aba (o agendamento do cliente) mudou os dados ──────────────────
+  loja.aoMudar(function (novo) {
+    db = novo;
+    if (ocupadoEditando() || aba === 'funcionamento') { pendente = true; return; }
+    pintar(false);
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible' || ocupadoEditando()) return;
+    db = loja.carregar();
+    if (aba !== 'funcionamento') pintar(false);
+  });
+  // O relógio anda: o início e a agenda se atualizam a cada minuto (sem atrapalhar quem está editando)
+  setInterval(function () {
+    if (document.visibilityState !== 'visible' || ocupadoEditando() || (aba !== 'inicio' && aba !== 'agenda')) return;
+    pintar(false);
+  }, 60000);
+
+  pintar(false);
+})();

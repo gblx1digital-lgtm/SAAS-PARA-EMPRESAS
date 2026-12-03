@@ -23,6 +23,8 @@ const iaRegras = require('./src/ia-regras');
 const qa = require('./src/site/qa');
 const temas = require('./src/site/temas');
 const fotosSite = require('./src/site/fotos');
+const agendaPaginas = require('./src/agenda/paginas');
+const agendaExemplo = require('./src/agenda/exemplo');
 const { SEGMENTS, ANTIGOS, DEFAULT_AREAS } = require('./src/segments');
 
 const app = express();
@@ -89,7 +91,14 @@ const ARQUIVOS_PREVIA = {
   ...Object.fromEntries(Object.entries(temas.arquivosDeFontes()).map(([nome, arq]) => [nome, ['font/woff2', arq]]))
 };
 app.get(/^\/p\/arquivos\/(.+)$/, previaLimiter, (req, res) => {
-  const a = ARQUIVOS_PREVIA[req.params[0]];
+  // Agendamento online das barbearias: motor + tela num arquivo só (a versão vai no endereço: ?v=...)
+  const nome = req.params[0];
+  const pacote = nome.startsWith('v2/') && agendaPaginas.PACOTES[nome.slice(3)] ? agendaPaginas.pacote(nome.slice(3)) : null;
+  if (pacote) {
+    res.set('Cache-Control', IS_PROD ? 'public, max-age=86400' : 'no-cache');
+    return res.type(pacote.tipo).send(pacote.conteudo);
+  }
+  const a = ARQUIVOS_PREVIA[nome];
   if (!a) return res.status(404).end();
   res.set('Cache-Control', IS_PROD ? 'public, max-age=86400' : 'no-cache');
   res.type(a[0]).sendFile(a[1]);
@@ -111,6 +120,32 @@ app.get('/p/:slug/estilo.css', previaLimiter, (req, res) => {
   if (previa.valida(lead) && !previa.desativada(lead) && !auth.isLoggedIn(req) && !qa.ehConferencia(req)) previa.registrarAbertura(lead);
   res.set('Cache-Control', 'no-store');
   res.type('text/css').send(previa.css(lead));
+});
+
+// Tema do site para as páginas do agendamento (não conta abertura: quem chega nelas já abriu o site)
+app.get('/p/:slug/tema.css', previaLimiter, (req, res) => {
+  const lead = previa.porSlug(req.params.slug);
+  if (!lead || !lead.previa.projeto) return res.status(404).type('text/css').send('');
+  res.set('Cache-Control', 'no-store');
+  res.type('text/css').send(previa.css(lead));
+});
+
+// Agendamento online e painel do dono (só barbearias, demonstração: os dados ficam no aparelho de quem abre)
+function leadDaAgenda(req, res) {
+  const lead = previa.porSlug(req.params.slug);
+  res.set('Cache-Control', 'no-store');
+  if (!lead || !lead.previa.projeto || !agendaExemplo.temAgenda(lead)) { res.status(404).type('html').send(previa.paginaNaoEncontrada()); return null; }
+  if (!previa.valida(lead)) { res.status(410).type('html').send(previa.paginaExpirada(lead)); return null; }
+  if (previa.desativada(lead)) { res.status(410).type('html').send(previa.paginaDesativada(lead)); return null; }
+  return lead;
+}
+app.get('/p/:slug/agendar', previaLimiter, (req, res) => {
+  const lead = leadDaAgenda(req, res);
+  if (lead) res.type('html').send(agendaPaginas.paginaAgendar(lead));
+});
+app.get('/p/:slug/painel', previaLimiter, (req, res) => {
+  const lead = leadDaAgenda(req, res);
+  if (lead) res.type('html').send(agendaPaginas.paginaPainel(lead));
 });
 
 app.get('/p/:slug/icone.svg', previaLimiter, (req, res) => {

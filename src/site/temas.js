@@ -167,8 +167,13 @@ const PALETAS = {
   carvao: { nome: 'Carvão', base: 'escuro', clima: 'carvão e vermelho-brasa; hamburgueria artesanal, chapa, fogo', fundo: '#151211', tinta: '#F5EFEA', primaria: '#F05A3C', acento: '#FFB347', escuro: '#0C0A09' },
   mostarda: { nome: 'Mostarda', base: 'escuro', clima: 'preto e amarelo mostarda; urbano, vibrante, smash burger', fundo: '#141412', tinta: '#F7F3E8', primaria: '#F2C230', acento: '#F28C28', escuro: '#0B0B0A' },
   grafite: { nome: 'Grafite', base: 'escuro', clima: 'grafite e laranja de segurança; oficina, técnico, robusto', fundo: '#15181B', tinta: '#EEF1F4', primaria: '#F47A20', acento: '#F47A20', escuro: '#0C0E10' },
-  vinho: { nome: 'Vinho', base: 'escuro', clima: 'vinho profundo e dourado; elegante, noturno, especial', fundo: '#1A0F13', tinta: '#F6ECE8', primaria: '#D6A65C', acento: '#D6A65C', escuro: '#100A0C' }
+  vinho: { nome: 'Vinho', base: 'escuro', clima: 'vinho profundo e dourado; elegante, noturno, especial', fundo: '#1A0F13', tinta: '#F6ECE8', primaria: '#D6A65C', acento: '#D6A65C', escuro: '#100A0C' },
+  // Só para os nichos indicados (não entram nas instruções gerais da IA: os outros nichos continuam com a mesma lista)
+  couro: { nome: 'Couro', base: 'claro', clima: 'couro, creme e grafite; barbearia clássica e tradicional, cadeira de couro', fundo: '#F7F1E8', tinta: '#231A14', primaria: '#7B4A2A', acento: '#A86B32', escuro: '#1E1611', nichos: ['barbearia'] },
+  ingles: { nome: 'Verde inglês', base: 'escuro', clima: 'verde inglês profundo, latão e creme; barbearia de luxo, clube de cavalheiros', fundo: '#0F1A16', tinta: '#EEF2EC', primaria: '#D4AF6A', acento: '#8CC7A6', escuro: '#08110E', nichos: ['barbearia'] }
 };
+/** A paleta pode ser usada neste nicho? (as gerais servem para todos) */
+const paletaDoNicho = (id, nicho) => Boolean(PALETAS[id]) && (!PALETAS[id].nichos || PALETAS[id].nichos.includes(nicho));
 
 /**
  * Todas as cores de uma paleta (com a cor da marca no lugar da principal, se vier uma válida).
@@ -235,5 +240,5 @@ function paresDeContraste(c) {
 }
 
 module.exports = {
-  PARES, PALETAS, FAMILIAS, arquivosDeFontes, fontesDoPar, cores, cssCores, paresDeContraste, contraste, misturar, comContraste, HEX
+  PARES, PALETAS, FAMILIAS, arquivosDeFontes, fontesDoPar, cores, cssCores, paresDeContraste, contraste, misturar, comContraste, HEX, paletaDoNicho
 };

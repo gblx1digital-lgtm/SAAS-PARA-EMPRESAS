@@ -36,6 +36,7 @@ const fotos = require('./site/fotos');
 const qa = require('./site/qa');
 const revisao = require('./site/revisao');
 const exportador = require('./site/exportar');
+const agendaExemplo = require('./agenda/exemplo');
 
 const VALIDADE_MS = 30 * 86400000;
 const MAX_FOTOS = 8;
@@ -202,12 +203,22 @@ async function validarLink(lead) {
     if (r.status !== 200) throw new Error(`${u.replace(base(), '')} respondeu ${r.status}`);
     return texto ? r.text() : r.arrayBuffer();
   };
+  const arquivosDe = (html) => [...new Set([...html.matchAll(/(?:href|src)="(\/p\/[^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&')))];
+  // CSS, scripts, ícone e fontes (alguns com a versão no fim: "?v=...")
+  const essenciaisDe = (html) => arquivosDe(html).filter(a => /\.(css|js|svg|woff2)(\?[^"]*)?$/.test(a));
   try {
     const html = await pegar(url, true);
     if (!html.includes(`data-previa="${lead.previa.slug}"`)) throw new Error('a página abriu, mas não é o site desta empresa');
-    const arquivos = [...new Set([...html.matchAll(/(?:href|src)="(\/p\/[^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&')))];
-    const essenciais = arquivos.filter(a => /\.(css|js|svg|woff2)$/.test(a));
-    const capa = arquivos.find(a => /\/foto\/\d+\/\d+$/.test(a));
+    const essenciais = new Set(essenciaisDe(html));
+    const capa = arquivosDe(html).find(a => /\/foto\/\d+\/\d+$/.test(a));
+    // Barbearia: o agendamento online e o painel do dono (demonstração) também precisam abrir
+    if (agendaExemplo.temAgenda(lead)) {
+      for (const extra of ['agendar', 'painel']) {
+        const h = await pegar(`${url}/${extra}`, true);
+        if (!h.includes(`data-previa="${lead.previa.slug}"`)) throw new Error(`a página /${extra} abriu, mas não é desta empresa`);
+        for (const a of essenciaisDe(h)) essenciais.add(a);
+      }
+    }
     for (const a of [...essenciais, ...(capa ? [capa] : [])]) await pegar(`${base()}${a}`);
     return { ok: true };
   } catch (e) {

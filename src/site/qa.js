@@ -84,7 +84,7 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
   const tempo = setTimeout(() => { browser.close().catch(() => {}); }, tempoMax);
   try {
     // Página nova, presa ao próprio sistema, com o registro de erros
-    async function abrir(tela, { escala = 1, reduzido = false } = {}) {
+    async function abrir(tela, { escala = 1, reduzido = false, caminho = '' } = {}) {
       const page = await browser.newPage();
       const log = [];
       await page.setViewport({ width: tela.largura, height: tela.altura, deviceScaleFactor: escala, isMobile: tela.movel, hasTouch: tela.movel });
@@ -107,11 +107,11 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
           new PerformanceObserver((l) => { const e = l.getEntries(); if (e.length) window.__lcp = e[e.length - 1].startTime; }).observe({ type: 'largest-contentful-paint', buffered: true });
         } catch (e) { /* navegador sem suporte */ }
       });
-      const res = await page.goto(url, { waitUntil: 'networkidle0', timeout: 30000 });
-      if (!res || res.status() !== 200) throw new Error(`A página respondeu ${res ? res.status() : 'nada'}.`);
+      const res = await page.goto(url + caminho, { waitUntil: 'networkidle0', timeout: 30000 });
+      if (!res || res.status() !== 200) throw new Error(`A página${caminho ? ` ${caminho}` : ''} respondeu ${res ? res.status() : 'nada'}.`);
       const marca = await page.evaluate(() => document.body && document.body.hasAttribute('data-previa'));
-      if (!marca) throw new Error('A página abriu, mas não é o site da prévia.');
-      await espera(1300); // animações da abertura
+      if (!marca) throw new Error(`A página${caminho ? ` ${caminho}` : ''} abriu, mas não é o site da prévia.`);
+      await espera(caminho ? 500 : 1300); // animações da abertura
       return { page, log };
     }
     async function rolarAteOFim(page) {
@@ -191,12 +191,16 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
       await p2.close();
       return 1.05 / (lum + 0.05);
     }
-    // Medidas de layout depois de rolar a página
-    async function medirLayout(page) {
-      return page.evaluate(() => {
+    // Medidas de layout depois de rolar a página.
+    // extra (páginas do agendamento): também ignora o que está num bloco fechado (<details>), numa área com rolagem
+    // lateral própria (tabela) e os rótulos escondidos dos botões só com ícone (leitores de tela).
+    async function medirLayout(page, extra = false) {
+      return page.evaluate((extra) => {
         const vw = document.documentElement.clientWidth;
         const nome = (el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${typeof el.className === 'string' && el.className.trim() ? `.${el.className.trim().split(/\s+/)[0]}` : ''}`;
-        const ignorar = (el) => el.closest('.galeria-carrossel, .filtro, dialog, .hero-deco, .sr, .nav, .pular, .hero-midia, .faixa-midia');
+        const fechado = (el) => { const d = el.closest('details'); return Boolean(d && !d.open && !el.closest('summary')); };
+        const comRolagem = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (/(auto|scroll)/.test(getComputedStyle(p).overflowX)) return true; return false; };
+        const ignorar = (el) => el.closest('.galeria-carrossel, .filtro, dialog, .hero-deco, .sr, .nav, .pular, .hero-midia, .faixa-midia') || (extra && (fechado(el) || comRolagem(el)));
         const visivel = (el) => { const cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && !el.closest('[hidden], .escondido, dialog:not([open])'); };
         const fora = new Set();
         const cortados = new Set();
@@ -205,7 +209,8 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
           const r = el.getBoundingClientRect();
           if (!r.width) continue;
           if (r.right > vw + 1 || r.left < -1) fora.add(nome(el));
-          if (/^(H1|H2|H3|H4|P|A|BUTTON|SPAN|LI|SUMMARY|LABEL|STRONG)$/.test(el.tagName) && el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflow !== 'visible' && !el.classList.contains('logo-nome')) cortados.add(nome(el));
+          if (/^(H1|H2|H3|H4|P|A|BUTTON|SPAN|LI|SUMMARY|LABEL|STRONG)$/.test(el.tagName) && el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflow !== 'visible' && !el.classList.contains('logo-nome') &&
+            !(extra && (el.clientWidth <= 1 || el.clientHeight <= 1))) cortados.add(nome(el));
         }
         // Peças da primeira dobra que não podem se sobrepor
         const chave = ['.gbl', '.topo .logo', '.menu-btn', '.hero-rotulo', '.hero-tit', '.hero-sub', '.hero .acoes', '.hero .selo'].map(s => document.querySelector(s)).filter(el => el && visivel(el));
@@ -236,7 +241,7 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
           altura: document.documentElement.scrollHeight, pesoKb: Math.round(recursos.reduce((s, r) => s + (r.transferSize || 0), 0) / 1024),
           cls: Math.round((window.__cls || 0) * 1000) / 1000, lcpMs: Math.round(window.__lcp || 0)
         };
-      });
+      }, extra);
     }
     function registrar(tela, m, log) {
       medidas[tela.largura] = m;
@@ -252,6 +257,17 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
       if (m.invisiveis) limitar('animacoes', 5, `${m.invisiveis} bloco(s) continuam invisíveis depois de rolar ${onde}.`);
       if (m.cls > 0.25) limitar('desempenho', 5, `A página pula ao carregar ${onde} (CLS ${m.cls}).`);
       else if (m.cls > 0.1) limitar('desempenho', 7, `A página pula um pouco ao carregar ${onde} (CLS ${m.cls}).`);
+    }
+    // Páginas do agendamento (barbearia): os mesmos problemas da página principal, com o nome da página no motivo
+    async function medirExtra(page, log, onde) {
+      const m = await medirLayout(page, true);
+      for (const e of log) limitar('funcionalidades', 4, `${e} (${onde})`, erros);
+      if (m.quebradas.length) limitar('desempenho', 6, `Imagem quebrada ${onde}: ${m.quebradas[0]}`, erros);
+      if (m.rolagemLateral) limitar('mobile', 5, `Rolagem lateral ${onde}.`);
+      if (m.fora.length) limitar('mobile', 7, `Elementos saindo da tela ${onde}: ${m.fora.slice(0, 3).join(', ')}.`);
+      if (m.cortados.length) limitar('mobile', 7, `Texto cortado ${onde}: ${m.cortados.slice(0, 3).join(', ')}.`);
+      if (m.pequenos.length) limitar('mobile', 8, `Alvos de toque pequenos ${onde}: ${m.pequenos.slice(0, 3).join(', ')}.`);
+      return m;
     }
     async function tentar(nome, fn) {
       try { const r = await fn(); interacoes[nome] = r === undefined ? 'ok' : r; } catch (e) {
@@ -281,11 +297,25 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
         await page.evaluate(() => window.scrollTo(0, 0));
       });
       await rolarAteOFim(page);
+      const comAgenda = await page.evaluate(() => document.documentElement.classList.contains('com-agenda'));
       await tentar('botão flutuante', async () => {
-        if (!(await tem('.flutuante'))) return 'não se aplica';
+        if (!(await tem('.flutuante')) || await page.evaluate(() => getComputedStyle(document.querySelector('.flutuante')).display === 'none')) return 'não se aplica';
         await page.evaluate(() => { const h = document.querySelector('.hero'); window.scrollTo(0, (h ? h.offsetTop + h.offsetHeight : 600) + 300); });
         await espera(500);
         confirmar(await page.evaluate(() => document.querySelector('.flutuante').classList.contains('visivel')), 'o botão do WhatsApp não apareceu depois da abertura');
+      });
+      await tentar('barra de agendar', async () => {
+        if (!(await tem('.barra-agendar'))) return 'não se aplica';
+        await page.evaluate(() => { const h = document.querySelector('.hero'); window.scrollTo(0, (h ? h.offsetTop + h.offsetHeight : 600) + 300); });
+        await espera(600);
+        const r = await page.evaluate(() => {
+          const b = document.querySelector('.barra-agendar');
+          const a = b.querySelector('a.btn');
+          const caixa = b.getBoundingClientRect();
+          return { visivel: b.classList.contains('visivel') && getComputedStyle(b).visibility !== 'hidden' && caixa.bottom <= window.innerHeight + 1, href: a ? a.getAttribute('href') : '' };
+        });
+        confirmar(r.visivel, 'a barra "Agendar horário" não apareceu depois da abertura');
+        confirmar(/\/agendar$/.test(r.href), 'o botão da barra não leva para o agendamento');
       });
       registrar(tela, await medirLayout(page), log);
       await tentar('filtro do catálogo', async () => {
@@ -322,7 +352,16 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
       await tentar('janela de demonstração', async () => {
         if (!demo) return 'não se aplica';
         confirmar(await page.evaluate(() => !document.querySelector('a[href^="https://wa.me/"]:not(.gbl a), a[href^="tel:"]')), 'há link real de WhatsApp ou telefone da empresa na demonstração');
-        await page.evaluate(() => { const b = document.querySelector('main [data-demo="whatsapp"]'); b.scrollIntoView({ block: 'center' }); b.click(); });
+        const achou = await page.evaluate(() => {
+          const visivel = (b) => b.getClientRects().length > 0 && getComputedStyle(b).visibility !== 'hidden';
+          const todos = [...document.querySelectorAll('main [data-demo="whatsapp"]'), ...document.querySelectorAll('[data-demo="whatsapp"]')];
+          const b = todos.find(visivel) || todos[0];
+          if (!b) return false;
+          b.scrollIntoView({ block: 'center' });
+          b.click();
+          return true;
+        });
+        if (!achou) return 'não se aplica';
         await espera(400);
         const r = await page.evaluate(() => ({ aberta: document.getElementById('demo').open, msg: document.getElementById('demo-msg').textContent.trim() }));
         confirmar(r.aberta && r.msg.length > 5, 'o botão do WhatsApp não abriu a demonstração');
@@ -369,6 +408,58 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
       await espera(600);
       await folha(page, 'celular-pagina.jpg', { escala: 1, coluna: 2000 });
       await page.close();
+
+      // ── Barbearia: agendamento online (as 7 etapas, até a confirmação) e painel do dono, no celular ──
+      // Tudo fica no navegador da conferência (dados de demonstração): nada é enviado.
+      if (comAgenda) {
+        await tentar('agendamento online', async () => {
+          const { page: pg, log: lg } = await abrir(tela, { caminho: '/agendar' });
+          try {
+            const etapa = (id) => pg.waitForFunction((x) => document.body.getAttribute('data-etapa') === x, { timeout: 8000 }, id).catch(() => { throw new Error(`não chegou na etapa "${id}"`); });
+            // o "Continuar" que está na tela (no celular, o da barra de baixo)
+            const continuar = () => pg.evaluate(() => { const bs = [...document.querySelectorAll('.ag-continuar')]; const b = bs.find(x => x.getClientRects().length) || bs[0]; if (b) b.click(); return Boolean(b); });
+            await etapa('servico');
+            await salvar(pg, 'celular-agendar.jpg');
+            confirmar(await pg.evaluate(() => { const b = document.querySelector('.ag-serv'); if (b) b.click(); return Boolean(b); }), 'não há serviços para escolher');
+            confirmar(await continuar(), 'não há o botão "Continuar"');
+            await etapa('profissional');
+            confirmar(await pg.evaluate(() => { const b = document.querySelector('.ag-prof[data-id="qualquer"]') || document.querySelector('.ag-prof'); if (b) b.click(); return Boolean(b); }), 'não há profissionais para escolher');
+            await etapa('data');
+            let dia = false;
+            for (let mes = 0; mes < 3 && !dia; mes++) {
+              dia = await pg.evaluate(() => { const b = document.querySelector('.ag-dia.is-livre'); if (b) b.click(); return Boolean(b); });
+              if (!dia) { await pg.evaluate(() => { const b = document.querySelector('[data-acao="mes"][data-d="1"]'); if (b) b.click(); }); await espera(200); }
+            }
+            confirmar(dia, 'o calendário não mostrou nenhum dia livre');
+            await etapa('horario');
+            confirmar(await pg.evaluate(() => { const b = document.querySelector('.ag-hora[data-acao="hora"]'); if (b) b.click(); return Boolean(b); }), 'o dia escolhido não mostrou horários livres');
+            await etapa('dados');
+            await pg.type('#ag-nome', 'Teste da Conferência');
+            await pg.type('#ag-whats', '11987654321');
+            confirmar(await continuar(), 'não há o botão "Revisar"');
+            await etapa('revisao');
+            await pg.evaluate(() => document.getElementById('ag-confirmar').click());
+            await etapa('confirmado');
+            confirmar(await pg.evaluate(() => /confirmado com sucesso/i.test(document.getElementById('ag-tela').innerText)), 'a confirmação não apareceu');
+            await rolarAteOFim(pg);
+            await medirExtra(pg, lg, 'no agendamento (celular)');
+          } finally { await pg.close(); }
+        });
+        await tentar('painel do dono', async () => {
+          const { page: pg, log: lg } = await abrir(tela, { caminho: '/painel' });
+          try {
+            await pg.waitForFunction(() => document.body.getAttribute('data-aba') === 'inicio' && document.querySelectorAll('.pn-kpi').length > 0, { timeout: 8000 }).catch(() => { throw new Error('o início do painel não mostrou os números'); });
+            await salvar(pg, 'celular-painel.jpg');
+            await rolarAteOFim(pg);
+            await medirExtra(pg, lg, 'no painel (celular)');
+            await pg.evaluate(() => { window.scrollTo(0, 0); location.hash = 'agenda'; });
+            // visão do dia: uma coluna por profissional (mesmo com a barbearia fechada hoje)
+            await pg.waitForFunction(() => document.body.getAttribute('data-aba') === 'agenda' && document.querySelectorAll('.pn-dia .pn-prof-col').length > 0, { timeout: 8000 }).catch(() => { throw new Error('a agenda do painel não abriu'); });
+            await espera(300);
+            await medirExtra(pg, [], 'na agenda do painel (celular)');
+          } finally { await pg.close(); }
+        });
+      }
     }
 
     // ── Tablet ──

@@ -1,0 +1,392 @@
+/**
+ * Testes do agendamento online das barbearias (src/agenda), sem internet e sem navegador:
+ * - motor de horários: duração, valor, profissionais aptos, janelas (almoço, folga, férias, feriados),
+ *   antecedência, limite de dias, intervalo entre atendimentos, conflitos, "qualquer profissional",
+ *   reserva conferida de novo, cancelar, remarcar, bloquear, política de cancelamento, fuso e indicadores;
+ * - dados da demonstração: o cliente nunca vê preço de exemplo, tudo fictício vem marcado, sem telefone de
+ *   ninguém, sem conflito, e a mesma semente gera os mesmos números no site e no painel;
+ * - páginas: sem estilo nem script em linha, os botões do site, a versão exportada e os outros nichos iguais;
+ * - servidor: rotas, política de segurança, arquivos, 404 de quem não é barbearia e 410 do site vencido.
+ * O fluxo no navegador (celular e computador) fica em test/agenda-navegador.js (npm run test:navegador).
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
+const M = require('../src/agenda/motor');
+const exemplo = require('../src/agenda/exemplo');
+const paginas = require('../src/agenda/paginas');
+const pagina = require('../src/site/pagina');
+const pj = require('../src/site/projeto');
+const temas = require('../src/site/temas');
+const fx = require('./fixtures/sites');
+
+let ok = 0;
+let falhas = 0;
+function check(nome, cond, extra = '') {
+  if (cond) { ok++; console.log(`OK   ${nome}`); } else { falhas++; console.log(`FALHA ${nome}${extra ? ` → ${extra}` : ''}`); }
+}
+const copia = (o) => JSON.parse(JSON.stringify(o));
+const ids = (l) => l.map(x => x.id).join(',');
+
+// ─── 1. Motor de horários ─────────────────────────────────────────────────────
+// Semana de teste: 2026-12-08 é uma terça-feira. Barbearia de terça a sábado (sábado até as 17h).
+function banco() {
+  return {
+    config: {
+      fuso: 'America/Sao_Paulo', passoMin: 15, intervaloMin: 0, antecedenciaMin: 30, horizonteDias: 30, multiplos: true, cancelamentoHoras: 2,
+      funcionamento: { 0: [], 1: [], 2: [[540, 1140]], 3: [[540, 1140]], 4: [[540, 1140]], 5: [[540, 1140]], 6: [[480, 1020]] },
+      feriados: [...M.feriadosNacionais(2026), ...M.feriadosNacionais(2027)], especiais: [], bloqueios: []
+    },
+    servicos: [
+      { id: 'corte', nome: 'Corte', duracao: 30, preco: null, precoExemplo: 45, itens: [], ativo: true },
+      { id: 'barba', nome: 'Barba', duracao: 30, preco: null, precoExemplo: 35, itens: [], ativo: true },
+      { id: 'combo', nome: 'Corte e barba', duracao: 60, preco: null, precoExemplo: 75, itens: ['corte', 'barba'], ativo: true },
+      { id: 'pezinho', nome: 'Pezinho', duracao: 15, preco: 20, itens: [], ativo: true },
+      { id: 'velho', nome: 'Serviço desativado', duracao: 30, preco: null, itens: [], ativo: false }
+    ],
+    profissionais: [
+      { id: 'a', nome: 'Ana', servicos: ['corte', 'barba', 'pezinho'], intervalos: [{ dias: [], ini: 720, fim: 780, nome: 'Almoço' }], folgas: [], ferias: [], ativo: true },
+      // Beto: das 10h às 18h, folga na quarta (3) e férias de 14 a 18/12; não faz barba
+      { id: 'b', nome: 'Beto', servicos: ['corte', 'pezinho'], horarios: { 2: [[600, 1080]], 3: [[600, 1080]], 4: [[600, 1080]], 5: [[600, 1080]], 6: [[480, 720]] },
+        intervalos: [], folgas: [3], ferias: [{ ini: '2026-12-14', fim: '2026-12-18' }], ativo: true },
+      { id: 'c', nome: 'Caio', servicos: ['corte'], intervalos: [], folgas: [], ferias: [], ativo: false }
+    ],
+    agendamentos: []
+  };
+}
+const AGORA = { data: '2026-12-08', min: 9 * 60 }; // terça, 9h
+const cliente = { nome: 'Cliente Teste', whats: '(11) 98765-4321' };
+let seq = 0;
+const aleatorio = () => ((seq = (seq * 9301 + 49297) % 233280) / 233280);
+const reservar = (db, pedido, o = {}) => M.reservar(db, { cliente, ...pedido }, { agora: AGORA, aleatorio, ...o });
+const livres = (db, o) => M.horariosLivres(db, { agora: AGORA, profissional: 'qualquer', ...o }).map(s => s.ini);
+{
+  const db = banco();
+  check('motor: duração soma os serviços (corte + barba = 60 min) e o texto da duração', M.duracaoTotal(db, ['corte', 'barba']) === 60 && M.textoDuracao(60) === '1h' && M.textoDuracao(45) === '45 min');
+  check('motor: valor só com o preço de todos os serviços (senão "definido pela barbearia")', M.valorTotal(db, ['pezinho']) === 20 && M.valorTotal(db, ['corte']) === null &&
+    M.valorTotal(db, ['corte', 'pezinho']) === null);
+  check('motor: no painel, sem preço cadastrado entra o preço de exemplo (marcado)', JSON.stringify(M.valorNoPainel(db, { servicos: ['corte', 'pezinho'] })) === JSON.stringify({ v: 65, exemplo: true }));
+  check('motor: profissionais aptos (só ativos que fazem tudo; combo conta pelos serviços que inclui)', ids(M.profissionaisAptos(db, ['corte'])) === 'a,b' &&
+    ids(M.profissionaisAptos(db, ['barba'])) === 'a' && ids(M.profissionaisAptos(db, ['combo'])) === 'a' && ids(M.profissionaisAptos(db, ['corte', 'barba'])) === 'a' &&
+    M.profissionaisAptos(db, ['nao-existe']).length === 0);
+  const [ana, beto] = db.profissionais;
+  check('motor: janela tira o almoço', JSON.stringify(M.janelas(db, ana, '2026-12-09')) === '[[540,720],[780,1140]]');
+  check('motor: horário próprio do profissional dentro do horário da barbearia', JSON.stringify(M.janelas(db, beto, '2026-12-08')) === '[[600,1080]]' &&
+    JSON.stringify(M.janelas(db, beto, '2026-12-12')) === '[[480,720]]');
+  check('motor: folga, férias, domingo e profissional inativo ficam sem janela', !M.janelas(db, beto, '2026-12-09').length && !M.janelas(db, beto, '2026-12-15').length &&
+    !M.janelas(db, ana, '2026-12-13').length && !M.janelas(db, db.profissionais[2], '2026-12-08').length);
+  const fer = M.feriadosNacionais(2026).map(f => f.data);
+  check('motor: feriados nacionais fixos e a Sexta-feira Santa (3/4/2026 e 26/3/2027)', ['2026-01-01', '2026-04-21', '2026-11-20', '2026-12-25'].every(d => fer.includes(d)) &&
+    fer.includes('2026-04-03') && M.feriadosNacionais(2027).some(f => f.data === '2027-03-26' && f.nome === 'Sexta-feira Santa'));
+  check('motor: feriado fecha a barbearia (Natal numa sexta)', !M.janelas(db, ana, '2026-12-25').length &&
+    M.situacaoDoDia(db, { data: '2026-12-25', servicos: ['corte'], agora: AGORA }).status === 'feriado');
+  db.config.especiais.push({ data: '2026-12-24', nome: 'Véspera de Natal', faixas: [[540, 720]] });
+  check('motor: data especial muda o horário do dia', JSON.stringify(M.janelas(db, ana, '2026-12-24')) === '[[540,720]]');
+  db.config.especiais.push({ data: '2026-12-31', nome: 'Réveillon', faixas: [] });
+  check('motor: data especial sem horário fecha o dia', M.situacaoDoDia(db, { data: '2026-12-31', servicos: ['corte'], agora: AGORA }).status === 'fechado');
+
+  // Antecedência, passado e limite de dias
+  const hoje = livres(db, { data: '2026-12-08', servicos: ['corte'] });
+  check('motor: antecedência mínima (30 min): às 9h, o primeiro horário de hoje é 9h30', hoje[0] === 570 && !hoje.includes(540) && !hoje.includes(555));
+  check('motor: o horário cabe inteiro antes do almoço e do fim do dia', !livres(db, { data: '2026-12-09', servicos: ['combo'] }).includes(675) &&
+    livres(db, { data: '2026-12-09', servicos: ['combo'] }).includes(660) && Math.max(...livres(db, { data: '2026-12-09', servicos: ['combo'] })) === 1080);
+  check('motor: dia que já passou e dia além do limite (30 dias)', M.situacaoDoDia(db, { data: '2026-12-07', servicos: ['corte'], agora: AGORA }).status === 'passado' &&
+    M.situacaoDoDia(db, { data: '2027-01-08', servicos: ['corte'], agora: AGORA }).status === 'fora' &&
+    M.situacaoDoDia(db, { data: '2027-01-07', servicos: ['corte'], agora: AGORA }).status === 'livre');
+  check('motor: o dono pode agendar sem antecedência e mais longe', M.horariosLivres(db, { data: '2026-12-08', servicos: ['corte'], profissional: 'a', agora: AGORA, porDono: true })[0].ini === 540 &&
+    M.situacaoDoDia(db, { data: '2027-02-10', servicos: ['corte'], agora: AGORA, porDono: true }).status === 'livre');
+  check('motor: profissional de folga no dia escolhido', M.situacaoDoDia(db, { data: '2026-12-09', servicos: ['corte'], profissional: 'b', agora: AGORA }).status === 'folga');
+  check('motor: ninguém faz esses serviços juntos', M.situacaoDoDia(db, { data: '2026-12-09', servicos: ['barba'], profissional: 'b', agora: AGORA }).status === 'indisponivel');
+  const dias = M.diasDoMes(db, { ano: 2026, mes: 12, servicos: ['corte'], profissional: 'qualquer', agora: AGORA });
+  const st = (d) => dias.find(x => x.data === d).status;
+  check('motor: calendário do mês (passado, domingo e segunda fechados, Natal, livres)', dias.length === 31 && st('2026-12-01') === 'passado' && st('2026-12-13') === 'fechado' &&
+    st('2026-12-14') === 'fechado' && st('2026-12-25') === 'feriado' && st('2026-12-10') === 'livre' && dias[0].semana === 2);
+  check('motor: primeiro dia livre', M.primeiroDiaLivre(db, { servicos: ['corte'], profissional: 'qualquer', agora: AGORA }) === '2026-12-08' &&
+    M.primeiroDiaLivre(db, { servicos: ['corte'], profissional: 'qualquer', agora: { data: '2026-12-12', min: 1100 } }) === '2026-12-15');
+}
+{
+  // Reservas e conflitos
+  const db = banco();
+  const r1 = reservar(db, { servicos: ['corte'], profissional: 'a', data: '2026-12-10', ini: 600 });
+  check('motor: reserva gravada com código, fim, valor e origem', r1.ok && /^[A-Z2-9]{6}$/.test(r1.agendamento.codigo) && r1.agendamento.fim === 630 &&
+    r1.agendamento.valor === null && r1.agendamento.status === 'confirmado' && r1.agendamento.origem === 'site', JSON.stringify(r1));
+  const r2 = reservar(db, { servicos: ['corte'], profissional: 'a', data: '2026-12-10', ini: 600 });
+  check('motor: o mesmo profissional nunca tem dois atendimentos ao mesmo tempo (a reserva confere de novo)', !r2.ok && /acabou de ser ocupado/.test(r2.erros.join()), JSON.stringify(r2.erros));
+  const r2b = reservar(db, { servicos: ['corte'], profissional: 'a', data: '2026-12-10', ini: 615 });
+  check('motor: nem sobrepondo em parte', !r2b.ok);
+  const r3 = reservar(db, { servicos: ['corte'], profissional: 'b', data: '2026-12-10', ini: 600 });
+  check('motor: profissionais diferentes atendem ao mesmo tempo', r3.ok);
+  const r4 = reservar(db, { servicos: ['corte'], profissional: 'qualquer', data: '2026-12-10', ini: 600 });
+  check('motor: "qualquer profissional" sem ninguém livre no horário', !r4.ok);
+  check('motor: o horário ocupado some dos livres (com qualquer profissional, só quando todos estão ocupados)', !livres(db, { data: '2026-12-10', servicos: ['corte'] }).includes(600) &&
+    livres(db, { data: '2026-12-10', servicos: ['corte'] }).includes(630));
+  reservar(db, { servicos: ['pezinho'], profissional: 'b', data: '2026-12-10', ini: 700 });
+  const r5 = reservar(db, { servicos: ['corte'], profissional: 'qualquer', data: '2026-12-10', ini: 900 });
+  check('motor: "qualquer profissional" escolhe quem está mais livre no dia', r5.ok && r5.agendamento.profissional === 'a' && r5.agendamento.escolhaAutomatica === true, r5.agendamento && r5.agendamento.profissional);
+  const g = M.grade(db, { data: '2026-12-10', servicos: ['corte'], profissional: 'qualquer', agora: AGORA }).find(s => s.ini === 900);
+  check('motor: a grade diz quem está livre em cada horário', g && g.livre && g.profissionais.join() === 'b');
+  // Intervalo entre atendimentos do mesmo profissional
+  db.config.intervaloMin = 10;
+  check('motor: intervalo entre atendimentos (10 min): 10h30 não cabe depois do corte das 10h, 10h45 cabe',
+    !M.cabe(db, db.profissionais[0], '2026-12-10', 630, 30) && M.cabe(db, db.profissionais[0], '2026-12-10', 645, 30) && !M.cabe(db, db.profissionais[0], '2026-12-10', 570, 30));
+  db.config.intervaloMin = 0;
+  // Cancelar libera o horário
+  const c1 = M.cancelar(db, r1.agendamento.id, { agora: AGORA, motivo: 'Imprevisto' });
+  check('motor: cancelar libera o horário', c1.ok && db.agendamentos[0].status === 'cancelado' && M.cabe(db, db.profissionais[0], '2026-12-10', 600, 30) &&
+    reservar(db, { servicos: ['corte'], profissional: 'a', data: '2026-12-10', ini: 600 }).ok);
+  check('motor: não cancela duas vezes', !M.cancelar(db, r1.agendamento.id, { agora: AGORA }).ok);
+  // Política de cancelamento (2 h): o cliente não cancela em cima da hora, o dono pode
+  const hoje = reservar(db, { servicos: ['corte'], profissional: 'a', data: '2026-12-08', ini: 630 }).agendamento;
+  check('motor: política de cancelamento (faltam 1h30: o cliente não pode, o dono pode)', !M.cancelar(db, hoje.id, { agora: AGORA }).ok &&
+    /menos de 2 horas/.test(M.podeAlterar(db, hoje, { agora: AGORA }).motivo) && M.cancelar(db, hoje.id, { agora: AGORA, porDono: true }).ok);
+  // Remarcar sem colidir consigo mesmo
+  const ag = reservar(db, { servicos: ['corte'], profissional: 'a', data: '2026-12-11', ini: 600 }).agendamento;
+  const re = M.reagendar(db, ag.id, { data: '2026-12-11', ini: 615 }, { agora: AGORA });
+  check('motor: remarcar para um horário que encosta no antigo (não colide consigo mesmo)', re.ok && ag.ini === 615 && ag.fim === 645 &&
+    ag.historico.some(h => h.acao === 'remarcado' && h.de === '2026-12-11 10:00'));
+  const outro = reservar(db, { servicos: ['corte'], profissional: 'a', data: '2026-12-11', ini: 660 }).agendamento; // 11h às 11h30
+  check('motor: remarcar por cima de outro agendamento não deixa', outro && !M.reagendar(db, ag.id, { data: '2026-12-11', ini: 645 }, { agora: AGORA }).ok &&
+    ag.ini === 615 && outro.status === 'confirmado');
+  // Bloqueios
+  const bl = M.bloquear(db, { profissional: 'a', data: '2026-12-11', ini: '14:00', fim: '15:00', motivo: 'Curso' });
+  check('motor: bloqueio tira o horário da agenda', bl.ok && !reservar(db, { servicos: ['corte'], profissional: 'a', data: '2026-12-11', ini: 840 }).ok &&
+    !livres(db, { data: '2026-12-11', servicos: ['barba'] }).includes(870));
+  const bl2 = M.bloquear(db, { profissional: 'a', data: '2026-12-11', ini: '11:00', fim: '11:30' });
+  check('motor: não bloqueia por cima de um agendamento (avisa o conflito)', !bl2.ok && bl2.conflitos.length === 1 && /cancele ou remarque/.test(bl2.erros[0]));
+  check('motor: desbloquear devolve o horário', M.desbloquear(db, bl.bloqueio.id).ok && reservar(db, { servicos: ['corte'], profissional: 'a', data: '2026-12-11', ini: 840 }).ok);
+  // Concluído e falta
+  const futuro = reservar(db, { servicos: ['corte'], profissional: 'b', data: '2026-12-12', ini: 600 }).agendamento;
+  check('motor: concluído só em dia que já chegou', !M.marcarStatus(db, futuro.id, 'concluido', { agora: AGORA }).ok &&
+    M.marcarStatus(db, futuro.id, 'concluido', { agora: { data: '2026-12-12', min: 700 } }).ok && futuro.status === 'concluido');
+  check('motor: reativar um cancelado só se o horário continua livre', !M.marcarStatus(db, r1.agendamento.id, 'confirmado', { agora: AGORA }).ok);
+  // Consulta pelo código + WhatsApp
+  check('motor: consulta pelo código e pelo WhatsApp (os dois precisam bater)', M.buscar(db, M.codigoTexto(ag.codigo).toLowerCase(), '11987654321') === ag &&
+    M.buscar(db, ag.codigo, '11911112222') === null && M.buscar(db, 'XXX', '11987654321') === null);
+  // Validações do pedido
+  const v = M.validar(db, { servicos: ['corte'], profissional: 'a', data: '2026-12-11', ini: 900, cliente: { nome: 'A', whats: '123' } }, { agora: AGORA });
+  check('motor: dados do cliente conferidos (nome e WhatsApp com DDD)', !v.ok && v.campos.nome && v.campos.whats, JSON.stringify(v.campos));
+  check('motor: WhatsApp válido e formatado', M.whatsValido('11987654321') && M.whatsValido('+55 (43) 99876-5432') && !M.whatsValido('11887654321') && !M.whatsValido('00987654321') &&
+    M.formatarWhats('5511987654321') === '(11) 98765-4321');
+  check('motor: no painel, as frases falam do cliente e o WhatsApp é opcional', M.validarCliente({ nome: '' }, { porDono: true, whatsObrigatorio: false }).erros.nome === 'Informe o nome do cliente.' &&
+    M.validarCliente({ nome: 'José' }, { porDono: true, whatsObrigatorio: false }).ok);
+  check('motor: serviço desativado e o mesmo serviço duas vezes', /não está mais disponível/.test(M.validar(db, { servicos: ['velho'], data: '2026-12-11', ini: 900, cliente }, { agora: AGORA }).erros.join()) &&
+    /duas vezes/.test(M.validar(db, { servicos: ['corte', 'corte'], data: '2026-12-11', ini: 900, cliente }, { agora: AGORA }).erros.join()));
+  db.config.multiplos = false;
+  check('motor: só um serviço por agendamento quando a barbearia escolhe assim', /só um serviço/.test(M.validar(db, { servicos: ['corte', 'pezinho'], profissional: 'a', data: '2026-12-11', ini: 900, cliente }, { agora: AGORA }).erros.join()));
+  db.config.multiplos = true;
+  // Indicadores e clientes
+  const r = M.resumo(db, { agora: { data: '2026-12-10', min: 620 } });
+  check('motor: indicadores do dia (agendamentos, cancelados, previsto com exemplo marcado)', r.hoje === 4 && r.cancelados === 1 && r.previsto.exemplo === true && r.previsto.v > 0 && r.livres > 0,
+    JSON.stringify({ hoje: r.hoje, cancelados: r.cancelados, previsto: r.previsto, livres: r.livres }));
+  const cl = M.clientes(db);
+  check('motor: clientes montados a partir dos agendamentos (um por WhatsApp)', cl.length === 1 && cl[0].agendamentos.length === db.agendamentos.length && cl[0].visitas === 1);
+}
+{
+  // Fuso pela UF
+  const instante = new Date('2026-12-08T12:00:00Z');
+  check('motor: fuso pela UF (Manaus uma hora antes de Brasília; padrão São Paulo)', M.fusoDaUF('am') === 'America/Manaus' && M.fusoDaUF('PR') === 'America/Sao_Paulo' &&
+    M.fusoDaUF('') === 'America/Sao_Paulo' && M.agoraNoFuso('America/Sao_Paulo', instante).min === 540 && M.agoraNoFuso('America/Manaus', instante).min === 480);
+  check('motor: datas (dia da semana, soma de dias na virada do ano, data inválida)', M.diaDaSemana('2026-12-08') === 2 && M.somarDias('2026-12-31', 1) === '2027-01-01' &&
+    !M.dataValida('2026-02-30') && M.dataValida('2028-02-29') && M.inicioDaSemana('2026-12-13') === '2026-12-07');
+}
+
+// ─── 2. Dados da demonstração (a partir da barbearia de exemplo) ──────────────
+const AGORA_DEMO = new Date('2026-12-03T13:00:00-03:00'); // quinta-feira, 13h em Londrina
+const projetoB = pj.conferir(copia(fx.PROJETO_BARBEARIA), fx.BARBEARIA, { totalFotos: 0 }).projeto;
+function leadDe(base, projeto, slug, extra = {}) {
+  const l = copia(base);
+  l.id = `teste-${slug}`;
+  l.previa = { versao: 2, slug, projeto, fotos: [], criadaEm: new Date(AGORA_DEMO.getTime() - 86400000).toISOString(), expiraEm: new Date(AGORA_DEMO.getTime() + 29 * 86400000).toISOString(), ...extra };
+  return l;
+}
+const leadB = leadDe(fx.BARBEARIA, projetoB, 'barbearia-teste-abc123');
+{
+  const db = exemplo.demonstracao(leadB, { agora: AGORA_DEMO });
+  const itens = projetoB.textos.catalogo.itens;
+  check('demonstração: os serviços são os do site, na mesma ordem (s1, s2...)', db.servicos.length === itens.length && db.servicos.every((s, k) => s.id === `s${k + 1}` && s.nome === itens[k].nome));
+  check('demonstração: o cliente nunca vê preço de exemplo (preço vazio; o de exemplo fica só para o painel)', db.servicos.every(s => s.preco === null && s.precoExemplo > 0) &&
+    db.servicos.every(s => M.valorTotal(db, [s.id]) === null));
+  check('demonstração: a etiqueta "exemplo" do site vai junto para o serviço', db.servicos.every((s, k) => s.exemplo === (itens[k].origem === 'exemplo')));
+  const combo = db.servicos.find(s => s.nome === 'Corte e barba');
+  check('demonstração: o combo inclui o corte e a barba da lista', combo && combo.itens.map(id => M.servico(db, id).nome).join(' + ') === 'Corte na tesoura + Barba na navalha', combo && JSON.stringify(combo.itens));
+  check('demonstração: o horário é o do Google (fechado domingo e segunda; 9h às 19h)', !db.exemplo.horario && db.config.funcionamento[0].length === 0 && db.config.funcionamento[1].length === 0 &&
+    JSON.stringify(db.config.funcionamento[4]) === '[[540,1140]]');
+  const semHorario = exemplo.funcionamentoDoGoogle([]);
+  check('demonstração: sem horário no Google, um horário de exemplo marcado', semHorario.exemplo === true && semHorario.funcionamento[2].length === 1);
+  check('demonstração: horário do Google com intervalo e madrugada', JSON.stringify(exemplo.funcionamentoDoGoogle(['sexta-feira: 09:00 – 12:00, 13:30 – 02:00', 'sábado: Fechado']).funcionamento[5]) === '[[540,720],[810,1440]]');
+  check('demonstração: fuso pela UF da barbearia', db.config.fuso === 'America/Sao_Paulo' && exemplo.demonstracao({ ...leadB, uf: 'AM' }, { agora: AGORA_DEMO }).config.fuso === 'America/Manaus');
+  check('demonstração: 3 profissionais de exemplo, marcados e sem foto de pessoa', db.profissionais.length === 3 && db.profissionais.every(p => p.exemplo === true && p.iniciais.length === 1 &&
+    !Object.keys(p).some(k => /foto|imagem|img|avatar/i.test(k))));
+  check('demonstração: todo profissional faz algum serviço e todo serviço tem quem faça', db.profissionais.every(p => p.servicos.length) && db.servicos.every(s => M.profissionaisAptos(db, [s.id]).length));
+  check('demonstração: os agendamentos são fictícios (marcados, sem valor e sem telefone de ninguém)', db.agendamentos.length > 30 &&
+    db.agendamentos.every(a => a.origem === 'exemplo' && a.valor === null && a.cliente.whats === '' && a.id.startsWith('ex-')), db.agendamentos.length);
+  const conflitos = db.agendamentos.filter(a => a.status !== 'cancelado').filter((a, i, l) => l.some((b, j) => j !== i && b.profissional === a.profissional && b.data === a.data && b.status !== 'cancelado' && a.ini < b.fim && b.ini < a.fim));
+  check('demonstração: nenhum agendamento de exemplo em conflito', !conflitos.length, conflitos.slice(0, 2).map(a => `${a.data} ${M.hhmm(a.ini)} ${a.profissional}`).join('; '));
+  const fora = db.agendamentos.filter(a => !M.janelas(db, M.profissional(db, a.profissional), a.data).some(([x, y]) => a.ini >= x && a.fim <= y));
+  check('demonstração: todos dentro do horário de quem atende (sem almoço, folga nem dia fechado)', !fora.length, fora.slice(0, 2).map(a => `${a.data} ${M.hhmm(a.ini)} ${a.profissional}`).join('; '));
+  const hoje = M.agoraNoFuso(db.config.fuso, AGORA_DEMO);
+  check('demonstração: o que já passou está concluído, cancelado ou com falta; o futuro, confirmado ou cancelado',
+    db.agendamentos.every(a => (M.minutosAte(hoje, a.data, a.fim) <= 0 ? ['concluido', 'cancelado', 'faltou'] : ['confirmado', 'cancelado']).includes(a.status)));
+  check('demonstração: um bloqueio de exemplo, marcado', db.config.bloqueios.length === 1 && /exemplo/.test(db.config.bloqueios[0].motivo));
+  check('demonstração: a mesma empresa no mesmo dia gera os mesmos dados (site e painel iguais)', JSON.stringify(exemplo.demonstracao(leadB, { agora: AGORA_DEMO })) === JSON.stringify(db));
+  check('demonstração: outra empresa gera outra agenda', JSON.stringify(exemplo.demonstracao(leadDe(fx.BARBEARIA, projetoB, 'outra-barbearia-xyz789'), { agora: AGORA_DEMO }).agendamentos) !== JSON.stringify(db.agendamentos));
+  const pr = exemplo.previaDoPainel(db, { agora: AGORA_DEMO });
+  const doDia = db.agendamentos.filter(a => a.data === pr.data);
+  const r = M.resumo(db, { agora: hoje, data: pr.data });
+  check('demonstração: a prévia do painel no site tem os mesmos números do painel', pr.ehHoje && pr.data === '2026-12-03' && pr.agendamentos === r.hoje && pr.concluidos === r.concluidos &&
+    pr.livres === r.livres && pr.previsto.v === r.previsto.v && pr.previsto.exemplo === true, JSON.stringify({ pr: [pr.agendamentos, pr.concluidos, pr.livres, pr.previsto], r: [r.hoje, r.concluidos, r.livres, r.previsto] }));
+  check('demonstração: as linhas da prévia são agendamentos de verdade do dia ou horários livres', pr.linhas.length >= 4 && pr.linhas.every(l => l.status === 'livre' ||
+    doDia.some(a => a.ini === l.ini && a.cliente.nome === l.cliente)));
+  const ph = exemplo.proximosHorarios(db, { agora: AGORA_DEMO });
+  const livresHoje = M.horariosLivres(db, { data: ph.data, servicos: [ph.servico.id], profissional: 'qualquer', agora: hoje }).map(s => s.ini);
+  check('demonstração: os próximos horários do site estão livres de verdade (e depois de agora)', ph.horarios.length === 8 && ph.horarios.every(h => livresHoje.includes(h) && (ph.data > hoje.data || h > hoje.min)));
+  const domingo = exemplo.previaDoPainel(db, { agora: new Date('2026-12-06T10:00:00-03:00') });
+  check('demonstração: com a barbearia fechada hoje, a prévia mostra o próximo dia aberto', !domingo.ehHoje && domingo.data === '2026-12-08');
+  check('demonstração: só barbearia tem o agendamento', exemplo.temAgenda(leadB) && !exemplo.temAgenda(leadDe(fx.PIZZARIA, fx.PROJETO_PIZZARIA, 'pizzaria-teste-abc123')) &&
+    !exemplo.temAgenda(leadDe(fx.CLINICA, fx.PROJETO_CLINICA, 'clinica-teste-abc123')) && !exemplo.temAgenda({ ...fx.BARBEARIA }));
+}
+
+// ─── 3. Páginas ───────────────────────────────────────────────────────────────
+function problemasDeSeguranca(html) {
+  const p = [];
+  if (/\sstyle="/i.test(html) || /<style[\s>]/i.test(html)) p.push('estilo em linha');
+  if (/\son[a-z]+="/i.test(html)) p.push('evento em linha (onclick...)');
+  for (const m of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    const attrs = m[1];
+    if (/type="application\/json"/.test(attrs)) continue;
+    if (!/src="\/p\/arquivos\/v2\/[a-z-]+\.js(\?v=[0-9a-f]{10})?"/.test(attrs) || m[2].trim()) p.push(`script em linha ou de fora: ${attrs.trim().slice(0, 60)}`);
+  }
+  // arquivos que a página carrega (links comuns, como o Instagram da empresa, podem ir para fora)
+  const recursos = [...html.matchAll(/<(?:script|img|iframe|source|video|audio)\b[^>]*\ssrc="([^"]+)"|<link\b(?![^>]*rel="canonical")[^>]*\shref="([^"]+)"/gi)].map(m => m[1] || m[2]);
+  const fora = recursos.filter(u => /^(https?:)?\/\//i.test(u) && !/^https:\/\/(www\.google\.com\/maps|maps\.google\.com)/.test(u));
+  if (fora.length) p.push(`arquivo de fora do sistema: ${fora.slice(0, 2).join(' ')}`);
+  if (/undefined|NaN|\[object Object\]/.test(html)) p.push('valor vazio no HTML');
+  return p;
+}
+{
+  const htmlA = paginas.paginaAgendar(leadB, { agora: AGORA_DEMO });
+  const htmlP = paginas.paginaPainel(leadB, { agora: AGORA_DEMO });
+  for (const [nome, html, pacote] of [['agendamento', htmlA, 'agendar.js'], ['painel', htmlP, 'painel.js']]) {
+    check(`página do ${nome}: sem estilo, evento ou script em linha (só o bloco de dados) e nada de fora`, !problemasDeSeguranca(html).length, problemasDeSeguranca(html).join('; '));
+    check(`página do ${nome}: da empresa certa, em modo demonstração, com a faixa da GBL`, html.includes('data-previa="barbearia-teste-abc123"') && /data-modo="demo"/.test(html) &&
+      /Demonstração não oficial/.test(html) && /<meta name="robots" content="noindex/.test(html));
+    check(`página do ${nome}: script e estilo com a versão no endereço`, html.includes(`src="${paginas.rota(pacote)}"`) && html.includes(`href="${paginas.rota('agenda.css')}"`) &&
+      html.includes('href="/p/barbearia-teste-abc123/tema.css"'));
+    const m = html.match(/<script type="application\/json" id="agenda-dados">([\s\S]*?)<\/script>/);
+    const dados = m && JSON.parse(m[1]);
+    check(`página do ${nome}: os dados da demonstração vão junto (os mesmos do site)`, dados && JSON.stringify(dados.base) === JSON.stringify(exemplo.demonstracao(leadB, { agora: AGORA_DEMO })) &&
+      dados.rotas.site === '/p/barbearia-teste-abc123' && Object.keys(dados.icones).length > 20);
+  }
+  check('página do agendamento: aviso de que nada é reservado na barbearia nem enviado', /nenhum horário é reservado na /i.test(htmlA) && /nada é enviado/i.test(htmlA));
+  check('página do painel: aviso de dados fictícios e de que a versão oficial tem login', /dados fictícios/i.test(htmlP) && /login com senha/i.test(htmlP));
+  const perigoso = leadDe({ ...fx.BARBEARIA, name: 'Barbearia </script><script>alert(1)</script>' }, projetoB, 'barbearia-perigo-abc123');
+  const htmlX = paginas.paginaAgendar(perigoso, { agora: AGORA_DEMO });
+  check('página do agendamento: nome com "</script>" não fecha o bloco de dados', !/<script>alert/.test(htmlX) && !problemasDeSeguranca(htmlX).length && paginas.jsonSeguro({ a: '</script>' }) === '{"a":"\\u003c/script>"}');
+  const js = paginas.pacote('agendar.js').conteudo;
+  check('pacotes: o script do agendamento leva o motor, a loja do aparelho e a tela; o do painel também', /AgendaMotor/.test(js) && /AgendaLoja/.test(js) &&
+    /AgendaMotor/.test(paginas.pacote('painel.js').conteudo) && paginas.pacote('nao-existe.js') === null);
+  check('pacotes: nenhum envio de dados pela rede (sem fetch, XMLHttpRequest nem sendBeacon)', !/\bfetch\(|XMLHttpRequest|sendBeacon|navigator\.share/.test(js + paginas.pacote('painel.js').conteudo));
+  check('pacotes: a versão muda com o conteúdo (10 letras do hash)', /\?v=[0-9a-f]{10}$/.test(paginas.rota('site-agenda.css')));
+}
+{
+  // Site da barbearia (demonstração)
+  const html = pagina.pagina(leadB, { base: 'https://exemplo.com.br', agora: AGORA_DEMO });
+  const db = exemplo.demonstracao(leadB, { agora: AGORA_DEMO });
+  check('site: sem estilo nem script em linha', !problemasDeSeguranca(html).length, problemasDeSeguranca(html).join('; '));
+  const botoes = [...html.matchAll(/<a class="btn[^"]*" href="([^"]+)"><span>Agendar horário<\/span>/g)].map(m => m[1]);
+  check('site: os botões "Agendar horário" (abertura, menu, catálogo, final) vão para o agendamento, não para o WhatsApp', botoes.length >= 4 &&
+    botoes.every(h => h === '/p/barbearia-teste-abc123/agendar'), botoes.join(' '));
+  check('site: sem o formulário do WhatsApp e sem a seção "Como funciona" repetida', !/id="form-acao"/.test(html) && !/id="como-funciona"/.test(html) && !/href="#agendar"/.test(html));
+  const servicos = [...html.matchAll(/<a class="item-agendar" href="([^"]+)" aria-label="Agendar: ([^"]+)">/g)];
+  check('site: cada serviço tem o seu "Agendar", que já abre o agendamento com ele escolhido', servicos.length === db.servicos.length &&
+    servicos.every(([, href, nome]) => { const id = href.split('servico=')[1]; return M.servico(db, id) && M.servico(db, id).nome === pagina.esc(nome).replace(/&amp;/g, '&'); }),
+  servicos.map(m => m[1]).join(' '));
+  const chips = [...html.matchAll(/href="\/p\/barbearia-teste-abc123\/agendar\?servico=(s\d+)&amp;data=([\d-]+)&amp;hora=(\d\d:\d\d)"/g)];
+  const hoje = M.agoraNoFuso(db.config.fuso, AGORA_DEMO);
+  check('site: "Agende online" com os próximos horários livres de verdade', chips.length === 8 && chips.every(([, s, d, h]) =>
+    M.horariosLivres(db, { data: d, servicos: [s], profissional: 'qualquer', agora: hoje }).some(x => x.ini === M.paraMin(h))), chips.length);
+  const pr = exemplo.previaDoPainel(db, { agora: AGORA_DEMO });
+  const dd = [...html.matchAll(/<dd>(.*?)<\/dd>/g)].map(m => m[1].replace(/<[^>]+>/g, ''));
+  check('site: "Como o dono acompanha a agenda" com os números da demonstração e "Dados fictícios"', /id="painel-do-dono"/.test(html) &&
+    dd[0] === String(pr.agendamentos) && dd[1] === String(pr.livres) && dd[2] === String(pr.concluidos) && dd[3] === M.moeda(pr.previsto.v).replace(/\s/g, '').replace('R$', 'R$') &&
+    /Dados fictícios para exemplificar o painel\./.test(html) && /href="\/p\/barbearia-teste-abc123\/painel"/.test(html), JSON.stringify(dd));
+  check('site: barra de agendar no celular, estilo próprio e a classe do agendamento', /id="barra-agendar"/.test(html) && html.includes(paginas.rota('site-agenda.css')) && /class="[^"]*com-agenda/.test(html));
+  check('site: sem promessa de resultado nem confirmação falsa', !/garant|resultado certo|aumente suas vendas|confirmado pelo whatsapp/i.test(html));
+  const oficial = pagina.pagina(leadB, { base: 'https://exemplo.com.br', modo: 'oficial', rotas: pagina.ROTAS_EXPORTACAO, agora: AGORA_DEMO });
+  check('site exportado (.zip): continua com o formulário do WhatsApp, sem o agendamento de demonstração', /id="form-acao"/.test(oficial) && !/\/agendar|painel-do-dono|site-agenda|com-agenda|barra-agendar|fictício/.test(oficial));
+}
+{
+  // Os outros nichos continuam iguais
+  for (const [nome, base, projeto] of [['pizzaria', fx.PIZZARIA, fx.PROJETO_PIZZARIA], ['hamburgueria', fx.HAMBURGUERIA, fx.PROJETO_HAMBURGUERIA], ['clínica', fx.CLINICA, fx.PROJETO_CLINICA]]) {
+    const l = leadDe(base, pj.conferir(copia(projeto), base, { totalFotos: 0 }).projeto, `${nome.normalize('NFD').replace(/[^a-z]/g, '')}-teste-abc123`);
+    for (const modo of ['demo', 'oficial']) {
+      const html = pagina.pagina(l, modo === 'oficial' ? { base: 'https://exemplo.com.br', modo, rotas: pagina.ROTAS_EXPORTACAO } : { base: 'https://exemplo.com.br' });
+      check(`outros nichos (${nome}, ${modo === 'demo' ? 'demonstração' : 'exportado'}): sem agendamento online, com o formulário do WhatsApp`, /id="form-acao"/.test(html) &&
+        !/\/agendar|\/painel|site-agenda|com-agenda|barra-agendar|item-agendar|agende-horas|dono-painel/.test(html));
+    }
+    check(`outros nichos (${nome}): sem o guia da barbearia no pedido à IA`, !JSON.stringify(pj.pedido(base)).includes('Guia deste nicho') && !/agendamento online/.test(pj.recursos(l.previa.projeto, base)));
+  }
+  check('barbearia: o pedido à IA leva o guia do nicho (visual variado, textos sem dizer o canal)', JSON.stringify(pj.pedido(fx.BARBEARIA)).includes('Guia deste nicho') &&
+    /Não use preto com dourado por padrão/.test(pj.guiaDoNicho(fx.BARBEARIA)) && /sem dizer por onde/.test(pj.guiaDoNicho(fx.BARBEARIA)));
+  check('barbearia: a ficha da mensagem diz que o site tem agendamento online e painel em demonstração', /agendamento online.*painel.*demonstração com dados fictícios/.test(pj.recursos(projetoB, fx.BARBEARIA)));
+  check('paletas da barbearia: só valem para barbearia', temas.paletaDoNicho('couro', 'barbearia') && !temas.paletaDoNicho('couro', 'pizzaria') && !temas.paletaDoNicho('ingles', 'odontologia') && temas.paletaDoNicho('noite', 'pizzaria'));
+  const pz = copia(fx.PROJETO_PIZZARIA);
+  pz.direcao.paleta = 'couro';
+  const conf = pj.conferir(pz, fx.PIZZARIA, { totalFotos: 0 });
+  check('paletas da barbearia: numa pizzaria, a conferência troca a paleta', conf.projeto.direcao.paleta !== 'couro', conf.projeto.direcao.paleta);
+}
+
+// ─── 4. Servidor: rotas, segurança e arquivos ─────────────────────────────────
+async function servidor() {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agenda-teste-'));
+  const agora = Date.now();
+  const validade = (dias) => ({ criadaEm: new Date(agora - 86400000).toISOString(), expiraEm: new Date(agora + dias * 86400000).toISOString() });
+  const barb = leadDe(fx.BARBEARIA, projetoB, 'barbearia-servidor-abc123', validade(20));
+  const vencida = leadDe({ ...fx.BARBEARIA, placeId: 'p-vencida' }, projetoB, 'barbearia-vencida-abc123', validade(-1));
+  vencida.id = 'teste-vencida';
+  const pizza = leadDe(fx.PIZZARIA, pj.conferir(copia(fx.PROJETO_PIZZARIA), fx.PIZZARIA, { totalFotos: 0 }).projeto, 'pizzaria-servidor-abc123', validade(20));
+  fs.writeFileSync(path.join(dataDir, 'leads.json'), JSON.stringify([barb, vencida, pizza]));
+  const port = 4100 + Math.floor(Math.random() * 400);
+  const base = `http://127.0.0.1:${port}`;
+  const app = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
+    env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, ADMIN_PASSWORD: 'senha-de-teste', NODE_ENV: 'test', QA_FALSO: '1', WHATSAPP_FAKE: '1' },
+    stdio: ['ignore', 'pipe', 'inherit']
+  });
+  try {
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('o servidor não subiu')), 20000);
+      app.stdout.on('data', d => { if (String(d).includes('rodando')) { clearTimeout(t); resolve(); } });
+      app.on('exit', c => reject(new Error(`servidor saiu (${c})`)));
+    });
+    const get = async (u) => { const r = await fetch(base + u); return { status: r.status, tipo: r.headers.get('content-type') || '', csp: r.headers.get('content-security-policy') || '', robo: r.headers.get('x-robots-tag') || '', texto: await r.text() }; };
+    for (const p of ['agendar', 'painel']) {
+      const r = await get(`/p/barbearia-servidor-abc123/${p}`);
+      check(`servidor: /${p} da barbearia abre, com a política de segurança e fora do Google`, r.status === 200 && /text\/html/.test(r.tipo) && /script-src 'self';/.test(r.csp) &&
+        !/unsafe-inline/.test(r.csp) && /noindex/.test(r.robo) && r.texto.includes('data-previa="barbearia-servidor-abc123"'), `${r.status} ${r.csp.slice(0, 60)}`);
+      const arquivos = [...new Set([...r.texto.matchAll(/(?:href|src)="(\/p\/[^"]+\.(?:css|js|svg|woff2)(?:\?v=[0-9a-f]+)?)"/g)].map(m => m[1]))];
+      const ruins = [];
+      for (const a of arquivos) { const x = await get(a); if (x.status !== 200 || !/(css|javascript|svg|woff2)/.test(x.tipo)) ruins.push(`${a} ${x.status} ${x.tipo}`); }
+      check(`servidor: os arquivos da página /${p} abrem (scripts, estilos, ícone e fontes)`, arquivos.length >= 4 && !ruins.length, ruins.join('; ') || arquivos.length);
+    }
+    const site = await get('/p/barbearia-servidor-abc123');
+    check('servidor: o site da barbearia leva o estilo do agendamento, que abre', site.status === 200 && (await get(paginas.rota('site-agenda.css'))).status === 200 &&
+      site.texto.includes(paginas.rota('site-agenda.css')));
+    check('servidor: pizzaria não tem agendamento nem painel (404)', (await get('/p/pizzaria-servidor-abc123/agendar')).status === 404 && (await get('/p/pizzaria-servidor-abc123/painel')).status === 404);
+    check('servidor: empresa que não existe (404) e site vencido (410)', (await get('/p/nao-existe-abc123/agendar')).status === 404 && (await get('/p/barbearia-vencida-abc123/agendar')).status === 410 &&
+      (await get('/p/barbearia-vencida-abc123/painel')).status === 410);
+    check('servidor: pacote que não existe (404)', (await get('/p/arquivos/v2/nao-existe.js')).status === 404);
+    const lido = JSON.parse(fs.readFileSync(path.join(dataDir, 'leads.json'), 'utf8'));
+    check('servidor: abrir o agendamento e o painel não conta como abertura do site nem grava nada da demonstração',
+      !lido.find(l => l.id === barb.id).previa.aberturas && !fs.readdirSync(dataDir).some(f => /agenda/i.test(f)), JSON.stringify(lido.find(l => l.id === barb.id).previa).slice(0, 120));
+  } finally {
+    // espera o servidor sair antes de apagar a pasta (ele ainda pode estar gravando)
+    if (app.exitCode === null) await new Promise(r => { app.once('exit', r); app.kill(); });
+    fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+}
+
+servidor().catch(e => { falhas++; console.log(`FALHA servidor: ${e.message}`); }).finally(() => {
+  console.log(`\n${ok} ok, ${falhas} falhas`);
+  process.exit(falhas ? 1 : 0);
+});

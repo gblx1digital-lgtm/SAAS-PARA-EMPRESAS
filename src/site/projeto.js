@@ -40,6 +40,16 @@ const SEGMENTOS = {
   barbearia: {
     acao: 'agendamento', icone: 'tesoura', catalogo: 'Serviços', categorias: ['Cabelo', 'Barba', 'Combos'],
     fontes: 'urbano', paleta: 'noite', abertura: 'dividida', motivo: 'Serviço',
+    // Agendamento online próprio (página de agendamento e painel do dono, src/agenda): os botões de agendar vão para ela
+    agenda: true,
+    // Visual do projeto padrão (quando a IA falha): um por empresa, pelo nome, em vez de sempre o mesmo
+    estilos: [
+      { nome: 'clássica', fontes: 'classico', paleta: 'couro', cantos: 'retos' },
+      { nome: 'urbana', fontes: 'urbano', paleta: 'grafite', cantos: 'retos' },
+      { nome: 'luxo', fontes: 'sofisticado', paleta: 'ingles', cantos: 'retos' },
+      { nome: 'moderna', fontes: 'contemporaneo', paleta: 'marinho', cantos: 'suaves' },
+      { nome: 'tradicional', fontes: 'artesanal', paleta: 'brasa', cantos: 'suaves' }
+    ],
     exemplos: [['Corte', 'Corte de cabelo na tesoura ou na máquina.', 'Cabelo', 'tesoura'], ['Degradê', 'Laterais em degradê, do mais curto ao mais comprido.', 'Cabelo', 'pente'],
       ['Pezinho', 'Acabamento do contorno entre um corte e outro.', 'Cabelo', 'navalha'], ['Barba', 'Barba aparada e alinhada.', 'Barba', 'navalha'],
       ['Barba e bigode', 'Acerto da barba e do bigode.', 'Barba', 'bigode'], ['Corte e barba', 'Cabelo e barba no mesmo horário.', 'Combos', 'tesoura']],
@@ -48,10 +58,19 @@ const SEGMENTOS = {
       titulo: 'Corte e barba *do seu jeito*',
       dor: 'Não saber se tem horário livre nem quanto vai esperar.',
       passosTitulo: 'Como agendar',
+      // Sem dizer por onde se agenda: a demonstração tem o agendamento online, o site oficial (por enquanto) o formulário do WhatsApp
       passos: [{ titulo: 'Escolha o serviço', texto: 'Veja os serviços e escolha o que você quer fazer.' },
-        { titulo: 'Agende pelo WhatsApp', texto: 'Preencha o pedido aqui no site: a mensagem já vai pronta.' },
-        { titulo: 'Venha no horário', texto: 'É só chegar no horário combinado.' }],
-      final: 'Hora de dar um trato no visual?'
+        { titulo: 'Escolha o dia e o horário', texto: 'Escolha o dia e o horário que ficam melhor para você.' },
+        { titulo: 'Venha no horário', texto: 'É só chegar no horário marcado.' }],
+      final: 'Hora de dar um trato no visual?',
+      subtitulo: 'Escolha o serviço e agende o seu horário em poucos toques.',
+      catalogoTexto: 'Escolha o serviço e agende o seu horário.',
+      finalTexto: 'Escolha o dia e o horário que ficam melhor para você.',
+      posicionamento: 'informação clara e agendamento online, com o horário livre na hora.',
+      argumento: 'Um site com os serviços e agendamento online: o cliente escolhe o profissional e o horário livre, e o dono acompanha tudo num painel.',
+      comoAgendar: 'É só tocar em "Agendar horário" aqui no site e escolher o serviço, o dia e o horário.',
+      beneficio: { icone: 'calendario', titulo: 'Hora marcada', texto: 'Escolha o dia e o horário que ficam melhor para você.' },
+      seo: 'Agende o seu horário'
     }
   },
   odontologia: {
@@ -70,6 +89,14 @@ const SEGMENTOS = {
   }
 };
 const segmentoDe = (lead) => SEGMENTOS[lead && lead.segment] || SEGMENTOS.outro;
+/** Fontes, paleta e cantos do projeto padrão: o do nicho ou, com vários estilos, um por empresa (pelo nome). */
+function visualPadrao(lead) {
+  const seg = segmentoDe(lead);
+  if (!seg.estilos || !seg.estilos.length) return { fontes: seg.fontes, paleta: seg.paleta, cantos: 'suaves' };
+  let h = 0;
+  for (const ch of String((lead && (lead.name || lead.id)) || '')) h = (Math.imul(h, 31) + ch.codePointAt(0)) >>> 0;
+  return seg.estilos[h % seg.estilos.length];
+}
 
 // ─── Seções e variantes ───────────────────────────────────────────────────────
 const ABERTURAS = ['imersiva', 'dividida', 'editorial', 'mosaico', 'tipografica'];
@@ -166,7 +193,7 @@ Varie as escolhas: empresas diferentes merecem sites diferentes.
 ${Object.entries(temas.PARES).map(([id, p]) => `- ${id}: ${p.resumo}`).join('\n')}
 
 ## Paletas
-${Object.entries(temas.PALETAS).map(([id, p]) => `- ${id} (${p.base}): ${p.clima}`).join('\n')}
+${Object.entries(temas.PALETAS).filter(([, p]) => !p.nichos).map(([id, p]) => `- ${id} (${p.base}): ${p.clima}`).join('\n')}
 
 ## Ícones (campo icone)
 ${ICONES.join(', ')}
@@ -210,8 +237,32 @@ const SCHEMA = obj({
  * Pedido de cada empresa: ficha, fotos numeradas (as imagens vão junto, na mesma ordem),
  * combinações já usadas em sites parecidos e, se for o caso, o projeto anterior com os problemas.
  */
+/** Guia do nicho com agendamento online (barbearia): visual sem padrão fixo e textos falando do agendamento pelo site. */
+function guiaDoNicho(lead) {
+  const seg = segmentoDe(lead);
+  if (!seg.agenda) return '';
+  const exclusivas = Object.entries(temas.PALETAS).filter(([, p]) => p.nichos && p.nichos.includes(lead.segment));
+  return `Guia deste nicho (barbearia com agendamento online):
+- O site de demonstração tem agendamento online próprio (o cliente escolhe o serviço, o profissional, o dia e um horário livre) e um painel para o dono acompanhar a agenda. O sistema monta essas seções e os botões de agendar sozinho, com os passos do agendamento.
+- Nos seus textos (abertura, catálogo, passos, sobre, perguntas, final e seo), fale em agendar o horário sem dizer por onde: não escreva "pelo WhatsApp", "online" nem "pelo site" junto de agendar, porque o site oficial pode agendar de outro jeito até a barbearia ativar o agendamento online. Não escreva que o horário é combinado, confirmado ou respondido pelo WhatsApp. O WhatsApp pode aparecer só para dúvidas.
+- cta: "Agendar horário" ou parecido (é o botão que abre o agendamento).
+- Identidade visual: escolha o estilo pela barbearia (nome, fotos, público e avaliações). Não use preto com dourado por padrão e evite repetir as combinações dos últimos sites:
+  - clássica: fontes classico ou trattoria; paletas couro, marinho ou areia; cantos retos.
+  - tradicional (de bairro, de família): fontes artesanal ou classico; paletas brasa, couro ou salvia.
+  - moderna: fontes contemporaneo ou clinico; paletas marinho, oceano, menta ou grafite.
+  - luxo: fontes sofisticado; paletas ingles, vinho, ameixa ou noite.
+  - urbana: fontes urbano; paletas grafite, carvao, mostarda ou noite.
+  - minimalista: fontes clinico ou classico; paletas areia ou grafite; cantos retos.
+  - jovem: fontes contemporaneo ou urbano; paletas mostarda, menta, ketchup ou carvao.
+- Paletas extras, só para este nicho:
+${exclusivas.map(([id, p]) => `  - ${id} (${p.base}): ${p.clima}`).join('\n')}
+- Se as fotos mostram uma cor forte da casa (fachada, letreiro, cadeiras, parede), informe em corMarca.`;
+}
+
 function pedido(lead, { fotos = [], recentes = [], anterior, problemas, revisao } = {}) {
   const partes = [`<ficha>\n${regras.ficha(lead)}\n</ficha>`];
+  const guia = guiaDoNicho(lead);
+  if (guia) partes.push(guia);
   partes.push(fotos.length
     ? `Fotos recebidas (na ordem das imagens): ${fotos.map((f, i) => `Foto ${i + 1}${f.daEmpresa ? ' (publicada pela empresa)' : ' (publicada por cliente)'}`).join('; ')}. Use estes números em capa e em fotos[].n.`
     : 'Nenhuma foto disponível: use a abertura "tipografica", capa 0, fotos vazia e sem galeria.');
@@ -269,10 +320,11 @@ const publicoDe = (lead) => (lead && lead.segment === 'odontologia' ? 'pacientes
 function conferirDirecao(d, { totalFotos = 0, lead = {} } = {}) {
   const p = [];
   const seg = segmentoDe(lead);
+  const vis = visualPadrao(lead);
   const dir = {
     estilo: semAst(d && d.estilo).slice(0, LIM.estilo),
-    fontes: temas.PARES[d && d.fontes] ? d.fontes : seg.fontes,
-    paleta: temas.PALETAS[d && d.paleta] ? d.paleta : seg.paleta,
+    fontes: temas.PARES[d && d.fontes] ? d.fontes : vis.fontes,
+    paleta: temas.paletaDoNicho(d && d.paleta, lead && lead.segment) ? d.paleta : vis.paleta,
     corMarca: temas.HEX.test(limpa(d && d.corMarca)) ? limpa(d.corMarca).toUpperCase() : '',
     cantos: d && d.cantos === 'retos' ? 'retos' : 'suaves',
     abertura: ABERTURAS.includes(d && d.abertura) ? d.abertura : seg.abertura,
@@ -466,7 +518,7 @@ function provasDe(l) {
 }
 
 // ─── Projeto padrão (quando a IA falha): completo, só com fatos ──────────────
-function perguntasPadrao(l, acao) {
+function perguntasPadrao(l, acao, pd = {}) {
   const zap = 'é só chamar a gente no WhatsApp.';
   const horas = (l.hours || []).length ? `Nosso horário: ${l.hours.join('; ')}.` : `Para confirmar o horário, ${zap}`;
   const pagamento = sim(l.payment);
@@ -478,7 +530,7 @@ function perguntasPadrao(l, acao) {
     { pergunta: 'Onde vocês ficam?', resposta: endereco ? `Estamos em ${endereco}. Use o botão "Como chegar" para abrir o mapa.` : `Para saber o endereço, ${zap}` }
   ];
   if (acao === 'pedido') itens.push({ pergunta: 'Vocês fazem entrega?', resposta: delivery ? (delivery.value ? 'Sim, fazemos delivery. Peça pelo WhatsApp e informe o seu endereço.' : 'No momento, não fazemos entrega. Peça pelo WhatsApp e retire no local.') : `Para saber sobre entrega, ${zap}` });
-  else if (acao === 'agendamento') itens.push({ pergunta: 'Como faço para agendar?', resposta: 'Pelo WhatsApp: escolha o melhor dia e período e a gente confirma o seu horário.' });
+  else if (acao === 'agendamento') itens.push({ pergunta: 'Como faço para agendar?', resposta: pd.comoAgendar || 'Pelo WhatsApp: escolha o melhor dia e período e a gente confirma o seu horário.' });
   else itens.push({ pergunta: 'Como faço para falar com vocês?', resposta: 'Pelo WhatsApp: conte o que você precisa e a gente responde.' });
   itens.push({ pergunta: 'Quais formas de pagamento vocês aceitam?', resposta: pagamento.length ? `Aceitamos: ${pagamento.join(', ')}.` : `Para saber as formas de pagamento, ${zap}` });
   return itens.map(q => ({ ...q, resposta: q.resposta.length > LIM.resposta ? `${q.resposta.slice(0, LIM.resposta - 1)}…` : q.resposta }));
@@ -498,12 +550,14 @@ function projetoPadrao(lead, { totalFotos = 0 } = {}) {
   const cidade = String(l.city || '').trim();
   const comida = acao === 'pedido';
   const pd = seg.padrao || {};
+  const vis = visualPadrao(l);
   const bens = [];
   if (notaBoa(l)) bens.push({ icone: 'estrela', titulo: `Nota ${notaTxt(l)} no Google`, texto: `Avaliada por ${Number(l.ratingCount).toLocaleString('pt-BR')} clientes no Google.` });
   if (servico(l, 'Delivery') && servico(l, 'Delivery').value) bens.push({ icone: 'moto', titulo: 'Delivery', texto: 'Peça pelo WhatsApp e receba em casa.' });
   if (servico(l, 'Retirada no local') && servico(l, 'Retirada no local').value) bens.push({ icone: 'sacola', titulo: 'Retirada no local', texto: 'Peça antes e passe aqui para retirar.' });
   if ((l.hours || []).length) bens.push({ icone: 'relogio', titulo: 'Horário sempre à mão', texto: 'Os dias e horários de atendimento ficam aqui no site.' });
   if (sim(l.payment).length) bens.push({ icone: 'cartao', titulo: 'Formas de pagamento', texto: `${sim(l.payment).slice(0, 3).join(', ')}.` });
+  if (pd.beneficio) bens.push({ ...pd.beneficio });
   bens.push({ icone: 'conversa', titulo: 'Atendimento pelo WhatsApp', texto: 'Tire dúvidas e fale com a gente em um toque.' });
   bens.push({ icone: 'local', titulo: cidade ? `Em ${cidade}` : 'Fácil de chegar', texto: 'Veja o endereço e o caminho no mapa.' });
   const temGaleria = totalFotos >= 3;
@@ -511,12 +565,12 @@ function projetoPadrao(lead, { totalFotos = 0 } = {}) {
     analise: {
       segmento: l.category || seg.catalogo, publico: cidade ? `Clientes de ${cidade} e região.` : 'Clientes da região.',
       dor: pd.dor || (comida ? 'Não achar o cardápio nem um jeito rápido de pedir sem aplicativo.' : 'Não saber como funciona o atendimento nem como marcar um horário.'),
-      acao, posicionamento: `${n}: informação clara e contato direto pelo WhatsApp.`,
+      acao, posicionamento: `${n}: ${pd.posicionamento || 'informação clara e contato direto pelo WhatsApp.'}`,
       oportunidades: ['Ter um site próprio, além do perfil do Google.'],
-      argumento: comida ? `Um site com o cardápio e o pedido direto pelo WhatsApp, sem taxa de aplicativo.` : `Um site que explica os serviços e leva o cliente direto para o WhatsApp.`
+      argumento: pd.argumento || (comida ? `Um site com o cardápio e o pedido direto pelo WhatsApp, sem taxa de aplicativo.` : `Um site que explica os serviços e leva o cliente direto para o WhatsApp.`)
     },
     direcao: {
-      estilo: '', fontes: seg.fontes, paleta: seg.paleta, corMarca: '', cantos: 'suaves',
+      estilo: '', fontes: vis.fontes, paleta: vis.paleta, corMarca: '', cantos: vis.cantos,
       abertura: totalFotos ? seg.abertura : 'tipografica', topo: totalFotos && seg.abertura === 'imersiva' ? 'transparente' : 'solido',
       capa: totalFotos ? 1 : 0, foco: 'centro', fotos: fotosPadrao(totalFotos, n)
     },
@@ -536,12 +590,12 @@ function projetoPadrao(lead, { totalFotos = 0 } = {}) {
       abertura: {
         rotulo: [l.category || seg.catalogo, cidade].filter(Boolean).join(' · ').slice(0, LIM.rotulo),
         titulo: pd.titulo || (comida ? (l.segment === 'pizzaria' ? 'Pizza quentinha, do *seu jeito*' : 'Seu lanche *do seu jeito*') : acao === 'agendamento' ? 'Cuidado com o seu *sorriso*' : `Fale direto com a *${n}*`.slice(0, LIM.titulo + 2)),
-        subtitulo: `${at.verbo} direto pelo WhatsApp, de um jeito simples e rápido.`,
+        subtitulo: pd.subtitulo || `${at.verbo} direto pelo WhatsApp, de um jeito simples e rápido.`,
         cta: at.cta
       },
       catalogo: {
         rotulo: seg.catalogo, titulo: comida ? 'Escolha o seu pedido' : `Conheça os ${seg.catalogo.toLowerCase()}`,
-        texto: comida ? 'Monte o seu pedido e mande direto pelo WhatsApp, sem taxa de aplicativo.' : 'Tire suas dúvidas pelo WhatsApp.',
+        texto: pd.catalogoTexto || (comida ? 'Monte o seu pedido e mande direto pelo WhatsApp, sem taxa de aplicativo.' : 'Tire suas dúvidas pelo WhatsApp.'),
         categorias: seg.categorias.slice(), itens: seg.exemplos.map(([nome, descricao, categoria, icone]) => ({ nome, descricao, categoria, icone, origem: 'exemplo' }))
       },
       beneficios: { rotulo: 'Por que escolher', titulo: `Por que escolher a ${n}`.slice(0, LIM.titulo), itens: bens.slice(0, 4) },
@@ -558,11 +612,11 @@ function projetoPadrao(lead, { totalFotos = 0 } = {}) {
       },
       galeria: { rotulo: 'Fotos', titulo: `Um pouco da ${n}`.slice(0, LIM.titulo) },
       avaliacoes: { rotulo: 'Avaliações', titulo: 'O que os clientes elogiam', elogios: [] },
-      perguntas: { rotulo: 'Dúvidas', titulo: 'Perguntas frequentes', itens: perguntasPadrao(l, acao) },
+      perguntas: { rotulo: 'Dúvidas', titulo: 'Perguntas frequentes', itens: perguntasPadrao(l, acao, pd) },
       formulario: { rotulo: 'Pelo WhatsApp', titulo: at.form, texto: 'Preencha e a sua mensagem já vai pronta para o nosso WhatsApp.', botao: 'Enviar pelo WhatsApp' },
       localizacao: { rotulo: 'Onde estamos', titulo: 'Venha nos visitar' },
-      final: { titulo: pd.final || (comida ? 'Bateu a fome?' : 'Vamos conversar?'), texto: `${at.verbo} pelo WhatsApp em poucos toques.`, botao: at.cta },
-      seo: { titulo: `${n}${cidade ? ` em ${cidade}` : ''}`.slice(0, LIM.seoTitulo), descricao: `${at.verbo} pelo WhatsApp. Veja ${seg.catalogo.toLowerCase()}, horário e localização da ${n}.`.slice(0, LIM.seoDesc) }
+      final: { titulo: pd.final || (comida ? 'Bateu a fome?' : 'Vamos conversar?'), texto: pd.finalTexto || `${at.verbo} pelo WhatsApp em poucos toques.`, botao: at.cta },
+      seo: { titulo: `${n}${cidade ? ` em ${cidade}` : ''}`.slice(0, LIM.seoTitulo), descricao: `${pd.seo || `${at.verbo} pelo WhatsApp`}. Veja ${seg.catalogo.toLowerCase()}, horário e localização da ${n}.`.slice(0, LIM.seoDesc) }
     }
   };
   return conferir(json, l, { totalFotos }).projeto;
@@ -604,7 +658,8 @@ function recursos(projeto, lead = {}) {
   const nCats = cat.categorias.length;
   const nomeCat = String(cat.rotulo || segmentoDe(lead).catalogo).toLowerCase();
   const partes = [`${nomeCat}${nCats > 1 ? ` em ${nCats} categorias` : ''}`];
-  partes.push({ pedido: 'pedido pelo WhatsApp com a mensagem pronta', agendamento: 'agendamento pelo WhatsApp com a mensagem pronta', orcamento: 'pedido de orçamento pelo WhatsApp', reserva: 'reserva pelo WhatsApp', contato: 'contato direto pelo WhatsApp' }[acao]);
+  if (segmentoDe(lead).agenda) partes.push('agendamento online (o cliente escolhe serviço, profissional, dia e horário livre) e um painel para o dono acompanhar a agenda, em demonstração com dados fictícios');
+  else partes.push({ pedido: 'pedido pelo WhatsApp com a mensagem pronta', agendamento: 'agendamento pelo WhatsApp com a mensagem pronta', orcamento: 'pedido de orçamento pelo WhatsApp', reserva: 'reserva pelo WhatsApp', contato: 'contato direto pelo WhatsApp' }[acao]);
   if (tem('galeria')) partes.push('galeria de fotos');
   if (tem('avaliacoes')) partes.push(`o que os ${publicoDe(lead)} elogiam no Google`);
   partes.push('horário com mapa');
@@ -619,6 +674,6 @@ function combinacao(projeto) {
 }
 
 module.exports = {
-  SISTEMA, SCHEMA, pedido, conferir, projetoPadrao, projetoDeTextos, recursos, combinacao, provasDe, segmentoDe, todosOsTextos,
+  SISTEMA, SCHEMA, pedido, conferir, projetoPadrao, projetoDeTextos, recursos, combinacao, provasDe, segmentoDe, visualPadrao, guiaDoNicho, todosOsTextos,
   SEGMENTOS, ACOES, ACAO_TXT, SECOES, ABERTURAS, ORIGENS, LIM, notaBoa, notaTxt, sim, servico, origemConferida, publicoDe
 };

@@ -1,0 +1,646 @@
+/**
+ * Motor de horários das barbearias: funções puras, sem dependências, que rodam no navegador
+ * (demonstração, dados no próprio aparelho) e no Node (testes e, depois, a versão oficial no servidor).
+ *
+ * Tudo no fuso da barbearia: datas em 'AAAA-MM-DD' e horas em minutos desde a meia-noite (540 = 09:00).
+ * "agora" = { data, min } calculado com agoraNoFuso(fuso).
+ *
+ * Banco (db):
+ * - config: fuso, passoMin (grade dos horários), intervaloMin (folga entre atendimentos do mesmo profissional),
+ *   antecedenciaMin, horizonteDias, multiplos (cliente escolhe mais de um serviço), cancelamentoHoras,
+ *   funcionamento { 0..6: [[ini, fim], ...] } (0 = domingo), feriados [{ data, nome }],
+ *   especiais [{ data, nome, faixas }] (horário diferente num dia; faixas vazias = fechado),
+ *   bloqueios [{ id, profissional (null = todos), data, ini, fim, motivo }]
+ * - servicos: [{ id, nome, descricao, categoria, duracao, preco (null = definido pela barbearia),
+ *   precoExemplo (só para os números do painel de demonstração), itens (combo: serviços incluídos), ativo }]
+ * - profissionais: [{ id, nome, iniciais, cor, especialidades, descricao, servicos, horarios (null = o da
+ *   barbearia), intervalos [{ dias, ini, fim, nome }], folgas [dias da semana], ferias [{ ini, fim }], ativo }]
+ * - agendamentos: [{ id, codigo, profissional, servicos, data, ini, fim, duracao, valor, cliente { nome, whats, obs },
+ *   status ('confirmado' | 'concluido' | 'cancelado' | 'faltou'), origem ('site' | 'painel' | 'exemplo'), historico }]
+ *
+ * Regra de ouro: o mesmo profissional nunca tem dois atendimentos ao mesmo tempo. reservar() e reagendar()
+ * conferem tudo de novo no momento de gravar (não confiam no que a tela mostrou antes).
+ */
+(function (raiz, fabrica) {
+  if (typeof module === 'object' && module.exports) module.exports = fabrica();
+  else raiz.AgendaMotor = fabrica();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+  var DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  var STATUS = ['confirmado', 'concluido', 'cancelado', 'faltou'];
+  var STATUS_TXT = { confirmado: 'Confirmado', concluido: 'Concluído', cancelado: 'Cancelado', faltou: 'Não compareceu' };
+  var DIA_MS = 86400000;
+
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  var lista = function (v) { return Array.isArray(v) ? v : []; };
+
+  // ─── Datas e horas ──────────────────────────────────────────────────────────
+  function utc(data) {
+    var p = String(data).split('-');
+    return Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  }
+  function deUtc(t) { var d = new Date(t); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+  function dataValida(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s)) && deUtc(utc(s)) === s; }
+  function somarDias(data, n) { return deUtc(utc(data) + n * DIA_MS); }
+  function diasEntre(a, b) { return Math.round((utc(b) - utc(a)) / DIA_MS); }
+  function diaDaSemana(data) { return new Date(utc(data)).getUTCDay(); }
+  /** Segunda-feira da semana da data. */
+  function inicioDaSemana(data) { return somarDias(data, -((diaDaSemana(data) + 6) % 7)); }
+
+  /** '09:30' → 570; números passam direto; '24:00' → 1440. */
+  function paraMin(h) {
+    if (typeof h === 'number') return Math.round(h);
+    var m = /^(\d{1,2})(?::|h)?(\d{2})?$/.exec(String(h || '').trim());
+    if (!m) return NaN;
+    return Number(m[1]) * 60 + Number(m[2] || 0);
+  }
+  function hhmm(min) { var m = Math.max(0, Math.round(min)); return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
+  /** 30 → '30 min'; 60 → '1h'; 75 → '1h15'. */
+  function textoDuracao(min) {
+    var m = Math.round(Number(min) || 0);
+    if (m < 60) return m + ' min';
+    return Math.floor(m / 60) + 'h' + (m % 60 ? pad(m % 60) : '');
+  }
+  /** 'quinta-feira, 3 de dezembro' */
+  function textoData(data, comAno) {
+    var p = String(data).split('-');
+    return DIAS[diaDaSemana(data)] + ', ' + Number(p[2]) + ' de ' + MESES[Number(p[1]) - 1] + (comAno ? ' de ' + p[0] : '');
+  }
+  /** '03/12' */
+  function dataCurta(data) { var p = String(data).split('-'); return p[2] + '/' + p[1]; }
+  function moeda(v) {
+    if (v === null || v === undefined || isNaN(v)) return '';
+    try { return Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); } catch (e) { return 'R$ ' + Number(v).toFixed(2).replace('.', ','); }
+  }
+
+  // ─── Fuso da barbearia ──────────────────────────────────────────────────────
+  var FUSOS = {
+    AC: 'America/Rio_Branco', AM: 'America/Manaus', RR: 'America/Boa_Vista', RO: 'America/Porto_Velho', MT: 'America/Cuiaba',
+    MS: 'America/Campo_Grande', PA: 'America/Belem', AP: 'America/Belem', TO: 'America/Araguaina', MA: 'America/Fortaleza',
+    PI: 'America/Fortaleza', CE: 'America/Fortaleza', RN: 'America/Fortaleza', PB: 'America/Fortaleza', PE: 'America/Recife',
+    AL: 'America/Maceio', SE: 'America/Maceio', BA: 'America/Bahia'
+  };
+  function fusoDaUF(uf) { return FUSOS[String(uf || '').trim().toUpperCase()] || 'America/Sao_Paulo'; }
+  /** Data e hora locais da barbearia (o aparelho do cliente pode estar em outro fuso). */
+  function agoraNoFuso(fuso, instante) {
+    var t = instante === undefined ? Date.now() : (instante instanceof Date ? instante.getTime() : Number(instante));
+    try {
+      var partes = {};
+      new Intl.DateTimeFormat('en-CA', { timeZone: fuso || 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+        .formatToParts(new Date(t)).forEach(function (p) { partes[p.type] = p.value; });
+      var hora = Number(partes.hour) % 24;
+      return { data: partes.year + '-' + partes.month + '-' + partes.day, min: hora * 60 + Number(partes.minute) };
+    } catch (e) {
+      var d = new Date(t - 3 * 3600000); // sem Intl: horário de Brasília
+      return { data: deUtc(d.getTime()), min: d.getUTCHours() * 60 + d.getUTCMinutes() };
+    }
+  }
+  /** Minutos de "agora" até a data e hora indicadas (negativo = já passou). */
+  function minutosAte(agora, data, ini) { return diasEntre(agora.data, data) * 1440 + ini - agora.min; }
+
+  // ─── Feriados nacionais ─────────────────────────────────────────────────────
+  function pascoa(ano) {
+    var a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4;
+    var f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+    var i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    var mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1;
+    return ano + '-' + pad(mes) + '-' + pad(dia);
+  }
+  var FIXOS = [['01-01', 'Confraternização Universal'], ['04-21', 'Tiradentes'], ['05-01', 'Dia do Trabalho'], ['09-07', 'Independência do Brasil'],
+    ['10-12', 'Nossa Senhora Aparecida'], ['11-02', 'Finados'], ['11-15', 'Proclamação da República'], ['11-20', 'Dia Nacional de Zumbi e da Consciência Negra'], ['12-25', 'Natal']];
+  /** Feriados nacionais do ano (datas fixas e Sexta-feira Santa). Os estaduais e municipais, o dono cadastra. */
+  function feriadosNacionais(ano) {
+    var l = FIXOS.map(function (f) { return { data: ano + '-' + f[0], nome: f[1] }; });
+    l.push({ data: somarDias(pascoa(ano), -2), nome: 'Sexta-feira Santa' });
+    return l.sort(function (a, b) { return a.data < b.data ? -1 : 1; });
+  }
+
+  // ─── Faixas de horário ([[ini, fim], ...] em minutos) ───────────────────────
+  function normalizar(faixas) {
+    var l = lista(faixas).map(function (f) { return [paraMin(f[0]), paraMin(f[1])]; })
+      .filter(function (f) { return isFinite(f[0]) && isFinite(f[1]) && f[0] >= 0 && f[1] <= 1440 && f[0] < f[1]; })
+      .sort(function (a, b) { return a[0] - b[0]; });
+    var r = [];
+    l.forEach(function (f) {
+      var u = r[r.length - 1];
+      if (u && f[0] <= u[1]) u[1] = Math.max(u[1], f[1]); else r.push([f[0], f[1]]);
+    });
+    return r;
+  }
+  function interseccao(a, b) {
+    var r = [];
+    a.forEach(function (x) { b.forEach(function (y) { var i = Math.max(x[0], y[0]), f = Math.min(x[1], y[1]); if (i < f) r.push([i, f]); }); });
+    return normalizar(r);
+  }
+  function subtrair(faixas, corte) {
+    var r = [];
+    faixas.forEach(function (f) {
+      if (corte[1] <= f[0] || corte[0] >= f[1]) { r.push(f); return; }
+      if (corte[0] > f[0]) r.push([f[0], corte[0]]);
+      if (corte[1] < f[1]) r.push([corte[1], f[1]]);
+    });
+    return r;
+  }
+
+  // ─── Consultas ao banco ─────────────────────────────────────────────────────
+  var cfg = function (db) { return (db && db.config) || {}; };
+  function servico(db, id) { return lista(db.servicos).filter(function (s) { return s.id === id; })[0] || null; }
+  function profissional(db, id) { return lista(db.profissionais).filter(function (p) { return p.id === id; })[0] || null; }
+  function agendamento(db, id) { return lista(db.agendamentos).filter(function (a) { return a.id === id; })[0] || null; }
+  function servicosDe(db, ids) { return lista(ids).map(function (id) { return servico(db, id); }).filter(Boolean); }
+  function duracaoTotal(db, ids) { return servicosDe(db, ids).reduce(function (s, x) { return s + (Number(x.duracao) || 0); }, 0); }
+  var temPreco = function (s) { return s && s.preco !== null && s.preco !== undefined && s.preco !== '' && isFinite(s.preco) && Number(s.preco) >= 0; };
+  /** Valor para o cliente: só com o preço de todos os serviços cadastrado (senão null = "valor definido pela barbearia"). */
+  function valorTotal(db, ids) {
+    var l = servicosDe(db, ids);
+    if (!l.length || !l.every(temPreco)) return null;
+    return Math.round(l.reduce(function (s, x) { return s + Number(x.preco); }, 0) * 100) / 100;
+  }
+  /** Valor para os números do painel: o do agendamento, o preço cadastrado ou o preço de exemplo (marcado). */
+  function valorNoPainel(db, ag) {
+    if (ag && ag.valor !== null && ag.valor !== undefined && isFinite(ag.valor)) return { v: Number(ag.valor), exemplo: false };
+    var exemplo = false;
+    var v = servicosDe(db, ag ? ag.servicos : []).reduce(function (s, x) {
+      if (temPreco(x)) return s + Number(x.preco);
+      exemplo = true;
+      return s + (Number(x.precoExemplo) || 0);
+    }, 0);
+    return { v: Math.round(v * 100) / 100, exemplo: exemplo };
+  }
+  /** O profissional faz o serviço? Combo: ele faz o combo ou todos os serviços incluídos. */
+  function faz(p, s) {
+    var meus = lista(p.servicos);
+    if (meus.indexOf(s.id) >= 0) return true;
+    var itens = lista(s.itens);
+    return itens.length > 0 && itens.every(function (i) { return meus.indexOf(i) >= 0; });
+  }
+  /** Profissionais ativos que fazem todos os serviços escolhidos. */
+  function profissionaisAptos(db, ids) {
+    var servs = servicosDe(db, ids);
+    if (!servs.length || servs.length !== lista(ids).length) return [];
+    return lista(db.profissionais).filter(function (p) { return p.ativo !== false && servs.every(function (s) { return faz(p, s); }); });
+  }
+
+  function feriadoDe(db, data) { return lista(cfg(db).feriados).filter(function (f) { return f.data === data; })[0] || null; }
+  function especialDe(db, data) { return lista(cfg(db).especiais).filter(function (e) { return e.data === data; })[0] || null; }
+  /** Horário de funcionamento da barbearia no dia (data especial > feriado > dia da semana). */
+  function faixasDaBarbearia(db, data) {
+    var esp = especialDe(db, data);
+    if (esp) return normalizar(esp.faixas);
+    if (feriadoDe(db, data)) return [];
+    var f = cfg(db).funcionamento || {};
+    return normalizar(f[diaDaSemana(data)] || f[String(diaDaSemana(data))]);
+  }
+  function emFerias(p, data) { return lista(p.ferias).some(function (f) { return f && f.ini <= data && data <= f.fim; }); }
+  /** Janelas de trabalho do profissional no dia: barbearia ∩ horário dele − intervalos (almoço), folgas e férias. */
+  function janelas(db, p, data) {
+    if (!p || p.ativo === false || !dataValida(data)) return [];
+    var f = faixasDaBarbearia(db, data);
+    if (!f.length) return [];
+    var dia = diaDaSemana(data);
+    if (lista(p.folgas).indexOf(dia) >= 0 || emFerias(p, data)) return [];
+    if (p.horarios) f = interseccao(f, normalizar(p.horarios[dia] || p.horarios[String(dia)]));
+    lista(p.intervalos).forEach(function (iv) {
+      if (!iv.dias || !iv.dias.length || iv.dias.indexOf(dia) >= 0) f = subtrair(f, [paraMin(iv.ini), paraMin(iv.fim)]);
+    });
+    return f;
+  }
+  /** O que ocupa o profissional no dia: agendamentos ativos e bloqueios (dele ou de todos). */
+  function ocupacoes(db, profId, data, ignorar) {
+    var l = [];
+    lista(db.agendamentos).forEach(function (a) {
+      if (a.profissional === profId && a.data === data && a.status !== 'cancelado' && a.id !== ignorar) l.push({ ini: a.ini, fim: a.fim, tipo: 'agendamento', ref: a });
+    });
+    lista(cfg(db).bloqueios).forEach(function (b) {
+      if ((!b.profissional || b.profissional === profId) && b.data === data) l.push({ ini: paraMin(b.ini), fim: paraMin(b.fim), tipo: 'bloqueio', ref: b });
+    });
+    return l;
+  }
+  /** O atendimento [ini, ini + dur) cabe numa janela do profissional e não encosta em nada (com a folga entre atendimentos)? */
+  function cabe(db, p, data, ini, dur, ignorar) {
+    var fim = ini + dur;
+    if (!(dur > 0) || !janelas(db, p, data).some(function (j) { return ini >= j[0] && fim <= j[1]; })) return false;
+    var folga = Math.max(0, Number(cfg(db).intervaloMin) || 0);
+    return !ocupacoes(db, p.id, data, ignorar).some(function (o) {
+      var extra = o.tipo === 'agendamento' ? folga : 0;
+      return ini < o.fim + extra && fim + extra > o.ini;
+    });
+  }
+
+  /** Primeiro momento que pode ser agendado e a última data (antecedência e horizonte). O dono não tem antecedência. */
+  function limites(db, agora, porDono) {
+    var c = cfg(db);
+    var passo = Math.max(5, Number(c.passoMin) || 15);
+    var antes = porDono ? -(agora.min % passo) : Math.max(0, Number(c.antecedenciaMin) || 0);
+    var total = agora.min + antes;
+    return {
+      minData: somarDias(agora.data, Math.floor(total / 1440)), minMin: ((total % 1440) + 1440) % 1440,
+      maxData: somarDias(agora.data, porDono ? 366 : Math.max(1, Number(c.horizonteDias) || 30))
+    };
+  }
+  function noPrazo(lim, data, ini) {
+    if (data > lim.maxData) return false;
+    return data > lim.minData || (data === lim.minData && ini >= lim.minMin);
+  }
+
+  /**
+   * Grade do dia para os serviços escolhidos: cada horário possível, livre ou ocupado, com os profissionais livres.
+   * profissional: id ou 'qualquer'. Horários antes da antecedência não aparecem.
+   */
+  function grade(db, o) {
+    var dur = duracaoTotal(db, o.servicos);
+    if (!dur || !dataValida(o.data)) return [];
+    var aptos = profissionaisAptos(db, o.servicos);
+    if (o.profissional && o.profissional !== 'qualquer') aptos = aptos.filter(function (p) { return p.id === o.profissional; });
+    var passo = Math.max(5, Number(cfg(db).passoMin) || 15);
+    var lim = limites(db, o.agora, o.porDono);
+    var tempos = {};
+    aptos.forEach(function (p) {
+      janelas(db, p, o.data).forEach(function (j) {
+        for (var t = j[0]; t + dur <= j[1]; t += passo) {
+          if (!noPrazo(lim, o.data, t)) continue;
+          var s = tempos[t] || (tempos[t] = { ini: t, fim: t + dur, profissionais: [] });
+          if (cabe(db, p, o.data, t, dur, o.ignorar)) s.profissionais.push(p.id);
+        }
+      });
+    });
+    return Object.keys(tempos).map(function (k) { return tempos[k]; })
+      .sort(function (a, b) { return a.ini - b.ini; })
+      .map(function (s) { return { ini: s.ini, fim: s.fim, livre: s.profissionais.length > 0, profissionais: s.profissionais }; });
+  }
+  function horariosLivres(db, o) { return grade(db, o).filter(function (s) { return s.livre; }); }
+
+  /** Situação de um dia no calendário do cliente (ou do dono). */
+  function situacaoDoDia(db, o) {
+    var data = o.data;
+    var lim = limites(db, o.agora, o.porDono);
+    if (data < o.agora.data) return { status: 'passado', motivo: 'Data que já passou' };
+    if (data > lim.maxData) return { status: 'fora', motivo: 'Agenda ainda não aberta para esta data' };
+    var esp = especialDe(db, data);
+    var fer = feriadoDe(db, data);
+    if (!esp && fer) return { status: 'feriado', motivo: 'Feriado: ' + fer.nome };
+    if (!faixasDaBarbearia(db, data).length) return { status: 'fechado', motivo: esp && esp.nome ? 'Fechado: ' + esp.nome : 'Fechado' };
+    var aptos = profissionaisAptos(db, o.servicos || []);
+    if (o.profissional && o.profissional !== 'qualquer') aptos = aptos.filter(function (p) { return p.id === o.profissional; });
+    if (o.servicos && o.servicos.length && !aptos.length) return { status: 'indisponivel', motivo: 'Nenhum profissional faz esses serviços' };
+    if (o.servicos && o.servicos.length && !aptos.some(function (p) { return janelas(db, p, data).length; })) return { status: 'folga', motivo: 'Profissional de folga' };
+    if (!o.servicos || !o.servicos.length) return { status: 'livre', motivo: '', livres: 0 };
+    var g = grade(db, o);
+    var livres = g.filter(function (s) { return s.livre; }).length;
+    if (!livres) return g.length ? { status: 'lotado', motivo: 'Sem horários livres', livres: 0 } : { status: 'encerrado', motivo: 'Sem horários livres hoje', livres: 0 };
+    return { status: 'livre', motivo: livres === 1 ? '1 horário livre' : livres + ' horários livres', livres: livres };
+  }
+  /** Os dias do mês (mes de 1 a 12) com a situação de cada um, para o calendário. */
+  function diasDoMes(db, o) {
+    var dias = [];
+    var primeiro = o.ano + '-' + pad(o.mes) + '-01';
+    for (var d = primeiro; d.slice(0, 7) === primeiro.slice(0, 7); d = somarDias(d, 1)) {
+      var s = situacaoDoDia(db, { data: d, servicos: o.servicos, profissional: o.profissional, agora: o.agora, porDono: o.porDono, ignorar: o.ignorar });
+      dias.push({ data: d, dia: Number(d.slice(8)), semana: diaDaSemana(d), status: s.status, motivo: s.motivo, livres: s.livres || 0 });
+    }
+    return dias;
+  }
+  /** Primeiro dia com horário livre (para abrir o calendário no mês certo). */
+  function primeiroDiaLivre(db, o) {
+    var lim = limites(db, o.agora, o.porDono);
+    for (var d = o.agora.data; d <= lim.maxData; d = somarDias(d, 1)) {
+      if (situacaoDoDia(db, { data: d, servicos: o.servicos, profissional: o.profissional, agora: o.agora, porDono: o.porDono, ignorar: o.ignorar }).status === 'livre') return d;
+    }
+    return null;
+  }
+
+  // ─── Cliente ────────────────────────────────────────────────────────────────
+  var DDDS = [11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 24, 27, 28, 31, 32, 33, 34, 35, 37, 38, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55,
+    61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 73, 74, 75, 77, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89, 91, 92, 93, 94, 95, 96, 97, 98, 99];
+  /** Só os dígitos do WhatsApp, sem o 55 do Brasil. */
+  function normalizarWhats(s) {
+    var d = String(s || '').replace(/\D/g, '');
+    if ((d.length === 12 || d.length === 13) && d.slice(0, 2) === '55') d = d.slice(2);
+    return d;
+  }
+  function whatsValido(s) {
+    var d = normalizarWhats(s);
+    if (DDDS.indexOf(Number(d.slice(0, 2))) < 0) return false;
+    if (d.length === 11) return d.charAt(2) === '9';
+    return d.length === 10 && /[2-5]/.test(d.charAt(2)); // fixo com WhatsApp Business
+  }
+  function formatarWhats(s) {
+    var d = normalizarWhats(s);
+    if (d.length === 11) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7);
+    if (d.length === 10) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6);
+    return String(s || '');
+  }
+  var limpa = function (s, max) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, max); };
+  /** Confere os dados do cliente. Devolve { ok, erros: { nome?, whats?, obs? }, cliente } (cliente já limpo). */
+  function validarCliente(c, o) {
+    o = o || {};
+    var cliente = { nome: limpa(c && c.nome, 80), whats: normalizarWhats(c && c.whats), obs: limpa(c && c.obs, 200) };
+    var erros = {};
+    var letras = (cliente.nome.match(/[A-Za-zÀ-ÿ]/g) || []).length;
+    // Quem preenche é o cliente (agendamento online) ou a barbearia (painel): a frase muda
+    if (letras < 2) erros.nome = o.porDono ? 'Informe o nome do cliente.' : 'Informe o seu nome.';
+    if (cliente.whats || o.whatsObrigatorio !== false) {
+      if (!cliente.whats) erros.whats = o.porDono ? 'Informe o WhatsApp do cliente com DDD.' : 'Informe o seu WhatsApp com DDD.';
+      else if (!whatsValido(cliente.whats)) erros.whats = 'Confira o número: DDD + número, como (11) 98765-4321.';
+    }
+    if (String((c && c.obs) || '').length > 200) erros.obs = 'A observação pode ter até 200 letras.';
+    return { ok: !Object.keys(erros).length, erros: erros, cliente: cliente };
+  }
+
+  // ─── Reservar, cancelar, reagendar ──────────────────────────────────────────
+  /** Quem atende quando o cliente escolhe "qualquer profissional": o mais livre no dia (empate: a ordem da lista). */
+  function escolherProfissional(db, livres, data) {
+    var carga = function (id) { return lista(db.agendamentos).filter(function (a) { return a.profissional === id && a.data === data && a.status !== 'cancelado'; }).length; };
+    return livres.slice().sort(function (a, b) { return carga(a) - carga(b); })[0] || null;
+  }
+  /**
+   * Confere um pedido de horário. pedido: { servicos, profissional (id ou 'qualquer'), data, ini, cliente }.
+   * o: { agora, porDono, ignorar (id do agendamento que está sendo remarcado), semCliente }.
+   * Devolve { ok, erros: [frases], campos: {...}, profissional (o escolhido) }.
+   */
+  function validar(db, pedido, o) {
+    var erros = [];
+    var campos = {};
+    var c = cfg(db);
+    var ids = lista(pedido && pedido.servicos);
+    var servs = servicosDe(db, ids);
+    if (!ids.length) erros.push('Escolha pelo menos um serviço.');
+    else if (servs.length !== ids.length || servs.some(function (s) { return s.ativo === false; })) erros.push('Um dos serviços escolhidos não está mais disponível.');
+    else if (ids.length > 1 && c.multiplos === false && !o.porDono) erros.push('Escolha só um serviço por agendamento.');
+    else if (ids.filter(function (id, i) { return ids.indexOf(id) !== i; }).length) erros.push('O mesmo serviço foi escolhido duas vezes.');
+    var data = pedido && pedido.data;
+    var ini = Number(pedido && pedido.ini);
+    if (!dataValida(data)) erros.push('Escolha a data.');
+    if (!isFinite(ini) || ini < 0 || ini >= 1440 || Math.round(ini) !== ini) erros.push('Escolha o horário.');
+    var escolhido = null;
+    if (!erros.length) {
+      var dur = duracaoTotal(db, ids);
+      var aptos = profissionaisAptos(db, ids);
+      var lim = limites(db, o.agora, o.porDono);
+      var pedidoProf = pedido.profissional || 'qualquer';
+      if (pedidoProf !== 'qualquer') {
+        var p = profissional(db, pedidoProf);
+        if (!p || p.ativo === false) erros.push('Esse profissional não está mais disponível.');
+        else if (aptos.indexOf(p) < 0) erros.push(p.nome + ' não faz todos os serviços escolhidos.');
+        else aptos = [p];
+      } else if (!aptos.length) erros.push('Nenhum profissional faz todos os serviços escolhidos juntos.');
+      if (!erros.length) {
+        if (data < o.agora.data) erros.push('Essa data já passou.');
+        else if (!noPrazo(lim, data, ini)) erros.push(data > lim.maxData ? 'A agenda ainda não está aberta para essa data.' : 'Esse horário não pode mais ser agendado (antecedência mínima de ' + textoDuracao(Number(c.antecedenciaMin) || 0) + ').');
+        else {
+          var livres = aptos.filter(function (x) { return cabe(db, x, data, ini, dur, o.ignorar); }).map(function (x) { return x.id; });
+          if (!livres.length) {
+            var abre = aptos.some(function (x) { return janelas(db, x, data).some(function (j) { return ini >= j[0] && ini + dur <= j[1]; }); });
+            erros.push(abre ? 'Esse horário acabou de ser ocupado. Escolha outro horário.' : 'Esse horário está fora do atendimento.');
+          } else escolhido = pedidoProf === 'qualquer' ? escolherProfissional(db, livres, data) : livres[0];
+        }
+      }
+    }
+    if (!o.semCliente) {
+      var vc = validarCliente(pedido && pedido.cliente, { whatsObrigatorio: !o.porDono, porDono: o.porDono });
+      if (!vc.ok) { campos = vc.erros; Object.keys(vc.erros).forEach(function (k) { erros.push(vc.erros[k]); }); }
+    }
+    return { ok: !erros.length, erros: erros, campos: campos, profissional: escolhido };
+  }
+
+  var LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  function novoCodigo(db, aleatorio) {
+    var rnd = aleatorio || Math.random;
+    for (var n = 0; n < 50; n++) {
+      var c = '';
+      for (var i = 0; i < 6; i++) c += LETRAS.charAt(Math.floor(rnd() * LETRAS.length) % LETRAS.length);
+      if (!lista(db.agendamentos).some(function (a) { return a.codigo === c; })) return c;
+    }
+    return String(Date.now()).slice(-6);
+  }
+  function novoId(prefixo, aleatorio) { return prefixo + Date.now().toString(36) + Math.floor((aleatorio || Math.random)() * 1e9).toString(36); }
+  var codigoLimpo = function (s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+  /** 'K7QF2M' → 'K7Q-F2M' */
+  function codigoTexto(c) { var s = codigoLimpo(c); return s.length === 6 ? s.slice(0, 3) + '-' + s.slice(3) : s; }
+  var marca = function (o) { return o.instante || new Date().toISOString(); };
+
+  /**
+   * Grava o agendamento depois de conferir tudo de novo. o: { agora, porDono, origem, aleatorio, instante }.
+   * Devolve { ok: true, agendamento } ou { ok: false, erros, campos }.
+   */
+  function reservar(db, pedido, o) {
+    var v = validar(db, pedido, o);
+    if (!v.ok) return v;
+    var vc = validarCliente(pedido.cliente, { whatsObrigatorio: !o.porDono, porDono: o.porDono });
+    var ids = pedido.servicos.slice();
+    var dur = duracaoTotal(db, ids);
+    var ag = {
+      id: novoId('ag', o.aleatorio), codigo: novoCodigo(db, o.aleatorio), profissional: v.profissional, servicos: ids,
+      data: pedido.data, ini: Number(pedido.ini), fim: Number(pedido.ini) + dur, duracao: dur, valor: valorTotal(db, ids),
+      cliente: vc.cliente, status: 'confirmado', origem: o.origem || (o.porDono ? 'painel' : 'site'),
+      escolhaAutomatica: (pedido.profissional || 'qualquer') === 'qualquer', criadoEm: marca(o),
+      historico: [{ em: marca(o), acao: 'criado', por: o.porDono ? 'dono' : 'cliente' }]
+    };
+    if (!Array.isArray(db.agendamentos)) db.agendamentos = [];
+    db.agendamentos.push(ag);
+    return { ok: true, agendamento: ag };
+  }
+  /** O cliente ainda pode cancelar ou remarcar? (política de cancelamento; o dono pode sempre) */
+  function podeAlterar(db, ag, o) {
+    if (!ag) return { ok: false, motivo: 'Agendamento não encontrado.' };
+    if (ag.status !== 'confirmado') return { ok: false, motivo: ag.status === 'cancelado' ? 'Este agendamento já foi cancelado.' : 'Este agendamento já foi atendido.' };
+    if (o.porDono) return { ok: true };
+    var falta = minutosAte(o.agora, ag.data, ag.ini);
+    if (falta < 0) return { ok: false, motivo: 'Este horário já passou.' };
+    var horas = Math.max(0, Number(cfg(db).cancelamentoHoras) || 0);
+    if (falta < horas * 60) return { ok: false, motivo: 'Faltam menos de ' + (horas === 1 ? '1 hora' : horas + ' horas') + ' para o horário: para cancelar ou remarcar, fale com a barbearia.' };
+    return { ok: true };
+  }
+  function cancelar(db, id, o) {
+    var ag = agendamento(db, id);
+    var pode = podeAlterar(db, ag, o);
+    if (!pode.ok) return { ok: false, erros: [pode.motivo] };
+    ag.status = 'cancelado';
+    ag.canceladoEm = marca(o);
+    ag.historico = lista(ag.historico).concat([{ em: marca(o), acao: 'cancelado', por: o.porDono ? 'dono' : 'cliente', motivo: limpa(o.motivo, 140) }]);
+    return { ok: true, agendamento: ag };
+  }
+  /**
+   * Remarca (data, horário, profissional e, pelo dono, serviços e cliente), conferindo tudo de novo sem colidir
+   * consigo mesmo. novo: { data, ini, profissional, servicos?, cliente? }.
+   */
+  function reagendar(db, id, novo, o) {
+    var ag = agendamento(db, id);
+    var pode = podeAlterar(db, ag, o);
+    if (!pode.ok) return { ok: false, erros: [pode.motivo] };
+    var ids = o.porDono && novo.servicos ? novo.servicos : ag.servicos;
+    var cliente = o.porDono && novo.cliente ? novo.cliente : ag.cliente;
+    var pedido = { servicos: ids, profissional: novo.profissional || ag.profissional, data: novo.data, ini: novo.ini, cliente: cliente };
+    var v = validar(db, pedido, { agora: o.agora, porDono: o.porDono, ignorar: ag.id, semCliente: !o.porDono });
+    if (!v.ok) return v;
+    var antes = { data: ag.data, ini: ag.ini, profissional: ag.profissional };
+    var dur = duracaoTotal(db, ids);
+    ag.servicos = ids.slice();
+    ag.data = pedido.data;
+    ag.ini = Number(pedido.ini);
+    ag.fim = ag.ini + dur;
+    ag.duracao = dur;
+    ag.profissional = v.profissional;
+    if (o.porDono) {
+      ag.valor = valorTotal(db, ids);
+      if (novo.cliente) ag.cliente = validarCliente(novo.cliente, { whatsObrigatorio: false }).cliente;
+    }
+    var mudou = antes.data !== ag.data || antes.ini !== ag.ini || antes.profissional !== ag.profissional;
+    ag.historico = lista(ag.historico).concat([{ em: marca(o), acao: mudou ? 'remarcado' : 'editado', por: o.porDono ? 'dono' : 'cliente', de: antes.data + ' ' + hhmm(antes.ini) }]);
+    return { ok: true, agendamento: ag };
+  }
+  /** Pelo dono: concluído, não compareceu ou de volta a confirmado (um cancelado só volta se o horário continua livre). */
+  function marcarStatus(db, id, status, o) {
+    var ag = agendamento(db, id);
+    if (!ag) return { ok: false, erros: ['Agendamento não encontrado.'] };
+    if (STATUS.indexOf(status) < 0 || status === 'cancelado') return { ok: false, erros: ['Situação inválida.'] };
+    if (ag.status === 'cancelado') {
+      if (status !== 'confirmado') return { ok: false, erros: ['Reative o agendamento antes.'] };
+      var p = profissional(db, ag.profissional);
+      if (!p || !cabe(db, p, ag.data, ag.ini, ag.fim - ag.ini, ag.id)) return { ok: false, erros: ['O horário deste agendamento já foi ocupado.'] };
+    }
+    if ((status === 'concluido' || status === 'faltou') && ag.data > o.agora.data) return { ok: false, erros: ['Este agendamento é de um dia que ainda não chegou.'] };
+    ag.status = status;
+    ag.historico = lista(ag.historico).concat([{ em: marca(o), acao: status, por: 'dono' }]);
+    return { ok: true, agendamento: ag };
+  }
+  /** Bloqueia um intervalo (de um profissional ou de todos). Não bloqueia por cima de agendamentos ativos. */
+  function bloquear(db, b, o) {
+    var ini = paraMin(b.ini), fim = paraMin(b.fim);
+    if (!dataValida(b.data)) return { ok: false, erros: ['Escolha a data.'] };
+    if (!(ini >= 0 && fim <= 1440 && ini < fim)) return { ok: false, erros: ['O fim precisa ser depois do início.'] };
+    if (b.profissional && !profissional(db, b.profissional)) return { ok: false, erros: ['Profissional não encontrado.'] };
+    var conflitos = lista(db.agendamentos).filter(function (a) {
+      return a.data === b.data && a.status === 'confirmado' && (!b.profissional || a.profissional === b.profissional) && ini < a.fim && fim > a.ini;
+    });
+    if (conflitos.length) {
+      return { ok: false, conflitos: conflitos, erros: [conflitos.length === 1 ? 'Há 1 agendamento nesse intervalo: cancele ou remarque antes de bloquear.' : 'Há ' + conflitos.length + ' agendamentos nesse intervalo: cancele ou remarque antes de bloquear.'] };
+    }
+    var c = db.config || (db.config = {});
+    if (!Array.isArray(c.bloqueios)) c.bloqueios = [];
+    var novo = { id: novoId('bl', o && o.aleatorio), profissional: b.profissional || null, data: b.data, ini: ini, fim: fim, motivo: limpa(b.motivo, 80) };
+    c.bloqueios.push(novo);
+    return { ok: true, bloqueio: novo };
+  }
+  function desbloquear(db, id) {
+    var c = cfg(db);
+    var antes = lista(c.bloqueios).length;
+    c.bloqueios = lista(c.bloqueios).filter(function (b) { return b.id !== id; });
+    return { ok: c.bloqueios.length < antes };
+  }
+  /** Consulta pelo código e pelo WhatsApp (os dois precisam bater). */
+  function buscar(db, codigo, whats) {
+    var c = codigoLimpo(codigo), w = normalizarWhats(whats);
+    if (c.length !== 6 || !w) return null;
+    return lista(db.agendamentos).filter(function (a) { return a.codigo === c && normalizarWhats(a.cliente && a.cliente.whats) === w; })[0] || null;
+  }
+
+  // ─── Números do painel ──────────────────────────────────────────────────────
+  var ativo = function (a) { return a.status !== 'cancelado'; };
+  var ordem = function (a, b) { return a.data === b.data ? a.ini - b.ini : (a.data < b.data ? -1 : 1); };
+  /** Horários livres de um dia para o atendimento mais comum (sem sobrepor), contando a partir de agora. */
+  function livresNoDia(db, data, agora, profId) {
+    var ativos = lista(db.servicos).filter(function (s) { return s.ativo !== false; });
+    var contagem = {};
+    ativos.forEach(function (s) { contagem[s.duracao] = (contagem[s.duracao] || 0) + 1; });
+    var dur = Number(Object.keys(contagem).sort(function (a, b) { return contagem[b] - contagem[a] || a - b; })[0]) || 30;
+    var passo = Math.max(5, Number(cfg(db).passoMin) || 15);
+    var desde = data === agora.data ? agora.min : (data < agora.data ? 1440 : 0);
+    var n = 0;
+    lista(db.profissionais).forEach(function (p) {
+      if (p.ativo === false || (profId && p.id !== profId)) return;
+      janelas(db, p, data).forEach(function (j) {
+        var t = j[0];
+        while (t < desde) t += passo;
+        while (t + dur <= j[1]) {
+          if (cabe(db, p, data, t, dur)) { n++; t += dur; } else t += passo;
+        }
+      });
+    });
+    return n;
+  }
+  /**
+   * Indicadores do painel para a data (padrão: hoje) e a semana dela.
+   * o: { agora, data, profissional (filtro) }.
+   */
+  function resumo(db, o) {
+    var data = o.data || o.agora.data;
+    var seg = inicioDaSemana(data);
+    var dom = somarDias(seg, 6);
+    var meus = lista(db.agendamentos).filter(function (a) { return !o.profissional || a.profissional === o.profissional; });
+    var doDia = meus.filter(function (a) { return a.data === data; }).sort(ordem);
+    var daSemana = meus.filter(function (a) { return a.data >= seg && a.data <= dom; });
+    var soma = function (l) {
+      var ex = false;
+      var v = l.reduce(function (s, a) { var x = valorNoPainel(db, a); if (x.exemplo) ex = true; return s + x.v; }, 0);
+      return { v: Math.round(v * 100) / 100, exemplo: ex };
+    };
+    var previsto = soma(doDia.filter(function (a) { return a.status === 'confirmado' || a.status === 'concluido'; }));
+    var recebido = soma(doDia.filter(function (a) { return a.status === 'concluido'; }));
+    var previstoSemana = soma(daSemana.filter(function (a) { return a.status === 'confirmado' || a.status === 'concluido'; }));
+    var recebidoSemana = soma(daSemana.filter(function (a) { return a.status === 'concluido'; }));
+    var top = {};
+    daSemana.filter(ativo).forEach(function (a) { a.servicos.forEach(function (id) { top[id] = (top[id] || 0) + 1; }); });
+    var porDia = [];
+    for (var d = seg; d <= dom; d = somarDias(d, 1)) {
+      porDia.push({ data: d, total: meus.filter(function (a) { return a.data === d && ativo(a); }).length });
+    }
+    var agora = o.agora;
+    var proximos = meus.filter(function (a) { return a.status === 'confirmado' && minutosAte(agora, a.data, a.ini) >= 0; }).sort(ordem);
+    return {
+      data: data, semana: { ini: seg, fim: dom },
+      hoje: doDia.filter(ativo).length,
+      confirmados: doDia.filter(function (a) { return a.status === 'confirmado'; }).length,
+      concluidos: doDia.filter(function (a) { return a.status === 'concluido'; }).length,
+      cancelados: doDia.filter(function (a) { return a.status === 'cancelado'; }).length,
+      faltas: doDia.filter(function (a) { return a.status === 'faltou'; }).length,
+      livres: livresNoDia(db, data, agora, o.profissional),
+      semanaTotal: daSemana.filter(ativo).length,
+      semanaCancelados: daSemana.filter(function (a) { return a.status === 'cancelado'; }).length,
+      previsto: previsto, recebido: recebido, previstoSemana: previstoSemana, recebidoSemana: recebidoSemana,
+      top: Object.keys(top).map(function (id) { var s = servico(db, id); return { id: id, nome: s ? s.nome : 'Serviço removido', total: top[id] }; })
+        .sort(function (a, b) { return b.total - a.total || (a.nome < b.nome ? -1 : 1); }).slice(0, 5),
+      porDia: porDia, proximos: proximos.slice(0, 6), totalProximos: proximos.length, doDia: doDia
+    };
+  }
+  /** Clientes a partir dos agendamentos (nome + WhatsApp), com histórico. */
+  function clientes(db) {
+    var mapa = {};
+    lista(db.agendamentos).forEach(function (a) {
+      var nome = limpa(a.cliente && a.cliente.nome, 80);
+      if (!nome) return;
+      var chave = normalizarWhats(a.cliente.whats) || ('nome:' + nome.toLowerCase());
+      var c = mapa[chave] || (mapa[chave] = { chave: chave, nome: nome, whats: normalizarWhats(a.cliente.whats), exemplo: a.origem === 'exemplo', agendamentos: [] });
+      c.agendamentos.push(a);
+    });
+    return Object.keys(mapa).map(function (k) {
+      var c = mapa[k];
+      c.agendamentos.sort(ordem);
+      var feitos = c.agendamentos.filter(function (a) { return a.status === 'concluido'; });
+      c.visitas = feitos.length;
+      c.ultima = feitos.length ? feitos[feitos.length - 1] : null;
+      c.proximo = c.agendamentos.filter(function (a) { return a.status === 'confirmado'; })[0] || null;
+      c.faltas = c.agendamentos.filter(function (a) { return a.status === 'faltou'; }).length;
+      return c;
+    }).sort(function (a, b) { return a.nome.localeCompare(b.nome, 'pt-BR'); });
+  }
+
+  return {
+    DIAS: DIAS, DIAS_CURTOS: DIAS_CURTOS, MESES: MESES, STATUS: STATUS, STATUS_TXT: STATUS_TXT, FUSOS: FUSOS,
+    pad: pad, utc: utc, dataValida: dataValida, somarDias: somarDias, diasEntre: diasEntre, diaDaSemana: diaDaSemana, inicioDaSemana: inicioDaSemana,
+    paraMin: paraMin, hhmm: hhmm, textoDuracao: textoDuracao, textoData: textoData, dataCurta: dataCurta, moeda: moeda,
+    fusoDaUF: fusoDaUF, agoraNoFuso: agoraNoFuso, minutosAte: minutosAte, pascoa: pascoa, feriadosNacionais: feriadosNacionais,
+    normalizar: normalizar, interseccao: interseccao, subtrair: subtrair,
+    servico: servico, profissional: profissional, agendamento: agendamento, servicosDe: servicosDe, duracaoTotal: duracaoTotal,
+    valorTotal: valorTotal, valorNoPainel: valorNoPainel, faz: faz, profissionaisAptos: profissionaisAptos,
+    feriadoDe: feriadoDe, especialDe: especialDe, faixasDaBarbearia: faixasDaBarbearia, janelas: janelas, ocupacoes: ocupacoes, cabe: cabe,
+    limites: limites, grade: grade, horariosLivres: horariosLivres, situacaoDoDia: situacaoDoDia, diasDoMes: diasDoMes, primeiroDiaLivre: primeiroDiaLivre,
+    normalizarWhats: normalizarWhats, whatsValido: whatsValido, formatarWhats: formatarWhats, validarCliente: validarCliente,
+    validar: validar, reservar: reservar, podeAlterar: podeAlterar, cancelar: cancelar, reagendar: reagendar, marcarStatus: marcarStatus,
+    bloquear: bloquear, desbloquear: desbloquear, buscar: buscar, codigoTexto: codigoTexto, novoCodigo: novoCodigo, novoId: novoId,
+    livresNoDia: livresNoDia, resumo: resumo, clientes: clientes
+  };
+});
