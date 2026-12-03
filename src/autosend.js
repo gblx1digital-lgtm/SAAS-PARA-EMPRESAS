@@ -20,8 +20,14 @@
  * Aprovação (padrão: ligada): só sai a empresa que você aprovou na aba Aprovar (o site e a mensagem
  * daquela versão), na ordem da fila. Sem a aprovação, só saem sites com nota 9 ou mais em tudo.
  * O link do site é aberto de novo logo antes de cada envio: se não abrir, a mensagem não sai.
+ *
+ * Travas: a última conferência é feita logo antes de a mensagem sair, depois do "digitando..."
+ * (pausou, a empresa respondeu ou saiu da fila? não sai, e a empresa volta para a fila). WhatsApp
+ * desconectado pelo celular desliga o robô. No Railway sem volume, o robô não liga (src/volume.js).
+ * Depois de reiniciar, o intervalo desde a última mensagem continua valendo.
  */
 const storage = require('./storage');
+const volume = require('./volume');
 const leads = require('./leads');
 const messages = require('./messages');
 const whatsapp = require('./whatsapp');
@@ -217,11 +223,24 @@ function podeEnviar(l) {
 }
 
 /**
+ * Por que a mensagem não pode mais sair ('' = pode). Conferido depois do link e de novo logo antes
+ * de enviar, depois do "digitando...": o envio leva alguns segundos e muita coisa muda nesse tempo.
+ */
+function motivoParaParar(l) {
+  if (!config().enabled) return 'o envio foi pausado';
+  if (l.status !== 'novo') return 'a empresa respondeu ou mudou de situação durante o envio';
+  if (contacted().has(l.phone)) return 'este número conversou com o seu WhatsApp durante o envio';
+  if (l.autoSkip || String(l.notes || '').trim()) return 'a empresa saiu da fila durante o envio';
+  if (!podeEnviar(l)) return 'a empresa saiu da aprovação durante o envio';
+  return '';
+}
+
+/**
  * Mantém até 5 empresas preparadas à frente, uma por vez (só com o robô ligado):
  * primeiro a mensagem que faltou num site pronto; depois o site da próxima empresa da fila.
  */
 function prepararAFrente(cfg, now = Date.now()) {
-  if (!cfg.enabled || now < prepararDepois || !ia.configurada() || messages.missingSenderName(storage.read('settings', {})) || ia.limiteAtingido(now)) return;
+  if (!cfg.enabled || now < prepararDepois || !volume.atual().persistente || !ia.configurada() || messages.missingSenderName(storage.read('settings', {})) || ia.limiteAtingido(now)) return;
   const fila = queue(cfg);
   if (fila.some(emPreparo)) return;
   const semMensagem = fila.find(l => preparada(l) && previa.pronta(l) && !ia.pronta(l) && !l.contactedAt);
@@ -296,6 +315,7 @@ function describe(now = Date.now()) {
   const q = fila.length;
   const base = { enabled: cfg.enabled, hourCount, hourLimit: cfg.hourlyLimit, dayCount, dayLimit: cfg.dailyLimit, queue: q, nextAt: null, pausedReason };
   if (!cfg.enabled) return { ...base, state: 'desligado', message: pausedReason || 'Envio automático desligado.' };
+  if (!volume.atual().persistente) return { ...base, state: 'sem_volume', message: volume.aviso(volume.atual()) };
   if (wa.status !== 'connected') return { ...base, state: 'sem_conexao', message: 'Aguardando o WhatsApp conectar.' };
   if (messages.missingSenderName(storage.read('settings', {}))) return { ...base, state: 'sem_nome', message: 'Preencha seu nome em Mensagens para começar.' };
   if (!ia.configurada()) return { ...base, state: 'sem_ia', message: 'Falta a chave da IA (ANTHROPIC_API_KEY) nas variáveis do Railway. Veja o README.' };
@@ -383,16 +403,28 @@ async function tick() {
         }
         return;
       }
-      if (!podeEnviar(lead)) return;
+      if (motivoParaParar(lead)) return; // pausou ou mudou algo enquanto o link era conferido
     }
     const text = ia.pronta(lead, new Date()); // já escrita, conferida e aprovada; só a saudação é acertada agora
     if (!text) return;
 
     // Reserva a empresa antes de enviar e grava na hora (não manda duas vezes, nem se o servidor cair)
-    lead.contactedAt = new Date().toISOString();
+    const reserva = new Date().toISOString();
+    lead.contactedAt = reserva;
     storage.save('leads');
     storage.flush();
-    const r = await whatsapp.sendText(lead.phone, text);
+    const r = await whatsapp.sendText(lead.phone, text, { antesDeEnviar: () => !motivoParaParar(lead) });
+    if (r.reason === 'cancelado') {
+      // Não saiu: volta para a fila se continua "Nova" (quem respondeu fica de fora, como sempre)
+      if (lead.status === 'novo' && lead.contactedAt === reserva) lead.contactedAt = null;
+      storage.save('leads');
+      nextAt = Date.now() + MIN_GAP_MS;
+      const motivo = motivoParaParar(lead) || 'a empresa mudou durante o envio';
+      addLog({ leadId: lead.id, name: lead.name, phone: lead.phone, result: 'cancelada', error: `Não enviada: ${motivo}.` });
+      // Você mandou mensagem pelo celular nesse meio-tempo (a reserva escondia): fica registrada como "pelo celular"
+      if (lead.status === 'novo' && contacted().has(lead.phone)) await handleOutgoing(lead.phone);
+      return;
+    }
     nextAt = Date.now() + gapMs(cfg);
 
     if (r.ok) {
@@ -492,9 +524,26 @@ async function handleOutgoing(phone) {
   return lead;
 }
 
+/** WhatsApp desconectado pelo celular: o robô desliga (ler o QR de novo, até com outro chip, não religa). */
+function desconectadoPeloCelular() {
+  saveConfig({ enabled: false });
+  pausedReason = 'O WhatsApp foi desconectado pelo celular. Conecte de novo e ligue o envio quando quiser.';
+}
+
+/** Quando saiu a última mensagem automática (0 = nunca). */
+function ultimoEnvio() {
+  const l = log();
+  for (let i = l.length - 1; i >= 0; i--) if (l[i].result === 'enviada') return new Date(l[i].at).getTime() || 0;
+  return 0;
+}
+
 function start() {
   whatsapp.setIncomingHandler(handleIncoming);
   whatsapp.setOutgoingHandler(handleOutgoing);
+  whatsapp.setLoggedOutHandler(desconectadoPeloCelular);
+  // Cada publicação reinicia o servidor: o intervalo desde a última mensagem continua valendo
+  const ultimo = ultimoEnvio();
+  if (ultimo) nextAt = Math.max(nextAt, ultimo + gapMs(config()));
   clearInterval(timer);
   timer = setInterval(tick, TICK_MS);
   if (timer.unref) timer.unref();

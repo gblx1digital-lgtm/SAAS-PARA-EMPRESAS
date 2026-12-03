@@ -10,6 +10,7 @@ const compression = require('compression');
 const rateLimit = require('express-rate-limit');
 const auth = require('./src/auth');
 const storage = require('./src/storage');
+const volume = require('./src/volume');
 const leads = require('./src/leads');
 const google = require('./src/google');
 const cities = require('./src/cities');
@@ -210,7 +211,8 @@ app.get('/api/config', (req, res) => {
     states: cities.states(),
     googleConfigured: google.isConfigured(),
     ia: { configurada: ia.configurada(), modelos: iaRegras.MODELOS, instrucoesPadrao: iaRegras.INSTRUCOES_PADRAO, limiteDia: ia.LIMITE_DIA },
-    previa: { configurada: previa.configurada(), base: previa.base(), navegador: qa.disponivel(), sitesPorDiaMax: previa.SITES_POR_DIA_MAX, modeloSitePadrao: ia.MODELO_SITE_PADRAO }
+    previa: { configurada: previa.configurada(), base: previa.base(), navegador: qa.disponivel(), sitesPorDiaMax: previa.SITES_POR_DIA_MAX, modeloSitePadrao: ia.MODELO_SITE_PADRAO },
+    volume: { ...volume.atual(), aviso: volume.aviso(volume.atual()) }
   });
 });
 
@@ -543,7 +545,25 @@ function autosendPayload() {
     waiting: leads.stats().byStatus.respondeu || 0, // responderam e esperam você
     whatsapp: whatsapp.status(),
     ia: ia.gasto(),
-    aprovar: contagemAprovar()
+    aprovar: contagemAprovar(),
+    pronto: prontoParaEnviar()
+  };
+}
+/** O que precisa estar certo antes do primeiro envio real (a lista "Pronto para enviar" do painel). */
+function prontoParaEnviar() {
+  const v = volume.atual();
+  return {
+    whatsapp: whatsapp.status().status === 'connected',
+    nome: !messages.missingSenderName(storage.read('settings', {})),
+    ia: ia.configurada(),
+    endereco: previa.configurada(),
+    siteNaMensagem: previa.ligada(),
+    volume: v.persistente,
+    volumeAviso: volume.aviso(v),
+    volumePasta: v.pasta,
+    railway: v.railway,
+    navegador: qa.disponivel(),
+    aprovarAntes: previa.aprovarAntes()
   };
 }
 function contagemAprovar() {
@@ -555,6 +575,8 @@ app.get('/api/autosend', (req, res) => res.json(autosendPayload()));
 app.put('/api/autosend', (req, res) => {
   const b = req.body || {};
   if (b.enabled === true) {
+    const v = volume.atual();
+    if (!v.persistente) return res.status(400).json({ error: volume.aviso(v) });
     if (whatsapp.status().status !== 'connected') {
       return res.status(400).json({ error: 'Conecte o WhatsApp pelo QR Code antes de ligar o envio automático.' });
     }
@@ -577,6 +599,9 @@ if (whatsapp.FAKE) {
   app.get('/api/test/wa/sent', (req, res) => res.json(whatsapp.fake.sent));
   app.post('/api/test/wa/no-whatsapp', (req, res) => { whatsapp.fake.noWhatsApp.add(req.body.phone); res.json({ ok: true }); });
   app.post('/api/test/wa/fail', (req, res) => { whatsapp.fake.failNext = Number(req.body.n) || 0; res.json({ ok: true }); });
+  app.post('/api/test/wa/logged-out', (req, res) => res.json(whatsapp.fake.logoutFromPhone()));
+  app.post('/api/test/wa/typing', (req, res) => { whatsapp.fake.digitandoMs = Number(req.body.ms) || 0; res.json({ ok: true }); });
+  app.get('/api/test/wa/typing', (req, res) => res.json({ phone: whatsapp.fake.digitando }));
 }
 
 app.use((err, req, res, next) => {
@@ -599,6 +624,10 @@ app.listen(PORT, () => {
   console.log(`🔎 Prospecção de Sites rodando na porta ${PORT}`);
   if (!process.env.ADMIN_PASSWORD) console.warn('⚠️  Defina ADMIN_PASSWORD para conseguir entrar.');
   if (!google.isConfigured()) console.warn('⚠️  Defina GOOGLE_PLACES_API_KEY para buscar empresas no Google.');
+  if (!ia.configurada()) console.warn('⚠️  Defina ANTHROPIC_API_KEY: sem ela, a IA não monta os sites nem escreve as mensagens, e o envio automático não liga.');
+  const v = volume.atual();
+  if (!v.persistente) console.warn(`⚠️  ${volume.aviso(v)}`);
+  if (v.railway && !previa.configurada()) console.warn('⚠️  Gere um domínio no Railway (Settings → Networking) ou defina PREVIA_URL: sem endereço público, as mensagens saem sem o link do site.');
   apagarNichosAntigos(); // nicho que saiu da busca: apaga as empresas dele que nunca tiveram contato
   previa.iniciar();      // prévias antigas ganham o visual novo; montagens interrompidas viram erro
   whatsapp.autoStart();  // reconecta se já leu o QR antes

@@ -28,6 +28,7 @@ let starting = false;
 let reconnectTimer = null;
 let onIncoming = () => {};
 let onOutgoing = () => {};
+let onLoggedOut = () => {};
 let unpairedRetries = 0; // tentativas sem ninguém ler o QR (para não ficar gerando QR para sempre)
 const MAX_UNPAIRED_RETRIES = 4;
 const lidToPhone = new Map(); // WhatsApp novo usa "LID" em vez do número em algumas conversas
@@ -56,6 +57,15 @@ function status() {
 function setIncomingHandler(fn) { onIncoming = fn; }
 /** Mensagens que VOCÊ mandou pelo celular (fora do sistema): a empresa sai do envio automático. */
 function setOutgoingHandler(fn) { onOutgoing = fn; }
+/** Sessão encerrada pelo celular (Aparelhos conectados → Desconectar): o envio automático desliga. */
+function setLoggedOutHandler(fn) { onLoggedOut = fn; }
+function avisarDesconexao() {
+  try {
+    Promise.resolve(onLoggedOut()).catch(err => console.error('[WhatsApp desconectado]', err.message));
+  } catch (err) {
+    console.error('[WhatsApp desconectado]', err.message);
+  }
+}
 
 /** Número da conversa (o WhatsApp novo às vezes usa um "LID" no lugar do número). */
 function phoneOf(jids) {
@@ -130,6 +140,7 @@ async function start(forceNew = false, manual = false) {
           // Desconectado pelo celular: apaga a sessão e espera um QR novo
           Object.assign(state, { status: 'off', qrDataUrl: null, phone: '', name: '', lastError: 'Sessão encerrada pelo celular. Conecte de novo.' });
           fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+          avisarDesconexao(); // o envio automático desliga (ler o QR de novo não religa sozinho)
         } else if (!fs.existsSync(path.join(AUTH_DIR, 'creds.json')) && ++unpairedRetries > MAX_UNPAIRED_RETRIES) {
           // Ninguém leu o QR (ou sem internet): para de tentar até você clicar em Conectar de novo
           unpairedRetries = 0;
@@ -184,10 +195,12 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 /**
  * Envia um texto. Confere antes se o número tem WhatsApp e mostra "digitando..." por alguns
  * segundos, como uma pessoa faria. Devolve { ok, reason, jid }.
- *   reason: not_connected | no_whatsapp | error
+ *   reason: not_connected | no_whatsapp | cancelado | error
+ * antesDeEnviar: conferência feita logo antes de a mensagem sair, depois do "digitando..." (se
+ * devolver falso, não envia: você pausou, a empresa respondeu ou saiu da fila nesse meio-tempo).
  */
-async function sendText(localDigits, text) {
-  if (FAKE) return fake.send(localDigits, text);
+async function sendText(localDigits, text, { antesDeEnviar } = {}) {
+  if (FAKE) return fake.send(localDigits, text, { antesDeEnviar });
   if (state.status !== 'connected' || !sock) return { ok: false, reason: 'not_connected' };
   try {
     const [found] = await sock.onWhatsApp(toIntl(localDigits));
@@ -200,6 +213,8 @@ async function sendText(localDigits, text) {
       await sleep(2500 + Math.round(Math.random() * 3000) + Math.min(text.length * 15, 4000));
       await sock.sendPresenceUpdate('paused', jid);
     } catch (e) { /* "digitando" é só cortesia */ }
+    if (state.status !== 'connected' || !sock) return { ok: false, reason: 'not_connected' };
+    if (antesDeEnviar && !antesDeEnviar()) return { ok: false, reason: 'cancelado' };
     await sock.sendMessage(jid, { text });
     return { ok: true, jid, waPhone: jidToLocal(jid) };
   } catch (e) {
@@ -219,6 +234,8 @@ const fake = {
   sent: [],
   noWhatsApp: new Set(),
   failNext: 0,
+  digitandoMs: 0,   // quanto tempo fica "digitando..." (para testar a pausa no meio do envio)
+  digitando: null,  // celular que está "digitando" agora
   async start(forceNew) {
     if (forceNew) this.paired = false;
     if (!this.paired) {
@@ -235,10 +252,24 @@ const fake = {
     Object.assign(state, { status: 'off', qrDataUrl: null, phone: '', name: '' });
     return status();
   },
-  async send(phone, text) {
+  /** Desconectado pelo celular (como o WhatsApp avisa). */
+  logoutFromPhone() {
+    this.paired = false;
+    Object.assign(state, { status: 'off', qrDataUrl: null, phone: '', name: '', lastError: 'Sessão encerrada pelo celular. Conecte de novo.' });
+    avisarDesconexao();
+    return status();
+  },
+  async send(phone, text, { antesDeEnviar } = {}) {
     if (state.status !== 'connected') return { ok: false, reason: 'not_connected' };
     if (this.failNext > 0) { this.failNext--; return { ok: false, reason: 'error', error: 'falha simulada' }; }
     if (this.noWhatsApp.has(phone)) return { ok: false, reason: 'no_whatsapp' };
+    if (this.digitandoMs) {
+      this.digitando = phone;
+      await sleep(this.digitandoMs);
+      this.digitando = null;
+    }
+    if (state.status !== 'connected') return { ok: false, reason: 'not_connected' };
+    if (antesDeEnviar && !antesDeEnviar()) return { ok: false, reason: 'cancelado' };
     this.sent.push({ phone, text, at: Date.now() });
     return { ok: true, jid: `55${phone}@s.whatsapp.net`, waPhone: phone };
   },
@@ -246,4 +277,4 @@ const fake = {
   outgoing(phone) { return onOutgoing(phone); }
 };
 
-module.exports = { start, logout, status, sendText, autoStart, setIncomingHandler, setOutgoingHandler, FAKE, fake, formatDisplay };
+module.exports = { start, logout, status, sendText, autoStart, setIncomingHandler, setOutgoingHandler, setLoggedOutHandler, FAKE, fake, formatDisplay };

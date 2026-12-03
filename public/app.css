@@ -197,7 +197,21 @@ dialog.viewer[open] { display: flex; flex-direction: column; }
 .as-status .dot { width: 12px; height: 12px; border-radius: 50%; background: #9ca3af; flex-shrink: 0; }
 .as-status.st-pronto .dot, .as-status.st-aguardando .dot { background: var(--green); box-shadow: 0 0 0 4px #dcfce7; }
 .as-status.st-limite_hora .dot, .as-status.st-limite_dia .dot, .as-status.st-fora_horario .dot { background: #f59e0b; }
-.as-status.st-sem_conexao .dot, .as-status.st-sem_fila .dot, .as-status.st-sem_nome .dot, .as-status.st-sem_ia .dot, .as-status.st-falha_montagem .dot { background: var(--red); }
+.as-status.st-sem_conexao .dot, .as-status.st-sem_fila .dot, .as-status.st-sem_nome .dot, .as-status.st-sem_ia .dot, .as-status.st-falha_montagem .dot, .as-status.st-sem_volume .dot { background: var(--red); }
+/* Lista "Pronto para enviar" (antes do primeiro envio real) */
+.pronto { margin: 12px 0 0; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.pronto > summary { cursor: pointer; padding: 10px 14px; font-weight: 600; font-size: 0.92rem; }
+.pronto.falta { border-color: #fecaca; background: #fef2f2; }
+.pronto.falta > summary { color: #b91c1c; }
+.pronto.ok > summary { color: var(--green); }
+.pronto-lista { list-style: none; margin: 0; padding: 0 14px 12px; display: grid; gap: 10px; }
+.pronto-lista li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; font-size: 0.88rem; }
+.pronto-lista li small { display: block; color: var(--muted); font-size: 0.82rem; margin-top: 1px; overflow-wrap: anywhere; }
+.pronto-lista .ic { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 0.72rem; font-weight: 700; margin-top: 1px; }
+.pronto-lista .sim .ic { background: #dcfce7; color: #166534; }
+.pronto-lista .nao .ic { background: #fee2e2; color: #b91c1c; }
+.pronto-lista .aviso .ic { background: #fef3c7; color: #92400e; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .as-status.st-preparando .dot { background: var(--green); box-shadow: 0 0 0 4px #dcfce7; }
 .as-status.st-limite_ia .dot { background: #f59e0b; }
 .meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0 8px; }
@@ -238,6 +252,7 @@ table.log td { padding: 8px; border-bottom: 1px solid #f3f4f6; vertical-align: t
 .res-sem_whatsapp { background: #fef3c7; color: #92400e; }
 .res-erro { background: #fee2e2; color: #b91c1c; }
 .res-manual { background: #e0f2fe; color: #075985; }
+.res-cancelada { background: #f3f4f6; color: #374151; }
 .st-contatado { background: #e0f2fe; color: #075985; }
 .st-respondeu { background: #dcfce7; color: #166534; }
 .st-negociando { background: #ffedd5; color: #9a3412; }

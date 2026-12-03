@@ -762,7 +762,7 @@ $('#g-result').addEventListener('click', (e) => {
 // ─── WhatsApp automático ──────────────────────────────────────────────────────
 const WA_LABEL = { off: 'Desconectado', starting: 'Conectando...', qr: 'Aguardando a leitura do QR Code', connected: 'Conectado', reconnecting: 'Reconectando...', error: 'Erro' };
 const DAY_LABEL = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-const RESULT_LABEL = { enviada: 'Enviada', sem_whatsapp: 'Sem WhatsApp', erro: 'Erro', manual: 'Enviada pelo celular' };
+const RESULT_LABEL = { enviada: 'Enviada', sem_whatsapp: 'Sem WhatsApp', erro: 'Erro', manual: 'Enviada pelo celular', cancelada: 'Não enviada' };
 let AS = null;            // última situação do envio automático
 let asTimer = null;
 let asFormDirty = false;  // não apaga as regras que você está editando
@@ -806,6 +806,37 @@ function renderAutosendStatus(st) {
   tg.textContent = st.enabled ? 'Pausar envio' : 'Ligar envio automático';
   tg.className = st.enabled ? 'btn btn-ghost' : 'btn btn-primary';
   updateCountdown();
+}
+
+/** Lista "Pronto para enviar": o que precisa estar certo antes do primeiro envio real. */
+let prontoFaltavam = -1;
+function renderPronto(p) {
+  if (!p) return;
+  const itens = [
+    ['WhatsApp conectado', p.whatsapp ? 'sim' : 'nao', p.whatsapp ? 'O chip de prospecção está conectado.' : 'Conecte pelo QR Code, no quadro Conexão.'],
+    ['Seu nome nas mensagens', p.nome ? 'sim' : 'nao', p.nome ? 'Preenchido em Mensagens e IA.' : 'Preencha "Seu nome" em Mensagens e IA.'],
+    ['Chave da IA', p.ia ? 'sim' : 'nao', p.ia ? 'A IA monta os sites e escreve as mensagens.' : 'Crie ANTHROPIC_API_KEY em Variables, no Railway.'],
+    ['Volume dos dados', p.volume ? 'sim' : 'nao', p.volume
+      ? (p.railway ? `Volume do Railway em ${p.volumePasta}: os dados continuam depois de cada publicação.` : `Dados guardados em ${p.volumePasta}.`)
+      : p.volumeAviso],
+    ['Endereço público dos sites', !p.endereco ? 'nao' : p.siteNaMensagem ? 'sim' : 'aviso', !p.endereco
+      ? 'Gere um domínio no Railway (Settings → Networking) ou crie PREVIA_URL: sem ele, as mensagens saem sem o site.'
+      : p.siteNaMensagem ? 'O link do site vai na mensagem e é testado antes de cada envio.' : 'O site está desligado em Mensagens e IA: as mensagens saem sem o link.'],
+    ['Navegador que confere os sites', p.navegador ? 'sim' : 'aviso', p.navegador ? 'Cada site é conferido no celular, no tablet e no computador.' : 'Sem o Chromium, os sites ficam sem conferência visual. Publique pelo Dockerfile do projeto.'],
+    ['Aprovar antes de enviar', p.aprovarAntes ? 'sim' : 'aviso', p.aprovarAntes ? 'Só sai o que você aprovar na aba Aprovar.' : 'Aprovação desligada: o robô envia sozinho os sites com nota 9 ou mais.']
+  ];
+  const faltam = itens.filter(i => i[1] === 'nao').length;
+  const avisos = itens.filter(i => i[1] === 'aviso').length;
+  const box = $('#as-pronto');
+  box.className = `pronto ${faltam ? 'falta' : 'ok'}`;
+  $('#as-pronto-resumo').textContent = faltam ? `Antes de ligar: ${faltam === 1 ? 'falta 1 item' : `faltam ${faltam} itens`}`
+    : `✓ Pronto para enviar${avisos ? ` (${avisos === 1 ? '1 aviso' : `${avisos} avisos`})` : ''}`;
+  const rotulo = { sim: 'Pronto', nao: 'Falta', aviso: 'Aviso' };
+  $('#as-pronto-lista').innerHTML = itens.map(([titulo, st, txt]) => `
+    <li class="${st}"><span class="ic" aria-hidden="true">${st === 'sim' ? '✓' : st === 'nao' ? '✕' : '!'}</span>
+      <div><span class="sr-only">${rotulo[st]}: </span><strong>${esc(titulo)}</strong><small>${esc(txt)}</small></div></li>`).join('');
+  // Abre sozinha quando falta algo (sem brigar com quem abriu ou fechou)
+  if (faltam !== prontoFaltavam) { box.open = faltam > 0; prontoFaltavam = faltam; }
 }
 
 function updateCountdown() {
@@ -976,6 +1007,7 @@ async function loadAutosend() {
     AS = data;
     renderWhatsapp(data.whatsapp);
     renderAutosendStatus(data.status);
+    renderPronto(data.pronto);
     renderAutosendForm(data.config, data.available);
     renderLimitInfo();
     renderNext(data.next, data.status.queue);
@@ -1022,6 +1054,7 @@ $('#btn-as-toggle').addEventListener('click', async () => {
   try {
     AS = await api('/api/autosend', { method: 'PUT', body: { enabled: enable } });
     renderAutosendStatus(AS.status);
+    renderPronto(AS.pronto);
   } catch (err) { alert(err.message); }
 });
 $('#btn-as-save').addEventListener('click', async () => {

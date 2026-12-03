@@ -50,6 +50,7 @@ Antes de apagar, o sistema grava uma cópia em `backup/` (na pasta de dados). As
    |---|---|
    | `ADMIN_PASSWORD` | Uma senha forte, com pelo menos 8 caracteres. É a senha para entrar no site. |
    | `GOOGLE_PLACES_API_KEY` | Sua chave do Google. Pode ser **a mesma chave do Clinova Prospecção**. |
+   | `ANTHROPIC_API_KEY` | Chave da IA que monta os sites e escreve as mensagens (veja [Mensagens escritas pela IA](#mensagens-escritas-pela-ia)). Sem ela, o envio automático não liga. |
    | `NODE_ENV` | `production` |
 
 4. Em **Settings → Networking → Generate Domain**, gere um endereço.
@@ -86,6 +87,20 @@ Se você já tem a chave do Clinova, use a mesma. Para criar uma nova:
 
 A sessão fica salva no volume `/data`: depois de ler o QR uma vez, o site reconecta sozinho quando reinicia. Rode **uma cópia só** do serviço no Railway, senão as duas enviam.
 
+### Antes do primeiro envio real
+
+Conectar o WhatsApp não envia nada: o robô começa desligado e, com **Aprovar antes** ligado (padrão), só sai o que você aprovar. No painel, a lista **Pronto para enviar** (no quadro **Envio automático**) mostra ✓ ou ✕ em cada item e o que fazer.
+
+1. **Railway → Volumes:** o volume com Mount Path `/data`. Sem ele, o envio não liga: a lista de quem já recebeu sumiria a cada publicação.
+2. **Railway → Variables:**
+   - precisam existir `ADMIN_PASSWORD`, `GOOGLE_PLACES_API_KEY`, `ANTHROPIC_API_KEY` e `NODE_ENV=production`;
+   - não podem existir as variáveis de teste (`WHATSAPP_FAKE`, `AUTOSEND_FAST`, `QA_FALSO`, `ANTHROPIC_BASE_URL`, `PLACES_BASE_URL`).
+3. **Railway → Settings → Networking:** um domínio gerado (ou `PREVIA_URL`), para o link dos sites. Uma cópia só do serviço.
+4. **Chip só para prospecção:** leia o QR com ele, não com o WhatsApp que você usa com clientes.
+5. **Teste sem enviar:** em **Mensagens**, preencha **Seu nome** e clique em **Escrever um exemplo**. Na aba **Aprovar**, confira se o site chega a **Publicada**, com nota, e se a mensagem está boa.
+6. **Comece devagar:** deixe **Aprovar antes** ligado, use 10 por hora e 30 por dia nas primeiras semanas e aprove poucas empresas no começo.
+7. Com a lista toda ✓, clique em **Ligar envio automático**.
+
 ### Quem recebe
 
 - Só empresas com status **Nova**, com **celular** e, por padrão, **sem site próprio**, começando pela **prioridade mais alta**.
@@ -113,8 +128,12 @@ Proteção fixa: no mínimo **1 minuto entre uma mensagem e outra**. O envio só
 - Cada empresa recebe uma mensagem escrita só para ela, e o sistema confere cada uma antes do envio (veja abaixo).
 - **Quem responde sai da fila** e aparece em **Respostas recebidas** (e com um número verde na aba). Responda pelo celular do chip.
 - **Quem recusa ou pede para parar** ("não tenho interesse", "já temos site", "pare", "me tire da lista"...) vira **Não quer contato** e nunca mais recebe.
-- 3 erros seguidos pausam o envio sozinho. Desconectar o WhatsApp também pausa.
+- **Pausar vale na hora.** A última conferência é feita logo antes de a mensagem sair, depois do "digitando...". Se você pausou, se a empresa respondeu ou se ela saiu da fila ou da aprovação nesse meio-tempo, a mensagem não sai e aparece como **Não enviada** nos últimos envios. A empresa volta para a fila, a menos que tenha respondido.
+- 3 erros seguidos pausam o envio sozinho.
+- **Desconectar o WhatsApp desliga o envio**, tanto pelo painel quanto pelo celular (**Aparelhos conectados**). Ler o QR de novo, até com outro chip, não religa sozinho: ligue quando quiser.
 - Sem o seu nome preenchido ou sem a chave da IA, o envio não começa.
+- No Railway, **sem o volume `/data`, o envio não liga**, porque a lista de quem já recebeu sumiria a cada publicação.
+- Cada publicação reinicia o servidor, mas o intervalo desde a última mensagem continua valendo.
 
 ### Mensagens escritas pela IA
 
@@ -372,7 +391,6 @@ npm run test:navegador
 
 | Variável | Para quê |
 |---|---|
-| `ANTHROPIC_API_KEY` | Chave da IA que escreve as mensagens (console.anthropic.com → API Keys). Sem ela, o envio automático não liga. |
 | `CHROMIUM_PATH` | Caminho do navegador que confere os sites. Não precisa: o sistema acha sozinho o Chromium do `Dockerfile`. |
 | `PREVIA_URL` | Endereço público das prévias, com um domínio seu (ex.: `https://previa.seudominio.com.br`). Sem ela, no Railway, usa o endereço público dele. |
 | `DATA_DIR` | Pasta dos dados (no Docker já é `/data`). |

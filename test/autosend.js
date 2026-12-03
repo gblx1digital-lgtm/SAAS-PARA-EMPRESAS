@@ -80,6 +80,28 @@ check('prévia: link no meio da frase, recusa', regras.conferir({ ...COM_PREVIA,
 check('prévia: a linha do link sem ter prévia, recusa', regras.conferir(COM_PREVIA, fichaLead, 'Ana').some(x => /ainda não tem prévia/.test(x)));
 check('prévia: oferecer montar quando o site já está pronto, recusa', regras.conferir({ ...COM_PREVIA, mensagem: COM_PREVIA.mensagem.replace('O que achou?', 'Posso montar o site completo para vocês?') }, fichaLead, 'Ana', { comPrevia: true }).some(x => /sem oferecer montar/.test(x)));
 
+// ─── Volume do Railway (sem servidor) ───────────────────────────────────────
+const volume = require('../src/volume');
+const RW = { RAILWAY_PROJECT_ID: 'projeto', RAILWAY_SERVICE_ID: 'servico' };
+const discos = (mapa) => (p) => { if (!(p in mapa)) throw new Error('sem acesso'); return mapa[p]; };
+const vol = (env, dir, mapa) => volume.conferir({ env, dir, programa: '/app', disco: discos(mapa) });
+let vv = vol({}, '/data', { '/data': 1, '/app': 1 });
+check('volume: fora do Railway, a pasta dos dados é do próprio disco', vv.persistente && !vv.railway && volume.aviso(vv) === '', JSON.stringify(vv));
+vv = vol(RW, '/data', { '/data': 1, '/app': 1 });
+check('volume: no Railway sem volume, /data fica no disco do contêiner (e o aviso diz o que fazer)', !vv.persistente && vv.railway &&
+  volume.aviso(vv) === 'Crie o volume /data no Railway antes de ligar o envio: sem ele, a lista de quem já recebeu some a cada publicação e a mesma empresa pode receber duas vezes.', volume.aviso(vv));
+vv = vol({ ...RW, RAILWAY_VOLUME_MOUNT_PATH: '/data' }, '/data', { '/data': 1, '/app': 1 });
+check('volume: o Railway informa o volume em /data', vv.persistente && volume.aviso(vv) === '');
+vv = vol({ ...RW, RAILWAY_VOLUME_MOUNT_PATH: '/data' }, '/data/empresas', {});
+check('volume: pasta dos dados dentro do volume conta', vv.persistente);
+vv = vol(RW, '/data', { '/data': 7, '/app': 1 });
+check('volume: sem a variável do Railway, um disco à parte em /data conta como volume', vv.persistente);
+vv = vol({ ...RW, RAILWAY_VOLUME_MOUNT_PATH: '/app/data' }, '/data', { '/data': 1, '/app': 1 });
+check('volume: montado em outra pasta, o aviso diz onde está e onde devia estar', !vv.persistente &&
+  /^O volume do Railway está em \/app\/data, mas os dados ficam em \/data\. Mude o Mount Path do volume para \/data/.test(volume.aviso(vv)), volume.aviso(vv));
+vv = vol(RW, '/data', {});
+check('volume: sem como conferir o disco, conta como sem volume', !vv.persistente);
+
 // ─── IA falsa (no lugar da Anthropic) ───────────────────────────────────────
 // Por padrão escreve uma mensagem que passa na conferência, com os dados do pedido. Para os sites:
 // o projeto é o da empresa fictícia do mesmo nicho (test/fixtures/sites.js, escrito como a IA
@@ -432,6 +454,8 @@ const sent = async () => (await call('GET', '/api/test/wa/sent')).json;
     await testesDaIA();
     await testesSemChave();
     await testesDaPrevia();
+    await testesTravas();
+    await testesVolume();
     iaServer.close();
     console.log(`\n${pass} ok, ${fail} falhas`);
     fs.rmSync(TMP, { recursive: true, force: true });
@@ -1197,5 +1221,207 @@ async function testesDaPrevia() {
     google.close();
     proxy.close();
     if (fail) console.log('\n--- log do servidor (sites) ---\n' + log.slice(-4000));
+  }
+}
+
+// ─── Travas antes do primeiro envio real ────────────────────────────────────
+// Servidor próprio, com o WhatsApp simulado "digitando..." por um tempo (a pausa e a resposta
+// chegam no meio do envio), reinício logo depois de um envio e desconexão pelo celular.
+function subir(D, P, extra = {}) {
+  const app = spawn(process.execPath, ['server.js'], {
+    cwd: ROOT,
+    env: { ...process.env, PORT: String(P), DATA_DIR: D, ADMIN_PASSWORD: PASSWORD, NODE_ENV: 'test', WHATSAPP_FAKE: '1', AUTOSEND_FAST: '1', ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: IA.url, ...extra },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  const srv = { app, log: '', ck: '' };
+  app.stdout.on('data', d => { srv.log += d; }); app.stderr.on('data', d => { srv.log += d; });
+  srv.c = async (method, p, body) => {
+    const res = await fetch(`http://localhost:${P}${p}`, { method, headers: { 'Content-Type': 'application/json', ...(srv.ck ? { Cookie: srv.ck } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const json = await res.json().catch(() => null);
+    if (p === '/api/login') srv.ck = (res.headers.get('set-cookie') || '').split(';')[0];
+    return { s: res.status, json };
+  };
+  srv.entrar = async () => {
+    for (let i = 0; i < 80; i++) { try { await fetch(`http://localhost:${P}/api/health`); break; } catch (e) { await sleep(100); } }
+    await srv.c('POST', '/api/login', { password: PASSWORD });
+  };
+  srv.conectar = async () => { await srv.c('POST', '/api/whatsapp/connect', {}); await srv.c('POST', '/api/test/wa/pair'); };
+  srv.parar = () => new Promise(r => { app.once('exit', r); app.kill('SIGTERM'); setTimeout(r, 2000); });
+  return srv;
+}
+/** Espera até a condição dar certo (ou o tempo acabar). */
+async function esperar(fn, ms = 5000) {
+  const fim = Date.now() + ms;
+  while (Date.now() < fim) {
+    const v = await fn();
+    if (v) return v;
+    await sleep(20);
+  }
+  return null;
+}
+
+async function testesTravas() {
+  const D = path.join(TMP, 'data-travas');
+  fs.mkdirSync(D, { recursive: true });
+  const empresas = [];
+  for (let i = 601; i <= 610; i++) empresas.push(lead(i));
+  fs.writeFileSync(path.join(D, 'leads.json'), JSON.stringify(empresas));
+  fs.writeFileSync(path.join(D, 'settings.json'), JSON.stringify({ senderName: 'Ana', aprovarAntes: false,
+    autosend: { enabled: false, hourlyLimit: 60, dailyLimit: 500, start: '00:00', end: '23:59', days: [0, 1, 2, 3, 4, 5, 6] } }));
+  const P = PORT + 600;
+  let srv = subir(D, P);
+  try {
+    await srv.entrar();
+    let r = await srv.c('GET', '/api/config');
+    check('travas: fora do Railway, os dados ficam no disco (sem aviso de volume)', r.json.volume && r.json.volume.persistente === true && r.json.volume.railway === false && r.json.volume.aviso === '', JSON.stringify(r.json.volume));
+    check('travas: ao subir, não avisa de volume fora do Railway', !/Crie o volume/.test(srv.log));
+    await srv.conectar();
+    r = await srv.c('GET', '/api/autosend');
+    check('lista "Pronto para enviar": WhatsApp, nome, chave da IA e volume certos; sem endereço público e sem aprovação, avisa',
+      r.json.pronto && r.json.pronto.whatsapp && r.json.pronto.nome && r.json.pronto.ia && r.json.pronto.volume && r.json.pronto.endereco === false && r.json.pronto.aprovarAntes === false,
+      JSON.stringify(r.json.pronto));
+    const naFila = r.json.status.queue;
+    const digitando = async () => (await srv.c('GET', '/api/test/wa/typing')).json.phone;
+    const enviadas = async () => (await srv.c('GET', '/api/test/wa/sent')).json;
+    const ficha = async (id) => (await srv.c('GET', `/api/leads/${id}`)).json;
+    const idDo = (tel) => empresas.find(l => l.phone === tel).id;
+
+    // 1. Pausar durante o "digitando...": a mensagem não sai e a empresa volta para a fila
+    await srv.c('POST', '/api/test/wa/typing', { ms: 1500 });
+    await srv.c('PUT', '/api/autosend', { enabled: true });
+    const p1 = await esperar(digitando);
+    check('travas: o robô chega ao "digitando..."', Boolean(p1), 'nada começou a ser digitado');
+    r = await srv.c('PUT', '/api/autosend', { enabled: false });
+    check('pausar responde na hora, com o robô desligado', r.s === 200 && r.json.config.enabled === false);
+    await esperar(async () => !(await digitando()));
+    await sleep(150);
+    let lista = await enviadas();
+    check('pausar durante o "digitando..." não deixa a mensagem sair', lista.length === 0, JSON.stringify(lista.map(m => m.phone)));
+    let emp = p1 && await ficha(idDo(p1));
+    check('a empresa da mensagem cancelada volta para a fila ("Nova", sem data de contato)', emp && emp.status === 'novo' && !emp.contactedAt, JSON.stringify(emp && { st: emp.status, c: emp.contactedAt }));
+    r = await srv.c('GET', '/api/autosend');
+    check('...e a fila continua com todas', r.json.status.queue === naFila, `${r.json.status.queue} x ${naFila}`);
+    check('o histórico mostra "Não enviada: o envio foi pausado" (e não conta como erro)', r.json.log[0] && r.json.log[0].result === 'cancelada' && r.json.log[0].phone === p1 &&
+      /^Não enviada: o envio foi pausado\.$/.test(r.json.log[0].error) && !r.json.log.some(e => e.result === 'erro'), JSON.stringify(r.json.log.slice(0, 2)));
+
+    // 2. A empresa pede para parar durante o "digitando...": a mensagem não sai
+    await srv.c('PUT', '/api/autosend', { enabled: true });
+    const p2 = await esperar(digitando);
+    check('travas: depois de religar, volta a digitar para a mesma empresa (a primeira da fila)', p2 === p1, `${p2} x ${p1}`);
+    r = await srv.c('POST', '/api/test/wa/incoming', { phone: p2, text: 'Não tenho interesse, obrigado' });
+    check('a recusa chega no meio do envio', r.json.lead && r.json.lead.status === 'sem_interesse', JSON.stringify(r.json));
+    await esperar(async () => (await digitando()) !== p2);
+    await srv.c('PUT', '/api/autosend', { enabled: false });
+    await esperar(async () => !(await digitando()));
+    await sleep(150);
+    lista = await enviadas();
+    check('quem pediu para parar durante o "digitando..." não recebe a mensagem', lista.length === 0, JSON.stringify(lista.map(m => m.phone)));
+    emp = await ficha(idDo(p2));
+    check('...e continua "Não quer contato", fora da fila', emp.status === 'sem_interesse' && Boolean(emp.contactedAt), JSON.stringify({ st: emp.status, c: emp.contactedAt }));
+    r = await srv.c('GET', '/api/autosend');
+    const cancelada = r.json.log.find(e => e.phone === p2 && e.result === 'cancelada' && /respondeu/.test(e.error || ''));
+    check('o histórico diz que a empresa respondeu durante o envio', Boolean(cancelada), JSON.stringify(r.json.log.slice(0, 3)));
+
+    // 2b. Você manda mensagem pelo celular para a empresa durante o "digitando...": a automática não sai
+    await srv.c('PUT', '/api/autosend', { enabled: true });
+    const p3 = await esperar(digitando);
+    check('travas: digita para a próxima da fila', Boolean(p3) && p3 !== p2, String(p3));
+    await srv.c('POST', '/api/test/wa/outgoing', { phone: p3 });
+    await esperar(async () => (await digitando()) !== p3);
+    await srv.c('PUT', '/api/autosend', { enabled: false });
+    await esperar(async () => !(await digitando()));
+    await sleep(150);
+    check('mensagem sua pelo celular durante o "digitando...": a automática não sai', (await enviadas()).length === 0);
+    emp = p3 && await ficha(idDo(p3));
+    r = await srv.c('GET', '/api/autosend');
+    check('...e a sua fica registrada ("Mensagem enviada", pelo celular)', emp && emp.status === 'contatado' && emp.contactedVia === 'celular' &&
+      r.json.log.some(e => e.phone === p3 && e.result === 'manual') && r.json.log.some(e => e.phone === p3 && e.result === 'cancelada' && /conversou/.test(e.error || '')),
+      JSON.stringify({ st: emp && emp.status, via: emp && emp.contactedVia, log: r.json.log.slice(0, 4).map(e => `${e.phone} ${e.result}`) }));
+
+    // 3. Sem mudança no meio do caminho, sai normalmente (1 só: com 2 por hora, a próxima espera de 22 a 37 "minutos")
+    await srv.c('POST', '/api/test/wa/typing', { ms: 0 });
+    await srv.c('PUT', '/api/autosend', { hourlyLimit: 2 });
+    await srv.c('PUT', '/api/autosend', { enabled: true });
+    lista = await esperar(async () => { const l = await enviadas(); return l.length ? l : null; });
+    await srv.c('PUT', '/api/autosend', { enabled: false });
+    check('sem pausa nem resposta, a mensagem sai normalmente', lista && lista.length === 1 && lista[0].phone !== p2 && lista[0].phone !== p3, JSON.stringify(lista));
+    r = await srv.c('GET', '/api/autosend');
+    const ultima = r.json.log.find(e => e.result === 'enviada');
+    const T = new Date(ultima.at).getTime();
+
+    // 4. Reiniciou logo depois de um envio (cada publicação reinicia): o intervalo continua valendo
+    await srv.parar();
+    srv = subir(D, P + 1);
+    await srv.entrar();
+    await srv.conectar();
+    await srv.c('PUT', '/api/autosend', { enabled: true });
+    lista = await esperar(async () => { const l = await enviadas(); return l.length ? l : null; }, 8000);
+    const espera = lista ? lista[0].at - T : -1;
+    check('depois de reiniciar, espera o intervalo desde a última mensagem (2 por hora: no mínimo 22 "minutos")', lista && espera >= HOUR / 2 * 0.75 - 30, `${espera}ms (mínimo ${HOUR / 2 * 0.75}ms)`);
+
+    // 5. Desconectado pelo celular: o robô desliga, e ler o QR de novo não religa
+    r = await srv.c('GET', '/api/autosend');
+    check('travas: o robô está ligado antes da desconexão', r.json.config.enabled === true);
+    r = await srv.c('POST', '/api/test/wa/logged-out');
+    check('desconectado pelo celular: o WhatsApp mostra o motivo', r.json.status === 'off' && /encerrada pelo celular/.test(r.json.lastError), JSON.stringify(r.json));
+    r = await srv.c('GET', '/api/autosend');
+    check('desconectado pelo celular: o envio automático desliga, com o motivo', r.json.config.enabled === false && r.json.status.state === 'desligado' &&
+      r.json.status.message === 'O WhatsApp foi desconectado pelo celular. Conecte de novo e ligue o envio quando quiser.', JSON.stringify(r.json.status));
+    const antes = (await enviadas()).length;
+    await srv.conectar();
+    await sleep(500);
+    r = await srv.c('GET', '/api/autosend');
+    check('ler o QR de novo não religa o envio sozinho', r.json.whatsapp.status === 'connected' && r.json.config.enabled === false && (await enviadas()).length === antes, JSON.stringify(r.json.status));
+  } catch (e) {
+    fail++; console.log('FAIL erro inesperado nas travas:', e);
+  } finally {
+    await srv.parar();
+    if (fail) console.log('\n--- log do servidor (travas) ---\n' + srv.log.slice(-3000));
+  }
+}
+
+// ─── No Railway: sem volume, o envio não liga ───────────────────────────────
+async function testesVolume() {
+  const D = path.join(TMP, 'data-railway');
+  fs.mkdirSync(D, { recursive: true });
+  fs.writeFileSync(path.join(D, 'leads.json'), JSON.stringify([lead(701), lead(702)]));
+  // Como se o robô tivesse sido ligado antes (ex.: uma versão anterior)
+  fs.writeFileSync(path.join(D, 'settings.json'), JSON.stringify({ senderName: 'Ana', aprovarAntes: false,
+    autosend: { enabled: true, hourlyLimit: 60, dailyLimit: 500, start: '00:00', end: '23:59', days: [0, 1, 2, 3, 4, 5, 6] } }));
+  const P = PORT + 700;
+  // A pasta do "programa" no mesmo disco da pasta dos dados: é o caso do contêiner sem volume
+  const railway = { RAILWAY_PROJECT_ID: 'teste', RAILWAY_SERVICE_ID: 'teste', TESTE_PASTA_DO_PROGRAMA: TMP };
+  let srv = subir(D, P, railway);
+  try {
+    await srv.entrar();
+    const n0 = IA.calls.length;
+    let r = await srv.c('GET', '/api/config');
+    check('Railway sem volume: a tela sabe e mostra o que fazer', r.json.volume.railway === true && r.json.volume.persistente === false &&
+      new RegExp(`^Crie o volume ${D.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} no Railway antes de ligar o envio`).test(r.json.volume.aviso), JSON.stringify(r.json.volume));
+    check('Railway sem volume: avisa ao subir', /⚠️ {2}Crie o volume .* no Railway/.test(srv.log), srv.log.slice(0, 600));
+    await srv.conectar();
+    r = await srv.c('GET', '/api/autosend');
+    check('Railway sem volume: o robô que já estava ligado fica parado, com o aviso', r.json.status.state === 'sem_volume' && /^Crie o volume/.test(r.json.status.message) && r.json.pronto.volume === false, JSON.stringify(r.json.status));
+    await sleep(600);
+    check('Railway sem volume: nada sai e a IA não é chamada', (await srv.c('GET', '/api/test/wa/sent')).json.length === 0 && IA.calls.length === n0, `${IA.calls.length - n0} chamadas`);
+    r = await srv.c('PUT', '/api/autosend', { enabled: true });
+    check('Railway sem volume: ligar o envio é recusado, com o motivo', r.s === 400 && /^Crie o volume .* no Railway antes de ligar o envio: sem ele, a lista de quem já recebeu some/.test(r.json.error), JSON.stringify(r.json));
+    await srv.c('PUT', '/api/autosend', { enabled: false });
+    await srv.parar();
+
+    // Com o volume montado na pasta dos dados, liga normalmente
+    srv = subir(D, P + 1, { ...railway, RAILWAY_VOLUME_MOUNT_PATH: D });
+    await srv.entrar();
+    r = await srv.c('GET', '/api/config');
+    check('Railway com volume em /data: tudo certo', r.json.volume.persistente === true && r.json.volume.aviso === '' && !/Crie o volume/.test(srv.log), JSON.stringify(r.json.volume));
+    await srv.conectar();
+    r = await srv.c('PUT', '/api/autosend', { enabled: true });
+    check('Railway com volume: o envio liga', r.s === 200 && r.json.config.enabled === true && r.json.status.state !== 'sem_volume', JSON.stringify(r.json.status || r.json));
+    await srv.c('PUT', '/api/autosend', { enabled: false });
+  } catch (e) {
+    fail++; console.log('FAIL erro inesperado no teste do volume:', e);
+  } finally {
+    await srv.parar();
+    if (fail) console.log('\n--- log do servidor (volume) ---\n' + srv.log.slice(-3000));
   }
 }
