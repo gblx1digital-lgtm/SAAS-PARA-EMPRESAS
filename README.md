@@ -325,11 +325,11 @@ Na aba **Aprovar** aparecem os dois links e os botões **Abrir site** e **Abrir 
 - **Aberturas:** a ficha mostra quantas vezes a empresa abriu o site e, à parte, o painel. Você abrindo, com login, não conta.
 - **Mensagens antigas:** as barbearias que já tinham mensagem de 1 link voltam para Aprovar com a mensagem nova, de 2 links. A antiga não sai mais.
 
-**Por enquanto, é só demonstração.** A versão oficial, com os agendamentos guardados no servidor e login do dono, fica para a próxima etapa.
-- **Nada é reservado nem enviado:** o que a pessoa faz no agendamento e no painel fica só no navegador dela, separado por empresa. Nenhum dado digitado sai do aparelho.
+**Os 2 links da mensagem são a demonstração.** Servem para o dono da barbearia experimentar; a versão de verdade é a **versão oficial** (mais abaixo), ligada quando a barbearia fecha com a GBL.
+- **Nada é reservado nem enviado:** o que a pessoa faz no agendamento e no painel fica só no navegador dela, separado por empresa. Nenhum dado digitado sai do aparelho, e nada é gravado no servidor.
 - **Exemplos marcados:** os profissionais e os agendamentos de exemplo são fictícios e vêm marcados como tal, sem fotos de pessoas.
 - **Preços:** o cliente não vê preço inventado; o agendamento mostra "Valor definido pela barbearia". O faturamento do painel usa valores fictícios, marcados. Se o dono digitar um preço no painel, ele aparece no agendamento.
-- **Site exportado:** o .zip continua com o formulário do WhatsApp até a versão oficial. Por isso, os textos da IA falam em "agendar o horário" sem dizer por onde.
+- **Separada da oficial:** a demonstração e a versão oficial usam endereços, arquivos e chaves do navegador diferentes. Uma nunca mexe nos dados da outra.
 
 **Páginas** (o endereço do site e mais):
 
@@ -352,6 +352,56 @@ Na aba **Aprovar** aparecem os dois links e os botões **Abrir site** e **Abrir 
 - **Topo:** foto em tela cheia, recortada, editorial, em mosaico ou, sem foto boa, o monograma da barbearia. O título é curto (até 36 letras).
 - **Paletas:** além das gerais, 2 só para barbearia: couro com creme e verde inglês com latão.
 - **Movimento:** animações suaves; com "reduzir movimento" ligado no aparelho, tudo fica parado.
+
+### Versão oficial (quando a barbearia fecha)
+
+Agendamento de verdade, gravado no servidor, e painel com senha para o dono. Usa o mesmo Railway e os mesmos arquivos de hoje, sem serviço novo.
+
+**Ativar.** Na ficha da barbearia, quadro **Versão oficial**, clique em **Ativar versão oficial**.
+- **Precisa de:** site novo da barbearia, endereço público do sistema (`PREVIA_URL` ou o domínio do Railway) e o **volume do Railway**. Sem o volume, o botão fica desligado: os agendamentos sumiriam a cada publicação.
+- **Aparece uma vez só:** a senha inicial do dono (12 caracteres, com botão copiar) e os 2 links:
+  - agendamento: `https://<endereço>/s/<código>/agendar`
+  - painel do dono: `https://<endereço>/s/<código>/painel`
+- **Senha perdida:** **Gerar nova senha** no mesmo quadro. A senha antiga para de valer e todos os aparelhos saem do painel.
+
+**O que o dono faz** (o painel mostra a lista "Para abrir a agenda"):
+1. Entra no painel com a senha e troca por uma dele, em **Senha** (10 caracteres ou mais).
+2. Em **Serviços**, confere cada serviço: eles vêm do site **desligados e "a revisar"**. Ao salvar com a duração e o preço certos, o serviço liga. Sem preço, o cliente vê "Valor definido pela barbearia".
+3. Em **Profissionais**, cadastra quem atende (pelo menos um) e, se quiser, o horário, as folgas e as férias de cada um.
+4. Em **Funcionamento**, confere e salva o horário da barbearia e as regras: antecedência, até quantos dias, prazo para cancelar e se o cliente pode cancelar ou remarcar pelo site.
+5. Clica em **Abrir agenda para clientes**. Antes disso, quem abre o agendamento vê "em preparação"; só o dono, logado, consegue testar.
+
+**O agendamento oficial** tem as mesmas 7 etapas da demonstração, sem os avisos de exemplo.
+- **Confirmação de verdade:** só aparece depois que o servidor confere o horário e grava o agendamento.
+- **Sem horário duplicado:** se duas pessoas pedem o mesmo horário ao mesmo tempo, só uma consegue. A outra volta para Horário com "acabou de ser ocupado".
+- **Internet que cai:** a tela não confirma e oferece **Tentar de novo**, que devolve o mesmo agendamento, sem marcar duas vezes.
+- **Limites:** o mesmo WhatsApp não fica em dois horários ao mesmo tempo e tem no máximo 4 agendamentos futuros.
+- **Depois de agendar:** com o código e o WhatsApp, o cliente consulta, remarca e cancela em **Meus agendamentos**, de qualquer aparelho, dentro das regras da barbearia.
+- **Sem mensagem automática:** o sistema não envia WhatsApp nem e-mail ao cliente. Quando o dono cancela ou marca pelo painel, o próprio painel lembra que é ele quem avisa o cliente, se precisar.
+- **Privacidade:** a página pública não mostra nome, telefone nem código de ninguém. Há uma página de privacidade (`/s/<código>/privacidade`), e o dono pode excluir os dados de um cliente pelo painel (o histórico fica sem nome).
+
+**O painel oficial** tem tudo o que o da demonstração tem, com os dados reais e sem nada fictício. Ele se atualiza sozinho a cada 30 segundos e avisa quando chega um agendamento novo pelo site.
+
+**O que a GBL faz** no quadro **Versão oficial**:
+- **Agenda:** abrir ou fechar para clientes, suspender ou reativar a conta, gerar nova senha.
+- **Site:** informar o endereço do site do cliente, para onde o link `/s/<código>` leva.
+- **Painel:** a GBL, logada no sistema, também entra no painel do dono, com a faixa "Acesso da GBL". Cada entrada da GBL fica no histórico da conta.
+- **Apagar:** empresa com versão oficial não pode ser apagada.
+- **Exportar .zip:** com a versão oficial, os botões **Agendar** do site levam ao agendamento de verdade, e os serviços, a equipe e os preços vêm do painel do dono. Sem ela, o .zip continua com o formulário do WhatsApp.
+
+**Onde ficam os dados:** no volume, em `DATA_DIR/barbearias/<código>/`.
+- `conta.json`: situação da conta, agenda aberta ou fechada, senha (guardada cifrada, com scrypt), endereço do site e histórico.
+- `agenda.json`: serviços, profissionais, horários e agendamentos.
+- **Cópias de segurança:**
+  - `agenda.anterior.json`: a versão de antes da última mudança;
+  - `copias/agenda-AAAA-MM-DD.json`: uma por dia, guardadas por 14 dias.
+- **Gravação segura:** cada mudança é gravada inteira ou não é gravada. Se a gravação falhar, nada é confirmado ao cliente nem ao dono.
+- **Arquivo danificado:** o agendamento e o painel saem do ar (nada é apagado) e o quadro mostra **Restaurar a cópia de segurança**. Volta a versão de antes da última mudança ou, sem ela, a cópia do dia. Se a cópia estiver incompleta, a agenda fica fechada para clientes até o dono conferir.
+
+**Segurança:**
+- **Sessão:** o dono fica conectado por 30 dias no aparelho. Trocar a senha desconecta os outros aparelhos.
+- **Pedidos:** os que mudam alguma coisa só são aceitos se vierem do próprio site. Login, agendamento e consulta têm limite de tentativas por endereço de internet.
+- **Registros (logs):** não guardam nome nem telefone de cliente.
 
 ## Dicas de busca
 
@@ -394,8 +444,15 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
   - os dados de exemplo;
   - as páginas do agendamento e do painel;
   - que os outros nichos continuam iguais.
+- O `test/agenda-oficial.js` confere a versão oficial com um servidor de verdade e uma pasta de dados temporária:
+  - ativação e senha;
+  - 20 pedidos ao mesmo tempo para o mesmo horário: só 1 confirma;
+  - consultar, remarcar e cancelar;
+  - limites e privacidade;
+  - falha na gravação, arquivo danificado e cópias de segurança;
+  - o .zip.
 
-Para testar o agendamento e o painel num navegador de verdade, no celular e no computador (usa o mesmo Chromium da conferência):
+Para testar o agendamento e o painel num navegador de verdade, no celular e no computador (usa o mesmo Chromium da conferência). Roda a demonstração (`test/agenda-navegador.js`) e a versão oficial (`test/oficial-navegador.js`: duas abas disputando o mesmo horário, internet caindo, login e painel do dono):
 
 ```bash
 npm run test:navegador

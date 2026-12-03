@@ -193,7 +193,8 @@
   function cabecalho(id, titulo, dica) {
     var i = ordem(id);
     var volta = '';
-    if (id === 'servico' && !estado.remarcar) volta = '<a class="ag-voltar" href="' + esc(rotas.site || '/') + '">' + ico('anterior') + '<span>Voltar ao site</span></a>';
+    // "Voltar ao site" só quando existe um site (na versão oficial sem o endereço do site, o início é o próprio agendamento)
+    if (id === 'servico' && !estado.remarcar && rotas.site && rotas.site !== rotas.agendar) volta = '<a class="ag-voltar" href="' + esc(rotas.site) + '">' + ico('anterior') + '<span>Voltar ao site</span></a>';
     else if (i > 0) volta = '<button type="button" class="ag-voltar" data-acao="voltar">' + ico('anterior') + '<span>Voltar</span></button>';
     return remarcando() + '<div class="ag-etapa-cab">' + volta + '<p class="ag-passo">Etapa ' + (i + 1) + ' de ' + ETAPAS.length + ' · ' + ETAPAS[i].nome + '</p>' +
       '<h2 class="ag-h2" tabindex="-1">' + esc(titulo) + '</h2>' + (dica ? '<p class="ag-dica">' + dica + '</p>' : '') + '</div>' + avisos();

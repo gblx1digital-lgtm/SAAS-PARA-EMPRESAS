@@ -429,8 +429,8 @@ function oficialHtml(l) {
       <div class="actions"><button class="btn btn-primary btn-sm" type="button" data-oficial="ativar"${o.podeAtivar ? '' : ' disabled'}>Ativar versão oficial</button>${msg}</div>`;
   }
   if (o.danificada) {
-    return `<p class="ap-erro small"><strong>O arquivo da agenda está danificado.</strong> O agendamento online e o painel ficam fora do ar (nada é apagado) até você restaurar a última cópia de segurança, que é feita todo dia.</p>
-      <div class="actions"><button class="btn btn-primary btn-sm" type="button" data-oficial="restaurar">Restaurar a última cópia</button>${msg}</div>`;
+    return `<p class="ap-erro small"><strong>O arquivo da agenda está danificado.</strong> O agendamento online e o painel ficam fora do ar (nada é apagado) até você restaurar a cópia de segurança: a versão de antes da última mudança ou, sem ela, a cópia do dia.</p>
+      <div class="actions"><button class="btn btn-primary btn-sm" type="button" data-oficial="restaurar">Restaurar a cópia de segurança</button>${msg}</div>`;
   }
   const u = o.urls || {};
   const senha = SENHA_MOSTRADA && SENHA_MOSTRADA.id === l.id ? SENHA_MOSTRADA.senha : '';
@@ -483,7 +483,7 @@ async function acaoOficial(t, acao) {
     senha: 'Gerar uma nova senha? A senha atual para de valer e todos os aparelhos do dono saem do painel.',
     fechar: 'Fechar a agenda para clientes? Ninguém agenda pelo site até abrir de novo. Os agendamentos feitos continuam valendo.',
     suspender: 'Suspender a conta? O agendamento online e o painel do dono saem do ar até você reativar. Nada é apagado.',
-    restaurar: 'Restaurar a última cópia de segurança da agenda? O que mudou depois dela se perde (o arquivo danificado fica guardado).'
+    restaurar: 'Restaurar a cópia de segurança da agenda? Volta a versão de antes da última mudança (ou, sem ela, a cópia do dia): o que mudou depois dela se perde. O arquivo danificado fica guardado. Se a cópia estiver incompleta, a agenda fica fechada para clientes até o dono conferir.'
   }[acao];
   if (confirma && !confirm(confirma)) return;
   const rota = acao === 'site' ? `/api/leads/${id}/oficial` : `/api/leads/${id}/oficial/${acao}`;
