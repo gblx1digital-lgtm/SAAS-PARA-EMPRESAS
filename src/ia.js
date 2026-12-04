@@ -27,13 +27,13 @@ function comPreviaDe(lead) {
   const pv = previaMod();
   return Boolean(lead && lead.id && pv.ligada() && pv.pronta(lead));
 }
-/** Barbearia com o site pronto: a mensagem leva dois links (o site com o agendamento e o painel do dono). */
+/** Barbearia ou consultório com o site pronto: a mensagem leva dois links (o site com o agendamento e o painel). */
 function doisLinksDe(lead) {
   return comPreviaDe(lead) && Boolean(pj.segmentoDe(lead).agenda);
 }
 /**
- * Barbearia com o site pronto e a mensagem guardada sem o link do painel (escrita ou editada antes dos
- * 2 links): não vale. A mensagem não sai, a aprovação dela cai e a IA escreve a nova, com os 2 links.
+ * Barbearia ou consultório com o site pronto e a mensagem guardada sem o link do painel (escrita ou editada
+ * antes dos 2 links): não vale. A mensagem não sai, a aprovação dela cai e a IA escreve a nova, com os 2 links.
  */
 function faltaPainel(lead) {
   return doisLinksDe(lead) && !String((lead.ia && lead.ia.mensagem) || '').includes(regras.TOKEN_PAINEL);
@@ -113,7 +113,7 @@ function cliente() {
 /** Chave da mensagem guardada: muda quando qualquer coisa que entra na escrita muda. */
 function chaveDe(lead, op = opcoes()) {
   // Com o site pronto, a mensagem descreve o site: refazer o site pede mensagem nova
-  // A barbearia leva também o link do painel: a chave dela muda (as mensagens dos outros nichos continuam valendo)
+  // A barbearia e o consultório levam também o link do painel: a chave muda (as mensagens dos outros nichos continuam valendo)
   const previa = comPreviaDe(lead) ? `${lead.previa.slug}:${lead.previa.versaoSite || 0}${doisLinksDe(lead) ? ':painel' : ''}` : '';
   return crypto.createHash('sha1')
     .update(JSON.stringify([VERSAO, op.modelo, EFFORT, regras.sistema(op.instrucoes), regras.ficha(lead), op.remetente, previa]))
@@ -431,9 +431,9 @@ function editar(lead, texto) {
   let m = t;
   if (painel) m = m.split(painel).join(regras.TOKEN_PAINEL);
   if (url) m = m.split(url).join(regras.TOKEN_LINK);
-  // Barbearia com o site pronto: a mensagem leva os 2 links (o do site e o do painel)
+  // Barbearia ou consultório com o site pronto: a mensagem leva os 2 links (o do site e o do painel)
   if (doisLinksDe(lead) && !(m.includes(regras.TOKEN_LINK) && m.includes(regras.TOKEN_PAINEL))) {
-    throw Object.assign(new Error(`A mensagem da barbearia precisa ter os 2 links, cada um numa linha própria: o do site (${url}) e o do painel (${painel}).`), { status: 400 });
+    throw Object.assign(new Error(`A mensagem ${regras.ehConsultorio(lead) ? 'do consultório' : 'da barbearia'} precisa ter os 2 links, cada um numa linha própria: o do site (${url}) e o do painel (${painel}).`), { status: 400 });
   }
   lead.ia = { ...(lead.ia || {}), mensagem: m, editada: true, editadaEm: new Date().toISOString() };
   delete lead.iaErro;

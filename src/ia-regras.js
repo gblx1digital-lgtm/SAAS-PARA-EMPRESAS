@@ -243,13 +243,57 @@ function ficha(lead) {
 }
 
 const TOKEN_LINK = '[[LINK_DA_PREVIA]]';
-// Barbearia: a demonstração tem dois links (o site com o agendamento e o painel do dono)
+// Barbearia e consultório: a demonstração tem dois links (o site com o agendamento e o painel)
 const TOKEN_PAINEL = '[[LINK_DO_PAINEL]]';
 const ROTULO_SITE = '💈 Site e agendamento:';
+const ROTULO_SITE_OD = '🦷 Site e agendamento:';
 const ROTULO_PAINEL = '📅 Painel de gerenciamento:';
+/** Consultório odontológico (o nicho da empresa): a mensagem fala de pacientes, atendimentos e consultas. */
+const ehConsultorio = (lead) => Boolean(lead && lead.segment === 'odontologia');
+
+/** "a Clínica...", "o Consultório...", "a Dra. ...", "o Dr. ..." (sem artigo quando o nome não diz). */
+function comArtigo(nome) {
+  const s = semAcento(nome);
+  if (/^(dra|doutora|clinica|odontologia|casa)\b/.test(s)) return `a ${nome}`;
+  if (/^(dr|doutor|consultorio|centro|instituto|espaco|studio|estudio|odonto|grupo|nucleo)\b/.test(s)) return `o ${nome}`;
+  return nome;
+}
+
+/** Como apresentar a demonstração do consultório (dois links), no mesmo formato do modelo da GBL. */
+function pedidoDoisLinksConsultorio(lead, { remetente, saudacao }) {
+  const nome = comArtigo(nomeCurto(lead && lead.name));
+  const primeiro = String(remetente || '').trim().split(/\s+/)[0] || remetente;
+  return `Prévia do site: JÁ ESTÁ PRONTA. É uma demonstração personalizada deste consultório odontológico, com dois links: o site profissional com o agendamento online (o paciente escolhe o atendimento, o dia e o horário pelo celular; alguns atendimentos são confirmados na hora e outros pelo consultório) e um painel para o consultório ver como organizaria as consultas e as solicitações de agendamento.
+Escreva a mensagem neste formato, com estas partes, nesta ordem (pode ajustar as palavras para este consultório, sem mudar o sentido):
+1. A saudação, "Tudo bem?" e a apresentação: você, da GBL.
+2. Um parágrafo dizendo que você desenvolveu uma demonstração personalizada para ${nome}, com um site profissional e um sistema de agendamento online, em que os pacientes escolhem o atendimento, o dia e o horário direto pelo celular.
+3. Um parágrafo dizendo que também preparou um painel para ver como poderia organizar as consultas e as solicitações de agendamento do consultório.
+4. A linha "${ROTULO_SITE_OD}" e, logo abaixo, a linha ${TOKEN_LINK} sozinha.
+5. A linha "${ROTULO_PAINEL}" e, logo abaixo, a linha ${TOKEN_PAINEL} sozinha.
+6. Que dá para testar os dois de graça e sem compromisso, a frase de saída (se não tiver interesse, é só avisar) e, por último, a pergunta do que achou.
+Use só os dois emojis das linhas dos links (nenhum outro). Separe as partes com uma linha em branco. O sistema troca ${TOKEN_LINK} e ${TOKEN_PAINEL} pelos links certos: não escreva nenhum link você mesmo.
+É um consultório de saúde: não prometa resultado de tratamento e não fale de dor nem de preço.
+Exemplo do formato (adapte; não copie palavra por palavra):
+${saudacao}! Tudo bem? Aqui é ${primeiro}, da GBL.
+
+Desenvolvi uma demonstração personalizada para ${nome}, com um site profissional e um sistema de agendamento online, onde seus pacientes podem escolher o atendimento, o dia e o horário direto pelo celular.
+
+Também preparei um painel para você ver como poderia organizar as consultas e as solicitações de agendamento do consultório.
+
+${ROTULO_SITE_OD}
+${TOKEN_LINK}
+
+${ROTULO_PAINEL}
+${TOKEN_PAINEL}
+
+Você pode testar os dois gratuitamente e sem compromisso. Caso não tenha interesse, fique à vontade para me avisar.
+
+O que você achou?`;
+}
 
 /** Como apresentar a demonstração da barbearia (dois links), no formato do modelo da GBL. */
 function pedidoDoisLinks(lead, { remetente, saudacao }) {
+  if (ehConsultorio(lead)) return pedidoDoisLinksConsultorio(lead, { remetente, saudacao });
   const nome = nomeCurto(lead && lead.name);
   const primeiro = String(remetente || '').trim().split(/\s+/)[0] || remetente;
   return `Prévia do site: JÁ ESTÁ PRONTA. É uma demonstração personalizada desta barbearia, com dois links: o site profissional com o agendamento online (o cliente escolhe o serviço, o profissional e reserva um horário pelo celular) e um painel para o dono ver como organizaria todos os agendamentos.
@@ -389,6 +433,13 @@ function conferir(resposta, lead, remetente, { comPrevia = false, doisLinks = fa
   }
   if (/\bgarant(o|imos|ia de|ido|ida|ir)\b/.test(s)) p.push('Não garanta resultados.');
   if (/\bperdendo\s+(clientes|pacientes|vendas|pedidos|dinheiro)\b/.test(s)) p.push('Não diga que a empresa está perdendo clientes.');
+  // Consultório: o vocabulário certo e nenhuma promessa sobre o tratamento
+  if (ehConsultorio(lead)) {
+    if (/\bbarbe(aria|arias|iro|iros)\b|💈/u.test(`${s} ${t}`)) p.push('É um consultório odontológico: não fale de barbearia nem de barbeiro.');
+    if (/\bsem dor\b|\bindolor\b|\bsorriso perfeito\b|\b(o|a|os|as) melhor(es)? (dentista|dentistas|clinica|clinicas|consultorio|tratamento|tratamentos|atendimento|resultado)\b/.test(s)) {
+      p.push('Não prometa resultado de tratamento (nada de "sem dor", "sorriso perfeito" ou "o melhor dentista").');
+    }
+  }
   return p;
 }
 
@@ -398,6 +449,6 @@ function ajustarSaudacao(texto, date = new Date()) {
 }
 
 module.exports = {
-  MODELOS, MODELO_PADRAO, PRECOS, INSTRUCOES_PADRAO, MAX_INSTRUCOES, REGRAS_FIXAS, SCHEMA, TOKEN_LINK, TOKEN_PAINEL, ROTULO_SITE, ROTULO_PAINEL,
-  instrucoesDe, sistema, ficha, pedido, conferir, ajustarSaudacao, nomeCurto, palavrasDoNome, contaPalavras, contaEmojis, semAcento
+  MODELOS, MODELO_PADRAO, PRECOS, INSTRUCOES_PADRAO, MAX_INSTRUCOES, REGRAS_FIXAS, SCHEMA, TOKEN_LINK, TOKEN_PAINEL, ROTULO_SITE, ROTULO_SITE_OD, ROTULO_PAINEL,
+  instrucoesDe, sistema, ficha, pedido, conferir, ajustarSaudacao, nomeCurto, palavrasDoNome, contaPalavras, contaEmojis, semAcento, ehConsultorio
 };
