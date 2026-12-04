@@ -38,6 +38,7 @@ Antes de apagar, o sistema grava uma cópia em `backup/` (na pasta de dados). As
 - **WhatsApp automático** (opcional, conectado por QR Code): envia a primeira mensagem para as empresas sem site, uma por vez, com limites. **Cada mensagem é escrita pela IA só para aquela empresa**, com os dados reais dela. Quem responde aparece para você assumir a conversa. Veja abaixo.
 - **Mensagem de prospecção na ficha**: a IA escreve a mensagem da empresa; você edita se quiser e abre o WhatsApp com ela pronta.
 - **Site de demonstração feito pela IA para cada empresa**: a IA monta um site completo, com a cara da empresa. O sistema confere o site no navegador (celular, tablet e computador) e a IA dá nota de 0 a 10 em 10 critérios e escreve a mensagem com o link. Você aprova cada empresa antes do envio, vê quem abriu e exporta o site quando a empresa fechar.
+- **Barbearias e consultórios de odontologia** ganham agendamento online no próprio site e um painel separado para o dono (veja [Barbearias](#barbearias-agendamento-online-e-painel-do-dono) e [Odontologia](#odontologia-site-agendamento-de-consultas-e-painel-do-consultório)).
 - O botão **WhatsApp** de cada empresa abre a conversa para você escrever do seu jeito (e tira a empresa do envio automático).
 
 ## Publicar no Railway (cerca de 10 minutos)
@@ -192,7 +193,7 @@ Para cada empresa da fila, a IA monta um **site de demonstração completo, com 
    - se o menu, o filtro, as fotos, as perguntas e o formulário funcionam;
    - as animações, inclusive com movimento reduzido;
    - o peso e a estabilidade da página;
-   - na barbearia: um agendamento completo, até a confirmação, e o painel do dono, no celular (veja [Barbearias](#barbearias-agendamento-online-e-painel-do-dono)).
+   - na barbearia e na odontologia: um agendamento completo, até a confirmação, e o painel, no celular (veja [Barbearias](#barbearias-agendamento-online-e-painel-do-dono) e [Odontologia](#odontologia-site-agendamento-de-consultas-e-painel-do-consultório)).
 5. **Nota:** a IA vê as capturas e as medições e dá nota de 0 a 10 em 10 critérios: impacto visual, personalização, identidade, celular, textos, fluidez, animações, funcionalidades, desempenho e potencial comercial.
    - Onde o navegador mediu um problema, vale a nota menor, com o motivo medido.
    - Se algum critério ficar abaixo de 9, a IA refaz o projeto sabendo o que corrigir e o site é conferido de novo. São no máximo 2 rodadas, e fica a melhor.
@@ -403,6 +404,63 @@ Agendamento de verdade, gravado no servidor, e painel com senha para o dono. Usa
 - **Pedidos:** os que mudam alguma coisa só são aceitos se vierem do próprio site. Login, agendamento e consulta têm limite de tentativas por endereço de internet.
 - **Registros (logs):** não guardam nome nem telefone de cliente.
 
+## Odontologia: site, agendamento de consultas e painel do consultório
+
+Nos sites de **odontologia**, o botão principal **Agendar avaliação** abre o agendamento de consultas do próprio site, e não o WhatsApp. O mesmo vale para o menu, a barra fixa do celular e o **Agendar** de cada tratamento. O WhatsApp fica para dúvidas.
+
+**Visual:** cada consultório ganha uma das **7 identidades**, escolhida pela IA pelo perfil dele: estética sofisticada, moderna, familiar e acolhedora, especializada, multidisciplinar, alto padrão e infantil.
+- **Cada identidade muda:** letras, cores, o formato da foto do topo e a vitrine de tratamentos. Paleta, cor da marca e variantes continuam vindo da IA, para os sites não ficarem iguais.
+- **Topo:** a melhor foto da própria clínica, quando a IA aprova uma. Sem foto boa, o topo vira uma composição sem foto: o cartão do consultório (monograma, nome e lugar) e os próximos horários livres. Não há dente gigante nem banco de fotos (a chave do Pexels não foi liberada).
+- **Tratamentos:** cada cartão tem **Saiba mais** (o que é, quando procurar e como começa, sempre pela avaliação) e **Agendar**, que abre o agendamento com o tratamento já escolhido. O texto educativo vem de uma biblioteca revisada, não da IA. Só os tratamentos citados no perfil do Google ou nas avaliações aparecem como do consultório; os outros levam a etiqueta "exemplo".
+- **Profissional:** sem foto autorizada, um cartão com o monograma, o nome e "Dentista". Nunca uma foto de banco no lugar do dentista, nem frase atribuída, anos de experiência, títulos ou "especialista".
+- **Localização:** um mapa ilustrado no lugar do retângulo vazio. O mapa do Google só carrega quando a pessoa toca em **Ver mapa**.
+- **Sem avaliações, notas ou depoimentos.** A conferência do projeto recusa promessas ("sem dor", "garantido", "o melhor"), "antes e depois", preço, "grátis" e textos que exploram a insegurança do paciente.
+- **Movimento:** animações suaves; com "reduzir movimento" ligado no aparelho, tudo fica parado.
+
+**Mensagem com 2 links**, no mesmo formato da barbearia:
+- 🦷 **Site e agendamento:** o endereço do site.
+- 📅 **Painel de gerenciamento:** o endereço do site com `/painel` no fim.
+
+As mensagens antigas de odontologia voltam para **Aprovar** com a mensagem nova.
+
+**Agendamento de consultas** (`/agendar`): 6 etapas, ou 5 quando só um dentista atende.
+1. **Atendimento:** cada um mostra a duração e o selo **Confirmação na hora** ou **O consultório confirma**.
+2. **Profissional:** só aparece quando mais de um faz o atendimento.
+3. **Data e horário** na mesma tela.
+4. **Seus dados:** só nome e WhatsApp. Sem campo de observação e sem nenhuma informação de saúde.
+5. **Revisão**, com "Alterar" em cada item.
+6. **Confirmação:**
+   - na hora: **"Seu agendamento foi confirmado!"**, com o código e o arquivo para a agenda do celular;
+   - pelo consultório: **"Solicitação recebida. Aguardando confirmação do consultório."**, com o código para acompanhar. O pedido já segura o horário.
+
+Em **Meus agendamentos**, o paciente vê "Aguardando confirmação", "Confirmado" ou que o consultório não pôde confirmar.
+
+**Painel do consultório** (`/painel`, separado do site):
+- **Início:** os números do dia e as **Solicitações**, para confirmar ou recusar.
+- **Agenda:** dia, semana e mês; bloquear horários, remarcar e cancelar.
+- **Cadastros:** pacientes, profissionais (com o CRO de cada um), atendimentos (duração e tipo de confirmação de cada um) e funcionamento.
+- **Sem preços nem faturamento.**
+- **Aviso ao paciente:** depois de confirmar ou recusar, **Avisar pelo WhatsApp** abre a mensagem pronta, e quem envia é o consultório. O sistema não manda mensagem sozinho.
+
+**Os 2 links da mensagem são a demonstração:** atendimentos, profissionais e pacientes de exemplo, todos marcados. Nada é reservado nem enviado: o que a pessoa faz fica só no aparelho dela, e o aviso pelo WhatsApp é simulado.
+
+### Versão oficial (quando o consultório fecha)
+
+Funciona como a das barbearias: o mesmo quadro **Versão oficial** na ficha, a senha do dono, a sessão, a gravação segura, as cópias de segurança e os limites. O que muda:
+- **Para ativar:** o nome do **responsável técnico** e o **CRO** (ex.: `SP 12345`; o sistema grava `CRO-SP 12345`). Especialidades registradas, formação e um texto aprovado pelo consultório são opcionais. O servidor confere os textos com as mesmas regras do site: sem promessa, "especialista" só no campo das especialidades e sem link.
+- **Começa sem nada inventado:** os atendimentos do site entram desligados e "a revisar", sem profissionais. O horário do Google só entra quando existe.
+- **O que o consultório faz** no painel:
+  1. em **Atendimentos**, confere a duração e o **tipo de confirmação** de cada um;
+  2. em **Profissionais**, cadastra quem atende, com o CRO de cada um, se quiser;
+  3. em **Funcionamento**, confere o horário;
+  4. clica em **Abrir agenda para pacientes**.
+- **Pedidos:** o atendimento que o consultório confirma grava como "Aguardando confirmação", já segurando o horário. Confirmar e recusar ficam no **Início** do painel. O motivo da recusa fica só no histórico do consultório; o paciente vê apenas que o consultório não pôde confirmar.
+- **Sem horário duplicado:** como na barbearia, 20 pedidos ao mesmo tempo para o mesmo horário confirmam só 1, nos dois tipos de confirmação. O pedido que aguarda conta no limite de 4 agendamentos futuros por WhatsApp.
+- **CRO no site:** o responsável técnico e o CRO aparecem no rodapé, na página de privacidade, na seção do profissional e na equipe.
+- **Exportar .zip:** só sai com o CRO preenchido. Os botões **Agendar** levam ao agendamento de verdade, e só os atendimentos ativos aparecem.
+- **Onde ficam os dados:** `DATA_DIR/consultorios/<código>/`, com os mesmos arquivos das barbearias. A pasta das barbearias não muda, e a sessão de um consultório não abre outro.
+- **Ainda não tem:** envio da foto autorizada do profissional. Sem ela, o site oficial continua com o cartão do monograma.
+
 ## Dicas de busca
 
 - Cada busca do Google traz no máximo 60 empresas. Em cidades grandes, acrescente bairros: `Centro, Joinville`, `América, Joinville`...
@@ -451,8 +509,19 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
   - limites e privacidade;
   - falha na gravação, arquivo danificado e cópias de segurança;
   - o .zip.
+- O `test/odontologia.js` e o `test/odontologia-agenda.js` conferem o site de odontologia (as 7 identidades, as regras dos textos, nada de avaliação) e o agendamento e o painel da demonstração.
+- O `test/consultorio-oficial.js` confere a versão oficial do consultório, também com um servidor de verdade:
+  - ativação só com o responsável técnico e o CRO;
+  - 20 pedidos ao mesmo tempo para o mesmo horário: só 1, nos dois tipos de confirmação;
+  - o pedido que aguarda segura o horário e entra no limite por paciente;
+  - a sessão de um consultório não abre outro;
+  - o .zip exige o CRO;
+  - a demonstração não grava nada no servidor.
 
-Para testar o agendamento e o painel num navegador de verdade, no celular e no computador (usa o mesmo Chromium da conferência). Roda a demonstração (`test/agenda-navegador.js`) e a versão oficial (`test/oficial-navegador.js`: duas abas disputando o mesmo horário, internet caindo, login e painel do dono):
+Para testar o agendamento e o painel num navegador de verdade, no celular e no computador (usa o mesmo Chromium da conferência):
+- barbearia: a demonstração (`test/agenda-navegador.js`) e a versão oficial (`test/oficial-navegador.js`: duas abas disputando o mesmo horário, internet caindo, login e painel do dono);
+- odontologia: a demonstração (`test/odontologia-navegador.js`) e a versão oficial (`test/consultorio-navegador.js`: o paciente nos dois tipos de confirmação, o consultório confirma e recusa no painel e o paciente vê a resposta, duas abas disputando o mesmo horário);
+- nos dois nichos, a mesma rotina com que a conferência dos sites percorre o agendamento.
 
 ```bash
 npm run test:navegador
