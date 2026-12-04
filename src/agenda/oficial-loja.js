@@ -1,5 +1,5 @@
 /**
- * Onde a versão oficial busca e grava os dados: no servidor da barbearia (/s/<código>/api). É o único arquivo das
+ * Onde a versão oficial busca e grava os dados: no servidor da barbearia ou do consultório (/s/<código>/api). É o único arquivo das
  * telas com acesso à rede (a demonstração usa demo-loja.js, que nunca sai do aparelho).
  *
  * A mesma interface da loja da demonstração: carregar() devolve os dados já conhecidos e executar(acao, dados)
@@ -58,6 +58,8 @@
     var pg = (raiz.AgendaUI && raiz.AgendaUI.dados) || {};
     var api = pg.api || '';
     var slug = base.slug;
+    var OD = base.nicho === 'odontologia';
+    var casa = OD ? 'o consultório' : 'a barbearia';
     var atual = copia(base);          // cliente: a grade pública; dono: tudo
     var rev = Number(pg.rev != null ? pg.rev : base.rev) || 0;
     var conta = pg.conta || null;     // dono: agenda aberta, pendências, situação
@@ -117,7 +119,7 @@
       ouvintes.forEach(function (fn) { try { fn(montar()); } catch (e) { /* uma tela com erro não para as outras */ } });
     }
     var semRede = function (texto) {
-      return { ok: false, rede: true, erros: [texto || 'Sem conexão com a barbearia agora. Confira a internet e tente de novo.'], db: montar() };
+      return { ok: false, rede: true, erros: [texto || 'Sem conexão com ' + casa + ' agora. Confira a internet e tente de novo.'], db: montar() };
     };
     function respostaRuim(r, padrao) {
       if (r.status === 429) return (r.erros && r.erros[0]) || 'Muitos pedidos seguidos. Aguarde alguns minutos e tente de novo.';
@@ -155,7 +157,7 @@
         repeticoes.gravar({});
         return { ok: true, agendamento: copia(r.agendamento), chave: r.chave, repetido: !!r.repetido, db: montar() };
       }, function () {
-        return semRede('Não conseguimos confirmar com a barbearia (sem conexão). Confira a internet e toque em confirmar de novo: o agendamento não é feito duas vezes.');
+        return semRede('Não conseguimos confirmar com ' + casa + ' (sem conexão). Confira a internet e toque em confirmar de novo: o agendamento não é feito duas vezes.');
       });
     }
     function alterar(acao, dados) {
@@ -232,7 +234,7 @@
         if (dono) return acaoDoDono(acao, dados);
         if (acao === 'agendar') return agendar(dados);
         if (acao === 'cancelar' || acao === 'remarcar') return alterar(acao, dados);
-        return Promise.resolve({ ok: false, erros: ['Só a barbearia pode fazer isso.'], db: montar() });
+        return Promise.resolve({ ok: false, erros: [OD ? 'Só o consultório pode fazer isso.' : 'Só a barbearia pode fazer isso.'], db: montar() });
       },
       /** Consulta pelo código e pelo WhatsApp (os dois precisam bater; o servidor dá a mesma resposta para qualquer erro). */
       consultar: function (codigo, whats) {
@@ -241,7 +243,7 @@
           guardarProprio(r);
           lembrarChave(r.agendamento.id, r.chave);
           return { ok: true, agendamento: copia(r.agendamento), db: montar() };
-        }, function () { return { ok: false, rede: true, erros: ['Sem conexão com a barbearia agora. Confira a internet e tente de novo.'], db: montar() }; });
+        }, function () { return { ok: false, rede: true, erros: ['Sem conexão com ' + casa + ' agora. Confira a internet e tente de novo.'], db: montar() }; });
       },
       /** Dono: agenda aberta para clientes, pendências e situação da conta. */
       conta: function () { return conta; },

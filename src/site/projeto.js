@@ -428,6 +428,16 @@ const REGRAS_ODONTO = [
   [/\bvergonha\b|\bconstrang|\besconder o sorriso\b|\bmedo de sorrir\b|\bdentes feios\b|\bsorriso feio\b/, 'exploração de inseguranças'],
   [/\b(dra?|doutora?)\.? [a-z]+( [a-z]+)? (diz|afirma|garante|conta|explica|ressalta|destaca|acredita|costuma dizer)\b/, 'frases atribuídas ao dentista']
 ];
+/**
+ * Regras da odontologia que um texto quebra (nomes das regras; vazio = tudo certo). Para os dados que a GBL preenche
+ * na versão oficial do consultório. titulos: false deixa passar títulos e especialidades (campos próprios para isso).
+ */
+function regrasOdontoQuebradas(texto, { titulos = true } = {}) {
+  const s = regras.semAcento(String(texto || '')).replace(/\s+/g, ' ');
+  const lista = REGRAS_ODONTO.filter(([re, nome]) => (titulos || !/^títulos/.test(nome)) && re.test(s)).map(([, nome]) => nome);
+  if (SOBRE_AVALIACOES.some(re => re.test(s))) lista.push('avaliações e depoimentos');
+  return [...new Set(lista)];
+}
 
 // ─── O que o site não mostra ──────────────────────────────────────────────────
 // 1. Avaliações: nota, estrelas, quantidade de avaliações, elogios e depoimentos (regra da GBL).
@@ -965,6 +975,6 @@ function combinacao(projeto, lead) {
 
 module.exports = {
   SISTEMA, SCHEMA, pedido, conferir, projetoPadrao, projetoDeTextos, recursos, combinacao, provasDe, segmentoDe, visualPadrao, guiaDoNicho, todosOsTextos,
-  limparTextos, regraQuebrada, semPontoFinal, comPonto,
+  limparTextos, regraQuebrada, regrasOdontoQuebradas, semPontoFinal, comPonto,
   SEGMENTOS, ACOES, ACAO_TXT, SECOES, ABERTURAS, ORIGENS, LIM, USOS, USOS_AGENDA, TITULO_AGENDA, sim, servico, origemConferida
 };

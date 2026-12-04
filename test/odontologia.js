@@ -282,7 +282,18 @@ const slug = clinica.previa.slug;
   check('oficial (sem a agenda oficial): os botões levam ao contato e não há horários de exemplo',
     !/\/agendar|\/p\//.test(oficialClinica) && /<a class="btn btn-cor btn-lg" href="#contato"><span>Agendar avaliação<\/span>/.test(oficialClinica) &&
     !/Horários de exemplo|horários de exemplo/.test(oficialClinica) && !/id="equipe"/.test(oficialClinica) && !/class="barra-agendar"/.test(oficialClinica));
-  check('oficial: as janelas "Saiba mais" continuam, com o botão para o contato', (oficialClinica.match(/class="btn btn-cor btn-lg btn-bloco" href="#contato"/g) || []).length === itens.length);
+  // O site oficial não mostra tratamento de exemplo: só os do perfil do Google (com a janela e o botão para o contato)
+  const confirmados = itens.filter(i => i.origem !== 'exemplo');
+  check('oficial: as janelas "Saiba mais" continuam só nos tratamentos confirmados, com o botão para o contato',
+    itens.length > confirmados.length && confirmados.length > 0 && (oficialClinica.match(/class="btn btn-cor btn-lg btn-bloco" href="#contato"/g) || []).length === confirmados.length &&
+    (oficialClinica.match(/<dialog class="od-janela"/g) || []).length === confirmados.length, `${confirmados.length} de ${itens.length}`);
+  check('oficial: nenhum tratamento de exemplo (nem a etiqueta, nem o nome)', !/etq-ex|de exemplo/.test(oficialClinica) &&
+    itens.filter(i => i.origem === 'exemplo').every(i => !oficialClinica.includes(`<h3>${i.nome}`)) && confirmados.every(i => oficialClinica.includes(`<h3>${i.nome}`)));
+  // Tudo de exemplo e nada confirmado: sem a seção de tratamentos, e o botão da abertura leva ao "Sobre"
+  const soExemplo = leadDe('moderna', 'dividida', 5, { projeto: (p) => { for (const i of p.textos.catalogo.itens) i.origem = 'exemplo'; } });
+  const hSo = pagina.pagina(soExemplo, OFICIAL);
+  check('oficial: sem tratamento confirmado, a seção sai (e "Conhecer tratamentos" vira "Conhecer o consultório")',
+    !/id="catalogo"/.test(hSo) && !/href="#catalogo"/.test(hSo) && /href="#sobre"><span>Conhecer o consultório<\/span>/.test(hSo) && !/<dialog class="od-janela"/.test(hSo));
 }
 
 // ─── 5. Profissional, equipe e textos ────────────────────────────────────────
@@ -293,8 +304,8 @@ const slug = clinica.previa.slug;
   check('profissional: cartão com o monograma, o nome e "Dentista" (sem foto de banco, sem título, sem frase)',
     /<div class="od-prof rv">\s*<span class="od-prof-mono" aria-hidden="true">ML<\/span>\s*<p class="od-prof-nome">Dra\. Marina Lopes<\/p>\s*<p class="od-prof-cargo">Dentista<\/p>/.test(html) &&
     classesDe(html).includes('od-pessoa') && !/id="equipe"/.test(html));
-  check('profissional: na demonstração, a nota do que entra na versão oficial (foto autorizada, CRO, formação); no oficial, nada disso',
-    /Na versão oficial entram a foto autorizada, o CRO/.test(html) && !/CRO|Na versão oficial/.test(oficial));
+  check('profissional: na demonstração, a nota do que entra na versão oficial (CRO, formação); no oficial sem os dados do consultório, nada disso',
+    /Na versão oficial entram o CRO, a formação e as especialidades/.test(html) && !/CRO|Na versão oficial/.test(oficial));
   const agenda = exemplo.demonstracao(pessoa, { agora: AGORA });
   check('profissional: a agenda de exemplo tem só a própria dentista (a etapa do profissional some)', agenda.profissionais.length === 1 && agenda.profissionais[0].nome === 'Dra. Marina Lopes');
   check('profissional: o logo usa as iniciais da dentista', /<span class="logo-marca od-mono mono-n2" aria-hidden="true">ML<\/span>/.test(html));
@@ -419,8 +430,23 @@ const slug = clinica.previa.slug;
 
 // ─── 9. Exportação (.zip) ────────────────────────────────────────────────────
 (async () => {
+  const contas = require('../src/agenda/contas');
   const lead = leadDe('familiar', 'dividida', 5, { nome: 'Odontologia Bem Viver', extra: { mobile: true, phone: '(31) 99876-5432' } });
-  const { arquivos } = await exportar.exportar(lead, { agora: AGORA });
+  // Sem a versão oficial (com o responsável técnico e o CRO), o .zip do consultório não sai
+  let recusa = null;
+  try { await exportar.exportar(lead, { agora: AGORA }); } catch (e) { recusa = e; }
+  check('.zip: sem a versão oficial com o responsável técnico e o CRO, não sai (409, dizendo o que fazer)',
+    recusa && recusa.status === 409 && /responsável técnico/.test(recusa.message) && /CRO/.test(recusa.message), recusa && recusa.message);
+  // Dados fictícios do responsável técnico (só para o teste)
+  const rt = { responsavel: 'Helena Prado Costa', cro: 'mg 23456', formacao: 'Graduação em Odontologia', especialidades: 'Ortodontia' };
+  const x = await contas.consultorios.ativar(lead, { agora: AGORA, consultorio: rt });
+  lead.oficial = { codigo: x.conta.codigo, ativadaEm: x.conta.criadaEm };
+  check('.zip: a versão oficial do consultório fica na pasta própria (consultorios), com o CRO arrumado',
+    fs.existsSync(path.join(process.env.DATA_DIR, 'consultorios', x.conta.codigo, 'conta.json')) && x.conta.consultorio.cro === 'CRO-MG 23456' &&
+    !fs.existsSync(path.join(process.env.DATA_DIR, 'barbearias', x.conta.codigo)));
+  const { arquivos, zip } = await exportar.exportar(lead, { agora: AGORA });
+  const zs = zip.toString('utf8'); // index.html e LEIA-ME vão sem compressão no .zip
+  const indexZip = zs.slice(zs.indexOf('<!doctype html>'), zs.indexOf('</html>') + 7);
   check('.zip: leva o odontologia.css e o odontologia.js (além do site.js e do site.css de todos)',
     ['index.html', 'assets/site.css', 'assets/site.js', 'assets/odontologia.css', 'assets/odontologia.js', 'assets/tema.css', 'LEIA-ME.txt'].every(n => arquivos.includes(n)), arquivos.join(', '));
   const html = pagina.pagina(lead, { modo: 'oficial', rotas: pagina.ROTAS_EXPORTACAO, agora: AGORA });
@@ -431,6 +457,27 @@ const slug = clinica.previa.slug;
     /href="#contato"><span>Agendar avaliação/.test(html) && /Conversar no WhatsApp/.test(html) && html.includes('wa.me/5531998765432'));
   const leia = exportar.leiaMe(lead);
   check('LEIA-ME: cita o odontologia.css e o odontologia.js', /odontologia\.css/.test(leia) && /odontologia\.js/.test(leia));
+  // O site oficial do .zip: o responsável técnico e o CRO no rodapé, nos selos e no "Sobre"; nada de exemplo
+  check('.zip oficial: rodapé com "Responsável técnico: nome · CRO", o selo do CRO e o bloco do responsável no "Sobre"',
+    zs.includes('<p class="od-rt-rodape">Responsável técnico: Helena Prado Costa · <span class="od-cro">CRO-MG 23456</span></p>') && /<li><svg[^>]*>[\s\S]*?<\/svg><span>CRO-MG 23456<\/span><\/li>/.test(zs) &&
+    /<p class="od-rt-tit">Responsável técnico<\/p><p class="od-rt-nome"><strong>Helena Prado Costa<\/strong><span class="od-cro">CRO-MG 23456<\/span><\/p>/.test(zs) &&
+    /<dt>Especialidades registradas<\/dt><dd>Ortodontia<\/dd>/.test(zs) && /<dt>Formação<\/dt><dd>Graduação em Odontologia<\/dd>/.test(zs));
+  check('.zip oficial: sem tratamento de exemplo e, com a agenda ainda fechada, os botões levam ao contato',
+    indexZip.length > 1000 && !/etq-ex|de exemplo|Demonstração/.test(indexZip) && /href="#contato"><span>Agendar avaliação/.test(indexZip) && !/\/s\/[^"]+\/agendar/.test(indexZip));
+  const leiaZip = zs.slice(zs.indexOf('SITE DA '), zs.indexOf('ARQUIVOS', zs.indexOf('SITE DA ')));
+  check('.zip oficial: o LEIA-ME diz quem é o responsável técnico e que a agenda ainda está fechada',
+    /Helena Prado Costa, CRO-MG 23456/.test(leiaZip) && /ainda não está aberta para pacientes/.test(leiaZip) && !/Itens marcados como "exemplo"/.test(leiaZip), leiaZip.slice(0, 300));
+  // A dentista do nome da empresa é a responsável técnica: o CRO vai no cartão dela (e o bloco não repete o nome)
+  const dra = leadDe('sofisticada', 'tipografica', 0, { nome: 'Dra. Helena Prado' });
+  const hDra = pagina.pagina(dra, { ...OFICIAL, consultorio: { ...rt, cro: 'CRO-MG 23456', especialidades: '', formacao: '' } });
+  check('oficial: a dentista do nome é a responsável técnica → "Dentista · CRO" no cartão, sem repetir o nome no "Sobre"',
+    /<p class="od-prof-cargo">Dentista · <span class="od-cro">CRO-MG 23456<\/span><\/p>/.test(hDra) && !/od-rt-tit/.test(hDra) &&
+    /Responsável técnico: Helena Prado Costa · CRO-MG 23456/.test(hDra.replace(/<[^>]+>/g, '')));
+  const outra = pagina.pagina(dra, { ...OFICIAL, consultorio: { responsavel: 'Rafael Nunes Lima', cro: 'CRO-MG 34567' } });
+  check('oficial: outro responsável técnico → o cartão fica só com "Dentista" e o "Sobre" mostra o responsável',
+    /<p class="od-prof-cargo">Dentista<\/p>/.test(outra) && /<strong>Rafael Nunes Lima<\/strong><span class="od-cro">CRO-MG 34567<\/span>/.test(outra));
+  check('demonstração: os dados do consultório nunca aparecem (nem passados por engano)',
+    !/od-rt|Responsável técnico/.test(pagina.pagina(dra, { ...DEMO, consultorio: rt })));
 
   console.log(`\n${ok} ok, ${falhas} falhas`);
   process.exit(falhas ? 1 : 0);

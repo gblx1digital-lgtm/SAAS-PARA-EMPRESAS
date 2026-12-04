@@ -88,6 +88,16 @@
     AL: 'America/Maceio', SE: 'America/Maceio', BA: 'America/Bahia'
   };
   function fusoDaUF(uf) { return FUSOS[String(uf || '').trim().toUpperCase()] || 'America/Sao_Paulo'; }
+  var UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
+  /** Odontologia: "sp 12345", "CRO-SP 12.345" ou "CRO/SP nº 12345" → "CRO-SP 12345" (vazio: ''; fora do formato: null). */
+  function croDe(v) {
+    var s = String(v == null ? '' : v).trim().toUpperCase().replace(/\s+/g, ' ');
+    if (!s) return '';
+    var m = /^(?:CRO ?[-/]? ?)?([A-Z]{2}) ?[-/:]? ?(?:N[º°O]?\.? ?)?(\d[\d. ]{0,9})$/.exec(s);
+    if (!m || UFS.indexOf(m[1]) < 0) return null;
+    var n = m[2].replace(/\D/g, '');
+    return n && n.length <= 7 ? 'CRO-' + m[1] + ' ' + n : null;
+  }
   /** Data e hora locais da barbearia (o aparelho do cliente pode estar em outro fuso). */
   function agoraNoFuso(fuso, instante) {
     var t = instante === undefined ? Date.now() : (instante instanceof Date ? instante.getTime() : Number(instante));
@@ -704,6 +714,11 @@
     if (!p.length) return '?';
     return (p[0].charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase();
   }
+  /** Odontologia: o nome sem o título da frente, para as iniciais ("Dra. Helena Prado" → "Helena Prado"). */
+  function semTitulo(nome) {
+    var s = String(nome || '').trim();
+    return s.replace(/^(dra?|doutora?)\.?\s+/i, '') || s;
+  }
   /** "R$ 45,90", "45,9", "45" → 45.9 (vazio → null). */
   function lerValor(txt) {
     var s = String(txt == null ? '' : txt).replace(/[^\d,.]/g, '');
@@ -727,6 +742,9 @@
     var erros = [];
     var nome = limpa(d.nome, 40);
     if (letrasDe(nome) < 2) erros.push('Informe o nome do profissional.');
+    // Consultório: o CRO do dentista (opcional; o site oficial mostra ao lado do nome)
+    var cro = od(db) ? croDe(d.cro) : '';
+    if (cro === null) erros.push('Confira o CRO: a sigla do estado e o número, como SP 12345.');
     var proprio = simNao(d.proprio);
     var ent = paraMin(d.entra), sai = paraMin(d.sai);
     if (proprio && !(ent >= 0 && sai > ent && sai <= 1440)) erros.push('Confira o horário: a saída precisa ser depois da entrada.');
@@ -746,7 +764,8 @@
     }
     if (p.nome !== nome) p.exemplo = false; // com o nome de alguém da equipe, deixa de ser fictício
     p.nome = nome;
-    p.iniciais = iniciais(nome).charAt(0);
+    p.iniciais = iniciais(od(db) ? semTitulo(nome) : nome).charAt(0);
+    if (od(db)) p.cro = cro;
     p.especialidades = (Array.isArray(d.especialidades) ? d.especialidades : String(d.especialidades || '').split(','))
       .map(function (x) { return limpa(x, 80); }).filter(Boolean).slice(0, 4);
     p.cor = Math.max(1, Math.min(6, Math.round(Number(d.cor)) || 1));
@@ -1001,7 +1020,7 @@
     DIAS: DIAS, DIAS_CURTOS: DIAS_CURTOS, MESES: MESES, STATUS: STATUS, STATUS_TXT: STATUS_TXT, FUSOS: FUSOS,
     pad: pad, utc: utc, dataValida: dataValida, somarDias: somarDias, diasEntre: diasEntre, diaDaSemana: diaDaSemana, inicioDaSemana: inicioDaSemana,
     paraMin: paraMin, hhmm: hhmm, textoDuracao: textoDuracao, textoData: textoData, dataCurta: dataCurta, moeda: moeda,
-    fusoDaUF: fusoDaUF, agoraNoFuso: agoraNoFuso, minutosAte: minutosAte, pascoa: pascoa, feriadosNacionais: feriadosNacionais,
+    fusoDaUF: fusoDaUF, UFS: UFS, croDe: croDe, agoraNoFuso: agoraNoFuso, minutosAte: minutosAte, pascoa: pascoa, feriadosNacionais: feriadosNacionais,
     normalizar: normalizar, interseccao: interseccao, subtrair: subtrair,
     servico: servico, profissional: profissional, agendamento: agendamento, servicosDe: servicosDe, duracaoTotal: duracaoTotal,
     valorTotal: valorTotal, valorNoPainel: valorNoPainel, faz: faz, profissionaisAptos: profissionaisAptos,
@@ -1011,7 +1030,7 @@
     validar: validar, reservar: reservar, podeAlterar: podeAlterar, cancelar: cancelar, reagendar: reagendar, marcarStatus: marcarStatus,
     bloquear: bloquear, desbloquear: desbloquear, buscar: buscar, codigoTexto: codigoTexto, novoCodigo: novoCodigo, novoId: novoId,
     livresNoDia: livresNoDia, resumo: resumo, clientes: clientes,
-    DIAS_TXT: DIAS_TXT, ACOES: Object.keys(ACOES), plural: plural, iniciais: iniciais, lerValor: lerValor, futurosDoCliente: futurosDoCliente,
+    DIAS_TXT: DIAS_TXT, ACOES: Object.keys(ACOES), plural: plural, iniciais: iniciais, semTitulo: semTitulo, lerValor: lerValor, futurosDoCliente: futurosDoCliente,
     salvarProfissional: salvarProfissional, salvarServico: salvarServico, salvarFuncionamento: salvarFuncionamento,
     salvarFeriado: salvarFeriado, removerFeriado: removerFeriado, salvarEspecial: salvarEspecial, removerEspecial: removerEspecial,
     excluirCliente: excluirCliente, pendencias: pendencias, executar: executar,

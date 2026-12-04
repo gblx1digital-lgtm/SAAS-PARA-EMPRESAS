@@ -1,8 +1,8 @@
 /**
  * Testes da versão oficial do agendamento das barbearias (/s/<código>), com o servidor de verdade e uma pasta de
  * dados temporária. Sem internet, sem IA e sem WhatsApp de verdade:
- * - ativação: 404 antes de ativar (sem criar nada no disco), recusa quem não é barbearia (o consultório ainda não
- *   tem versão oficial) ou não tem o site novo,
+ * - ativação: 404 antes de ativar (sem criar nada no disco), recusa quem não tem agenda (pizzaria), o consultório
+ *   sem o responsável técnico e o CRO (a versão oficial dele é testada em test/consultorio-oficial.js) e quem não tem o site novo,
  *   ativar duas vezes dá 409, nada inventado (serviços desligados e "a revisar", sem equipe), senha só com scrypt;
  * - agenda fechada até a lista estar completa; login, sessão por barbearia, troca de senha derruba os outros aparelhos;
  * - agendamento: 20 pedidos ao mesmo tempo para o mesmo horário → só 1 confirma; 201 só com o agendamento gravado;
@@ -170,13 +170,14 @@ async function principal() {
     check('quadro da GBL: pizzaria não tem versão oficial do agendamento', r.status === 200 && r.dados === null, r.texto.slice(0, 120));
     r = await post('/api/leads/teste-pizza/oficial/ativar', {}, { ap: gbl });
     check('ativar uma pizzaria dá 400', r.status === 400 && /barbearias/i.test(r.dados.error), r.texto.slice(0, 160));
-    // O consultório tem agendamento e painel na demonstração, mas a versão oficial dele ainda não existe
+    // O consultório tem o quadro próprio: só ativa com o responsável técnico e o CRO (test/consultorio-oficial.js)
     r = await get('/api/leads/teste-clinica', { ap: gbl });
-    check('ficha do consultório: sem o quadro "Versão oficial" (ainda é só das barbearias)', r.status === 200 && r.dados && r.dados.id === 'teste-clinica' && r.dados.oficial === null, r.texto.slice(0, 160));
+    check('ficha do consultório: o quadro "Versão oficial" do consultório (nicho odontologia)', r.status === 200 && r.dados && r.dados.id === 'teste-clinica' &&
+      r.dados.oficial && r.dados.oficial.existe === false && r.dados.oficial.nicho === 'odontologia', r.texto.slice(0, 160));
     r = await get('/api/leads/teste-clinica/oficial', { ap: gbl });
-    check('quadro da GBL: o consultório ainda não tem versão oficial', r.status === 200 && r.dados === null, r.texto.slice(0, 120));
+    check('quadro da GBL: o consultório pode ativar (com os dados do responsável técnico)', r.status === 200 && r.dados && r.dados.podeAtivar === true && r.dados.nicho === 'odontologia', r.texto.slice(0, 120));
     r = await post('/api/leads/teste-clinica/oficial/ativar', {}, { ap: gbl });
-    check('ativar um consultório dá 400 (nada de conta de barbearia para clínica)', r.status === 400 && /barbearias/i.test(r.dados.error), r.texto.slice(0, 160));
+    check('ativar um consultório sem o responsável técnico e o CRO dá 400 (com os campos)', r.status === 400 && r.dados.campos && r.dados.campos.responsavel && r.dados.campos.cro && /responsável técnico/.test(r.dados.error), r.texto.slice(0, 160));
     r = await post('/api/leads/teste-sem-site/oficial/ativar', {}, { ap: gbl });
     check('ativar barbearia sem o site novo dá 400 (com o motivo)', r.status === 400 && /site novo/i.test(r.dados.error), r.texto.slice(0, 160));
     r = await post('/api/leads/teste-a/oficial/ativar', {}, { origem: false });

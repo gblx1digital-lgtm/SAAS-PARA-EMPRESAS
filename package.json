@@ -6,8 +6,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/run.js && node test/autosend.js && node test/site.js && node test/odontologia.js && node test/odontologia-agenda.js && node test/agenda.js && node test/agenda-oficial.js && node test/regressao.js",
-    "test:navegador": "node test/agenda-navegador.js && node test/oficial-navegador.js && node test/odontologia-navegador.js"
+    "test": "node test/run.js && node test/autosend.js && node test/site.js && node test/odontologia.js && node test/odontologia-agenda.js && node test/agenda.js && node test/agenda-oficial.js && node test/consultorio-oficial.js && node test/regressao.js",
+    "test:navegador": "node test/agenda-navegador.js && node test/oficial-navegador.js && node test/odontologia-navegador.js && node test/consultorio-navegador.js"
   },
   "engines": {
     "node": ">=20.0.0"

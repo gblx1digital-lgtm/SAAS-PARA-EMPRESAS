@@ -1361,6 +1361,12 @@ async function testesDaPrevia() {
     check('pular: a empresa sai do envio e da aba Aprovar', r.s === 200 && r.json.autoSkip === true && !(await c('GET', '/api/aprovar')).json.aguardando.some(x => x.id === 'emp-603'));
 
     // 9. Exportar para o domínio definitivo (modo oficial)
+    // Consultório: o .zip só sai com a versão oficial ativada, com o nome e o CRO do responsável técnico (CFO)
+    r = await c('GET', '/api/leads/emp-601/previa/exportar.zip');
+    check('exportar (consultório): sem a versão oficial com o responsável técnico e o CRO, o .zip não sai (409)', r.s === 409 && /CRO/.test((r.json || {}).error || ''), JSON.stringify(r.json));
+    r = await c('POST', '/api/leads/emp-601/oficial/ativar', { consultorio: { responsavel: 'Helena Prado Costa', cro: 'SC 12345' } }); // dados fictícios
+    check('exportar (consultório): ativa a versão oficial com o responsável técnico e o CRO', r.s === 200 && r.json.ficha.oficial.consultorio.cro === 'CRO-SC 12345' && r.json.senha,
+      JSON.stringify(r.json).slice(0, 200));
     const zr = await fetch(`${LOCAL}/api/leads/emp-601/previa/exportar.zip`, { headers: { Cookie: ck } });
     const zip = Buffer.from(await zr.arrayBuffer());
     const zs = zip.toString('latin1');
@@ -1370,6 +1376,7 @@ async function testesDaPrevia() {
       /content="index, follow"/.test(zs) && !zs.includes('class="gbl"') && !zs.includes('data-demo='), '');
     check('exportar: estilo, script, tema, ícone, fontes, fotos e LEIA-ME', ['index.html', 'assets/site.css', 'assets/site.js', 'assets/tema.css', 'assets/icone.svg', 'fotos/foto-1-480.jpg', 'fotos/foto-1-1200.jpg', 'LEIA-ME.txt'].every(n => zs.includes(n)) &&
       /assets\/fontes\/[a-z0-9-]+\.woff2/.test(zs) && /CRO/.test(zs));
+    check('exportar (consultório): o rodapé do .zip leva o responsável técnico e o CRO', zip.toString('utf8').replace(/<[^>]+>/g, '').includes('Responsável técnico: Helena Prado Costa · CRO-SC 12345'));
     check('exportar: fica no histórico', (await fichaDe('emp-601')).previa.historico.some(h => h.tipo === 'exportado'));
     r = await c('GET', '/api/leads/emp-999/previa/exportar.zip');
     check('exportar: empresa inexistente dá 404', r.s === 404);

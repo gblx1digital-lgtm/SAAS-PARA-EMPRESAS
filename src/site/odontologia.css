@@ -316,6 +316,20 @@
 .od .od-sobre-p { color: var(--tinta-2); font-size: 1.0625rem; }
 .od .od-fato { display: flex; align-items: flex-start; gap: 10px; margin-top: 24px; padding: 14px 16px; border-radius: var(--r-sm); background: var(--cor-suave); color: var(--tinta); font-weight: 600; line-height: 1.5; max-width: none; }
 .od .od-fato .ico { margin-top: 2px; color: var(--cor-texto); }
+/* Site oficial: responsável técnico, CRO, especialidades registradas e formação (informados pela GBL na ativação) */
+.od .od-rt-texto { margin-top: 18px; }
+.od .od-rt { margin-top: 24px; padding: 18px 20px; border: 1px solid var(--linha); border-left: 3px solid var(--cor); border-radius: var(--r-sm); background: var(--superficie); text-align: left; }
+.od .od-sobre-so .od-rt { max-width: 560px; margin-inline: auto; }
+.od .od-rt-tit { margin: 0 0 4px; color: var(--suave); font-size: .8125rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.od .od-rt-nome { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; max-width: none; }
+.od .od-rt-nome strong { color: var(--tinta); font-size: 1.0625rem; }
+.od .od-rt-nome span { color: var(--tinta-2); font-size: .9375rem; font-weight: 600; }
+.od .od-cro { white-space: nowrap; }
+.od .od-rt-dl { display: grid; gap: 10px; margin: 0; }
+.od .od-rt-nome + .od-rt-dl { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--linha); }
+.od .od-rt-dl dt { color: var(--suave); font-size: .8125rem; font-weight: 700; }
+.od .od-rt-dl dd { margin: 2px 0 0; color: var(--tinta-2); font-size: .9688rem; line-height: 1.5; }
+.od .od-rt-rodape { margin-top: 6px; }
 .od .od-sobre-fig { position: relative; margin: 0; overflow: hidden; aspect-ratio: 4 / 3; border-radius: var(--r-img); background: var(--alt); }
 @media (min-width: 960px) { .od .od-sobre-fig { aspect-ratio: 4 / 5; } }
 .od.forma-arco .od-sobre-fig { border-radius: 999px 999px var(--r-img) var(--r-img); }

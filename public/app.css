@@ -456,3 +456,14 @@ dl.estrategia ul { margin: 0; padding-left: 16px; }
 .of-site { margin-top: 12px; }
 .of-site label { display: block; margin-bottom: 4px; font-weight: 600; }
 .of-site .insta-edit { max-width: 520px; }
+/* Consultório: responsável técnico, CRO e os textos opcionais do site oficial */
+.of-consultorio { display: grid; gap: 10px; margin: 10px 0; max-width: 640px; }
+.of-campos2 { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.of-campo { display: grid; gap: 4px; }
+.of-campo label { font-weight: 600; }
+.of-campo input, .of-campo textarea { width: 100%; padding: 7px 10px; }
+.of-campo [aria-invalid="true"] { border-color: #dc2626; outline-color: #fecaca; }
+.of-opcionais { display: grid; gap: 10px; }
+.of-opcionais[open] > summary { margin-bottom: 8px; }
+.of-opcionais summary { cursor: pointer; font-weight: 600; }
+.of-opcionais .of-campo + .of-campo { margin-top: 10px; }

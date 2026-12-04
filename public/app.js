@@ -270,6 +270,9 @@ function historicoHtml(p) {
     <ul>${h.map(e => `<li><span class="muted">${esc(when(e.em))}</span> <strong>${esc(e.titulo)}</strong>${e.detalhe ? ` · ${esc(e.detalhe)}` : ''}</li>`).join('')}</ul></details>`;
 }
 
+/** O .zip do site: o do consultório só sai com a versão oficial ativada, com o responsável técnico e o CRO (CFO). */
+const zipLiberado = (l) => l.segment !== 'odontologia' || Boolean(l.oficial && l.oficial.existe && l.oficial.consultorio && l.oficial.consultorio.cro);
+
 /** Botões do site (ficha e aba Aprovar): data-site="..." com o id da empresa no cartão. */
 function acoesSiteHtml(l, p, { abrir = true, attr = 'data-site' } = {}) {
   if (!p.existe) return '';
@@ -281,7 +284,9 @@ function acoesSiteHtml(l, p, { abrir = true, attr = 'data-site' } = {}) {
     !l.contactedAt ? botao('refazer', 'Refazer site') : '',
     p.valida && !p.desativadaEm && p.versao === 2 ? botao('validar', 'Validar link') : '',
     p.desativadaEm ? botao('reativar', 'Reativar') : botao('desativar', 'Desativar'),
-    `<a class="btn btn-ghost btn-sm" href="${esc(exportarUrl(l.id))}" download>Exportar (.zip)</a>`
+    zipLiberado(l)
+      ? `<a class="btn btn-ghost btn-sm" href="${esc(exportarUrl(l.id))}" download>Exportar (.zip)</a>`
+      : '<button class="btn btn-ghost btn-sm" type="button" disabled title="Consultório: ative a versão oficial com o nome e o CRO do responsável técnico para exportar o site">Exportar (.zip)</button>'
   ].join('');
 }
 
@@ -414,15 +419,49 @@ function iaHtml(l) {
     <p class="muted small">No envio automático, é esta a mensagem que a empresa recebe (a saudação acompanha o horário). Abrir no WhatsApp por aqui tira a empresa do envio automático.</p>`;
 }
 
-// ─── Versão oficial do agendamento (barbearia que fechou) ──────────────────────
+// ─── Versão oficial do agendamento (barbearia ou consultório que fechou) ──────
 // A senha inicial (ou a nova) aparece uma vez só: fica aqui até fechar a ficha.
 let SENHA_MOSTRADA = null;
 const PEND_OK = { servicos: 'Serviços revisados', profissionais: 'Profissional cadastrado', horario: 'Horário confirmado' };
+const PEND_OK_OD = { ...PEND_OK, servicos: 'Atendimentos revisados' };
+
+/**
+ * Consultório: o responsável técnico e o CRO (obrigatórios para ativar e para exportar o .zip) e os textos opcionais
+ * (especialidades registradas, formação e o texto aprovado pelo consultório). Os mesmos campos antes e depois de ativar.
+ */
+function consultorioForm(k = {}, aberto = false) {
+  const campo = (id, rotulo, ctrl, ajuda = '') => `<div class="of-campo"><label class="small" for="${id}">${rotulo}</label>${ctrl}${ajuda ? `<span class="muted small">${ajuda}</span>` : ''}</div>`;
+  const opcionais = Boolean(k.especialidades || k.formacao || k.texto);
+  return `<div class="of-consultorio">
+      <div class="of-campos2">
+        ${campo('d-od-resp', 'Responsável técnico (nome completo)', `<input id="d-od-resp" maxlength="120" autocomplete="off" value="${esc(k.responsavel || '')}">`)}
+        ${campo('d-od-cro', 'CRO do responsável técnico', `<input id="d-od-cro" maxlength="24" autocomplete="off" placeholder="Ex.: SP 12345" value="${esc(k.cro || '')}">`)}
+      </div>
+      <details class="of-opcionais"${opcionais || aberto ? ' open' : ''}><summary class="small">Opcional: especialidades registradas, formação e texto do consultório</summary>
+        ${campo('d-od-esp', 'Especialidades registradas no CRO', `<input id="d-od-esp" maxlength="200" autocomplete="off" placeholder="Ex.: Ortodontia" value="${esc(k.especialidades || '')}">`, 'Só especialidades com registro no conselho.')}
+        ${campo('d-od-form', 'Formação', `<input id="d-od-form" maxlength="200" autocomplete="off" value="${esc(k.formacao || '')}">`)}
+        ${campo('d-od-texto', 'Texto aprovado pelo consultório', `<textarea id="d-od-texto" maxlength="600" rows="3">${esc(k.texto || '')}</textarea>`, 'Sem promessas de resultado, preços nem avaliações (regras do CFO).')}
+      </details>
+    </div>`;
+}
+const consultorioDoForm = () => ({
+  responsavel: ($('#d-od-resp') || {}).value || '', cro: ($('#d-od-cro') || {}).value || '',
+  especialidades: ($('#d-od-esp') || {}).value || '', formacao: ($('#d-od-form') || {}).value || '', texto: ($('#d-od-texto') || {}).value || ''
+});
 
 function oficialHtml(l) {
   const o = l.oficial;
   if (!o) return '';
+  const od = o.nicho === 'odontologia';
+  const tx = (barbearia, odonto) => (od ? odonto : barbearia);
   const msg = '<span class="muted small" id="d-oficial-msg" aria-live="polite"></span>';
+  if (!o.existe && od) {
+    return `<p class="small">Para quando o consultório fechar com você. Liga o <strong>agendamento de verdade</strong> (grava no servidor, sem horário duplicado, com confirmação na hora ou pelo consultório e código para consultar, cancelar e remarcar) e o <strong>painel do consultório com senha</strong>. A agenda começa fechada para pacientes: o consultório confere os atendimentos (duração e tipo de confirmação), cadastra os profissionais, confere o horário e abre.</p>
+      <p class="small">Preencha com os dados que o consultório confirmou. O nome e o CRO do responsável técnico vão no rodapé do site oficial (exigência do CFO): sem eles, o .zip do site não sai.</p>
+      ${consultorioForm()}
+      ${o.motivos && o.motivos.length ? `<ul class="of-motivos small">${o.motivos.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
+      <div class="actions"><button class="btn btn-primary btn-sm" type="button" data-oficial="ativar"${o.podeAtivar ? '' : ' disabled'}>Ativar versão oficial</button>${msg}</div>`;
+  }
   if (!o.existe) {
     return `<p class="small">Para quando a barbearia fechar com você. Liga o <strong>agendamento de verdade</strong> (grava no servidor, sem horário duplicado, com código para consultar, cancelar e remarcar) e o <strong>painel do dono com senha</strong>. A agenda começa fechada para clientes: o dono revisa os serviços (duração e preço), cadastra a equipe, confere o horário e abre.</p>
       ${o.motivos && o.motivos.length ? `<ul class="of-motivos small">${o.motivos.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
@@ -435,36 +474,40 @@ function oficialHtml(l) {
   const u = o.urls || {};
   const senha = SENHA_MOSTRADA && SENHA_MOSTRADA.id === l.id ? SENHA_MOSTRADA.senha : '';
   const estado = o.situacao === 'suspensa' ? '<span class="pill pill-error">Conta suspensa</span>'
-    : o.agendaAberta ? '<span class="pill pill-connected">Agenda aberta para clientes</span>' : '<span class="pill pill-qr">Agenda fechada para clientes</span>';
+    : o.agendaAberta ? `<span class="pill pill-connected">Agenda aberta para ${tx('clientes', 'pacientes')}</span>` : `<span class="pill pill-qr">Agenda fechada para ${tx('clientes', 'pacientes')}</span>`;
   const pend = o.pendencias || [];
   const pronta = pend.length > 0 && pend.every(p => p.ok);
   const c = o.contagens || {};
   const botao = (acao, texto, extra = '') => `<button class="btn btn-ghost btn-sm" type="button" data-oficial="${acao}"${extra}>${texto}</button>`;
   const link = (rotulo, url, chave) => (url ? `<dt>${rotulo}</dt><dd><a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a> ${botao(`copiar-${chave}`, 'Copiar')}</dd>` : '');
   return `<p class="of-estado">${estado} <span class="muted small">ativada em ${esc(dataCurta(o.criadaEm))}</span></p>
-    ${senha ? `<div class="of-senha" role="status"><p><strong>Senha do painel do dono</strong> (aparece só agora):</p>
+    ${senha ? `<div class="of-senha" role="status"><p><strong>${tx('Senha do painel do dono', 'Senha do painel do consultório')}</strong> (aparece só agora):</p>
       <p class="of-senha-linha"><code id="d-oficial-senha">${esc(senha)}</code> ${botao('copiar-senha', 'Copiar senha')}</p>
-      <p class="muted small">Passe ao dono junto com o link do painel e peça para ele trocar por uma senha só dele (botão "Senha" no painel). Se perder, gere outra.</p></div>` : ''}
+      <p class="muted small">${tx('Passe ao dono junto com o link do painel e peça para ele trocar por uma senha só dele (botão "Senha" no painel). Se perder, gere outra.',
+    'Passe ao consultório junto com o link do painel e peça para trocar por uma senha só do consultório (botão "Senha" no painel). Se perder, gere outra.')}</p></div>` : ''}
     <dl class="info of-links">
       ${link('Agendamento', u.agendar, 'agendar')}
-      ${link('Painel do dono', u.painel, 'painel')}
+      ${link(tx('Painel do dono', 'Painel do consultório'), u.painel, 'painel')}
       ${u.curto ? `<dt>Link curto</dt><dd>${esc(u.curto)} <span class="muted small">(leva ao site do cliente, se informado abaixo; sem ele, ao agendamento)</span></dd>` : ''}
-      <dt>Senha</dt><dd>${o.senhaInicial ? 'o dono ainda usa a senha inicial' : `trocada pelo dono${o.senhaTrocadaEm ? ` em ${esc(dataCurta(o.senhaTrocadaEm))}` : ''}`}</dd>
-      <dt>Números</dt><dd>${c.servicosAtivos || 0} ${c.servicosAtivos === 1 ? 'serviço ativo' : 'serviços ativos'}${c.servicosRevisar ? ` (${c.servicosRevisar} a revisar)` : ''} · ${c.profissionaisAtivos || 0} ${c.profissionaisAtivos === 1 ? 'profissional' : 'profissionais'} · ${c.futuros || 0} ${c.futuros === 1 ? 'agendamento futuro' : 'agendamentos futuros'} · ${c.pelaInternet30 || 0} pelo site nos últimos 30 dias</dd>
+      <dt>Senha</dt><dd>${o.senhaInicial ? tx('o dono ainda usa a senha inicial', 'o consultório ainda usa a senha inicial') : `${tx('trocada pelo dono', 'trocada pelo consultório')}${o.senhaTrocadaEm ? ` em ${esc(dataCurta(o.senhaTrocadaEm))}` : ''}`}</dd>
+      <dt>Números</dt><dd>${c.servicosAtivos || 0} ${c.servicosAtivos === 1 ? tx('serviço ativo', 'atendimento ativo') : tx('serviços ativos', 'atendimentos ativos')}${c.servicosRevisar ? ` (${c.servicosRevisar} a revisar)` : ''} · ${c.profissionaisAtivos || 0} ${c.profissionaisAtivos === 1 ? 'profissional' : 'profissionais'} · ${c.futuros || 0} ${c.futuros === 1 ? 'agendamento futuro' : 'agendamentos futuros'}${od ? ` · ${c.solicitacoes || 0} ${c.solicitacoes === 1 ? 'solicitação aguardando' : 'solicitações aguardando'}` : ''} · ${c.pelaInternet30 || 0} pelo site nos últimos 30 dias</dd>
     </dl>
-    ${!o.agendaAberta && o.situacao !== 'suspensa' ? `<p class="small"><strong>Para abrir a agenda:</strong></p><ul class="of-pend small">${pend.map(p => `<li class="${p.ok ? 'ok' : 'falta'}">${p.ok ? '✓' : '✕'} ${esc(p.ok ? (PEND_OK[p.id] || 'Pronto') : p.texto)}</li>`).join('')}</ul>
-      <p class="muted small">Quem completa isso é o dono, no painel. Você também pode entrar no painel daqui (logado no sistema), com o aviso "Acesso da GBL".</p>` : ''}
+    ${!o.agendaAberta && o.situacao !== 'suspensa' ? `<p class="small"><strong>Para abrir a agenda:</strong></p><ul class="of-pend small">${pend.map(p => `<li class="${p.ok ? 'ok' : 'falta'}">${p.ok ? '✓' : '✕'} ${esc(p.ok ? ((od ? PEND_OK_OD : PEND_OK)[p.id] || 'Pronto') : p.texto)}</li>`).join('')}</ul>
+      <p class="muted small">${tx('Quem completa isso é o dono, no painel.', 'Quem completa isso é o consultório, no painel.')} Você também pode entrar no painel daqui (logado no sistema), com o aviso "Acesso da GBL".</p>` : ''}
+    ${od ? `<div class="of-site"><p class="small"><strong>Responsável técnico e textos do site oficial</strong></p>${consultorioForm(o.consultorio || {})}
+      <div class="actions">${botao('consultorio', 'Salvar dados do consultório')}</div></div>` : ''}
     <div class="of-site"><label class="small" for="d-oficial-site">Endereço do site do cliente (opcional)</label>
-      <div class="insta-edit"><input id="d-oficial-site" type="url" inputmode="url" placeholder="https://www.barbearia.com.br" value="${esc(o.siteUrl || '')}">${botao('site', 'Salvar')}</div></div>
+      <div class="insta-edit"><input id="d-oficial-site" type="url" inputmode="url" placeholder="${tx('https://www.barbearia.com.br', 'https://www.consultorio.com.br')}" value="${esc(o.siteUrl || '')}">${botao('site', 'Salvar')}</div></div>
     <div class="actions">
       ${o.situacao === 'suspensa' ? '' : o.agendaAberta ? botao('fechar', 'Fechar agenda') : botao('abrir', 'Abrir agenda', pronta ? '' : ' disabled title="Falta completar a lista acima"')}
       ${botao('senha', 'Gerar nova senha')}
       ${o.situacao === 'suspensa' ? botao('reativar', 'Reativar conta') : botao('suspender', 'Suspender conta')}
       ${msg}
     </div>
-    <p class="muted small">O site oficial continua saindo pelo "Exportar (.zip)" em "Site da empresa": com a versão oficial ativa, os botões de agendar do .zip levam a este agendamento de verdade.</p>
+    <p class="muted small">${tx('O site oficial continua saindo pelo "Exportar (.zip)" em "Site da empresa": com a versão oficial ativa, os botões de agendar do .zip levam a este agendamento de verdade.',
+    'O site oficial sai pelo "Exportar (.zip)" em "Site da empresa", com o responsável técnico e o CRO no rodapé e sem tratamentos de exemplo. Com a agenda aberta, os botões de agendar do .zip levam a este agendamento de verdade.')}</p>
     ${(o.eventos || []).length ? `<details class="small hist"><summary>Histórico da versão oficial (${o.eventos.length})</summary>
-      <ul>${o.eventos.map(e => `<li><span class="muted">${esc(when(e.em))}</span> ${esc(e.texto)}${e.por === 'dono' ? ' <span class="muted">(dono)</span>' : ''}</li>`).join('')}</ul></details>` : ''}`;
+      <ul>${o.eventos.map(e => `<li><span class="muted">${esc(when(e.em))}</span> ${esc(e.texto)}${e.por === 'dono' ? ` <span class="muted">${tx('(dono)', '(consultório)')}</span>` : ''}</li>`).join('')}</ul></details>` : ''}`;
 }
 
 /** Botões do quadro "Versão oficial". */
@@ -478,7 +521,14 @@ async function acaoOficial(t, acao) {
     try { await navigator.clipboard.writeText(v || ''); out('Copiado ✓'); } catch (err) { out('Não deu para copiar: selecione e copie.'); }
     return;
   }
-  const confirma = {
+  const od = o.nicho === 'odontologia';
+  const confirma = od ? {
+    ativar: `Ativar a versão oficial do consultório ${l.name}? O agendamento de verdade e o painel com senha passam a existir, com a agenda fechada para pacientes até o consultório revisar tudo e abrir.`,
+    senha: 'Gerar uma nova senha? A senha atual para de valer e todos os aparelhos do consultório saem do painel.',
+    fechar: 'Fechar a agenda para pacientes? Ninguém agenda pelo site até abrir de novo. Os agendamentos feitos continuam valendo.',
+    suspender: 'Suspender a conta? O agendamento online e o painel do consultório saem do ar até você reativar. Nada é apagado.',
+    restaurar: 'Restaurar a cópia de segurança da agenda? Volta a versão de antes da última mudança (ou, sem ela, a cópia do dia): o que mudou depois dela se perde. O arquivo danificado fica guardado. Se a cópia estiver incompleta, a agenda fica fechada para pacientes até o consultório conferir.'
+  }[acao] : {
     ativar: `Ativar a versão oficial da ${l.name}? O agendamento de verdade e o painel com senha passam a existir, com a agenda fechada para clientes até o dono revisar tudo e abrir.`,
     senha: 'Gerar uma nova senha? A senha atual para de valer e todos os aparelhos do dono saem do painel.',
     fechar: 'Fechar a agenda para clientes? Ninguém agenda pelo site até abrir de novo. Os agendamentos feitos continuam valendo.',
@@ -486,18 +536,26 @@ async function acaoOficial(t, acao) {
     restaurar: 'Restaurar a cópia de segurança da agenda? Volta a versão de antes da última mudança (ou, sem ela, a cópia do dia): o que mudou depois dela se perde. O arquivo danificado fica guardado. Se a cópia estiver incompleta, a agenda fica fechada para clientes até o dono conferir.'
   }[acao];
   if (confirma && !confirm(confirma)) return;
-  const rota = acao === 'site' ? `/api/leads/${id}/oficial` : `/api/leads/${id}/oficial/${acao}`;
-  const body = acao === 'site' ? { siteUrl: ($('#d-oficial-site') || {}).value || '' } : undefined;
+  // Consultório: o responsável técnico e o CRO vão junto na ativação; depois, "Salvar dados do consultório"
+  const rota = acao === 'site' ? `/api/leads/${id}/oficial` : acao === 'consultorio' ? `/api/leads/${id}/oficial/consultorio` : `/api/leads/${id}/oficial/${acao}`;
+  const body = acao === 'site' ? { siteUrl: ($('#d-oficial-site') || {}).value || '' }
+    : acao === 'consultorio' || (acao === 'ativar' && od) ? { consultorio: consultorioDoForm() } : undefined;
   t.disabled = true;
   out(acao === 'ativar' ? 'Ativando...' : 'Salvando...');
+  for (const el of document.querySelectorAll('.of-consultorio [aria-invalid]')) el.removeAttribute('aria-invalid');
   try {
-    const r = await api(rota, { method: acao === 'site' ? 'PUT' : 'POST', body });
+    const r = await api(rota, { method: acao === 'site' || acao === 'consultorio' ? 'PUT' : 'POST', body });
     if (r.senha) SENHA_MOSTRADA = { id: l.id, senha: r.senha };
-    atualizarFicha(r.ficha);
-    out({ ativar: 'Versão oficial ativada ✓ Copie a senha agora.', senha: 'Nova senha gerada ✓ Copie agora.', abrir: 'Agenda aberta ✓', fechar: 'Agenda fechada.', suspender: 'Conta suspensa.', reativar: 'Conta reativada ✓', restaurar: 'Agenda restaurada ✓', site: 'Endereço salvo ✓' }[acao] || 'Pronto ✓');
+    atualizarFicha(r.ficha, { oficial: true });
+    out({ ativar: 'Versão oficial ativada ✓ Copie a senha agora.', senha: 'Nova senha gerada ✓ Copie agora.', abrir: 'Agenda aberta ✓', fechar: 'Agenda fechada.', suspender: 'Conta suspensa.', reativar: 'Conta reativada ✓', restaurar: 'Agenda restaurada ✓', site: 'Endereço salvo ✓', consultorio: 'Dados do consultório salvos ✓ Exporte o .zip de novo para o site mostrar.' }[acao] || 'Pronto ✓');
   } catch (err) {
     t.disabled = false;
     if (err.data && err.data.ficha) { atualizarFicha(err.data.ficha); }
+    // Os campos do consultório com problema ficam marcados (o texto do erro diz o que conferir)
+    const campos = (err.data && err.data.campos) || {};
+    const ids = { responsavel: 'd-od-resp', cro: 'd-od-cro', especialidades: 'd-od-esp', formacao: 'd-od-form', texto: 'd-od-texto' };
+    for (const k of Object.keys(campos)) { const el = $(`#${ids[k]}`); if (el) el.setAttribute('aria-invalid', 'true'); }
+    if (campos.especialidades || campos.formacao || campos.texto) { const d = $('.of-opcionais'); if (d) d.open = true; }
     out(err.message);
   }
 }
@@ -637,6 +695,9 @@ document.addEventListener('click', (e) => {
 });
 // O link "Abrir no WhatsApp com a mensagem" acompanha o que você está editando
 $('#d-body').addEventListener('input', (e) => {
+  // Consultório: o que você digita no responsável técnico e no CRO não some quando a ficha se atualiza sozinha
+  const k = e.target.closest && e.target.closest('.of-consultorio');
+  if (k) k.dataset.dirty = '1';
   if (e.target.id !== 'd-ia-texto' || !CURRENT) return;
   e.target.dataset.dirty = '1';
   const a = $('#d-ia-wa');
@@ -648,10 +709,11 @@ $('#d-body').addEventListener('input', (e) => {
  * Enquanto o site é montado, a ficha se atualiza sozinha a cada 2,5 s.
  */
 let fichaTimer = null;
-function atualizarFicha(l, { forcar = false } = {}) {
+function atualizarFicha(l, { forcar = false, oficial = false } = {}) {
   CURRENT = l;
   if ($('#d-previa')) $('#d-previa').innerHTML = previaHtml(l);
-  if ($('#d-oficial')) $('#d-oficial').innerHTML = oficialHtml(l);
+  const of = $('#d-oficial');
+  if (of && (forcar || oficial || !of.querySelector('.of-consultorio[data-dirty]'))) of.innerHTML = oficialHtml(l);
   const ta = $('#d-ia-texto');
   if (forcar || !ta || !ta.dataset.dirty) { if ($('#d-ia')) $('#d-ia').innerHTML = iaHtml(l); }
   acompanharFicha();

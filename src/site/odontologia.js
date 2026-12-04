@@ -16,6 +16,10 @@
  *
  * O WhatsApp fica só para dúvidas (Dúvidas e Contato). Sem avaliações, notas ou depoimentos. Sem estilo nem script em linha.
  * CSS em src/site/odontologia.css (tudo dentro de html.od).
+ *
+ * Site oficial (.zip, com a versão oficial ativada): o responsável técnico e o CRO informados pela GBL (opts.consultorio)
+ * no rodapé, nos selos e na seção do profissional; a equipe com o CRO de cada dentista; nenhum tratamento de exemplo
+ * (só os do perfil do Google e os que o consultório ligou na agenda) e "Agendar" só nos atendimentos ativos.
  */
 const P = require('./pagina');
 const pj = require('./projeto');
@@ -135,6 +139,7 @@ function selos(c) {
   const lugar = [c.l.bairro, c.l.city].filter(Boolean).join(', ');
   if (lugar) itens.push(`<li>${icone('local')}<span>${esc(lugar)}</span></li>`);
   if (c.agenda) itens.push(`<li>${icone('calendario')}<span>Agendamento online</span></li>`);
+  if (c.rt) itens.push(`<li>${icone('escudo')}<span>${esc(c.rt.cro)}</span></li>`);
   // "Aberto agora" / "Abre às...": o navegador calcula na hora (o arquivo pode ser estático); sem JS, não aparece
   const f = funcionamentoDoSite(c);
   if (f) itens.push(`<li class="od-aberto" hidden data-funcionamento="${esc(JSON.stringify(f.faixas))}" data-fuso="${esc(f.fuso)}" data-feriados="${esc(f.feriados.join(','))}">${icone('relogio')}<span></span></li>`);
@@ -145,7 +150,8 @@ function textoDaAbertura(c, { claro = false, linha = false } = {}) {
   const rotulo = t.rotulo ? `<p class="rotulo hero-rotulo">${esc(t.rotulo)}</p>` : '';
   const titulo = `<h1 id="hero-tit" class="hero-tit ${bb.classeTitulo(t.titulo)}">${P.comDestaque(t.titulo)}</h1>`;
   const sub = `<p class="hero-sub">${esc(t.subtitulo)}</p>`;
-  const acoes = `<div class="acoes">${cta(c, t.cta, `btn ${claro ? 'btn-claro' : 'btn-cor'} btn-lg`)}<a class="btn ${claro ? 'btn-vidro' : 'btn-linha'} btn-lg" href="#catalogo"><span>Conhecer tratamentos</span></a></div>`;
+  const [ancora, rotuloAncora] = c.vitrine.length ? ['#catalogo', 'Conhecer tratamentos'] : ['#sobre', 'Conhecer o consultório'];
+  const acoes = `<div class="acoes">${cta(c, t.cta, `btn ${claro ? 'btn-claro' : 'btn-cor'} btn-lg`)}<a class="btn ${claro ? 'btn-vidro' : 'btn-linha'} btn-lg" href="${ancora}"><span>${rotuloAncora}</span></a></div>`;
   if (linha) return `<div class="hero-txt od-ed-txt"><div class="od-ed-cab">${rotulo}${titulo}</div><div class="hero-linha">${sub}${acoes}</div>${selos(c)}</div>`;
   return `<div class="hero-txt">${rotulo}${titulo}${sub}${acoes}${selos(c)}</div>`;
 }
@@ -252,16 +258,32 @@ function destaqueDe(c, itens) {
 }
 const iconeDo = (x) => icone(x.info.reconhecido ? x.info.icone : (x.i.icone || 'dente'));
 const etiqueta = (i) => (i.origem === 'exemplo' ? '<span class="etq etq-ex">exemplo</span>' : '');
-function acoesDoItem(c, { i, k }) {
+/** A etiqueta "exemplo" (só na demonstração: o site oficial só mostra tratamentos confirmados). */
+const comEtiqueta = (c, x) => (x.i.origem === 'exemplo' && !c.oficial ? ` ${etiqueta(x.i)}` : '');
+/**
+ * Os tratamentos que o site mostra, cada um com o atendimento da agenda (s1, s2... na ordem do catálogo):
+ * - demonstração: todos (os de exemplo marcados), com "Agendar" no atendimento de exemplo;
+ * - site oficial: só os confirmados (do perfil do Google, ou de exemplo que o consultório ligou na agenda), com
+ *   "Agendar" só quando o atendimento está ativo na agenda de verdade.
+ */
+function vitrineDe(c) {
+  const ativos = c.agendaReal ? new Set(c.demo().servicos.filter(s => s.ativo !== false && !s.revisar).map(s => s.id)) : null;
+  return c.t.catalogo.itens.map((i, k) => {
+    const servico = `s${k + 1}`;
+    return { i, k, info: T.informacoesDe(i), servico, agendavel: c.oficial ? Boolean(ativos && ativos.has(servico)) : c.agenda };
+  }).filter(x => !c.oficial || x.i.origem !== 'exemplo' || x.agendavel);
+}
+function acoesDoItem(c, x) {
+  const { i, k } = x;
   const saiba = `<button type="button" class="od-saiba" data-janela="tr-${k + 1}" aria-haspopup="dialog"><span>Saiba mais</span><span class="sr"> sobre ${esc(i.nome)}</span></button>`;
-  const agendar = c.agenda ? `<a class="od-agendar" href="${esc(`${c.urlAgendar}?servico=s${k + 1}`)}" aria-label="${esc(`Agendar: ${i.nome}`)}"><span>Agendar</span>${icone('seta')}</a>` : '';
+  const agendar = c.agenda && x.agendavel ? `<a class="od-agendar" href="${esc(`${c.urlAgendar}?servico=${x.servico}`)}" aria-label="${esc(`Agendar: ${i.nome}`)}"><span>Agendar</span>${icone('seta')}</a>` : '';
   return `<div class="od-trat-acoes">${saiba}${agendar}</div>`;
 }
 function itemTratamento(c, x, n) {
   return `<li class="od-trat rv rv-d${(n % 3) + 1}" data-cat="${esc(x.i.categoria)}">
           <span class="od-trat-ico" aria-hidden="true">${iconeDo(x)}</span>
           <div class="od-trat-corpo">
-            <h3>${esc(x.i.nome)}${x.i.origem === 'exemplo' ? ` ${etiqueta(x.i)}` : ''}</h3>
+            <h3>${esc(x.i.nome)}${comEtiqueta(c, x)}</h3>
             ${x.i.descricao ? `<p class="od-trat-desc">${esc(x.i.descricao)}</p>` : ''}
             ${acoesDoItem(c, x)}
           </div>
@@ -270,7 +292,7 @@ function itemTratamento(c, x, n) {
 function cartaoDestaque(c, x) {
   return `<article class="od-trat-destaque rv" data-cat="${esc(x.i.categoria)}">
         <span class="od-trat-ico" aria-hidden="true">${iconeDo(x)}</span>
-        <h3>${esc(x.i.nome)}${x.i.origem === 'exemplo' ? ` ${etiqueta(x.i)}` : ''}</h3>
+        <h3>${esc(x.i.nome)}${comEtiqueta(c, x)}</h3>
         ${x.i.descricao ? `<p class="od-trat-desc">${esc(x.i.descricao)}</p>` : ''}
         ${x.info.reconhecido && x.info.oQueE !== x.i.descricao ? `<p class="od-trat-oque">${esc(x.info.oQueE)}</p>` : ''}
         ${acoesDoItem(c, x)}
@@ -280,8 +302,9 @@ function cartaoDestaque(c, x) {
 function tratamentos(c, tom) {
   const t = c.t.catalogo;
   const lay = c.od.idt.tratamentos;
-  const itens = t.itens.map((i, k) => ({ i, k, info: T.informacoesDe(i) }));
-  const cats = t.categorias.filter(cat => t.itens.some(i => i.categoria === cat));
+  const itens = c.vitrine;
+  if (!itens.length) return '';
+  const cats = t.categorias.filter(cat => itens.some(x => x.i.categoria === cat));
   const filtro = c.od.idt.filtro && cats.length > 1 && itens.length > 4
     ? `<div class="filtro rv" role="group" aria-label="Filtrar por área"><button type="button" class="filtro-btn" aria-pressed="true" data-cat="*">Todos</button>${cats.map(cat => `<button type="button" class="filtro-btn" aria-pressed="false" data-cat="${esc(cat)}">${esc(cat)}</button>`).join('')}</div>`
     : '';
@@ -292,7 +315,7 @@ function tratamentos(c, tom) {
   } else {
     corpo = `<ul class="od-trats od-t-${lay === 'destaque' ? 'cartoes' : lay} n${Math.min(itens.length, 9)}">${itens.map((x, n) => itemTratamento(c, x, n)).join('')}</ul>`;
   }
-  const comExemplo = t.itens.some(i => i.origem === 'exemplo');
+  const comExemplo = itens.some(x => x.i.origem === 'exemplo');
   const aviso = c.oficial ? '' : nota(`Toque em <strong>Saiba mais</strong> para ver o que é cada tratamento e como ele começa.${comExemplo ? ' Os itens marcados como <strong>exemplo</strong> mostram como a lista vai ficar: no site oficial entram só os tratamentos que o consultório faz.' : ''}`, 'rv');
   return `<section class="secao od-tratamentos${comTom(c, tom)}" id="catalogo" aria-labelledby="cat-tit">
     <div class="wrap">
@@ -307,19 +330,19 @@ function tratamentos(c, tom) {
 
 /** Janelas "Saiba mais" (uma por tratamento): o que é, quando procurar e como começa, com o aviso e o agendar. */
 function janelasDosTratamentos(c) {
-  return c.t.catalogo.itens.map((i, k) => {
-    const info = T.informacoesDe(i);
+  return c.vitrine.map((x) => {
+    const { i, k, info } = x;
     const blocos = [['O que é', info.oQueE], ['Quando procurar', info.quando], ['Como começa', info.comeca]].filter(([, x]) => x);
     const id = `tr-${k + 1}`;
     return `<dialog class="od-janela" id="${id}" aria-labelledby="${id}-tit">
   <div class="od-janela-caixa">
     <button class="od-fechar" type="button" data-fechar aria-label="Fechar">${icone('fechar')}</button>
     <span class="od-janela-ico" aria-hidden="true">${icone(info.reconhecido ? info.icone : (i.icone || 'dente'))}</span>
-    <p class="od-janela-rotulo">Tratamento${i.origem === 'exemplo' ? ' de exemplo' : ''}</p>
+    <p class="od-janela-rotulo">Tratamento${i.origem === 'exemplo' && !c.oficial ? ' de exemplo' : ''}</p>
     <h2 id="${id}-tit">${esc(i.nome)}</h2>
     <dl class="od-info">${blocos.map(([tit, x]) => `<div><dt>${esc(tit)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>
     ${nota(esc(T.AVISO), 'od-nota-janela')}
-    <div class="od-janela-acao"><a class="btn btn-cor btn-lg btn-bloco" href="${esc(agendarDe(c, `?servico=s${k + 1}`))}"><span>${esc(c.t.abertura.cta)}</span>${icone('seta')}</a></div>
+    <div class="od-janela-acao"><a class="btn btn-cor btn-lg btn-bloco" href="${esc(agendarDe(c, x.agendavel ? `?servico=${x.servico}` : ''))}"><span>${esc(c.t.abertura.cta)}</span>${icone('seta')}</a></div>
   </div>
 </dialog>`;
   }).join('\n');
@@ -334,15 +357,41 @@ function diferenciais(c) {
         <ul class="od-difs-lista n${b.itens.length}">${b.itens.map((x, i) => `<li class="rv rv-d${(i % 4) + 1}"><span class="od-dif-ico">${icone(x.icone)}</span><h4>${esc(x.titulo)}</h4><p>${esc(x.texto)}</p></li>`).join('')}</ul>
       </div>`;
 }
-/** Cartão do profissional (empresa com o nome de um dentista): monograma, nome e "Dentista". Sem foto, título ou frase. */
+/** O responsável técnico é o dentista do nome da empresa? (os nomes batem, sem o título e sem "da", "dos"...) */
+function rtEhAPessoa(rt, pessoa) {
+  if (!rt || !pessoa) return false;
+  const LIGA = new Set(['da', 'de', 'do', 'das', 'dos', 'e']);
+  const partes = (x) => semAcento(x).replace(/\b(dra?|dr\(a\))\.?(?=\s)/g, ' ').split(/[^a-z]+/).filter(w => w.length > 1 && !LIGA.has(w));
+  const a = partes(pessoa.nome);
+  const b = new Set(partes(rt.responsavel));
+  return a.length > 0 && a.every(w => b.has(w));
+}
+/**
+ * Cartão do profissional (empresa com o nome de um dentista): monograma, nome e "Dentista". Sem foto, título ou frase.
+ * No site oficial, com o CRO quando ele é o responsável técnico informado na ativação.
+ */
 function cartaoProfissional(c) {
   const p = c.od.pessoa;
+  const cro = rtEhAPessoa(c.rt, p) ? c.rt.cro : '';
   return `<div class="od-prof rv">
           <span class="od-prof-mono" aria-hidden="true">${esc(p.iniciais)}</span>
           <p class="od-prof-nome">${esc(p.completo)}</p>
-          <p class="od-prof-cargo">Dentista</p>
+          <p class="od-prof-cargo">Dentista${cro ? ` · <span class="od-cro">${esc(cro)}</span>` : ''}</p>
           ${cta(c, c.t.abertura.cta, 'btn btn-cor btn-sm od-prof-btn')}
         </div>`;
+}
+/**
+ * Site oficial: o responsável técnico e o CRO (quando não é o dentista do cartão), as especialidades registradas, a
+ * formação e o texto que o consultório aprovou, como a GBL informou na ficha. Nada disso aparece na demonstração.
+ */
+function blocoRt(c) {
+  const r = c.rt;
+  if (!r) return '';
+  const linhas = [['Especialidades registradas', r.especialidades], ['Formação', r.formacao]].filter(([, v]) => v);
+  const nome = rtEhAPessoa(r, c.od.pessoa) ? '' : `<p class="od-rt-tit">Responsável técnico</p><p class="od-rt-nome"><strong>${esc(r.responsavel)}</strong><span class="od-cro">${esc(r.cro)}</span></p>`;
+  const texto = r.texto ? `<p class="od-sobre-p od-rt-texto rv">${esc(r.texto)}</p>` : '';
+  if (!nome && !linhas.length) return texto;
+  return `${texto}<div class="od-rt rv">${nome}${linhas.length ? `<dl class="od-rt-dl">${linhas.map(([tit, v]) => `<div><dt>${esc(tit)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}</div>`;
 }
 function sobre(c, tom) {
   const t = c.t.sobre;
@@ -351,8 +400,8 @@ function sobre(c, tom) {
   const texto = `${t.rotulo ? `<p class="rotulo rv">${esc(t.rotulo)}</p>` : ''}
           <h2 id="sobre-tit" class="rv">${esc(t.titulo)}</h2>
           <p class="od-sobre-p rv">${esc(t.texto)}</p>
-          ${t.destaque ? `<p class="od-fato rv">${icone('check')}<span>${esc(t.destaque)}</span></p>` : ''}
-          ${p && !c.oficial ? nota('Na versão oficial entram a foto autorizada, o CRO, a formação e as especialidades confirmadas pelo consultório.', 'rv') : ''}`;
+          ${t.destaque ? `<p class="od-fato rv">${icone('check')}<span>${esc(t.destaque)}</span></p>` : ''}${blocoRt(c)}
+          ${p && !c.oficial ? nota('Na versão oficial entram o CRO, a formação e as especialidades confirmadas pelo consultório.', 'rv') : ''}`;
   const figura = foto ? `<figure class="od-sobre-fig rv"><span class="od-par" data-parallax="0.06">${P.img(c, foto, { sizes: '(min-width: 960px) 46vw, 100vw' })}</span>${foto.autor ? `<figcaption>Foto: ${esc(foto.autor)} · Google Maps</figcaption>` : ''}</figure>` : '';
   const lado = p
     ? `<div class="od-sobre-lado${foto ? ' com-foto' : ''}">${figura}${cartaoProfissional(c)}</div>`
@@ -378,7 +427,7 @@ function equipe(c, tom) {
       <ul class="od-equipe-lista n${Math.min(profs.length, 4)}">${profs.map((p, i) => `<li class="od-membro rv rv-d${(i % 3) + 1}">
           <span class="od-membro-av" aria-hidden="true">${esc(p.iniciais || p.nome.replace(/^(dra?\.?\s+)/i, '').charAt(0))}</span>
           <h3>${esc(p.nome)}${p.exemplo ? ' <span class="etq etq-ex">exemplo</span>' : ''}</h3>
-          <p class="od-membro-cargo">Dentista</p>
+          <p class="od-membro-cargo">Dentista${p.cro ? ` · <span class="od-cro">${esc(p.cro)}</span>` : ''}</p>
           ${p.descricao ? `<p>${esc(p.descricao)}</p>` : ''}
           <a class="btn btn-linha btn-sm od-membro-btn" href="${esc(agendarDe(c, `?profissional=${p.id}`))}"><span>${esc(`Agendar com ${p.nome}`)}</span>${icone('seta')}</a>
         </li>`).join('')}</ul>
@@ -557,6 +606,7 @@ function rodape(c) {
     </div>
     <div class="rodape-base">
       <p>© ${ano} ${esc(pj.comPonto(c.n))}${c.oficial ? ' Site criado pela GBL.' : ' Demonstração não oficial criada pela GBL, ainda não publicada pela empresa.'}</p>
+      ${c.rt ? `<p class="od-rt-rodape">Responsável técnico: ${esc(c.rt.responsavel)} · <span class="od-cro">${esc(c.rt.cro)}</span></p>` : ''}
       ${c.creditos.length ? `<p>Fotos do Google Maps, publicadas por: ${esc(c.creditos.join(', '))}.</p>` : ''}
     </div>
   </div>
@@ -574,7 +624,7 @@ const barra = (c) => (c.agenda ? `<div class="barra-agendar" id="barra-agendar">
 function blocosDe(c) {
   const t = c.t;
   const blocos = [
-    { tipo: 'tratamentos', id: 'catalogo', nav: t.catalogo.rotulo && t.catalogo.rotulo.length <= 14 ? t.catalogo.rotulo : 'Tratamentos' },
+    ...(c.vitrine.length ? [{ tipo: 'tratamentos', id: 'catalogo', nav: t.catalogo.rotulo && t.catalogo.rotulo.length <= 14 ? t.catalogo.rotulo : 'Tratamentos' }] : []),
     { tipo: 'sobre', id: 'sobre', nav: 'Sobre' }
   ];
   if (!c.od.pessoa && c.agenda && c.demo().profissionais.some(p => p.ativo !== false)) blocos.push({ tipo: 'equipe', id: 'equipe', nav: 'Equipe' });
@@ -605,6 +655,10 @@ function pagina(lead, opts = {}) {
     mono: pessoa ? pessoa.iniciais : bb.monograma(c.n, { fora: FORA_DO_MONOGRAMA, reserva: 'O' })
   };
   c.t = { ...c.t, perguntas: perguntasDoSite(c) };
+  // Site oficial: o responsável técnico e o CRO da versão oficial (a exportação só sai com os dois)
+  const k = opts.consultorio;
+  c.rt = c.oficial && k && k.responsavel && k.cro ? k : null;
+  c.vitrine = vitrineDe(c);
   const t = c.t;
   const blocos = blocosDe(c);
   const varFinal = (c.secoes.find(s => s.tipo === 'final') || {}).variante || 'cor';

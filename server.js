@@ -189,7 +189,7 @@ async function enviarFoto(req, res, k, largura) {
 app.get('/p/:slug/foto/:k/:w', previaLimiter, (req, res) => enviarFoto(req, res, Number(req.params.k), Number(req.params.w)));
 app.get('/p/:slug/foto/:n', previaLimiter, (req, res) => enviarFoto(req, res, Number(req.params.n), 1200));
 
-// Versão oficial do agendamento das barbearias (página do cliente e painel do dono, com a senha da barbearia)
+// Versão oficial do agendamento das barbearias e dos consultórios (página do cliente e painel do dono, com senha)
 app.use('/s', agendaRotas.criar({ csp: CSP_PREVIA, leads }));
 
 // Daqui para baixo, só com login
@@ -306,13 +306,26 @@ function fichaCompleta(id) {
   return { ...lead, ia: undefined, iaErro: undefined, aprovacao: undefined, previa: previa.info(raw), mensagemIA: mensagemIA(raw), aprovada: previa.aprovada(raw), oficial: oficialDe(raw) };
 }
 
-// ─── Versão oficial do agendamento (barbearias que fecharam) ──────────────────
-/** Por enquanto, só a barbearia tem versão oficial: a do consultório (com CRO e responsável técnico) ainda não existe. */
-const temVersaoOficial = (lead) => pj.segmentoDe(lead).site === 'barbearia';
+// ─── Versão oficial do agendamento (barbearias e consultórios que fecharam) ───
+/** Barbearias e consultórios de odontologia com o site novo (o consultório ativa com o responsável técnico e o CRO). */
+const temVersaoOficial = (lead) => ['barbearia', 'odontologia'].includes(pj.segmentoDe(lead).site);
+const ehConsultorio = (lead) => pj.segmentoDe(lead).site === 'odontologia';
+/** Os textos da ficha que citam a empresa (barbearia: os de sempre). */
+const OFICIAL_TXT = {
+  barbearia: {
+    log: '[barbearias]', jaAtivada: 'A versão oficial desta barbearia já está ativada.', naoAtivada: 'A versão oficial desta barbearia não está ativada.',
+    naoApagar: 'Esta barbearia tem a versão oficial do agendamento ativada: ela não pode ser apagada.'
+  },
+  odontologia: {
+    log: '[consultorios]', jaAtivada: 'A versão oficial deste consultório já está ativada.', naoAtivada: 'A versão oficial deste consultório não está ativada.',
+    naoApagar: 'Este consultório tem a versão oficial do agendamento ativada: ele não pode ser apagado.'
+  }
+};
+const oficialTxt = (lead) => OFICIAL_TXT[agendaContas.doLead(lead).NICHO];
 /** O que falta para ativar (vazio = pode ativar). */
 function motivosParaNaoAtivar(lead) {
   const m = [];
-  if (!agendaExemplo.temAgenda(lead) || !temVersaoOficial(lead)) m.push('Só barbearias com o site novo têm a versão oficial do agendamento.');
+  if (!agendaExemplo.temAgenda(lead) || !temVersaoOficial(lead)) m.push('Só barbearias e consultórios de odontologia com o site novo têm a versão oficial do agendamento.');
   if (!previa.configurada()) m.push('Falta o endereço público do sistema (PREVIA_URL ou o domínio do Railway): sem ele, os links do agendamento não funcionam.');
   if (!volume.atual().persistente) m.push('Crie o volume do Railway antes: sem ele, os agendamentos sumiriam a cada publicação.');
   return m;
@@ -322,11 +335,12 @@ function oficialDe(lead) {
   if (!lead) return null;
   const codigo = lead.oficial && lead.oficial.codigo;
   if (codigo) {
-    const r = agendaContas.resumo(codigo, { base: previa.base() });
+    const r = agendaContas.doLead(lead).resumo(codigo, { base: previa.base() });
     if (r) return r;
   }
   if (!pj.segmentoDe(lead).agenda || !temVersaoOficial(lead)) return null;
-  return { existe: false, podeAtivar: motivosParaNaoAtivar(lead).length === 0, motivos: motivosParaNaoAtivar(lead) };
+  const motivos = motivosParaNaoAtivar(lead);
+  return { existe: false, ...(ehConsultorio(lead) ? { nicho: 'odontologia' } : {}), podeAtivar: motivos.length === 0, motivos };
 }
 
 app.get('/api/leads/:id', (req, res) => {
@@ -522,7 +536,7 @@ app.post('/api/leads/:id/whatsapp-aberto', (req, res) => {
 
 app.delete('/api/leads/:id', (req, res) => {
   const lead = leads.find(req.params.id);
-  if (lead && lead.oficial && lead.oficial.codigo) return res.status(409).json({ error: 'Esta barbearia tem a versão oficial do agendamento ativada: ela não pode ser apagada.' });
+  if (lead && lead.oficial && lead.oficial.codigo) return res.status(409).json({ error: oficialTxt(lead).naoApagar });
   if (!leads.remove(req.params.id)) return res.status(404).json({ error: 'Empresa não encontrada.' });
   res.json({ ok: true });
 });
@@ -533,70 +547,97 @@ app.get('/api/leads/:id/oficial', (req, res) => {
   res.json(oficialDe(lead));
 });
 
-// Ativa: cria a conta (agenda fechada para clientes) e mostra a senha inicial do dono uma vez só
+// Ativa: cria a conta (agenda fechada para clientes) e mostra a senha inicial do dono uma vez só.
+// Consultório: { consultorio: { responsavel, cro, especialidades?, formacao?, texto? } } (o responsável técnico e o CRO são obrigatórios).
 app.post('/api/leads/:id/oficial/ativar', async (req, res) => {
   const lead = leads.find(req.params.id);
   if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
-  if (lead.oficial && lead.oficial.codigo) return res.status(409).json({ error: 'A versão oficial desta barbearia já está ativada.' });
+  const T = oficialTxt(lead);
+  if (lead.oficial && lead.oficial.codigo) return res.status(409).json({ error: T.jaAtivada });
   const motivos = motivosParaNaoAtivar(lead);
   if (motivos.length) return res.status(400).json({ error: motivos[0], motivos });
+  let consultorio = null;
+  if (ehConsultorio(lead)) {
+    const x = agendaContas.dadosDoConsultorio(req.body && req.body.consultorio);
+    if (!x.ok) return res.status(400).json({ error: x.erros[0], erros: x.erros, campos: x.campos });
+    consultorio = x.dados;
+  }
   try {
     const r = await storage.withLock(`ativar:${lead.id}`, async () => {
       if (lead.oficial && lead.oficial.codigo) return null;
-      const x = await agendaContas.ativar(lead);
+      const x = await agendaContas.doLead(lead).ativar(lead, consultorio ? { consultorio } : {});
       lead.oficial = { codigo: x.conta.codigo, ativadaEm: x.conta.criadaEm };
       storage.save('leads');
-      try { storage.flush(); } catch (e) { console.error('[barbearias] a ficha grava em seguida:', e.message); }
+      try { storage.flush(); } catch (e) { console.error(`${T.log} a ficha grava em seguida:`, e.message); }
       return x;
     });
-    if (!r) return res.status(409).json({ error: 'A versão oficial desta barbearia já está ativada.' });
+    if (!r) return res.status(409).json({ error: T.jaAtivada });
     res.json({ ficha: fichaCompleta(lead.id), senha: r.senha });
   } catch (e) {
-    console.error('[barbearias] ativação falhou:', e.message);
-    res.status(e.status || 500).json({ error: e.status ? e.message : 'Não foi possível ativar agora. Nada foi criado: tente de novo.' });
+    console.error(`${T.log} ativação falhou:`, e.message);
+    res.status(e.status || 500).json({ error: e.status ? e.message : 'Não foi possível ativar agora. Nada foi criado: tente de novo.', ...(e.campos ? { erros: e.erros, campos: e.campos } : {}) });
   }
 });
 
+/** A empresa com a versão oficial ativada e as contas dela (barbearias ou consultórios): { lead, k } ou null (já respondeu). */
 function contaDoLead(req, res) {
   const lead = leads.find(req.params.id);
   if (!lead) { res.status(404).json({ error: 'Empresa não encontrada.' }); return null; }
-  if (!lead.oficial || !lead.oficial.codigo || !agendaContas.conta(lead.oficial.codigo)) {
-    if (lead.oficial && lead.oficial.codigo && agendaContas.danificada(lead.oficial.codigo) && req.params.acao === 'restaurar') return lead;
-    res.status(404).json({ error: 'A versão oficial desta barbearia não está ativada.' });
+  const k = agendaContas.doLead(lead);
+  if (!lead.oficial || !lead.oficial.codigo || !k.conta(lead.oficial.codigo)) {
+    if (lead.oficial && lead.oficial.codigo && k.danificada(lead.oficial.codigo) && req.params.acao === 'restaurar') return { lead, k };
+    res.status(404).json({ error: oficialTxt(lead).naoAtivada });
     return null;
   }
-  return lead;
+  return { lead, k };
 }
 app.post('/api/leads/:id/oficial/:acao(senha|abrir|fechar|suspender|reativar|restaurar|visual)', async (req, res) => {
-  const lead = contaDoLead(req, res);
-  if (!lead) return;
+  const achou = contaDoLead(req, res);
+  if (!achou) return;
+  const { lead, k } = achou;
   const codigo = lead.oficial.codigo;
   try {
     const acao = req.params.acao;
     let senha;
-    if (acao === 'senha') senha = await agendaContas.novaSenha(codigo);
+    if (acao === 'senha') senha = await k.novaSenha(codigo);
     else if (acao === 'abrir' || acao === 'fechar') {
-      const x = await agendaContas.abrirAgenda(codigo, acao === 'abrir', 'gbl');
+      const x = await k.abrirAgenda(codigo, acao === 'abrir', 'gbl');
       if (!x.ok) return res.status(422).json({ error: `Antes de abrir: ${x.erros.join(' ')}`, ficha: fichaCompleta(lead.id) });
-    } else if (acao === 'suspender' || acao === 'reativar') await agendaContas.definirSituacao(codigo, acao === 'suspender' ? 'suspensa' : 'ativa');
+    } else if (acao === 'suspender' || acao === 'reativar') await k.definirSituacao(codigo, acao === 'suspender' ? 'suspensa' : 'ativa');
     else if (acao === 'restaurar') {
-      const x = await agendaContas.restaurar(codigo);
+      const x = await k.restaurar(codigo);
       if (!x.ok) return res.status(409).json({ error: x.erro, ficha: fichaCompleta(lead.id) });
-    } else if (acao === 'visual') await agendaContas.atualizarVisual(codigo, lead);
+    } else if (acao === 'visual') await k.atualizarVisual(codigo, lead);
     res.json({ ficha: fichaCompleta(lead.id), ...(senha ? { senha } : {}) });
   } catch (e) {
-    console.error('[barbearias]', req.params.acao, e.message);
+    console.error(OFICIAL_TXT[k.NICHO].log, req.params.acao, e.message);
     res.status(e.status || 500).json({ error: e.status ? e.message : 'Não foi possível salvar agora. Nada foi alterado: tente de novo.' });
   }
 });
 app.put('/api/leads/:id/oficial', async (req, res) => {
-  const lead = contaDoLead(req, res);
-  if (!lead) return;
+  const achou = contaDoLead(req, res);
+  if (!achou) return;
+  const { lead, k } = achou;
   try {
-    const x = await agendaContas.definirSite(lead.oficial.codigo, req.body && req.body.siteUrl);
+    const x = await k.definirSite(lead.oficial.codigo, req.body && req.body.siteUrl);
     if (!x.ok) return res.status(400).json({ error: x.erro });
     res.json({ ficha: fichaCompleta(lead.id) });
   } catch (e) {
+    res.status(e.status || 500).json({ error: e.status ? e.message : 'Não foi possível salvar agora. Nada foi alterado: tente de novo.' });
+  }
+});
+// Consultório: responsável técnico, CRO e os textos opcionais (especialidades, formação, apresentação) depois de ativar
+app.put('/api/leads/:id/oficial/consultorio', async (req, res) => {
+  const achou = contaDoLead(req, res);
+  if (!achou) return;
+  const { lead, k } = achou;
+  if (k.NICHO !== 'odontologia') return res.status(400).json({ error: 'Só consultórios de odontologia têm esses dados.' });
+  try {
+    const x = await k.definirConsultorio(lead.oficial.codigo, req.body && req.body.consultorio);
+    if (!x.ok) return res.status(400).json({ error: x.erros[0], erros: x.erros, campos: x.campos });
+    res.json({ ficha: fichaCompleta(lead.id) });
+  } catch (e) {
+    console.error('[consultorios] dados do consultório:', e.message);
     res.status(e.status || 500).json({ error: e.status ? e.message : 'Não foi possível salvar agora. Nada foi alterado: tente de novo.' });
   }
 });

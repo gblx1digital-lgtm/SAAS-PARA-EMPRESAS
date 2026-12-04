@@ -826,7 +826,7 @@
     var novo = '<div class="ag-acoes-ag"><button type="button" class="btn btn-cor" data-acao="novo">' + ico('mais') + '<span>Fazer um novo agendamento</span></button></div>';
     var corpo = ag.status === 'cancelado'
       ? '<p class="ag-nota">' + ico('info') + '<span>' + (cancel && cancel.acao === 'recusado' ? 'O consultório não pôde confirmar este horário' : cancel && cancel.por === 'dono' ? tx('Cancelado pela barbearia', 'Cancelado pelo consultório') : 'Cancelado') +
-        (cancel && cancel.motivo ? ' · motivo: ' + esc(cancel.motivo) : '') + '. O horário ficou livre para outra pessoa.</span></p>' + novo
+        (cancel && cancel.motivo && cancel.acao !== 'recusado' ? ' · motivo: ' + esc(cancel.motivo) : '') + '. O horário ficou livre para outra pessoa.</span></p>' + novo
       : s.st === 'confirmado' ? acoesDoAgendamento(ag, agora)
         : s.st === 'pendente' ? '<p class="ag-nota ag-nota-conf">' + ico('relogio') + '<span>Aguardando a confirmação do consultório. O horário fica reservado para você até a resposta.</span></p>' + acoesDoAgendamento(ag, agora)
           : s.st === 'nao_confirmado' ? '<p class="ag-nota">' + ico('info') + '<span>O consultório não confirmou esta solicitação antes do horário. Se ainda precisar, faça um novo agendamento.</span></p>' + novo
@@ -871,13 +871,14 @@
     }
     dlg.abrir('<h2 class="ag-dlg-tit" id="ag-dialogo-tit">' + (ag.status === 'pendente' ? 'Cancelar esta solicitação?' : 'Cancelar este agendamento?') + '</h2>' +
       '<p class="ag-dlg-txt"><strong>' + esc(UI.nomesServicos(db, ag.servicos)) + '</strong><br>' + esc(UI.maiuscula(M.textoData(ag.data))) + ', às ' + M.hhmm(ag.ini) + '.</p>' +
-      '<div class="campo"><label for="ag-motivo">Motivo <span class="opcional">(opcional)</span></label><input id="ag-motivo" maxlength="140" autocomplete="off"></div>' +
+      // No consultório, sem campo de motivo: o paciente não precisa explicar (nem contar nada de saúde) para cancelar
+      (OD ? '' : '<div class="campo"><label for="ag-motivo">Motivo <span class="opcional">(opcional)</span></label><input id="ag-motivo" maxlength="140" autocomplete="off"></div>') +
       '<p class="ag-dlg-txt ag-suave">O horário fica livre para outra pessoa.</p>' +
       '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Manter o agendamento</button>' +
       '<button type="button" class="btn ag-btn-perigo-cheio" data-acao="cancelar-sim" data-id="' + esc(id) + '">' + ico('fechar') + '<span>Sim, cancelar</span></button></div>');
   }
   function cancelarDeVez(id) {
-    var motivo = (UI.$('ag-motivo') || {}).value || '';
+    var motivo = OD ? '' : (UI.$('ag-motivo') || {}).value || '';
     var pedido = (M.agendamento(db, id) || {}).status === 'pendente';
     if (ocupado) return;
     ocupado = true;

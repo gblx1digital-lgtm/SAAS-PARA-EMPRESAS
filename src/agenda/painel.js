@@ -863,7 +863,7 @@
       var ferias = (p.ferias || []).filter(function (f) { return f.fim >= a.data; });
       return '<article class="pn-card pn-pro' + (p.ativo === false ? ' is-inativo' : '') + '"><header class="pn-pro-cab">' + UI.avatar(p) +
         '<div><h2 class="pn-h2">' + esc(p.nome) + etqEx(p.exemplo) + (p.ativo === false ? ' <span class="etq">inativo</span>' : '') + '</h2><p>' + esc((p.especialidades || []).join(' · ') || tx('Sem especialidades cadastradas', 'Sem áreas de atuação cadastradas')) + '</p></div></header>' +
-        '<dl class="pn-pro-dl"><div><dt>Atende</dt><dd>' + esc(resumoHorario(p)) + '</dd></div>' +
+        '<dl class="pn-pro-dl">' + (OD ? '<div><dt>CRO</dt><dd>' + esc(p.cro || 'Não informado') + '</dd></div>' : '') + '<div><dt>Atende</dt><dd>' + esc(resumoHorario(p)) + '</dd></div>' +
         '<div><dt>Intervalo</dt><dd>' + esc(iv ? (iv.nome || 'Intervalo') + ' ' + M.hhmm(M.paraMin(iv.ini)) + '–' + M.hhmm(M.paraMin(iv.fim)) : 'Sem intervalo') + '</dd></div>' +
         '<div><dt>Folga</dt><dd>' + esc((p.folgas || []).length ? p.folgas.map(function (d) { return M.DIAS[d]; }).join(', ') : 'Sem folga fixa') + '</dd></div>' +
         (ferias.length ? '<div><dt>Férias</dt><dd>' + esc(ferias.map(function (f) { return M.dataCurta(f.ini) + ' a ' + M.dataCurta(f.fim); }).join(', ')) + '</dd></div>' : '') +
@@ -885,7 +885,7 @@
     var diaRef = [0, 1, 2, 3, 4, 5, 6].filter(function (d) { return p.horarios && p.horarios[d] && p.horarios[d].length; })[0];
     var hp = diaRef !== undefined ? p.horarios[diaRef][0] : null;
     var cores = [1, 2, 3, 4, 5, 6].map(function (n) {
-      return '<label class="pn-cor"><input type="radio" name="cor" value="' + n + '"' + (Number(p.cor) === n ? ' checked' : '') + '><span class="ag-av cor-' + n + '" aria-hidden="true">' + esc(UI.iniciais(p.nome || 'A')) + '</span><span class="sr">Cor ' + n + '</span></label>';
+      return '<label class="pn-cor"><input type="radio" name="cor" value="' + n + '"' + (Number(p.cor) === n ? ' checked' : '') + '><span class="ag-av cor-' + n + '" aria-hidden="true">' + esc(UI.iniciais((OD ? M.semTitulo(p.nome) : p.nome) || 'A')) + '</span><span class="sr">Cor ' + n + '</span></label>';
     }).join('');
     var marcasServ = servs(true).filter(function (s) { return !(s.itens || []).length; }).map(function (s) {
       return marcar('servicos', s.id, esc(s.nome) + (s.ativo === false ? ' <small>(inativo)</small>' : ''), (p.servicos || []).indexOf(s.id) >= 0);
@@ -896,6 +896,8 @@
       '<form class="pn-form" data-form="prof" data-id="' + esc(id || '') + '" novalidate><div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div>' +
       '<div class="pn-form-2">' + campo('pn-p-nome', 'Nome', '<input id="pn-p-nome" name="nome" maxlength="40" required autocomplete="off" value="' + esc(p.nome) + '">') +
       campo('pn-p-esp', tx('Especialidades', 'Áreas de atuação'), '<input id="pn-p-esp" name="especialidades" maxlength="80" autocomplete="off" placeholder="' + tx('Ex.: Degradê, Barba', 'Ex.: Clínica geral, Ortodontia') + '" value="' + esc((p.especialidades || []).join(', ')) + '">', { opcional: true }) + '</div>' +
+      (OD ? campo('pn-p-cro', 'CRO', '<input id="pn-p-cro" name="cro" maxlength="24" autocomplete="off" placeholder="Ex.: SP 12345" value="' + esc(p.cro || '') + '">',
+        { opcional: true, ajuda: 'A sigla do estado e o número do registro no conselho, como SP 12345.' }) : '') +
       '<fieldset class="pn-grupo"><legend>Cor do avatar</legend><div class="pn-cores">' + cores + '</div></fieldset>' +
       '<fieldset class="pn-grupo"><legend>' + tx('Serviços que faz', 'Atendimentos que faz') + '</legend><div class="pn-marcas">' + marcasServ + '</div>' + (OD ? '' : '<p class="ag-ajuda">Combos valem para quem faz todos os serviços incluídos.</p>') + '</fieldset>' +
       '<fieldset class="pn-grupo"><legend>Horário</legend>' + marcar('proprio', '1', tx('Horário diferente do da barbearia', 'Horário diferente do horário do consultório'), !!hp) +
@@ -920,7 +922,7 @@
   function enviarProf(f) {
     var id = f.getAttribute('data-id');
     var d = {
-      id: id || '', nome: f.elements.nome.value, especialidades: f.elements.especialidades.value,
+      id: id || '', nome: f.elements.nome.value, especialidades: f.elements.especialidades.value, cro: f.elements.cro ? f.elements.cro.value : '',
       cor: (f.querySelector('input[name="cor"]:checked') || {}).value, servicos: valoresMarcados(f, 'servicos'),
       proprio: f.elements.proprio.checked, entra: f.elements.entra.value, sai: f.elements.sai.value,
       almocoIni: f.elements.almocoIni.value, almocoFim: f.elements.almocoFim.value,

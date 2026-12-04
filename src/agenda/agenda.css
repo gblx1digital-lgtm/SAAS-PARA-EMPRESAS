@@ -677,6 +677,10 @@ button.pn-item:hover { background: var(--alt); transform: translateX(2px); }
 .of-texto p { color: var(--tinta-2); max-width: 66ch; }
 .of-h2 { margin: 32px 0 8px; font-family: var(--f-txt); font-size: 1.125rem; font-weight: var(--txt-forte); letter-spacing: 0; text-transform: none; }
 .of-voltar { margin-top: 36px; }
+/* Consultório: responsável técnico e CRO (rodapé e privacidade) */
+.rodape-base .of-rt { margin-top: 6px; }
+.of-texto .of-rt { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--linha); font-size: .875rem; }
+.of-cro { white-space: nowrap; }
 .of-privacidade a, .of-agenda-txt a { color: var(--cor-texto); text-decoration: underline; text-underline-offset: 3px; }
 .of-previa { background: var(--cor-suave); }
 .of-faixa-gbl { display: flex; gap: 10px; align-items: flex-start; padding: 10px max(var(--g), calc((100% - 1440px) / 2 + var(--g))); background: #1F2A44; color: #FFFFFF; font-size: .875rem; }

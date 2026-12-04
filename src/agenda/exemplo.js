@@ -452,4 +452,4 @@ function temAgenda(lead) {
   return Boolean(lead && lead.previa && lead.previa.projeto && pj.segmentoDe(lead).agenda);
 }
 
-module.exports = { VERSAO, demonstracao, previaDoPainel, proximosHorarios, servicosDoSite, funcionamentoDoGoogle, profissionaisDeExemplo, temAgenda, hash, sorteio };
+module.exports = { VERSAO, demonstracao, previaDoPainel, proximosHorarios, servicosDoSite, servicosOdonto, funcionamentoDoGoogle, profissionaisDeExemplo, temAgenda, hash, sorteio };
