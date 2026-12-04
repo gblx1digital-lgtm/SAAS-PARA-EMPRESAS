@@ -12,11 +12,15 @@
  *   especiais [{ data, nome, faixas }] (horário diferente num dia; faixas vazias = fechado),
  *   bloqueios [{ id, profissional (null = todos), data, ini, fim, motivo }]
  * - servicos: [{ id, nome, descricao, categoria, duracao, preco (null = definido pela barbearia),
- *   precoExemplo (só para os números do painel de demonstração), itens (combo: serviços incluídos), ativo }]
+ *   precoExemplo (só para os números do painel de demonstração), itens (combo: serviços incluídos), ativo,
+ *   confirmacao (só odontologia: 'automatica' = confirmado na hora; 'consultorio' = aguarda o consultório) }]
  * - profissionais: [{ id, nome, iniciais, cor, especialidades, descricao, servicos, horarios (null = o da
  *   barbearia), intervalos [{ dias, ini, fim, nome }], folgas [dias da semana], ferias [{ ini, fim }], ativo }]
  * - agendamentos: [{ id, codigo, profissional, servicos, data, ini, fim, duracao, valor, cliente { nome, whats, obs },
- *   status ('confirmado' | 'concluido' | 'cancelado' | 'faltou'), origem ('site' | 'painel' | 'exemplo'), historico }]
+ *   status ('confirmado' | 'concluido' | 'cancelado' | 'faltou' | 'pendente'), origem ('site' | 'painel' | 'exemplo'), historico }]
+ * - nicho: 'odontologia' nos consultórios (sem ele, barbearia). Muda só as palavras das mensagens e liga o pedido
+ *   que aguarda o consultório ('pendente': segura o horário até o consultório confirmar ou recusar; se ninguém
+ *   responde até o horário, ele aparece como "Não confirmado").
  *
  * Regra de ouro: o mesmo profissional nunca tem dois atendimentos ao mesmo tempo. reservar() e reagendar()
  * conferem tudo de novo no momento de gravar (não confiam no que a tela mostrou antes).
@@ -31,7 +35,7 @@
   var DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   var STATUS = ['confirmado', 'concluido', 'cancelado', 'faltou'];
-  var STATUS_TXT = { confirmado: 'Confirmado', concluido: 'Concluído', cancelado: 'Cancelado', faltou: 'Não compareceu' };
+  var STATUS_TXT = { confirmado: 'Confirmado', concluido: 'Concluído', cancelado: 'Cancelado', faltou: 'Não compareceu', pendente: 'Aguardando confirmação', nao_confirmado: 'Não confirmado' };
   var DIA_MS = 86400000;
 
   var pad = function (n) { return (n < 10 ? '0' : '') + n; };
@@ -147,6 +151,19 @@
 
   // ─── Consultas ao banco ─────────────────────────────────────────────────────
   var cfg = function (db) { return (db && db.config) || {}; };
+  /** Consultório de odontologia? (as mensagens falam em consultório, paciente e atendimento) */
+  var od = function (db) { return !!(db && db.nicho === 'odontologia'); };
+  /** A frase da barbearia (a de sempre) ou a do consultório. */
+  var tx = function (db, barbearia, odonto) { return od(db) ? odonto : barbearia; };
+  /** Agendamento que ainda vale: confirmado ou aguardando o consultório. */
+  var vivo = function (a) { return a.status === 'confirmado' || a.status === 'pendente'; };
+  /** O atendimento precisa da confirmação do consultório? */
+  var pedeConfirmacao = function (db, ids) { return od(db) && servicosDe(db, ids).some(function (s) { return s.confirmacao === 'consultorio'; }); };
+  /** Situação que a tela mostra: o pedido que ninguém confirmou até o horário aparece como "Não confirmado". */
+  function situacaoVisivel(ag, agora) {
+    if (ag && ag.status === 'pendente' && agora && minutosAte(agora, ag.data, ag.ini) <= 0) return 'nao_confirmado';
+    return ag ? ag.status : '';
+  }
   function servico(db, id) { return lista(db.servicos).filter(function (s) { return s.id === id; })[0] || null; }
   function profissional(db, id) { return lista(db.profissionais).filter(function (p) { return p.id === id; })[0] || null; }
   function agendamento(db, id) { return lista(db.agendamentos).filter(function (a) { return a.id === id; })[0] || null; }
@@ -286,7 +303,7 @@
     if (!faixasDaBarbearia(db, data).length) return { status: 'fechado', motivo: esp && esp.nome ? 'Fechado: ' + esp.nome : 'Fechado' };
     var aptos = profissionaisAptos(db, o.servicos || []);
     if (o.profissional && o.profissional !== 'qualquer') aptos = aptos.filter(function (p) { return p.id === o.profissional; });
-    if (o.servicos && o.servicos.length && !aptos.length) return { status: 'indisponivel', motivo: 'Nenhum profissional faz esses serviços' };
+    if (o.servicos && o.servicos.length && !aptos.length) return { status: 'indisponivel', motivo: tx(db, 'Nenhum profissional faz esses serviços', 'Nenhum profissional faz esse atendimento') };
     if (o.servicos && o.servicos.length && !aptos.some(function (p) { return janelas(db, p, data).length; })) return { status: 'folga', motivo: 'Profissional de folga' };
     if (!o.servicos || !o.servicos.length) return { status: 'livre', motivo: '', livres: 0 };
     var g = grade(db, o);
@@ -343,11 +360,11 @@
     Object.keys(extra || {}).forEach(function (k) { r[k] = extra[k]; });
     return r;
   }
-  /** Agendamentos confirmados e ainda por vir do mesmo WhatsApp (tirando o que está sendo remarcado). */
+  /** Agendamentos confirmados (ou aguardando o consultório) e ainda por vir do mesmo WhatsApp (tirando o que está sendo remarcado). */
   function futurosDoCliente(db, whats, agora, ignorar) {
     var w = normalizarWhats(whats);
     return lista(db.agendamentos).filter(function (a) {
-      return a.id !== ignorar && a.status === 'confirmado' && normalizarWhats(a.cliente && a.cliente.whats) === w && minutosAte(agora, a.data, a.fim) > 0;
+      return a.id !== ignorar && vivo(a) && normalizarWhats(a.cliente && a.cliente.whats) === w && minutosAte(agora, a.data, a.fim) > 0;
     });
   }
   /** Confere os dados do cliente. Devolve { ok, erros: { nome?, whats?, obs? }, cliente } (cliente já limpo). */
@@ -383,10 +400,10 @@
     var c = cfg(db);
     var ids = lista(pedido && pedido.servicos);
     var servs = servicosDe(db, ids);
-    if (!ids.length) erros.push('Escolha pelo menos um serviço.');
-    else if (servs.length !== ids.length || servs.some(function (s) { return s.ativo === false || (s.revisar && !o.porDono); })) erros.push('Um dos serviços escolhidos não está mais disponível.');
-    else if (ids.length > 1 && c.multiplos === false && !o.porDono) erros.push('Escolha só um serviço por agendamento.');
-    else if (ids.filter(function (id, i) { return ids.indexOf(id) !== i; }).length) erros.push('O mesmo serviço foi escolhido duas vezes.');
+    if (!ids.length) erros.push(tx(db, 'Escolha pelo menos um serviço.', 'Escolha o atendimento.'));
+    else if (servs.length !== ids.length || servs.some(function (s) { return s.ativo === false || (s.revisar && !o.porDono); })) erros.push(tx(db, 'Um dos serviços escolhidos não está mais disponível.', 'Esse atendimento não está mais disponível.'));
+    else if (ids.length > 1 && c.multiplos === false && !o.porDono) erros.push(tx(db, 'Escolha só um serviço por agendamento.', 'Escolha só um atendimento por agendamento.'));
+    else if (ids.filter(function (id, i) { return ids.indexOf(id) !== i; }).length) erros.push(tx(db, 'O mesmo serviço foi escolhido duas vezes.', 'O mesmo atendimento foi escolhido duas vezes.'));
     var data = pedido && pedido.data;
     var ini = Number(pedido && pedido.ini);
     if (!dataValida(data)) erros.push('Escolha a data.');
@@ -401,9 +418,9 @@
       if (pedidoProf !== 'qualquer') {
         var p = profissional(db, pedidoProf);
         if (!p || p.ativo === false) erros.push('Esse profissional não está mais disponível.');
-        else if (aptos.indexOf(p) < 0) erros.push(p.nome + ' não faz todos os serviços escolhidos.');
+        else if (aptos.indexOf(p) < 0) erros.push(p.nome + tx(db, ' não faz todos os serviços escolhidos.', ' não faz esse atendimento.'));
         else aptos = [p];
-      } else if (!aptos.length) erros.push('Nenhum profissional faz todos os serviços escolhidos juntos.');
+      } else if (!aptos.length) erros.push(tx(db, 'Nenhum profissional faz todos os serviços escolhidos juntos.', 'Nenhum profissional faz esse atendimento.'));
       if (!erros.length) {
         if (data < o.agora.data) erros.push('Essa data já passou.');
         else if (!noPrazo(lim, data, ini)) erros.push(data > lim.maxData ? 'A agenda ainda não está aberta para essa data.' : 'Esse horário não pode mais ser agendado (antecedência mínima de ' + textoDuracao(Number(c.antecedenciaMin) || 0) + ').');
@@ -430,7 +447,7 @@
       if (meus.some(function (a) { return a.data === data && ini < a.fim && fimPedido > a.ini; })) {
         erros.push('Você já tem um agendamento nesse horário. Para mudar, use Meus agendamentos.');
       } else if (meus.length >= o.limiteCliente) {
-        erros.push('Você já tem ' + plural(meus.length, 'agendamento marcado', 'agendamentos marcados') + '. Para marcar outro, cancele um deles ou fale com a barbearia.');
+        erros.push('Você já tem ' + plural(meus.length, 'agendamento marcado', 'agendamentos marcados') + '. Para marcar outro, cancele um deles ou fale com ' + tx(db, 'a barbearia', 'o consultório') + '.');
       }
     }
     return { ok: !erros.length, erros: erros, campos: campos, profissional: escolhido, conflito: conflito };
@@ -462,12 +479,15 @@
     var vc = validarCliente(pedido.cliente, { whatsObrigatorio: !o.porDono, porDono: o.porDono });
     var ids = pedido.servicos.slice();
     var dur = duracaoTotal(db, ids);
+    // Odontologia: o atendimento "o consultório confirma" pedido pelo paciente fica aguardando (já segura o horário);
+    // o que o próprio consultório marca no painel nasce confirmado
+    var aguarda = !o.porDono && pedeConfirmacao(db, ids);
     var ag = {
       id: novoId('ag', o.aleatorio), codigo: novoCodigo(db, o.aleatorio), profissional: v.profissional, servicos: ids,
       data: pedido.data, ini: Number(pedido.ini), fim: Number(pedido.ini) + dur, duracao: dur, valor: valorTotal(db, ids),
-      cliente: vc.cliente, status: 'confirmado', origem: o.origem || (o.porDono ? 'painel' : 'site'),
+      cliente: vc.cliente, status: aguarda ? 'pendente' : 'confirmado', origem: o.origem || (o.porDono ? 'painel' : 'site'),
       escolhaAutomatica: (pedido.profissional || 'qualquer') === 'qualquer', criadoEm: marca(o),
-      historico: [{ em: marca(o), acao: 'criado', por: o.porDono ? 'dono' : 'cliente' }]
+      historico: [{ em: marca(o), acao: aguarda ? 'solicitado' : 'criado', por: o.porDono ? 'dono' : 'cliente' }]
     };
     if (!Array.isArray(db.agendamentos)) db.agendamentos = [];
     db.agendamentos.push(ag);
@@ -476,17 +496,17 @@
   /** O cliente ainda pode cancelar ou remarcar? (política de cancelamento; o dono pode sempre) */
   function podeAlterar(db, ag, o) {
     if (!ag) return { ok: false, motivo: 'Agendamento não encontrado.' };
-    if (ag.status !== 'confirmado') return { ok: false, motivo: ag.status === 'cancelado' ? 'Este agendamento já foi cancelado.' : 'Este agendamento já foi atendido.' };
+    if (!vivo(ag)) return { ok: false, motivo: ag.status === 'cancelado' ? 'Este agendamento já foi cancelado.' : tx(db, 'Este agendamento já foi atendido.', 'Esta consulta já aconteceu.') };
     if (o.porDono) return { ok: true };
     var c = cfg(db);
     var semCancelar = c.clienteCancela === false, semRemarcar = c.clienteRemarca === false;
     if ((o.acao === 'cancelar' && semCancelar) || (o.acao === 'remarcar' && semRemarcar) || (!o.acao && semCancelar && semRemarcar)) {
-      return { ok: false, motivo: 'Para ' + (o.acao === 'cancelar' ? 'cancelar' : o.acao === 'remarcar' ? 'remarcar' : 'cancelar ou remarcar') + ', fale com a barbearia.' };
+      return { ok: false, motivo: 'Para ' + (o.acao === 'cancelar' ? 'cancelar' : o.acao === 'remarcar' ? 'remarcar' : 'cancelar ou remarcar') + ', fale com ' + tx(db, 'a barbearia', 'o consultório') + '.' };
     }
     var falta = minutosAte(o.agora, ag.data, ag.ini);
     if (falta < 0) return { ok: false, motivo: 'Este horário já passou.' };
     var horas = Math.max(0, Number(cfg(db).cancelamentoHoras) || 0);
-    if (falta < horas * 60) return { ok: false, motivo: 'Faltam menos de ' + (horas === 1 ? '1 hora' : horas + ' horas') + ' para o horário: para cancelar ou remarcar, fale com a barbearia.' };
+    if (falta < horas * 60) return { ok: false, motivo: 'Faltam menos de ' + (horas === 1 ? '1 hora' : horas + ' horas') + ' para o horário: para cancelar ou remarcar, fale com ' + tx(db, 'a barbearia', 'o consultório') + '.' };
     return { ok: true };
   }
   function cancelar(db, id, o) {
@@ -524,6 +544,8 @@
       if (novo.cliente) ag.cliente = validarCliente(novo.cliente, { whatsObrigatorio: false }).cliente;
     }
     var mudou = antes.data !== ag.data || antes.ini !== ag.ini || antes.profissional !== ag.profissional;
+    // Odontologia: o paciente que muda o horário de um atendimento "o consultório confirma" volta a aguardar
+    if (mudou && !o.porDono && pedeConfirmacao(db, ids)) ag.status = 'pendente';
     ag.historico = lista(ag.historico).concat([{ em: marca(o), acao: mudou ? 'remarcado' : 'editado', por: o.porDono ? 'dono' : 'cliente', de: antes.data + ' ' + hhmm(antes.ini) }]);
     return { ok: true, agendamento: ag };
   }
@@ -532,6 +554,8 @@
     var ag = agendamento(db, id);
     if (!ag) return { ok: false, erros: ['Agendamento não encontrado.'] };
     if (STATUS.indexOf(status) < 0 || status === 'cancelado') return { ok: false, erros: ['Situação inválida.'] };
+    // O pedido que aguarda o consultório: confirma ou recusa antes; depois do horário (não confirmado), registra o que houve
+    if (ag.status === 'pendente' && minutosAte(o.agora, ag.data, ag.ini) > 0) return { ok: false, erros: ['Confirme ou recuse a solicitação antes.'] };
     if (ag.status === 'cancelado') {
       if (status !== 'confirmado') return { ok: false, erros: ['Reative o agendamento antes.'] };
       var p = profissional(db, ag.profissional);
@@ -549,7 +573,7 @@
     if (!(ini >= 0 && fim <= 1440 && ini < fim)) return { ok: false, erros: ['O fim precisa ser depois do início.'] };
     if (b.profissional && !profissional(db, b.profissional)) return { ok: false, erros: ['Profissional não encontrado.'] };
     var conflitos = lista(db.agendamentos).filter(function (a) {
-      return a.data === b.data && a.status === 'confirmado' && (!b.profissional || a.profissional === b.profissional) && ini < a.fim && fim > a.ini;
+      return a.data === b.data && vivo(a) && (!b.profissional || a.profissional === b.profissional) && ini < a.fim && fim > a.ini;
     });
     if (conflitos.length) {
       return { ok: false, conflitos: conflitos, erros: [conflitos.length === 1 ? 'Há 1 agendamento nesse intervalo: cancele ou remarque antes de bloquear.' : 'Há ' + conflitos.length + ' agendamentos nesse intervalo: cancele ou remarque antes de bloquear.'] };
@@ -625,6 +649,8 @@
     }
     var agora = o.agora;
     var proximos = meus.filter(function (a) { return a.status === 'confirmado' && minutosAte(agora, a.data, a.ini) >= 0; }).sort(ordem);
+    // Odontologia: as solicitações que ainda aguardam o consultório (de hoje em diante, antes do horário)
+    var solicitacoes = meus.filter(function (a) { return a.status === 'pendente' && minutosAte(agora, a.data, a.ini) > 0; }).sort(ordem);
     return {
       data: data, semana: { ini: seg, fim: dom },
       hoje: doDia.filter(ativo).length,
@@ -638,7 +664,9 @@
       previsto: previsto, recebido: recebido, previstoSemana: previstoSemana, recebidoSemana: recebidoSemana,
       top: Object.keys(top).map(function (id) { var s = servico(db, id); return { id: id, nome: s ? s.nome : 'Serviço removido', total: top[id] }; })
         .sort(function (a, b) { return b.total - a.total || (a.nome < b.nome ? -1 : 1); }).slice(0, 5),
-      porDia: porDia, proximos: proximos.slice(0, 6), totalProximos: proximos.length, doDia: doDia
+      porDia: porDia, proximos: proximos.slice(0, 6), totalProximos: proximos.length, doDia: doDia,
+      pendentes: doDia.filter(function (a) { return a.status === 'pendente'; }).length,
+      solicitacoes: solicitacoes, semanaConcluidos: daSemana.filter(function (a) { return a.status === 'concluido'; }).length
     };
   }
   /** Clientes a partir dos agendamentos (nome + WhatsApp), com histórico. */
@@ -657,7 +685,7 @@
       var feitos = c.agendamentos.filter(function (a) { return a.status === 'concluido'; });
       c.visitas = feitos.length;
       c.ultima = feitos.length ? feitos[feitos.length - 1] : null;
-      c.proximo = c.agendamentos.filter(function (a) { return a.status === 'confirmado'; })[0] || null;
+      c.proximo = c.agendamentos.filter(vivo)[0] || null;
       c.faltas = c.agendamentos.filter(function (a) { return a.status === 'faltou'; }).length;
       return c;
     }).sort(function (a, b) { return a.nome.localeCompare(b.nome, 'pt-BR'); });
@@ -707,7 +735,7 @@
     var fi = texto(d.feriasIni), ff = texto(d.feriasFim);
     if ((fi || ff) && !(dataValida(fi) && dataValida(ff) && ff >= fi)) erros.push('Confira as férias: informe o primeiro e o último dia.');
     var servicosP = unicos(lista(d.servicos).map(String)).filter(function (id) { var s = servico(db, id); return s && !lista(s.itens).length; });
-    if (!servicosP.length) erros.push('Marque pelo menos um serviço.');
+    if (!servicosP.length) erros.push(tx(db, 'Marque pelo menos um serviço.', 'Marque pelo menos um atendimento.'));
     if (!p && lista(db.profissionais).length >= MAX.profissionais) erros.push('Limite de ' + MAX.profissionais + ' profissionais.');
     if (erros.length) return { ok: false, erros: erros };
     var novo = !p;
@@ -734,7 +762,7 @@
     if (fi && ff) p.ferias.push({ ini: fi, fim: ff });
     p.ferias = p.ferias.slice(-MAX.ferias);
     p.ativo = simNao(d.ativo);
-    var futuros = o.agora ? lista(db.agendamentos).filter(function (x) { return x.profissional === p.id && x.status === 'confirmado' && minutosAte(o.agora, x.data, x.ini) >= 0; }).length : 0;
+    var futuros = o.agora ? lista(db.agendamentos).filter(function (x) { return x.profissional === p.id && vivo(x) && minutosAte(o.agora, x.data, x.ini) >= 0; }).length : 0;
     return {
       ok: true, novo: novo, profissional: p,
       aviso: !p.ativo && futuros ? p.nome + ' tem ' + plural(futuros, 'agendamento futuro', 'agendamentos futuros') + ': eles continuam na agenda. Remarque ou cancele.' : ''
@@ -753,7 +781,7 @@
     var ehCombo = s ? lista(s.itens).length > 0 : simNao(d.combo);
     var erros = [];
     var nome = limpa(d.nome, 60);
-    if (nome.length < 2) erros.push('Informe o nome do serviço.');
+    if (nome.length < 2) erros.push(tx(db, 'Informe o nome do serviço.', 'Informe o nome do atendimento.'));
     var precoTxt = texto(d.preco);
     var preco = precoTxt ? lerValor(precoTxt) : null;
     if (precoTxt && (preco === null || preco > 100000)) erros.push('Confira o preço: use só números, como 45,00.');
@@ -761,13 +789,13 @@
     if (ehCombo && itens.length < 2) erros.push('Marque pelo menos dois serviços para o combo.');
     var duracao = Math.round(Number(d.duracao)) || 30;
     if (!(duracao >= 5 && duracao <= 480)) erros.push('Confira a duração: de 5 minutos a 8 horas.');
-    if (!s && lista(db.servicos).length >= MAX.servicos) erros.push('Limite de ' + MAX.servicos + ' serviços.');
+    if (!s && lista(db.servicos).length >= MAX.servicos) erros.push('Limite de ' + MAX.servicos + tx(db, ' serviços.', ' atendimentos.'));
     if (erros.length) return { ok: false, erros: erros };
     var novo = !s;
     if (novo) {
       var n = lista(db.servicos).length + 1;
       while (servico(db, 's' + n)) n++;
-      s = { id: 's' + n, exemplo: false, origem: 'painel', icone: 'tesoura', precoExemplo: null };
+      s = { id: 's' + n, exemplo: false, origem: 'painel', icone: tx(db, 'tesoura', 'dente'), precoExemplo: null };
       if (!Array.isArray(db.servicos)) db.servicos = [];
       db.servicos.push(s);
     }
@@ -780,6 +808,12 @@
     s.preco = preco;
     s.itens = itens;
     s.ativo = simNao(d.ativo);
+    // Odontologia: um atendimento por consulta, sem preço e sem combo; cada um diz se é confirmado na hora ou pelo consultório
+    if (od(db)) {
+      s.preco = null;
+      s.itens = [];
+      s.confirmacao = d.confirmacao === 'consultorio' ? 'consultorio' : 'automatica';
+    }
     if (!ehCombo) {
       var quem = lista(d.profs).map(String);
       lista(db.profissionais).forEach(function (p) {
@@ -839,7 +873,7 @@
     var c = db.config || (db.config = {});
     if (lista(c.feriados).length >= MAX.feriados && !feriadoDe(db, data)) return { ok: false, erros: ['Limite de feriados cadastrados.'] };
     c.feriados = lista(c.feriados).filter(function (x) { return x.data !== data; }).concat([{ data: data, nome: nome }]);
-    var futuros = lista(db.agendamentos).filter(function (x) { return x.data === data && x.status === 'confirmado'; }).length;
+    var futuros = lista(db.agendamentos).filter(function (x) { return x.data === data && vivo(x); }).length;
     return { ok: true, aviso: futuros ? 'Já existem ' + plural(futuros, 'agendamento', 'agendamentos') + ' nesse dia: eles continuam na agenda. Remarque ou cancele.' : '' };
   }
   function removerFeriado(db, d) {
@@ -886,7 +920,7 @@
     });
     if (!doCliente.length) return { ok: false, erros: ['Cliente não encontrado.'] };
     doCliente.forEach(function (a) {
-      a.cliente = { nome: 'Cliente removido', whats: '', obs: '' };
+      a.cliente = { nome: tx(db, 'Cliente removido', 'Paciente removido'), whats: '', obs: '' };
       a.anonimizado = true;
       a.historico = lista(a.historico).map(function (h) { var x = mais(h, {}); delete x.motivo; return x; })
         .concat([{ em: marca(o || {}), acao: 'dados-removidos', por: 'dono' }]);
@@ -901,10 +935,33 @@
     var c = cfg(db);
     var aberto = [0, 1, 2, 3, 4, 5, 6].some(function (k) { return normalizar((c.funcionamento || {})[k]).length; });
     return [
-      { id: 'servicos', ok: servs.length > 0, texto: 'Revise os serviços: confira a duração e o preço e deixe pelo menos um ativo.' },
-      { id: 'profissionais', ok: profs.length > 0, texto: 'Cadastre pelo menos um profissional ativo que faça um desses serviços.' },
+      { id: 'servicos', ok: servs.length > 0, texto: tx(db, 'Revise os serviços: confira a duração e o preço e deixe pelo menos um ativo.', 'Revise os atendimentos: confira a duração e o tipo de confirmação e deixe pelo menos um ativo.') },
+      { id: 'profissionais', ok: profs.length > 0, texto: tx(db, 'Cadastre pelo menos um profissional ativo que faça um desses serviços.', 'Cadastre pelo menos um profissional ativo que faça um desses atendimentos.') },
       { id: 'horario', ok: aberto && c.horarioConfirmado !== false, texto: 'Confira o horário de funcionamento e salve.' }
     ];
+  }
+
+  /** Odontologia: o consultório confirma a solicitação que aguardava (antes do horário). */
+  function confirmarPedido(db, d, o) {
+    var ag = agendamento(db, d && d.id);
+    if (!ag) return { ok: false, erros: ['Agendamento não encontrado.'] };
+    if (ag.status !== 'pendente') return { ok: false, erros: [ag.status === 'confirmado' ? 'Este agendamento já está confirmado.' : 'Esta solicitação não está mais aguardando confirmação.'] };
+    if (minutosAte(o.agora, ag.data, ag.ini) <= 0) return { ok: false, erros: ['O horário desta solicitação já passou.'] };
+    ag.status = 'confirmado';
+    ag.confirmadoEm = marca(o);
+    ag.historico = lista(ag.historico).concat([{ em: marca(o), acao: 'confirmacao', por: 'dono' }]);
+    return { ok: true, agendamento: ag };
+  }
+  /** Odontologia: o consultório recusa a solicitação (o horário fica livre). d: { id, motivo }. */
+  function recusarPedido(db, d, o) {
+    var ag = agendamento(db, d && d.id);
+    if (!ag) return { ok: false, erros: ['Agendamento não encontrado.'] };
+    if (ag.status !== 'pendente') return { ok: false, erros: ['Esta solicitação não está mais aguardando confirmação.'] };
+    ag.status = 'cancelado';
+    ag.recusado = true;
+    ag.canceladoEm = marca(o);
+    ag.historico = lista(ag.historico).concat([{ em: marca(o), acao: 'recusado', por: 'dono', motivo: limpa(d.motivo, 140) }]);
+    return { ok: true, agendamento: ag };
   }
 
   /**
@@ -926,13 +983,15 @@
     'feriado-remover': removerFeriado,
     especial: salvarEspecial,
     'especial-remover': removerEspecial,
-    'cliente-excluir': excluirCliente
+    'cliente-excluir': excluirCliente,
+    confirmar: confirmarPedido,
+    recusar: recusarPedido
   };
   var DO_CLIENTE = ['agendar', 'remarcar', 'cancelar'];
   function executar(db, acao, dados, o) {
     o = o || {};
     if (!Object.prototype.hasOwnProperty.call(ACOES, acao)) return { ok: false, erros: ['Ação desconhecida.'] };
-    if (!o.porDono && DO_CLIENTE.indexOf(acao) < 0) return { ok: false, erros: ['Só a barbearia pode fazer isso.'] };
+    if (!o.porDono && DO_CLIENTE.indexOf(acao) < 0) return { ok: false, erros: [tx(db, 'Só a barbearia pode fazer isso.', 'Só o consultório pode fazer isso.')] };
     if (!o.agora) o = mais(o, { agora: agoraNoFuso(cfg(db).fuso) });
     var r = ACOES[acao](db, dados && typeof dados === 'object' ? dados : {}, o);
     return r || { ok: false, erros: ['Não foi possível salvar.'] };
@@ -955,6 +1014,7 @@
     DIAS_TXT: DIAS_TXT, ACOES: Object.keys(ACOES), plural: plural, iniciais: iniciais, lerValor: lerValor, futurosDoCliente: futurosDoCliente,
     salvarProfissional: salvarProfissional, salvarServico: salvarServico, salvarFuncionamento: salvarFuncionamento,
     salvarFeriado: salvarFeriado, removerFeriado: removerFeriado, salvarEspecial: salvarEspecial, removerEspecial: removerEspecial,
-    excluirCliente: excluirCliente, pendencias: pendencias, executar: executar
+    excluirCliente: excluirCliente, pendencias: pendencias, executar: executar,
+    situacaoVisivel: situacaoVisivel, vivo: vivo, pedeConfirmacao: pedeConfirmacao, confirmarPedido: confirmarPedido, recusarPedido: recusarPedido
   };
 });

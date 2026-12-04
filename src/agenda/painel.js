@@ -4,7 +4,11 @@
    Tudo passa pelo motor de horários (AgendaMotor) e pela loja (AgendaLoja):
    - demonstração (demo-loja.js): dados fictícios só neste aparelho; nada é enviado para a barbearia nem para a GBL;
    - versão oficial (oficial-loja.js): os dados reais da barbearia, gravados no servidor; aqui também ficam abrir e
-     fechar a agenda para os clientes, a troca de senha e a exclusão dos dados de um cliente (LGPD). */
+     fechar a agenda para os clientes, a troca de senha e a exclusão dos dados de um cliente (LGPD).
+   Consultório odontológico (db.nicho 'odontologia'): o mesmo painel com o vocabulário do consultório (atendimentos,
+   pacientes), sem preço nem combo, e com as solicitações que aguardam o consultório confirmar ou recusar. Depois de
+   confirmar, recusar ou cancelar, o painel mostra a mensagem pronta para o consultório avisar o paciente pelo próprio
+   WhatsApp (na demonstração, nada é enviado). */
 (function () {
   'use strict';
   var M = window.AgendaMotor;
@@ -21,6 +25,8 @@
   var OFICIAL = !!loja.oficial;
   var SESSAO = (dados.conta && dados.conta.sessao) || 'dono'; // versão oficial: o dono ou a GBL
   var db = loja.carregar();
+  var OD = db.nicho === 'odontologia'; // consultório: atendimentos, pacientes e solicitações a confirmar
+  var tx = function (barbearia, odonto) { return OD ? odonto : barbearia; };
   var anuncio = UI.$('pn-anuncio');
   var toast = UI.$('pn-toast');
   var dlg = UI.janela(UI.$('pn-dialogo'));
@@ -43,6 +49,14 @@
   function nomeProf(id) { var p = M.profissional(db, id); return p ? p.nome : 'A definir'; }
   function etqEx(sim, txt) { return sim ? ' <span class="etq etq-ex">' + esc(txt || 'exemplo') + '</span>' : ''; }
   function etqRevisar(s) { return OFICIAL && s.revisar ? ' <span class="etq etq-rev">a revisar</span>' : ''; }
+  /** Situação que a tela mostra: no consultório, o pedido que passou do horário sem resposta aparece como "Não confirmado". */
+  function estadoDe(x) { return OD ? M.situacaoVisivel(x, agora()) : x.status; }
+  /** Nome da situação: no consultório, o concluído é "Atendido". */
+  function textoEstado(e) { return OD && e === 'concluido' ? 'Atendido' : M.STATUS_TXT[e]; }
+  /** Pílula do detalhe (o texto inteiro, como "Aguardando confirmação"). */
+  function pilula(x) { var e = estadoDe(x); return OD ? UI.pill(e, textoEstado(e)) : UI.pill(e); }
+  /** Pílula das listas: no consultório, "Aguardando" cabe ao lado do nome no celular (o detalhe diz "Aguardando confirmação"). */
+  function pilulaLista(x) { var e = estadoDe(x); return OD ? UI.pill(e, e === 'pendente' ? 'Aguardando' : textoEstado(e)) : UI.pill(e); }
   function semAcento(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
   function hojeOuData(data) { return data === hoje() ? 'hoje' : UI.dataMini(data); }
   function avisar(texto) { UI.aviso(toast, texto); UI.anunciar(anuncio, texto); }
@@ -93,7 +107,7 @@
     if (ag.serv && x.servicos.indexOf(ag.serv) < 0) return false;
     if (ag.status === 'todos') return true;
     if (!ag.status) return x.status !== 'cancelado';
-    return x.status === ag.status;
+    return estadoDe(x) === ag.status;
   }
   function ordemAg(a, b) { return a.data === b.data ? a.ini - b.ini : (a.data < b.data ? -1 : 1); }
   function campo(id, rotulo, controle, o) {
@@ -106,6 +120,15 @@
   }
   function marcar(nome, valor, rotulo, sim, extra) {
     return '<label class="pn-marca"><input type="checkbox" name="' + esc(nome) + '" value="' + esc(valor) + '"' + (sim ? ' checked' : '') + '><span>' + rotulo + '</span>' + (extra || '') + '</label>';
+  }
+  /** Escolha única (consultório: um atendimento por consulta; o tipo de confirmação). */
+  function radio(nome, valor, rotulo, sim) {
+    return '<label class="pn-marca"><input type="radio" name="' + esc(nome) + '" value="' + esc(valor) + '"' + (sim ? ' checked' : '') + '><span>' + rotulo + '</span></label>';
+  }
+  /** Consultório: o atendimento é confirmado na hora ou o consultório confirma depois. */
+  function seloConfirmacao(s) {
+    var c = !!(s && s.confirmacao === 'consultorio');
+    return '<span class="ag-conf' + (c ? ' is-consultorio' : '') + '">' + ico(c ? 'conversa' : 'check') + '<span>' + (c ? 'O consultório confirma' : 'Confirmação na hora') + '</span></span>';
   }
   function cab(rotulo, titulo, sub, acoes) {
     return '<header class="pn-cab"><div class="pn-cab-txt"><p class="rotulo">' + esc(rotulo) + '</p><h1 class="pn-h1" tabindex="-1">' + titulo + '</h1>' +
@@ -180,7 +203,7 @@
     return '<li class="pn-ln"><button type="button" class="pn-ln-btn" data-acao="ver" data-id="' + esc(x.id) + '">' +
       '<span class="pn-ln-h">' + M.hhmm(x.ini) + '</span>' +
       '<span class="pn-ln-txt"><strong>' + esc(x.cliente.nome) + '</strong><span>' + esc(UI.nomesServicos(db, x.servicos)) + ' · ' + esc(nomeProf(x.profissional)) + '</span></span>' +
-      UI.pill(x.status) + '</button></li>';
+      pilulaLista(x) + '</button></li>';
   }
   /** Gráfico de colunas da semana (uma cor só: a do tema). O número fica no topo de cada coluna; a tabela repete tudo. */
   function graficoSemana(r, a) {
@@ -198,14 +221,15 @@
       var nome = UI.maiuscula(M.textoData(x.data));
       var txt = x.aberto || x.total ? UI.plural(x.total, 'agendamento', 'agendamentos') : 'fechado';
       return '<li><button type="button" class="pn-col' + (x.data === a.data ? ' is-hoje' : '') + (x.aberto || x.total ? '' : ' is-fechado') + '" data-acao="dia" data-data="' + x.data + '"' +
-        ' data-dica="' + esc(x.aberto || x.total || x.cancelados ? txt + '|' + nome + '|' + UI.plural(x.concluidos, 'concluído', 'concluídos') + ' · ' + UI.plural(x.cancelados, 'cancelado', 'cancelados') + '|Previsto: ' + M.moeda(x.previsto.v) + (x.previsto.ex ? ' (fictício)' : '') : 'Fechado|' + nome) + '"' +
+        ' data-dica="' + esc(x.aberto || x.total || x.cancelados ? txt + '|' + nome + '|' + (OD ? UI.plural(x.concluidos, 'atendido', 'atendidos') + ' · ' + UI.plural(x.cancelados, 'cancelado', 'cancelados') :
+          UI.plural(x.concluidos, 'concluído', 'concluídos') + ' · ' + UI.plural(x.cancelados, 'cancelado', 'cancelados') + '|Previsto: ' + M.moeda(x.previsto.v) + (x.previsto.ex ? ' (fictício)' : '')) : 'Fechado|' + nome) + '"' +
         ' aria-label="' + esc(nome + ': ' + txt + '. Abrir o dia na agenda.') + '">' +
         '<span class="pn-col-trilho" aria-hidden="true"><span class="pn-col-v">' + (x.aberto || x.total ? x.total : '–') + '</span>' +
         '<span class="pn-col-barra" data-v="' + (x.total / max).toFixed(3) + '"></span></span>' +
         '<span class="pn-col-dia" aria-hidden="true">' + esc(M.DIAS_CURTOS[M.diaDaSemana(x.data)]) + '<b>' + Number(x.data.slice(8)) + '</b></span></button></li>';
     }).join('');
-    var tabela = '<details class="pn-tabela"><summary>Ver os números em tabela</summary><div class="pn-tabela-rolar"><table><thead><tr><th scope="col">Dia</th><th scope="col">Agendamentos</th><th scope="col">Concluídos</th><th scope="col">Cancelados</th><th scope="col">Previsto' + (ficticio ? '<small>fictício</small>' : '') + '</th></tr></thead><tbody>' +
-      dias.map(function (x) { return '<tr><th scope="row">' + esc(UI.dataMini(x.data)) + '</th><td>' + (x.aberto || x.total ? x.total : 'Fechado') + '</td><td>' + x.concluidos + '</td><td>' + x.cancelados + '</td><td>' + esc(M.moeda(x.previsto.v)) + '</td></tr>'; }).join('') +
+    var tabela = '<details class="pn-tabela"><summary>Ver os números em tabela</summary><div class="pn-tabela-rolar"><table><thead><tr><th scope="col">Dia</th><th scope="col">Agendamentos</th><th scope="col">' + tx('Concluídos', 'Atendidos') + '</th><th scope="col">Cancelados</th>' + (OD ? '' : '<th scope="col">Previsto' + (ficticio ? '<small>fictício</small>' : '') + '</th>') + '</tr></thead><tbody>' +
+      dias.map(function (x) { return '<tr><th scope="row">' + esc(UI.dataMini(x.data)) + '</th><td>' + (x.aberto || x.total ? x.total : 'Fechado') + '</td><td>' + x.concluidos + '</td><td>' + x.cancelados + '</td>' + (OD ? '' : '<td>' + esc(M.moeda(x.previsto.v)) + '</td>') + '</tr>'; }).join('') +
       '</tbody></table></div></details>';
     return '<section class="pn-card pn-grafico" aria-labelledby="pn-sem-tit"><div class="pn-card-cab"><div><h2 class="pn-h2" id="pn-sem-tit">Agendamentos na semana</h2>' +
       '<p class="pn-card-sub">' + esc(M.dataCurta(r.semana.ini) + ' a ' + M.dataCurta(r.semana.fim)) + ' · sem os cancelados · toque num dia para abrir</p></div></div>' +
@@ -223,7 +247,7 @@
    * Versão oficial: a agenda abre para os clientes só quando o dono revisou os serviços, cadastrou quem atende e
    * confirmou o horário (as mesmas pendências que o servidor confere). Aberta, dá para fechar de novo.
    */
-  var IR_PARA = { servicos: ['servicos', 'Abrir Serviços'], profissionais: ['profissionais', 'Abrir Profissionais'], horario: ['funcionamento', 'Abrir Funcionamento'] };
+  var IR_PARA = { servicos: ['servicos', tx('Abrir Serviços', 'Abrir Atendimentos')], profissionais: ['profissionais', 'Abrir Profissionais'], horario: ['funcionamento', 'Abrir Funcionamento'] };
   function cartaoAgendaOficial() {
     if (!OFICIAL) return '';
     var conta = (loja.conta && loja.conta()) || {};
@@ -234,20 +258,21 @@
     }
     if (conta.agendaAberta) {
       return '<section class="pn-card of-agenda is-aberta" aria-labelledby="of-agenda-tit"><div class="of-agenda-linha"><p class="of-agenda-txt" id="of-agenda-tit">' + ico('check') +
-        '<span><strong>Agenda aberta para clientes.</strong> Os clientes agendam pelo site' + (urlAgendar ? ': <a href="' + esc(urlAgendar) + '" target="_blank" rel="noopener">ver o agendamento online</a>' : '') + '.</span></p>' +
+        '<span><strong>' + tx('Agenda aberta para clientes.', 'Agenda aberta para pacientes.') + '</strong> ' + tx('Os clientes agendam pelo site', 'Os pacientes agendam pelo site') + (urlAgendar ? ': <a href="' + esc(urlAgendar) + '" target="_blank" rel="noopener">ver o agendamento online</a>' : '') + '.</span></p>' +
         '<button type="button" class="btn btn-linha btn-sm" data-acao="agenda-fechar">' + ico('cadeado') + '<span>Fechar agenda</span></button></div></section>';
     }
     var pend = M.pendencias(db);
     var tudoOk = pend.every(function (p) { return p.ok; });
     var itens = pend.map(function (p) {
       var ir = IR_PARA[p.id];
-      return '<li class="' + (p.ok ? 'is-ok' : 'is-falta') + '">' + ico(p.ok ? 'check' : 'alerta') + '<span>' + esc(p.ok ? ({ servicos: 'Serviços revisados.', profissionais: 'Profissional cadastrado.', horario: 'Horário confirmado.' }[p.id] || 'Pronto.') : p.texto) + '</span>' +
+      return '<li class="' + (p.ok ? 'is-ok' : 'is-falta') + '">' + ico(p.ok ? 'check' : 'alerta') + '<span>' + esc(p.ok ? ({ servicos: tx('Serviços revisados.', 'Atendimentos revisados.'), profissionais: 'Profissional cadastrado.', horario: 'Horário confirmado.' }[p.id] || 'Pronto.') : p.texto) + '</span>' +
         (!p.ok && ir ? '<a class="btn btn-linha btn-sm" href="#' + ir[0] + '">' + esc(ir[1]) + '</a>' : '') + '</li>';
     }).join('');
-    return '<section class="pn-card of-agenda is-fechada" aria-labelledby="of-agenda-tit"><h2 class="pn-h2" id="of-agenda-tit">Agenda fechada para clientes</h2>' +
-      '<p class="pn-card-sub">' + (tudoOk ? 'Tudo pronto. Quando abrir, os clientes já podem agendar pelo site.' : 'Os clientes ainda não conseguem agendar pelo site. Para abrir a agenda:') + '</p>' +
+    return '<section class="pn-card of-agenda is-fechada" aria-labelledby="of-agenda-tit"><h2 class="pn-h2" id="of-agenda-tit">' + tx('Agenda fechada para clientes', 'Agenda fechada para pacientes') + '</h2>' +
+      '<p class="pn-card-sub">' + (tudoOk ? tx('Tudo pronto. Quando abrir, os clientes já podem agendar pelo site.', 'Tudo pronto. Quando abrir, os pacientes já podem agendar pelo site.') :
+        tx('Os clientes ainda não conseguem agendar pelo site. Para abrir a agenda:', 'Os pacientes ainda não conseguem agendar pelo site. Para abrir a agenda:')) + '</p>' +
       '<ol class="of-pend">' + itens + '</ol>' +
-      '<div class="of-agenda-acoes"><button type="button" class="btn btn-cor" data-acao="agenda-abrir"' + (tudoOk ? '' : ' disabled aria-describedby="of-agenda-tit"') + '>' + ico('check') + '<span>Abrir agenda para clientes</span></button>' +
+      '<div class="of-agenda-acoes"><button type="button" class="btn btn-cor" data-acao="agenda-abrir"' + (tudoOk ? '' : ' disabled aria-describedby="of-agenda-tit"') + '>' + ico('check') + '<span>' + tx('Abrir agenda para clientes', 'Abrir agenda para pacientes') + '</span></button>' +
       (urlAgendar ? '<a class="btn btn-linha" href="' + esc(urlAgendar) + '" target="_blank" rel="noopener">' + ico('calendario') + '<span>Testar o agendamento</span></a>' : '') + '</div>' +
       '<p class="ag-ajuda">Enquanto a agenda está fechada, só quem entrou no painel consegue testar o agendamento online.</p></section>';
   }
@@ -257,13 +282,17 @@
     var r = M.resumo(db, { agora: a, data: ref.data });
     var dia = ref.ehHoje ? 'hoje' : 'no dia';
     var titulo = esc(UI.maiuscula(M.textoData(ref.data)));
-    var sub = (ref.ehHoje ? 'Resumo de hoje e da semana.' : 'A barbearia não atende mais hoje: este é o próximo dia de atendimento.') +
+    var sub = (ref.ehHoje ? 'Resumo de hoje e da semana.' : tx('A barbearia não atende mais hoje: este é o próximo dia de atendimento.', 'O consultório não atende mais hoje: este é o próximo dia de atendimento.')) +
       (OFICIAL ? '' : ' Os números usam dados fictícios da demonstração.');
-    var kpis = '<div class="pn-kpis">' +
+    var kpis = '<div class="pn-kpis">' + (OD ?
+      tile('Agendamentos ' + dia, String(r.hoje), esc(r.confirmados + ' a atender · ' + r.pendentes + ' aguardando')) +
+      tile('Horários livres', String(r.livres), esc(ref.ehHoje ? 'de agora até o fim do dia' : 'no dia todo')) +
+      tile('Atendidos', String(r.concluidos), esc(UI.plural(r.faltas, 'falta', 'faltas') + ' · ' + UI.plural(r.cancelados, 'cancelado', 'cancelados'))) +
+      tile('Solicitações', String(r.solicitacoes.length), esc(r.solicitacoes.length ? 'aguardando a sua resposta' : 'nenhuma aguardando')) :
       tile('Agendamentos ' + dia, String(r.hoje), esc(r.confirmados + ' a atender · ' + r.concluidos + ' concluídos')) +
       tile('Horários livres', String(r.livres), esc(ref.ehHoje ? 'de agora até o fim do dia' : 'no dia todo')) +
       tile('Concluídos', String(r.concluidos), esc(UI.plural(r.faltas, 'falta', 'faltas') + ' · ' + UI.plural(r.cancelados, 'cancelado', 'cancelados'))) +
-      tile('Faturamento previsto', M.moeda(r.previsto.v), esc('Recebido: ' + M.moeda(r.recebido.v)), r.previsto.exemplo) + '</div>';
+      tile('Faturamento previsto', M.moeda(r.previsto.v), esc('Recebido: ' + M.moeda(r.recebido.v)), r.previsto.exemplo)) + '</div>';
     var linhas = linhasDoDia(ref.data, a);
     linhas.forEach(function (l) { l.data = ref.data; });
     var inicio = 0;
@@ -279,15 +308,41 @@
       '<p class="pn-card-sub">' + esc(UI.plural(r.hoje, 'agendamento', 'agendamentos')) + (linhas.length > mostra.length ? ' · mostrando ' + mostra.length + ' de ' + linhas.length + ' linhas' : '') + '</p></div>' +
       '<button type="button" class="btn btn-linha btn-sm" data-acao="dia" data-data="' + ref.data + '">' + ico('calendario') + '<span>Agenda completa</span></button></div>' + lista +
       (OFICIAL ? '' : '<p class="pn-rodape-card">' + ico('info') + '<span>Dados fictícios para exemplificar o painel.</span></p>') + '</section>';
-    var semana = '<div class="pn-semana-nums">' +
+    var faltasSemana = (db.agendamentos || []).filter(function (x) { return x.data >= r.semana.ini && x.data <= r.semana.fim && x.status === 'faltou'; }).length;
+    var semana = OD ? '<div class="pn-semana-nums">' +
+      '<p><span>Agendamentos na semana</span><strong>' + r.semanaTotal + '</strong></p>' +
+      '<p><span>Atendidos na semana</span><strong>' + r.semanaConcluidos + '</strong></p>' +
+      '<p><span>Faltas na semana</span><strong>' + faltasSemana + '</strong></p>' +
+      '<p><span>Cancelados na semana</span><strong>' + r.semanaCancelados + '</strong></p></div>' : '<div class="pn-semana-nums">' +
       '<p><span>Agendamentos na semana</span><strong>' + r.semanaTotal + '</strong></p>' +
       '<p><span>Previsto na semana' + (r.previstoSemana.exemplo ? ' (fictício)' : '') + '</span><strong>' + esc(M.moeda(r.previstoSemana.v)) + '</strong></p>' +
       '<p><span>Recebido na semana' + (r.recebidoSemana.exemplo ? ' (fictício)' : '') + '</span><strong>' + esc(M.moeda(r.recebidoSemana.v)) + '</strong></p>' +
       '<p><span>Cancelados na semana</span><strong>' + r.semanaCancelados + '</strong></p></div>';
-    var top = '<section class="pn-card" aria-labelledby="pn-top-tit"><div class="pn-card-cab"><div><h2 class="pn-h2" id="pn-top-tit">Serviços mais agendados</h2><p class="pn-card-sub">Esta semana</p></div></div>' + rankingServicos(r) + '</section>';
+    var top = '<section class="pn-card" aria-labelledby="pn-top-tit"><div class="pn-card-cab"><div><h2 class="pn-h2" id="pn-top-tit">' + tx('Serviços mais agendados', 'Atendimentos mais agendados') + '</h2><p class="pn-card-sub">Esta semana</p></div></div>' + rankingServicos(r) + '</section>';
     return cab(ref.ehHoje ? 'Hoje' : 'Próximo dia de atendimento', titulo, esc(sub), botaoNovo(' data-data="' + ref.data + '"') + botaoBloquear(' data-data="' + ref.data + '"')) +
-      cartaoAgendaOficial() + kpis +'<div class="pn-inicio">' + '<div class="pn-col-a">' + agenda + '</div><div class="pn-col-b">' + graficoSemana(r, a) + semana + top + '</div></div>';
+      cartaoAgendaOficial() + kpis +'<div class="pn-inicio">' + '<div class="pn-col-a">' + (OD && r.solicitacoes.length ? cartaoSolicitacoes(r.solicitacoes) : '') + agenda +
+      '</div><div class="pn-col-b">' + graficoSemana(r, a) + semana + top + (OD && !r.solicitacoes.length ? cartaoSolicitacoes([]) : '') + '</div></div>';
   };
+  /** Consultório: pedidos que aguardam o consultório confirmar ou recusar (só os que ainda não chegaram no horário). */
+  function cartaoSolicitacoes(l) {
+    if (!l.length) {
+      return '<section class="pn-card pn-sols-card is-vazio" aria-labelledby="pn-sol-tit"><h2 class="pn-h2" id="pn-sol-tit">Solicitações</h2>' +
+        '<p class="pn-card-sub">Nenhum pedido aguardando. Quando um paciente pedir um atendimento que o consultório confirma, o pedido aparece aqui para você confirmar ou recusar.</p></section>';
+    }
+    var mostra = l.slice(0, 6);
+    return '<section class="pn-card pn-sols-card" aria-labelledby="pn-sol-tit"><div class="pn-card-cab"><div><h2 class="pn-h2" id="pn-sol-tit">Solicitações aguardando</h2>' +
+      '<p class="pn-card-sub">' + esc(UI.plural(l.length, 'pedido', 'pedidos') + ' para confirmar ou recusar' + (l.length > mostra.length ? ' · mostrando os ' + mostra.length + ' mais próximos' : '')) + '</p></div></div>' +
+      '<ol class="pn-sols">' + mostra.map(function (x) {
+        var nome = (x.cliente && x.cliente.nome) || 'Paciente';
+        var quando = UI.dataMini(x.data) + ' às ' + M.hhmm(x.ini);
+        return '<li class="pn-sol"><button type="button" class="pn-sol-ver" data-acao="ver" data-id="' + esc(x.id) + '">' +
+          '<span class="pn-sol-quando"><strong>' + esc(UI.maiuscula(hojeOuData(x.data))) + '</strong><span>' + M.hhmm(x.ini) + '</span></span>' +
+          '<span class="pn-ln-txt"><strong>' + esc(nome) + etqEx(x.origem === 'exemplo', 'fictício') + '</strong><span>' + esc(UI.nomesServicos(db, x.servicos) + ' · ' + nomeProf(x.profissional)) + '</span></span></button>' +
+          '<div class="pn-sol-acoes"><button type="button" class="btn btn-cor btn-sm" data-acao="confirmar" data-id="' + esc(x.id) + '" aria-label="' + esc('Confirmar: ' + nome + ', ' + quando) + '">' + ico('check') + '<span>Confirmar</span></button>' +
+          '<button type="button" class="btn btn-linha btn-sm" data-acao="recusar" data-id="' + esc(x.id) + '" aria-label="' + esc('Recusar: ' + nome + ', ' + quando) + '">' + ico('fechar') + '<span>Recusar</span></button></div></li>';
+      }).join('') + '</ol>' +
+      (OFICIAL ? '' : '<p class="pn-rodape-card">' + ico('info') + '<span>Pedidos fictícios: confirme ou recuse para ver como funciona.</span></p>') + '</section>';
+  }
 
   // ─── Agenda: dia, semana e mês ────────────────────────────────────────────
   function periodo() {
@@ -305,10 +360,11 @@
   function filtrosHtml() {
     var p = [['', 'Todos']].concat(profs(true).map(function (x) { return [x.id, x.nome + (x.ativo === false ? ' (inativo)' : '')]; }));
     var s = [['', 'Todos']].concat(servs(true).map(function (x) { return [x.id, x.nome]; }));
-    var st = [['', 'Ativos (sem cancelados)'], ['confirmado', 'Confirmados'], ['concluido', 'Concluídos'], ['faltou', 'Não compareceu'], ['cancelado', 'Cancelados'], ['todos', 'Todos, com cancelados']];
+    var st = OD ? [['', 'Ativos (sem cancelados)'], ['pendente', 'Aguardando confirmação'], ['nao_confirmado', 'Não confirmados'], ['confirmado', 'Confirmados'], ['concluido', 'Atendidos'], ['faltou', 'Não compareceu'], ['cancelado', 'Cancelados'], ['todos', 'Todos, com cancelados']] :
+      [['', 'Ativos (sem cancelados)'], ['confirmado', 'Confirmados'], ['concluido', 'Concluídos'], ['faltou', 'Não compareceu'], ['cancelado', 'Cancelados'], ['todos', 'Todos, com cancelados']];
     return '<div class="pn-filtros">' +
       campo('pn-f-prof', 'Profissional', '<select id="pn-f-prof" data-filtro="prof">' + opcoes(p, ag.prof) + '</select>') +
-      campo('pn-f-serv', 'Serviço', '<select id="pn-f-serv" data-filtro="serv">' + opcoes(s, ag.serv) + '</select>') +
+      campo('pn-f-serv', tx('Serviço', 'Atendimento'), '<select id="pn-f-serv" data-filtro="serv">' + opcoes(s, ag.serv) + '</select>') +
       campo('pn-f-status', 'Situação', '<select id="pn-f-status" data-filtro="status">' + opcoes(st, ag.status) + '</select>') + '</div>';
   }
   function ferramentas() {
@@ -323,20 +379,20 @@
       '<label class="pn-ir"><span class="sr">Ir para a data</span><input type="date" id="pn-ir-data" value="' + esc(ag.data || hoje()) + '"></label></div></div>';
   }
   function itemAgendamento(x, compacto) {
-    var cls = 'pn-item pn-st-' + x.status;
+    var cls = 'pn-item pn-st-' + estadoDe(x);
     if (compacto) {
       return '<li><button type="button" class="pn-mini ' + cls + '" data-acao="ver" data-id="' + esc(x.id) + '"><span class="pn-mini-h">' + M.hhmm(x.ini) + '</span>' +
-        '<span class="pn-mini-txt">' + esc(x.cliente.nome) + '</span><span class="sr">, ' + esc(UI.nomesServicos(db, x.servicos)) + ', ' + esc(M.STATUS_TXT[x.status]) + '</span></button></li>';
+        '<span class="pn-mini-txt">' + esc(x.cliente.nome) + '</span><span class="sr">, ' + esc(UI.nomesServicos(db, x.servicos)) + ', ' + esc(textoEstado(estadoDe(x))) + '</span></button></li>';
     }
     return '<li><button type="button" class="' + cls + '" data-acao="ver" data-id="' + esc(x.id) + '">' +
       '<span class="pn-item-h">' + M.hhmm(x.ini) + '<small>' + M.hhmm(x.fim) + '</small></span>' +
-      '<span class="pn-item-txt"><strong>' + esc(x.cliente.nome) + '</strong><span>' + esc(UI.nomesServicos(db, x.servicos)) + '</span></span>' + UI.pill(x.status) + '</button></li>';
+      '<span class="pn-item-txt"><strong>' + esc(x.cliente.nome) + '</strong><span>' + esc(UI.nomesServicos(db, x.servicos)) + '</span></span>' + pilulaLista(x) + '</button></li>';
   }
   function colunaDoDia(p, data, a) {
     var dia = M.diaDaSemana(data);
     var jan = M.janelas(db, p, data);
     var nota = '';
-    if (!abre(data)) nota = 'Barbearia fechada';
+    if (!abre(data)) nota = tx('Barbearia fechada', 'Consultório fechado');
     else if (p.ativo === false) nota = 'Profissional inativo';
     else if (!jan.length) nota = (p.folgas || []).indexOf(dia) >= 0 ? 'Folga' : 'Férias ou sem expediente';
     var itens = [];
@@ -377,7 +433,7 @@
   function visaoDia(data, a) {
     var lista = profs(true).filter(function (p) { return ag.prof ? p.id === ag.prof : (p.ativo !== false || (db.agendamentos || []).some(function (x) { return x.profissional === p.id && x.data === data && x.status !== 'cancelado'; })); });
     var fer = M.feriadoDe(db, data), esp = M.especialDe(db, data);
-    var aviso = !abre(data) ? '<p class="ag-alerta">' + ico('info') + '<span>' + esc(esp ? 'Fechado: ' + (esp.nome || 'data especial') : fer ? 'Feriado: ' + fer.nome : 'A barbearia não abre neste dia da semana.') + '</span></p>' :
+    var aviso = !abre(data) ? '<p class="ag-alerta">' + ico('info') + '<span>' + esc(esp ? 'Fechado: ' + (esp.nome || 'data especial') : fer ? 'Feriado: ' + fer.nome : tx('A barbearia não abre neste dia da semana.', 'O consultório não atende neste dia da semana.')) + '</span></p>' :
       esp ? '<p class="ag-sucesso">' + ico('info') + '<span>' + esc('Data especial: ' + (esp.nome || 'horário diferente')) + '</span></p>' : '';
     var doDia = (db.agendamentos || []).filter(function (x) { return x.data === data && passaFiltro(x); });
     var nAtivos = doDia.filter(function (x) { return x.status !== 'cancelado'; }).length;
@@ -427,7 +483,7 @@
     var data = ag.data;
     var corpo = ag.visao === 'dia' ? visaoDia(data, a) : ag.visao === 'semana' ? visaoSemana(data, a) : visaoMes(data, a);
     var extra = ag.visao === 'dia' ? ' data-data="' + data + '"' + (ag.prof ? ' data-prof="' + esc(ag.prof) + '"' : '') : '';
-    return cab('Agenda', 'Agenda', 'Toque num agendamento para concluir, marcar falta, remarcar, editar ou cancelar.', botaoNovo(extra) + botaoBloquear(extra)) +
+    return cab('Agenda', 'Agenda', tx('Toque num agendamento para concluir, marcar falta, remarcar, editar ou cancelar.', 'Toque num agendamento para confirmar ou recusar um pedido, marcar como atendido ou falta, remarcar ou cancelar.'), botaoNovo(extra) + botaoBloquear(extra)) +
       ferramentas() + filtrosHtml() + '<h2 class="pn-periodo" id="pn-periodo" aria-live="polite">' + esc(periodo()) + '</h2>' + corpo;
   };
   function navegar(d) {
@@ -456,12 +512,13 @@
   function linhaDl(rotulo, valor) { return '<div class="ag-rev-l"><dt>' + esc(rotulo) + '</dt><dd><div class="ag-rev-v">' + valor + '</div></dd></div>'; }
   function historicoHtml(x) {
     var nomes = { criado: 'Criado', remarcado: 'Remarcado', editado: 'Editado', cancelado: 'Cancelado', concluido: 'Concluído', faltou: 'Não compareceu', confirmado: 'Reativado', 'dados-removidos': 'Dados do cliente removidos' };
+    if (OD) { nomes.concluido = 'Atendido'; nomes.solicitado = 'Solicitado'; nomes.confirmacao = 'Confirmado'; nomes.recusado = 'Recusado'; nomes['dados-removidos'] = 'Dados do paciente removidos'; }
     var l = (x.historico || []).slice().reverse().slice(0, 6);
     if (!l.length) return '';
     return '<ul class="pn-hist">' + l.map(function (h) {
       var quando = '';
       try { quando = new Date(h.em).toLocaleString('pt-BR', { timeZone: db.config.fuso, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { quando = ''; }
-      return '<li><strong>' + esc(nomes[h.acao] || h.acao) + '</strong> ' + esc((h.por === 'dono' ? 'pela barbearia' : 'pelo cliente') + (quando ? ' · ' + quando : '') + (h.de ? ' · antes: ' + h.de : '') + (h.motivo ? ' · motivo: ' + h.motivo : '')) + '</li>';
+      return '<li><strong>' + esc(nomes[h.acao] || h.acao) + '</strong> ' + esc((h.por === 'dono' ? tx('pela barbearia', 'pelo consultório') : tx('pelo cliente', 'pelo paciente')) + (quando ? ' · ' + quando : '') + (h.de ? ' · antes: ' + h.de : '') + (h.motivo ? ' · motivo: ' + h.motivo : '')) + '</li>';
     }).join('') + '</ul>';
   }
   function abrirJanela(html) {
@@ -477,17 +534,26 @@
     var valor = x.valor !== null && x.valor !== undefined ? '<strong>' + esc(M.moeda(x.valor)) + '</strong>' :
       'O cliente vê: valor definido pela barbearia' + (vp.v > 0 || vp.exemplo ? '<span>Para os números do painel: ' + esc(M.moeda(vp.v)) + (vp.exemplo ? ' (fictício)' : '') + '</span>' :
         '<span>Sem preço cadastrado: fica fora do faturamento do painel.</span>');
-    var linhas = linhaDl('Serviços', esc(UI.nomesServicos(db, x.servicos)) + '<span>' + esc(M.textoDuracao(x.fim - x.ini)) + '</span>') +
+    var sx = estadoDe(x);
+    var linhas = linhaDl(tx('Serviços', 'Atendimento'), esc(UI.nomesServicos(db, x.servicos)) + '<span>' + esc(M.textoDuracao(x.fim - x.ini) + (OD ? (M.pedeConfirmacao(db, x.servicos) ? ' · o consultório confirma' : ' · confirmação na hora') : '')) + '</span>') +
       linhaDl('Data e horário', '<strong>' + esc(UI.maiuscula(M.textoData(x.data, true))) + '</strong><span>' + M.hhmm(x.ini) + ' às ' + M.hhmm(x.fim) + '</span>') +
-      linhaDl('Profissional', esc(p ? p.nome : 'A definir') + (x.escolhaAutomatica ? '<span>O cliente escolheu "qualquer profissional"</span>' : '')) +
-      linhaDl('Valor', valor) +
-      linhaDl('Cliente', esc(c.nome) + '<span>' + esc(c.whats ? M.formatarWhats(c.whats) : (x.origem === 'exemplo' ? 'Cliente fictício, sem WhatsApp' : 'Sem WhatsApp')) + '</span>' + (c.obs ? '<span>Obs.: ' + esc(c.obs) + '</span>' : '')) +
+      linhaDl('Profissional', esc(p ? p.nome : 'A definir') + (x.escolhaAutomatica ? '<span>' + tx('O cliente escolheu "qualquer profissional"', 'O paciente escolheu "primeiro profissional disponível"') + '</span>' : '')) +
+      (OD ? '' : linhaDl('Valor', valor)) +
+      linhaDl(tx('Cliente', 'Paciente'), esc(c.nome) + '<span>' + esc(c.whats ? M.formatarWhats(c.whats) : (x.origem === 'exemplo' ? tx('Cliente fictício, sem WhatsApp', 'Paciente fictício, sem WhatsApp') : 'Sem WhatsApp')) + '</span>' + (c.obs ? '<span>Obs.: ' + esc(c.obs) + '</span>' : '')) +
       linhaDl('Histórico', historicoHtml(x) || '—');
     var passou = x.data < a.data || (x.data === a.data && x.ini <= a.min);
     var acoes = [];
-    if (x.status === 'confirmado') {
+    var notaSol = '';
+    if (OD && sx === 'pendente') {
+      // O pedido aguarda o consultório: confirmar, recusar ou ajustar o horário antes
+      notaSol = '<p class="ag-nota pn-nota-sol">' + ico('relogio') + '<span>Este pedido aguarda o consultório. Confirme ou recuse: o paciente vê a resposta ao consultar o código.</span></p>';
+      acoes.push('<button type="button" class="btn btn-cor" data-acao="confirmar" data-id="' + esc(x.id) + '">' + ico('check') + '<span>Confirmar</span></button>');
+      acoes.push('<button type="button" class="btn btn-linha ag-btn-perigo" data-acao="recusar" data-id="' + esc(x.id) + '">' + ico('fechar') + '<span>Recusar</span></button>');
+      acoes.push('<button type="button" class="btn btn-linha" data-acao="editar" data-id="' + esc(x.id) + '">' + ico('refazer') + '<span>Remarcar ou editar</span></button>');
+    } else if (x.status === 'confirmado' || sx === 'nao_confirmado') {
+      if (sx === 'nao_confirmado') notaSol = '<p class="ag-nota pn-nota-sol">' + ico('alerta') + '<span>O horário chegou sem o consultório confirmar o pedido. Registre se o paciente veio ou cancele.</span></p>';
       if (x.data <= a.data) {
-        acoes.push('<button type="button" class="btn btn-cor" data-acao="status" data-status="concluido" data-id="' + esc(x.id) + '">' + ico('check') + '<span>Concluído</span></button>');
+        acoes.push('<button type="button" class="btn btn-cor" data-acao="status" data-status="concluido" data-id="' + esc(x.id) + '">' + ico('check') + '<span>' + tx('Concluído', 'Atendido') + '</span></button>');
         acoes.push('<button type="button" class="btn btn-linha" data-acao="status" data-status="faltou" data-id="' + esc(x.id) + '">' + ico('alerta') + '<span>Não compareceu</span></button>');
       }
       if (!passou) {
@@ -497,15 +563,16 @@
     } else {
       acoes.push('<button type="button" class="btn btn-linha" data-acao="status" data-status="confirmado" data-id="' + esc(x.id) + '">' + ico('refazer') + '<span>' + (x.status === 'cancelado' ? 'Reativar' : 'Voltar para confirmado') + '</span></button>');
     }
-    acoes.push('<button type="button" class="btn btn-linha" data-acao="cliente" data-chave="' + esc(chaveCliente(c)) + '">' + ico('usuario') + '<span>Ver cliente</span></button>');
-    abrirJanela('<div class="pn-dlg-topo">' + UI.pill(x.status) + '<span class="ag-cod">Código <strong>' + esc(M.codigoTexto(x.codigo)) + '</strong></span><span class="pn-origem">' + esc(ORIGEM[x.origem] || '') + '</span></div>' +
+    acoes.push('<button type="button" class="btn btn-linha" data-acao="cliente" data-chave="' + esc(chaveCliente(c)) + '">' + ico('usuario') + '<span>' + tx('Ver cliente', 'Ver paciente') + '</span></button>');
+    abrirJanela('<div class="pn-dlg-topo">' + pilula(x) + '<span class="ag-cod">Código <strong>' + esc(M.codigoTexto(x.codigo)) + '</strong></span><span class="pn-origem">' + esc(ORIGEM[x.origem] || '') + '</span></div>' +
       '<h2 class="ag-dlg-tit" id="pn-dialogo-tit">' + esc(c.nome || 'Agendamento') + '</h2>' +
-      '<div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div><dl class="ag-rev pn-rev">' + linhas + '</dl><div class="pn-dlg-acoes">' + acoes.join('') + '</div>');
+      '<div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div>' + notaSol + '<dl class="ag-rev pn-rev">' + linhas + '</dl><div class="pn-dlg-acoes">' + acoes.join('') + '</div>');
   }
   function mudarStatus(id, status) {
     return executar('status', { id: id, status: status }).then(function (r) {
       if (!r.ok) { if (dlg.aberta() && UI.$('pn-form-erro')) mostrarErroForm(r.erros); else erro(r.erros.join(' ')); return; }
-      avisar({ concluido: 'Marcado como concluído.', faltou: 'Marcado: o cliente não compareceu.', confirmado: 'Agendamento de volta para confirmado.' }[status]);
+      avisar((OD ? { concluido: 'Marcado como atendido.', faltou: 'Marcado: o paciente não compareceu.', confirmado: 'Agendamento de volta para confirmado.' } :
+        { concluido: 'Marcado como concluído.', faltou: 'Marcado: o cliente não compareceu.', confirmado: 'Agendamento de volta para confirmado.' })[status]);
       dlg.fechar();
       pintar(false);
     });
@@ -517,8 +584,78 @@
       '<p class="ag-dlg-txt"><strong>' + esc(x.cliente.nome) + '</strong> · ' + esc(UI.nomesServicos(db, x.servicos)) + '<br>' + esc(UI.maiuscula(M.textoData(x.data))) + ', às ' + M.hhmm(x.ini) + ' com ' + esc(nomeProf(x.profissional)) + '.</p>' +
       '<form data-form="cancelar" data-id="' + esc(id) + '" novalidate>' + campo('pn-motivo', 'Motivo', '<input id="pn-motivo" name="motivo" maxlength="140" autocomplete="off">', { opcional: true }) +
       '<p class="ag-dlg-txt ag-suave">O horário fica livre na agenda e no agendamento online. ' +
-      (OFICIAL ? 'O cliente não recebe mensagem automática: avise-o, se precisar.' : 'Na demonstração, nenhuma mensagem é enviada ao cliente.') + '</p>' +
+      (OD ? (OFICIAL ? 'O paciente não recebe mensagem automática: depois de cancelar, o painel mostra a mensagem pronta para você avisá-lo pelo WhatsApp.' : 'Na demonstração, nenhuma mensagem é enviada ao paciente.') :
+        (OFICIAL ? 'O cliente não recebe mensagem automática: avise-o, se precisar.' : 'Na demonstração, nenhuma mensagem é enviada ao cliente.')) + '</p>' +
       '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Manter</button><button type="submit" class="btn ag-btn-perigo-cheio">' + ico('fechar') + '<span>Sim, cancelar</span></button></div></form>');
+  }
+
+  // ─── Consultório: confirmar ou recusar a solicitação e avisar o paciente ──
+  function confirmarSolicitacao(id) {
+    return executar('confirmar', { id: id }).then(function (r) {
+      if (!r.ok) { if (dlg.aberta() && UI.$('pn-form-erro')) mostrarErroForm(r.erros); else erro(r.erros.join(' ')); pintar(false); return; }
+      var x = r.agendamento;
+      if (dlg.aberta()) dlg.fechar();
+      avisar('Consulta confirmada: ' + ((x.cliente && x.cliente.nome) || 'paciente') + ', ' + UI.dataMini(x.data) + ' às ' + M.hhmm(x.ini) + '.');
+      pintar(false);
+      abrirAvisoPaciente(x, 'confirmado');
+    });
+  }
+  function perguntarRecusar(id) {
+    var x = M.agendamento(db, id);
+    if (!x) return;
+    abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">Recusar a solicitação?</h2>' +
+      '<p class="ag-dlg-txt"><strong>' + esc(x.cliente.nome) + '</strong> · ' + esc(UI.nomesServicos(db, x.servicos)) + '<br>' + esc(UI.maiuscula(M.textoData(x.data))) + ', às ' + M.hhmm(x.ini) + ' com ' + esc(nomeProf(x.profissional)) + '.</p>' +
+      '<form data-form="recusar" data-id="' + esc(id) + '" novalidate><div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div>' +
+      campo('pn-motivo', 'Motivo', '<input id="pn-motivo" name="motivo" maxlength="140" autocomplete="off">', { opcional: true, ajuda: 'Fica só no histórico do painel.' }) +
+      '<p class="ag-dlg-txt ag-suave">O horário fica livre na agenda e no agendamento online, e o paciente vê que o consultório não pôde confirmar. ' +
+      (OFICIAL ? 'Depois, o painel mostra a mensagem pronta para você avisá-lo pelo WhatsApp.' : 'Na demonstração, nenhuma mensagem é enviada ao paciente.') + '</p>' +
+      '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Voltar</button><button type="submit" class="btn ag-btn-perigo-cheio">' + ico('fechar') + '<span>Sim, recusar</span></button></div></form>');
+  }
+  function recusarSolicitacao(f) {
+    return executar('recusar', { id: f.getAttribute('data-id'), motivo: f.elements.motivo.value }).then(function (r) {
+      if (!r.ok) return mostrarErroForm(r.erros);
+      dlg.fechar();
+      avisar('Solicitação recusada. O horário ficou livre.');
+      pintar(false);
+      abrirAvisoPaciente(r.agendamento, 'recusado');
+    });
+  }
+  /** Mensagem pronta para o consultório avisar o paciente pelo próprio WhatsApp (o sistema não envia nada sozinho). */
+  function mensagemPaciente(x, tipo) {
+    var casa = (db.empresa && db.empresa.nome) || 'o consultório';
+    var primeiro = String((x.cliente && x.cliente.nome) || '').trim().split(/\s+/)[0] || '';
+    var oi = 'Olá' + (primeiro ? ', ' + primeiro : '') + '! Mensagem de ' + casa + ': ';
+    var quando = M.textoData(x.data) + ', às ' + M.hhmm(x.ini);
+    var atend = UI.nomesServicos(db, x.servicos);
+    var p = M.profissional(db, x.profissional);
+    var link = '';
+    try { link = new URL((dados.rotas && dados.rotas.agendar) || '', location.href).href; } catch (e) { link = ''; }
+    if (tipo === 'confirmado') return oi + 'sua consulta está confirmada. ' + atend + ', ' + quando + (p && profs().length > 1 ? ', com ' + p.nome : '') + '. Código: ' + M.codigoTexto(x.codigo) + '.';
+    var outro = link ? ' Para escolher outro horário: ' + link : ' Fale com a gente para escolher outro horário.';
+    if (tipo === 'recusado') return oi + 'não conseguimos confirmar o horário que você pediu (' + atend + ', ' + quando + ').' + outro;
+    return oi + 'sua consulta de ' + quando + ' (' + atend + ') foi cancelada.' + outro;
+  }
+  function abrirAvisoPaciente(x, tipo) {
+    if (!x) return;
+    var c = x.cliente || {};
+    var whats = M.normalizarWhats(c.whats);
+    var msg = mensagemPaciente(x, tipo);
+    var tit = { confirmado: 'Consulta confirmada', recusado: 'Solicitação recusada', cancelado: 'Consulta cancelada' }[tipo] || 'Avisar o paciente';
+    var nota = '', botao = '';
+    if (!whats) {
+      nota = '<p class="ag-nota">' + ico('info') + '<span>' + esc(x.origem === 'exemplo' ? 'Paciente fictício, sem WhatsApp. Com um paciente de verdade, o botão "Avisar pelo WhatsApp" abre o WhatsApp do consultório com esta mensagem pronta.' :
+        'Este paciente não informou WhatsApp. Se precisar, avise por telefone.') + '</span></p>';
+    } else if (OFICIAL) {
+      botao = '<a class="btn btn-cor" href="https://wa.me/55' + esc(whats) + '?text=' + esc(encodeURIComponent(msg)) + '" target="_blank" rel="noopener">' + ico('whatsapp') + '<span>Avisar pelo WhatsApp</span></a>';
+    } else {
+      botao = '<button type="button" class="btn btn-cor" data-acao="avisar-demo">' + ico('whatsapp') + '<span>Avisar pelo WhatsApp</span></button>';
+    }
+    abrirJanela('<div class="pn-dlg-topo">' + pilula(x) + '<span class="ag-cod">Código <strong>' + esc(M.codigoTexto(x.codigo)) + '</strong></span></div>' +
+      '<h2 class="ag-dlg-tit" id="pn-dialogo-tit">' + esc(tit) + '</h2>' +
+      '<p class="ag-dlg-txt">O sistema não manda mensagem sozinho: ' + (OFICIAL ? 'o botão abre o WhatsApp do consultório com o texto pronto, para você conferir e enviar.' : 'na versão oficial, o botão abre o WhatsApp do consultório com o texto pronto. Na demonstração, nada é enviado.') + '</p>' +
+      '<figure class="pn-msg"><figcaption>Mensagem para ' + esc(c.nome || 'o paciente') + '</figcaption><p>' + esc(msg) + '</p></figure>' + nota +
+      '<p class="ag-sucesso pn-msg-demo" id="pn-msg-demo" hidden>' + ico('info') + '<span>Demonstração: nada foi enviado. No painel oficial, este botão abre o WhatsApp do consultório com a mensagem pronta, e é o consultório quem envia.</span></p>' +
+      '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Fechar</button>' + botao + '</div>');
   }
 
   // ─── Novo agendamento, remarcar e editar (o motor confere tudo) ───────────
@@ -541,22 +678,24 @@
     var c = x ? x.cliente : { nome: '', whats: '', obs: '' };
     var lista = servs().concat(x ? M.servicosDe(db, x.servicos).filter(function (s) { return s.ativo === false; }) : []);
     var marcas = lista.map(function (s) {
-      return marcar('servico', s.id, esc(s.nome) + ' <small>' + esc(M.textoDuracao(s.duracao)) + '</small>', form.servicos.indexOf(s.id) >= 0);
+      return (OD ? radio : marcar)('servico', s.id, esc(s.nome) + ' <small>' + esc(M.textoDuracao(s.duracao)) + '</small>', form.servicos.indexOf(s.id) >= 0);
     }).join('');
     var maxData = M.somarDias(hoje(), 366);
     abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">' + (x ? 'Remarcar ou editar' : 'Novo agendamento') + '</h2>' +
       (x ? '<p class="ag-dlg-txt">Agora: ' + esc(UI.maiuscula(UI.dataMini(x.data))) + ' às ' + M.hhmm(x.ini) + ' com ' + esc(nomeProf(x.profissional)) + ' · código ' + esc(M.codigoTexto(x.codigo)) + '</p>' : '') +
       '<form class="pn-form" data-form="agendamento" novalidate><div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div>' +
-      '<fieldset class="pn-grupo"><legend>Serviços</legend><div class="pn-marcas" id="pn-servicos">' + marcas + '</div><p class="ag-ajuda" id="pn-servicos-total"></p></fieldset>' +
+      '<fieldset class="pn-grupo"><legend>' + tx('Serviços', 'Atendimento') + '</legend><div class="pn-marcas" id="pn-servicos">' + marcas + '</div><p class="ag-ajuda" id="pn-servicos-total"></p></fieldset>' +
       '<div class="pn-form-2">' + campo('pn-f-pro', 'Profissional', '<select id="pn-f-pro" name="profissional"></select>') +
       campo('pn-f-data', 'Data', '<input type="date" id="pn-f-data" name="data" min="' + hoje() + '" max="' + maxData + '" value="' + esc(form.data) + '" required>') + '</div>' +
       campo('pn-f-hora', 'Horário livre', '<select id="pn-f-hora" name="ini"></select>', { ajuda: '<span id="pn-hora-ajuda"></span>' }) +
-      '<fieldset class="pn-grupo"><legend>Cliente</legend><div class="pn-form-2">' +
+      '<fieldset class="pn-grupo"><legend>' + tx('Cliente', 'Paciente') + '</legend><div class="pn-form-2">' +
       campo('pn-f-nome', 'Nome', '<input id="pn-f-nome" name="nome" maxlength="80" autocomplete="off" required value="' + esc(c.nome) + '">') +
       campo('pn-f-whats', 'WhatsApp', '<input id="pn-f-whats" name="whats" type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="(11) 98765-4321" value="' + esc(c.whats ? M.formatarWhats(c.whats) : '') + '">', { opcional: true }) + '</div>' +
-      campo('pn-f-obs', 'Observação', '<textarea id="pn-f-obs" name="obs" rows="2" maxlength="200">' + esc(c.obs || '') + '</textarea>', { opcional: true }) + '</fieldset>' +
-      '<p class="ag-nota">' + ico('cadeado') + '<span>' + (OFICIAL ? 'Fica salvo na agenda da barbearia. O cliente não recebe mensagem automática: passe o dia, o horário e o código a ele, se precisar.' :
-        'Demonstração: fica só neste aparelho. Nenhuma mensagem é enviada ao cliente.') + '</span></p>' +
+      (OD ? '' : campo('pn-f-obs', 'Observação', '<textarea id="pn-f-obs" name="obs" rows="2" maxlength="200">' + esc(c.obs || '') + '</textarea>', { opcional: true })) + '</fieldset>' +
+      '<p class="ag-nota">' + ico('cadeado') + '<span>' + (OD ? (x ? '' : 'Criado pelo consultório, o agendamento já entra como confirmado. ') +
+        (OFICIAL ? 'O paciente não recebe mensagem automática: passe o dia, o horário e o código a ele, se precisar.' : 'Demonstração: fica só neste aparelho. Nenhuma mensagem é enviada ao paciente.') :
+        (OFICIAL ? 'Fica salvo na agenda da barbearia. O cliente não recebe mensagem automática: passe o dia, o horário e o código a ele, se precisar.' :
+        'Demonstração: fica só neste aparelho. Nenhuma mensagem é enviada ao cliente.')) + '</span></p>' +
       '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Voltar</button><button type="submit" class="btn btn-cor">' + ico('check') + '<span>' + (x ? 'Salvar mudanças' : 'Salvar agendamento') + '</span></button></div></form>');
     UI.mascaraWhats(UI.$('pn-f-whats'));
     atualizarForm();
@@ -568,10 +707,10 @@
     if (!selPro || !selHora) return;
     var aptos = M.profissionaisAptos(db, form.servicos);
     if (form.profissional !== 'qualquer' && !aptos.some(function (p) { return p.id === form.profissional; })) form.profissional = 'qualquer';
-    selPro.innerHTML = opcoes([['qualquer', 'Qualquer disponível']].concat(aptos.map(function (p) { return [p.id, p.nome]; })), form.profissional);
+    selPro.innerHTML = opcoes([['qualquer', tx('Qualquer disponível', 'Primeiro disponível')]].concat(aptos.map(function (p) { return [p.id, p.nome]; })), form.profissional);
     var total = UI.$('pn-servicos-total');
     var dur = M.duracaoTotal(db, form.servicos);
-    if (total) total.textContent = form.servicos.length ? 'Duração: ' + M.textoDuracao(dur) + (form.servicos.length && !aptos.length ? ' · nenhum profissional faz todos esses serviços juntos' : '') : 'Marque pelo menos um serviço.';
+    if (total) total.textContent = form.servicos.length ? 'Duração: ' + M.textoDuracao(dur) + (form.servicos.length && !aptos.length ? tx(' · nenhum profissional faz todos esses serviços juntos', ' · nenhum profissional faz esse atendimento') : '') : tx('Marque pelo menos um serviço.', 'Escolha o atendimento.');
     var ajuda = UI.$('pn-hora-ajuda');
     var g = form.servicos.length && M.dataValida(form.data) ? M.horariosLivres(db, { data: form.data, servicos: form.servicos, profissional: form.profissional, agora: agora(), porDono: true, ignorar: form.id }) : [];
     if (form.ini !== null && !g.some(function (s) { return s.ini === form.ini; })) form.ini = g.length ? g[0].ini : null;
@@ -583,12 +722,12 @@
     selHora.disabled = !g.length;
     if (ajuda) {
       var s = M.situacaoDoDia(db, { data: form.data, servicos: form.servicos, profissional: form.profissional, agora: agora(), porDono: true, ignorar: form.id });
-      ajuda.textContent = !form.servicos.length ? 'Escolha os serviços para ver os horários.' : g.length ? UI.plural(g.length, 'horário livre', 'horários livres') + ' neste dia.' : (s.motivo || 'Nenhum horário livre neste dia.') + ' Escolha outra data.';
+      ajuda.textContent = !form.servicos.length ? tx('Escolha os serviços para ver os horários.', 'Escolha o atendimento para ver os horários.') : g.length ? UI.plural(g.length, 'horário livre', 'horários livres') + ' neste dia.' : (s.motivo || 'Nenhum horário livre neste dia.') + ' Escolha outra data.';
     }
   }
   function enviarForm(f) {
     var erroEl = UI.$('pn-form-erro');
-    var cliente = { nome: f.elements.nome.value, whats: f.elements.whats.value, obs: f.elements.obs.value };
+    var cliente = { nome: f.elements.nome.value, whats: f.elements.whats.value, obs: f.elements.obs ? f.elements.obs.value : '' };
     var pedido = { servicos: form.servicos.slice(), profissional: form.profissional, data: form.data, ini: form.ini, cliente: cliente };
     var editando = form.id;
     if (editando) pedido.id = editando;
@@ -621,7 +760,7 @@
       campo('pn-b-data', 'Data', '<input type="date" id="pn-b-data" name="data" min="' + hoje() + '" value="' + esc(preset.data && preset.data >= hoje() ? preset.data : hoje()) + '" required>') + '</div>' +
       '<div class="pn-form-2">' + campo('pn-b-ini', 'Das', '<input type="time" id="pn-b-ini" name="ini" step="900" value="' + ini + '" required>') +
       campo('pn-b-fim', 'Até', '<input type="time" id="pn-b-fim" name="fim" step="900" value="' + fim + '" required>') + '</div>' +
-      campo('pn-b-motivo', 'Motivo', '<input id="pn-b-motivo" name="motivo" maxlength="80" autocomplete="off" placeholder="Ex.: consulta médica">', { opcional: true }) +
+      campo('pn-b-motivo', 'Motivo', '<input id="pn-b-motivo" name="motivo" maxlength="80" autocomplete="off" placeholder="' + tx('Ex.: consulta médica', 'Ex.: curso') + '">', { opcional: true }) +
       '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Voltar</button><button type="submit" class="btn btn-cor">' + ico('bloqueio') + '<span>Bloquear</span></button></div></form>');
   }
   function enviarBloqueio(f) {
@@ -649,47 +788,51 @@
     var l = todos.filter(function (c) { return !termo || semAcento(c.nome).indexOf(termo) >= 0 || (digitos.length >= 3 && c.whats && c.whats.indexOf(digitos) >= 0); });
     var a = agora();
     var itens = l.map(function (c) {
-      var prox = c.agendamentos.filter(function (x) { return x.status === 'confirmado' && M.minutosAte(a, x.data, x.ini) >= 0; })[0];
-      var partes = [UI.plural(c.visitas, 'visita', 'visitas')];
+      var prox = c.agendamentos.filter(function (x) { return (OD ? M.vivo(x) : x.status === 'confirmado') && M.minutosAte(a, x.data, x.ini) >= 0; })[0];
+      var partes = [OD ? UI.plural(c.visitas, 'atendimento', 'atendimentos') : UI.plural(c.visitas, 'visita', 'visitas')];
       if (c.ultima) partes.push('última: ' + UI.dataMini(c.ultima.data));
       if (c.faltas) partes.push(UI.plural(c.faltas, 'falta', 'faltas'));
       return '<li><button type="button" class="pn-cli" data-acao="cliente" data-chave="' + esc(c.chave) + '"><span class="ag-av ag-av-todos pn-cli-av" aria-hidden="true">' + esc(UI.iniciais(c.nome)) + '</span>' +
         '<span class="pn-cli-txt"><strong>' + esc(c.nome) + etqEx(c.exemplo, 'fictício') + '</strong><span>' + esc(c.whats ? M.formatarWhats(c.whats) : 'Sem WhatsApp') + ' · ' + esc(partes.join(' · ')) + '</span></span>' +
         (prox ? '<span class="pn-cli-prox"><small>Próximo</small>' + esc(hojeOuData(prox.data)) + ' · ' + M.hhmm(prox.ini) + '</span>' : '') + ico('proxima', 'ico pn-cli-seta') + '</button></li>';
     }).join('');
-    return '<p class="pn-periodo-sub">' + esc(l.length === todos.length ? UI.plural(todos.length, 'cliente', 'clientes') : l.length + ' de ' + todos.length + ' clientes') + '</p>' +
-      (itens ? '<ul class="pn-clis">' + itens + '</ul>' : '<p class="ag-vazio-txt">Nenhum cliente encontrado.</p>');
+    return '<p class="pn-periodo-sub">' + esc(l.length === todos.length ? UI.plural(todos.length, tx('cliente', 'paciente'), tx('clientes', 'pacientes')) : l.length + ' de ' + todos.length + tx(' clientes', ' pacientes')) + '</p>' +
+      (itens ? '<ul class="pn-clis">' + itens + '</ul>' : '<p class="ag-vazio-txt">' + tx('Nenhum cliente encontrado.', 'Nenhum paciente encontrado.') + '</p>');
   }
   TELAS.clientes = function () {
-    return cab('Clientes', 'Clientes', 'Montado a partir dos agendamentos: quem vem, quantas vezes e quando volta.' +
-      (OFICIAL ? ' Se um cliente pedir, você pode excluir os dados dele.' : ' Na demonstração, os clientes de exemplo são fictícios e não têm telefone.'), botaoNovo()) +
-      '<form class="pn-busca" role="search" data-form="busca" novalidate><label class="sr" for="pn-busca">Buscar cliente</label>' + ico('busca') +
+    return (OD ? cab('Pacientes', 'Pacientes', 'Montado a partir dos agendamentos: quem vem, quantas vezes e quando volta. Só nome e WhatsApp, nenhuma informação de saúde.' +
+      (OFICIAL ? ' Se um paciente pedir, você pode excluir os dados dele.' : ' Na demonstração, os pacientes de exemplo são fictícios e não têm telefone.'), botaoNovo()) :
+      cab('Clientes', 'Clientes', 'Montado a partir dos agendamentos: quem vem, quantas vezes e quando volta.' +
+      (OFICIAL ? ' Se um cliente pedir, você pode excluir os dados dele.' : ' Na demonstração, os clientes de exemplo são fictícios e não têm telefone.'), botaoNovo())) +
+      '<form class="pn-busca" role="search" data-form="busca" novalidate><label class="sr" for="pn-busca">' + tx('Buscar cliente', 'Buscar paciente') + '</label>' + ico('busca') +
       '<input type="search" id="pn-busca" placeholder="Buscar por nome ou WhatsApp" value="' + esc(buscaCliente) + '" autocomplete="off"></form>' +
       '<div id="pn-clientes-lista">' + listaClientes() + '</div>';
   };
   function abrirCliente(chave) {
     var c = M.clientes(db).filter(function (x) { return x.chave === chave; })[0];
-    if (!c) { erro('Cliente não encontrado.'); return; }
+    if (!c) { erro(tx('Cliente não encontrado.', 'Paciente não encontrado.')); return; }
     var hist = c.agendamentos.slice().sort(function (a, b) { return ordemAg(b, a); });
+    var proximas = c.agendamentos.filter(function (x) { return M.vivo(x) && M.minutosAte(agora(), x.data, x.ini) >= 0; }).length;
     var gasto = c.agendamentos.filter(function (x) { return x.status === 'concluido'; }).reduce(function (s, x) { var v = M.valorNoPainel(db, x); return { v: s.v + v.v, ex: s.ex || v.exemplo }; }, { v: 0, ex: false });
     abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">' + esc(c.nome) + '</h2>' +
-      '<p class="ag-dlg-txt">' + esc(c.whats ? M.formatarWhats(c.whats) : 'Sem WhatsApp') + (c.exemplo ? ' · cliente fictício' : '') + '</p>' +
-      '<div class="pn-cli-nums"><p><strong>' + c.visitas + '</strong><span>' + (c.visitas === 1 ? 'visita' : 'visitas') + '</span></p><p><strong>' + c.faltas + '</strong><span>' + (c.faltas === 1 ? 'falta' : 'faltas') + '</span></p>' +
-      '<p><strong>' + esc(M.moeda(gasto.v)) + '</strong><span>em atendimentos' + (gasto.ex ? ' (fictício)' : '') + '</span></p></div>' +
+      '<p class="ag-dlg-txt">' + esc(c.whats ? M.formatarWhats(c.whats) : 'Sem WhatsApp') + (c.exemplo ? tx(' · cliente fictício', ' · paciente fictício') : '') + '</p>' +
+      '<div class="pn-cli-nums"><p><strong>' + c.visitas + '</strong><span>' + (OD ? (c.visitas === 1 ? 'atendimento' : 'atendimentos') : (c.visitas === 1 ? 'visita' : 'visitas')) + '</span></p><p><strong>' + c.faltas + '</strong><span>' + (c.faltas === 1 ? 'falta' : 'faltas') + '</span></p>' +
+      (OD ? '<p><strong>' + proximas + '</strong><span>' + (proximas === 1 ? 'agendamento futuro' : 'agendamentos futuros') + '</span></p></div>' :
+        '<p><strong>' + esc(M.moeda(gasto.v)) + '</strong><span>em atendimentos' + (gasto.ex ? ' (fictício)' : '') + '</span></p></div>') +
       '<h3 class="pn-h3">Histórico</h3><ul class="pn-cli-hist">' + hist.map(function (x) {
         return '<li><button type="button" class="pn-cli-ag" data-acao="ver" data-id="' + esc(x.id) + '"><span><strong>' + esc(UI.maiuscula(UI.dataMini(x.data))) + ' · ' + M.hhmm(x.ini) + '</strong>' +
-          '<span>' + esc(UI.nomesServicos(db, x.servicos)) + ' · ' + esc(nomeProf(x.profissional)) + '</span></span>' + UI.pill(x.status) + '</button></li>';
+          '<span>' + esc(UI.nomesServicos(db, x.servicos)) + ' · ' + esc(nomeProf(x.profissional)) + '</span></span>' + pilulaLista(x) + '</button></li>';
       }).join('') + '</ul>' +
-      '<div class="ag-dlg-acoes">' + (OFICIAL ? '<button type="button" class="btn btn-linha ag-btn-perigo" data-acao="cliente-excluir" data-chave="' + esc(c.chave) + '">' + ico('lixo') + '<span>Excluir dados do cliente</span></button>' : '') +
+      '<div class="ag-dlg-acoes">' + (OFICIAL ? '<button type="button" class="btn btn-linha ag-btn-perigo" data-acao="cliente-excluir" data-chave="' + esc(c.chave) + '">' + ico('lixo') + '<span>' + tx('Excluir dados do cliente', 'Excluir dados do paciente') + '</span></button>' : '') +
       '<button type="button" class="btn btn-linha" data-fechar>Fechar</button></div>');
   }
   /** LGPD: o cliente pediu para apagar os dados. Nome, WhatsApp e observações saem; os horários ficam como "Cliente removido". */
   function perguntarExcluirCliente(chave) {
     var c = M.clientes(db).filter(function (x) { return x.chave === chave; })[0];
-    if (!c) { erro('Cliente não encontrado.'); return; }
+    if (!c) { erro(tx('Cliente não encontrado.', 'Paciente não encontrado.')); return; }
     abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">Excluir os dados de ' + esc(c.nome) + '?</h2>' +
-      '<p class="ag-dlg-txt">Use quando o cliente pedir. O nome, o WhatsApp e as observações saem de ' + esc(UI.plural(c.agendamentos.length, 'agendamento', 'agendamentos')) +
-      '. Os horários continuam na agenda como "Cliente removido". Não dá para desfazer.</p>' +
+      '<p class="ag-dlg-txt">' + tx('Use quando o cliente pedir. O nome, o WhatsApp e as observações saem de ', 'Use quando o paciente pedir. O nome e o WhatsApp saem de ') + esc(UI.plural(c.agendamentos.length, 'agendamento', 'agendamentos')) +
+      tx('. Os horários continuam na agenda como "Cliente removido". Não dá para desfazer.', '. Os horários continuam na agenda como "Paciente removido". Não dá para desfazer.') + '</p>' +
       '<div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div>' +
       '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Manter</button><button type="button" class="btn ag-btn-perigo-cheio" data-acao="cliente-excluir-sim" data-chave="' + esc(chave) + '">' + ico('lixo') + '<span>Sim, excluir os dados</span></button></div>');
   }
@@ -697,7 +840,7 @@
     return executar('cliente-excluir', { chave: chave }).then(function (r) {
       if (!r.ok) { if (UI.$('pn-form-erro')) mostrarErroForm(r.erros); else erro(r.erros.join(' ')); return; }
       dlg.fechar();
-      avisar('Dados do cliente excluídos. Os horários ficaram na agenda como "Cliente removido".');
+      avisar(tx('Dados do cliente excluídos. Os horários ficaram na agenda como "Cliente removido".', 'Dados do paciente excluídos. Os horários ficaram na agenda como "Paciente removido".'));
       pintar(false);
     });
   }
@@ -708,7 +851,7 @@
     var dias = [];
     for (var d = 0; d < 7; d++) { if ((f[d] || []).length && (p.folgas || []).indexOf(d) < 0) dias.push(d); }
     var txtDias = dias.length ? dias.map(function (d) { return M.DIAS_CURTOS[d]; }).join(', ') : 'nenhum dia';
-    var proprio = p.horarios && p.horarios[dias[0]] && p.horarios[dias[0]].length ? M.hhmm(p.horarios[dias[0]][0][0]) + '–' + M.hhmm(p.horarios[dias[0]][0][1]) : 'horário da barbearia';
+    var proprio = p.horarios && p.horarios[dias[0]] && p.horarios[dias[0]].length ? M.hhmm(p.horarios[dias[0]][0][0]) + '–' + M.hhmm(p.horarios[dias[0]][0][1]) : tx('horário da barbearia', 'horário do consultório');
     return txtDias + ' · ' + proprio;
   }
   TELAS.profissionais = function () {
@@ -716,23 +859,23 @@
     var cards = profs(true).map(function (p) {
       var servicosP = servs(true).filter(function (s) { return M.faz(p, s); });
       var iv = (p.intervalos || [])[0];
-      var futuros = (db.agendamentos || []).filter(function (x) { return x.profissional === p.id && x.status === 'confirmado' && M.minutosAte(a, x.data, x.ini) >= 0; }).length;
+      var futuros = (db.agendamentos || []).filter(function (x) { return x.profissional === p.id && (OD ? M.vivo(x) : x.status === 'confirmado') && M.minutosAte(a, x.data, x.ini) >= 0; }).length;
       var ferias = (p.ferias || []).filter(function (f) { return f.fim >= a.data; });
       return '<article class="pn-card pn-pro' + (p.ativo === false ? ' is-inativo' : '') + '"><header class="pn-pro-cab">' + UI.avatar(p) +
-        '<div><h2 class="pn-h2">' + esc(p.nome) + etqEx(p.exemplo) + (p.ativo === false ? ' <span class="etq">inativo</span>' : '') + '</h2><p>' + esc((p.especialidades || []).join(' · ') || 'Sem especialidades cadastradas') + '</p></div></header>' +
+        '<div><h2 class="pn-h2">' + esc(p.nome) + etqEx(p.exemplo) + (p.ativo === false ? ' <span class="etq">inativo</span>' : '') + '</h2><p>' + esc((p.especialidades || []).join(' · ') || tx('Sem especialidades cadastradas', 'Sem áreas de atuação cadastradas')) + '</p></div></header>' +
         '<dl class="pn-pro-dl"><div><dt>Atende</dt><dd>' + esc(resumoHorario(p)) + '</dd></div>' +
         '<div><dt>Intervalo</dt><dd>' + esc(iv ? (iv.nome || 'Intervalo') + ' ' + M.hhmm(M.paraMin(iv.ini)) + '–' + M.hhmm(M.paraMin(iv.fim)) : 'Sem intervalo') + '</dd></div>' +
         '<div><dt>Folga</dt><dd>' + esc((p.folgas || []).length ? p.folgas.map(function (d) { return M.DIAS[d]; }).join(', ') : 'Sem folga fixa') + '</dd></div>' +
         (ferias.length ? '<div><dt>Férias</dt><dd>' + esc(ferias.map(function (f) { return M.dataCurta(f.ini) + ' a ' + M.dataCurta(f.fim); }).join(', ')) + '</dd></div>' : '') +
-        '<div><dt>Serviços</dt><dd>' + esc(servicosP.map(function (s) { return s.nome; }).join(', ') || 'Nenhum') + '</dd></div>' +
-        '<div><dt>Próximos</dt><dd>' + esc(UI.plural(futuros, 'agendamento confirmado', 'agendamentos confirmados')) + '</dd></div></dl>' +
+        '<div><dt>' + tx('Serviços', 'Atendimentos') + '</dt><dd>' + esc(servicosP.map(function (s) { return s.nome; }).join(', ') || 'Nenhum') + '</dd></div>' +
+        '<div><dt>Próximos</dt><dd>' + esc(OD ? UI.plural(futuros, 'agendamento', 'agendamentos') : UI.plural(futuros, 'agendamento confirmado', 'agendamentos confirmados')) + '</dd></div></dl>' +
         '<div class="pn-card-acoes"><button type="button" class="btn btn-linha btn-sm" data-acao="prof-editar" data-id="' + esc(p.id) + '">' + ico('editar') + '<span>Editar</span></button>' +
         '<button type="button" class="btn btn-linha btn-sm" data-acao="dia" data-data="' + a.data + '" data-prof="' + esc(p.id) + '">' + ico('calendario') + '<span>Agenda</span></button></div></article>';
     }).join('');
-    return cab('Equipe', 'Profissionais', 'Quem atende, em que horários e quais serviços faz. O agendamento online mostra para cada serviço só quem faz.',
+    return cab('Equipe', 'Profissionais', tx('Quem atende, em que horários e quais serviços faz. O agendamento online mostra para cada serviço só quem faz.', 'Quem atende, em que horários e quais atendimentos faz. O agendamento online mostra, para cada atendimento, só quem faz.'),
       '<button type="button" class="btn btn-cor" data-acao="prof-editar" data-id="">' + ico('mais') + '<span>Novo profissional</span></button>') +
-      (cards ? '<div class="pn-grade-cards">' + cards + '</div>' : '<p class="ag-vazio-txt">Nenhum profissional cadastrado ainda. Cadastre quem atende e os serviços que cada um faz' + (OFICIAL ? ': sem isso, a agenda não abre para os clientes.' : '.') + '</p>') +
-      (OFICIAL ? '' : '<p class="ag-nota">' + ico('info') + '<span>Os profissionais marcados como exemplo são fictícios. No painel oficial, a barbearia cadastra a própria equipe.</span></p>');
+      (cards ? '<div class="pn-grade-cards">' + cards + '</div>' : '<p class="ag-vazio-txt">' + tx('Nenhum profissional cadastrado ainda. Cadastre quem atende e os serviços que cada um faz', 'Nenhum profissional cadastrado ainda. Cadastre quem atende e os atendimentos que cada um faz') + (OFICIAL ? tx(': sem isso, a agenda não abre para os clientes.', ': sem isso, a agenda não abre para os pacientes.') : '.') + '</p>') +
+      (OFICIAL ? '' : '<p class="ag-nota">' + ico('info') + '<span>' + tx('Os profissionais marcados como exemplo são fictícios. No painel oficial, a barbearia cadastra a própria equipe.', 'Os profissionais marcados como exemplo são fictícios. No painel oficial, o consultório cadastra a própria equipe.') + '</span></p>');
   };
   function abrirProf(id) {
     var p = id ? M.profissional(db, id) : null;
@@ -752,10 +895,10 @@
     abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">' + (novo ? 'Novo profissional' : 'Editar ' + esc(p.nome)) + '</h2>' +
       '<form class="pn-form" data-form="prof" data-id="' + esc(id || '') + '" novalidate><div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div>' +
       '<div class="pn-form-2">' + campo('pn-p-nome', 'Nome', '<input id="pn-p-nome" name="nome" maxlength="40" required autocomplete="off" value="' + esc(p.nome) + '">') +
-      campo('pn-p-esp', 'Especialidades', '<input id="pn-p-esp" name="especialidades" maxlength="80" autocomplete="off" placeholder="Ex.: Degradê, Barba" value="' + esc((p.especialidades || []).join(', ')) + '">', { opcional: true }) + '</div>' +
+      campo('pn-p-esp', tx('Especialidades', 'Áreas de atuação'), '<input id="pn-p-esp" name="especialidades" maxlength="80" autocomplete="off" placeholder="' + tx('Ex.: Degradê, Barba', 'Ex.: Clínica geral, Ortodontia') + '" value="' + esc((p.especialidades || []).join(', ')) + '">', { opcional: true }) + '</div>' +
       '<fieldset class="pn-grupo"><legend>Cor do avatar</legend><div class="pn-cores">' + cores + '</div></fieldset>' +
-      '<fieldset class="pn-grupo"><legend>Serviços que faz</legend><div class="pn-marcas">' + marcasServ + '</div><p class="ag-ajuda">Combos valem para quem faz todos os serviços incluídos.</p></fieldset>' +
-      '<fieldset class="pn-grupo"><legend>Horário</legend>' + marcar('proprio', '1', 'Horário diferente do da barbearia', !!hp) +
+      '<fieldset class="pn-grupo"><legend>' + tx('Serviços que faz', 'Atendimentos que faz') + '</legend><div class="pn-marcas">' + marcasServ + '</div>' + (OD ? '' : '<p class="ag-ajuda">Combos valem para quem faz todos os serviços incluídos.</p>') + '</fieldset>' +
+      '<fieldset class="pn-grupo"><legend>Horário</legend>' + marcar('proprio', '1', tx('Horário diferente do da barbearia', 'Horário diferente do horário do consultório'), !!hp) +
       '<div class="pn-form-2">' + campo('pn-p-ent', 'Entra às', '<input type="time" id="pn-p-ent" name="entra" step="900" value="' + (hp ? M.hhmm(hp[0]) : '') + '">') +
       campo('pn-p-sai', 'Sai às', '<input type="time" id="pn-p-sai" name="sai" step="900" value="' + (hp ? M.hhmm(hp[1]) : '') + '">') + '</div>' +
       '<div class="pn-form-2">' + campo('pn-p-ai', 'Intervalo (almoço) das', '<input type="time" id="pn-p-ai" name="almocoIni" step="900" value="' + (iv ? M.hhmm(M.paraMin(iv.ini)) : '') + '">', { opcional: true }) +
@@ -796,21 +939,29 @@
   // ─── Serviços ─────────────────────────────────────────────────────────────
   TELAS.servicos = function () {
     var cats = [];
-    servs(true).forEach(function (s) { var c = s.categoria || 'Serviços'; if (cats.indexOf(c) < 0) cats.push(c); });
+    var semCat = tx('Serviços', 'Atendimentos');
+    servs(true).forEach(function (s) { var c = s.categoria || semCat; if (cats.indexOf(c) < 0) cats.push(c); });
     var grupos = cats.map(function (cat) {
-      var itens = servs(true).filter(function (s) { return (s.categoria || 'Serviços') === cat; }).map(function (s) {
+      var itens = servs(true).filter(function (s) { return (s.categoria || semCat) === cat; }).map(function (s) {
         var quem = profs().filter(function (p) { return M.faz(p, s); }).map(function (p) { return p.nome; });
         var preco = UI.temPreco(s) ? '<strong>' + esc(M.moeda(Number(s.preco))) + '</strong>' : '<span class="pn-sem-preco">Sem preço: o cliente vê "valor definido pela barbearia"</span>';
-        return '<li class="pn-serv' + (s.ativo === false ? ' is-inativo' : '') + '"><span class="ag-op-ico" aria-hidden="true">' + ico(s.icone || 'tesoura') + '</span>' +
+        return '<li class="pn-serv' + (s.ativo === false ? ' is-inativo' : '') + '"><span class="ag-op-ico" aria-hidden="true">' + ico(s.icone || tx('tesoura', 'dente')) + '</span>' +
           '<div class="pn-serv-txt"><h3 class="pn-h3">' + esc(s.nome) + etqEx(s.exemplo) + etqRevisar(s) + (s.ativo === false && !(OFICIAL && s.revisar) ? ' <span class="etq">inativo</span>' : '') + '</h3>' +
           (s.descricao ? '<p>' + esc(s.descricao) + '</p>' : '') + ((s.itens || []).length ? '<p class="ag-op-inclui">Combo: inclui ' + esc(UI.nomesServicos(db, s.itens)) + '</p>' : '') +
-          '<p class="pn-serv-meta"><span>' + ico('relogio') + esc(M.textoDuracao(s.duracao)) + '</span><span>' + preco + '</span>' +
-          (!UI.temPreco(s) && s.precoExemplo ? '<span>Painel: ' + esc(M.moeda(s.precoExemplo)) + ' (fictício)</span>' : '') + '</p>' +
-          '<p class="pn-serv-quem">' + ico('pessoas') + '<span>' + esc(quem.length ? quem.join(', ') : 'Nenhum profissional ativo faz este serviço') + '</span></p></div>' +
+          '<p class="pn-serv-meta"><span>' + ico('relogio') + esc(M.textoDuracao(s.duracao)) + '</span>' + (OD ? seloConfirmacao(s) : '<span>' + preco + '</span>' +
+          (!UI.temPreco(s) && s.precoExemplo ? '<span>Painel: ' + esc(M.moeda(s.precoExemplo)) + ' (fictício)</span>' : '')) + '</p>' +
+          '<p class="pn-serv-quem">' + ico('pessoas') + '<span>' + esc(quem.length ? quem.join(', ') : tx('Nenhum profissional ativo faz este serviço', 'Nenhum profissional ativo faz este atendimento')) + '</span></p></div>' +
           '<button type="button" class="btn btn-linha btn-sm" data-acao="serv-editar" data-id="' + esc(s.id) + '">' + ico('editar') + '<span>Editar</span></button></li>';
       }).join('');
       return '<section class="pn-card"><h2 class="pn-h2">' + esc(cat) + '</h2><ul class="pn-servs">' + itens + '</ul></section>';
     }).join('');
+    if (OD) {
+      return cab('Catálogo', 'Atendimentos', 'Nome, duração e confirmação de cada atendimento. "Confirmação na hora": o horário já fica confirmado quando o paciente agenda. "O consultório confirma": o pedido chega como solicitação, e você confirma ou recusa no Início.',
+        '<button type="button" class="btn btn-cor" data-acao="serv-editar" data-id="">' + ico('mais') + '<span>Novo atendimento</span></button>') +
+        (OFICIAL && servs(true).some(function (s) { return s.revisar; }) ? '<p class="of-aviso">' + ico('info') + '<span>Os atendimentos marcados "a revisar" vieram do site e estão desligados. Abra cada um, confira a duração e o tipo de confirmação, deixe "Ativo" marcado e salve para ele aparecer no agendamento online. O que o consultório não faz pode ficar desligado.</span></p>' : '') +
+        (grupos ? '<div class="pn-servicos">' + grupos + '</div>' : '<p class="ag-vazio-txt">Nenhum atendimento cadastrado ainda.</p>') +
+        (OFICIAL ? '' : '<p class="ag-nota">' + ico('info') + '<span>Os atendimentos marcados como exemplo e as durações são fictícios. Na versão oficial, o consultório confere cada um (duração e tipo de confirmação) antes de abrir a agenda.</span></p>');
+    }
     return cab('Catálogo', 'Serviços', 'Nome, tempo e preço de cada serviço. O preço que você digitar aqui aparece no agendamento online; sem preço, o cliente vê "valor definido pela barbearia".',
       '<button type="button" class="btn btn-cor" data-acao="serv-editar" data-id="">' + ico('mais') + '<span>Novo serviço</span></button>' +
       '<button type="button" class="btn btn-linha" data-acao="serv-editar" data-id="" data-combo="1">' + ico('mais') + '<span>Novo combo</span></button>') +
@@ -821,7 +972,7 @@
     var s = id ? M.servico(db, id) : null;
     var novo = !s;
     s = s || { nome: '', descricao: '', categoria: combo ? 'Combos' : '', duracao: combo ? 60 : 30, preco: null, itens: [], ativo: true };
-    var ehCombo = combo || (s.itens || []).length > 0;
+    var ehCombo = !OD && (combo || (s.itens || []).length > 0);
     var duracoes = [];
     for (var m = 5; m <= 240; m += 5) duracoes.push([m, M.textoDuracao(m)]);
     if (duracoes.every(function (d) { return d[0] !== Number(s.duracao); })) duracoes.push([Number(s.duracao), M.textoDuracao(s.duracao)]);
@@ -829,19 +980,23 @@
     servs(true).forEach(function (x) { if (x.categoria && cats.indexOf(x.categoria) < 0) cats.push(x.categoria); });
     var simples = servs(true).filter(function (x) { return !(x.itens || []).length && x.id !== id; });
     var quem = profs(true).map(function (p) { return marcar('profs', p.id, esc(p.nome), novo ? !ehCombo : (p.servicos || []).indexOf(s.id) >= 0); }).join('');
-    abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">' + (novo ? (ehCombo ? 'Novo combo' : 'Novo serviço') : 'Editar ' + esc(s.nome)) + '</h2>' +
+    abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">' + (novo ? (ehCombo ? 'Novo combo' : tx('Novo serviço', 'Novo atendimento')) : 'Editar ' + esc(s.nome)) + '</h2>' +
       '<form class="pn-form" data-form="serv" data-id="' + esc(id || '') + '" novalidate><div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div>' +
       campo('pn-s-nome', 'Nome', '<input id="pn-s-nome" name="nome" maxlength="60" required autocomplete="off" value="' + esc(s.nome) + '">') +
       campo('pn-s-desc', 'Descrição', '<textarea id="pn-s-desc" name="descricao" rows="2" maxlength="160">' + esc(s.descricao || '') + '</textarea>', { opcional: true }) +
       '<div class="pn-form-2">' + campo('pn-s-cat', 'Categoria', '<input id="pn-s-cat" name="categoria" maxlength="30" list="pn-s-cats" autocomplete="off" value="' + esc(s.categoria || '') + '"><datalist id="pn-s-cats">' + cats.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist>', { opcional: true }) +
       campo('pn-s-dur', 'Duração', '<select id="pn-s-dur" name="duracao">' + opcoes(duracoes, Number(s.duracao)) + '</select>') + '</div>' +
+      (OD ? '<fieldset class="pn-grupo"><legend>Confirmação</legend><div class="pn-marcas pn-marcas-col">' +
+        radio('confirmacao', 'automatica', '<strong>Confirmação na hora</strong><small>O horário já fica confirmado quando o paciente agenda.</small>', s.confirmacao !== 'consultorio') +
+        radio('confirmacao', 'consultorio', '<strong>O consultório confirma</strong><small>O pedido chega como solicitação, para você confirmar ou recusar.</small>', s.confirmacao === 'consultorio') + '</div></fieldset>' :
       campo('pn-s-preco', 'Preço', '<input id="pn-s-preco" name="preco" inputmode="decimal" maxlength="12" autocomplete="off" placeholder="Ex.: 45,00" value="' + (UI.temPreco(s) ? esc(String(s.preco).replace('.', ',')) : '') + '">',
-        { opcional: true, ajuda: 'Com preço, o cliente vê o valor no agendamento. Vazio: "valor definido pela barbearia".' }) +
+        { opcional: true, ajuda: 'Com preço, o cliente vê o valor no agendamento. Vazio: "valor definido pela barbearia".' })) +
       (ehCombo ? '<fieldset class="pn-grupo"><legend>O combo inclui</legend><div class="pn-marcas">' + simples.map(function (x) { return marcar('itens', x.id, esc(x.nome) + ' <small>' + esc(M.textoDuracao(x.duracao)) + '</small>', (s.itens || []).indexOf(x.id) >= 0); }).join('') + '</div>' +
         '<p class="ag-ajuda">Quem faz todos os serviços incluídos também faz o combo.</p></fieldset>' :
         '<fieldset class="pn-grupo"><legend>Quem faz</legend><div class="pn-marcas">' + quem + '</div></fieldset>') +
       // Versão oficial: o serviço "a revisar" (veio do site, desligado) abre com "Ativo" marcado: conferir e salvar liga
-      (OFICIAL && s.revisar ? '<p class="of-aviso">' + ico('info') + '<span>Veio do site e está desligado. Confira a duração e o preço: ao salvar com "Ativo" marcado, ele aparece no agendamento online.</span></p>' : '') +
+      (OFICIAL && s.revisar ? '<p class="of-aviso">' + ico('info') + '<span>' + tx('Veio do site e está desligado. Confira a duração e o preço: ao salvar com "Ativo" marcado, ele aparece no agendamento online.',
+        'Veio do site e está desligado. Confira a duração e o tipo de confirmação: ao salvar com "Ativo" marcado, ele aparece no agendamento online.') + '</span></p>' : '') +
       marcar('ativo', '1', 'Ativo: aparece no agendamento online', s.ativo !== false || Boolean(OFICIAL && s.revisar)) +
       '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Voltar</button><button type="submit" class="btn btn-cor">' + ico('check') + '<span>Salvar</span></button></div></form>');
     var f = document.querySelector('form[data-form="serv"]');
@@ -851,12 +1006,13 @@
     var id = f.getAttribute('data-id');
     var d = {
       id: id || '', combo: f.getAttribute('data-combo') === '1', nome: f.elements.nome.value, descricao: f.elements.descricao.value,
-      categoria: f.elements.categoria.value, duracao: f.elements.duracao.value, preco: f.elements.preco.value,
+      categoria: f.elements.categoria.value, duracao: f.elements.duracao.value, preco: f.elements.preco ? f.elements.preco.value : '',
       itens: valoresMarcados(f, 'itens'), profs: valoresMarcados(f, 'profs'), ativo: f.elements.ativo.checked
     };
+    if (OD) d.confirmacao = (f.querySelector('input[name="confirmacao"]:checked') || {}).value || 'automatica';
     return executar('servico', d).then(function (r) {
       if (!r.ok) return mostrarErroForm(r.erros);
-      avisar(id ? 'Serviço atualizado. O agendamento online já mostra a mudança.' : 'Serviço cadastrado. Ele já aparece no agendamento online.');
+      avisar(id ? tx('Serviço atualizado.', 'Atendimento atualizado.') + ' O agendamento online já mostra a mudança.' : tx('Serviço cadastrado.', 'Atendimento cadastrado.') + ' Ele já aparece no agendamento online.');
       dlg.fechar();
       pintar(false);
     });
@@ -885,9 +1041,9 @@
       campo('pn-r-ant', 'Antecedência mínima', '<select id="pn-r-ant" name="antecedenciaMin">' + opcoes([[0, 'Sem antecedência'], [30, '30 min'], [60, '1 hora'], [120, '2 horas'], [180, '3 horas'], [720, '12 horas'], [1440, '1 dia']], Number(c.antecedenciaMin) || 0) + '</select>') +
       campo('pn-r-hor', 'Agenda aberta para os próximos', '<select id="pn-r-hor" name="horizonteDias">' + opcoes([[7, '7 dias'], [15, '15 dias'], [30, '30 dias'], [60, '60 dias'], [90, '90 dias']], Number(c.horizonteDias) || 30) + '</select>') +
       campo('pn-r-can', 'Cancelar ou remarcar pelo site até', '<select id="pn-r-can" name="cancelamentoHoras">' + opcoes([[0, 'A qualquer momento antes'], [1, '1 hora antes'], [2, '2 horas antes'], [3, '3 horas antes'], [6, '6 horas antes'], [12, '12 horas antes'], [24, '24 horas antes']], Number(c.cancelamentoHoras) || 0) + '</select>') +
-      '</div>' + marcar('multiplos', '1', 'O cliente pode escolher mais de um serviço no mesmo agendamento', c.multiplos !== false) +
-      marcar('clienteCancela', '1', 'O cliente pode cancelar pelo site', c.clienteCancela !== false) +
-      marcar('clienteRemarca', '1', 'O cliente pode remarcar pelo site', c.clienteRemarca !== false);
+      '</div>' + (OD ? '' : marcar('multiplos', '1', 'O cliente pode escolher mais de um serviço no mesmo agendamento', c.multiplos !== false)) +
+      marcar('clienteCancela', '1', tx('O cliente pode cancelar pelo site', 'O paciente pode cancelar pelo site'), c.clienteCancela !== false) +
+      marcar('clienteRemarca', '1', tx('O cliente pode remarcar pelo site', 'O paciente pode remarcar pelo site'), c.clienteRemarca !== false);
     var feriados = (c.feriados || []).filter(function (f) { return f.data >= a.data; }).sort(function (x, y) { return x.data < y.data ? -1 : 1; });
     var especiais = (c.especiais || []).filter(function (e) { return e.data >= a.data; }).sort(function (x, y) { return x.data < y.data ? -1 : 1; });
     var bloqueios = (c.bloqueios || []).filter(function (b) { return b.data >= a.data; }).sort(function (x, y) { return x.data === y.data ? M.paraMin(x.ini) - M.paraMin(y.ini) : (x.data < y.data ? -1 : 1); });
@@ -906,14 +1062,14 @@
     var algumDia = [0, 1, 2, 3, 4, 5, 6].some(function (k) { return M.normalizar((c.funcionamento || {})[k]).length; });
     var subFunc = OFICIAL ?
       (c.horarioConfirmado === false ? (algumDia ? ' O horário abaixo veio do Google: confira, ajuste o que mudou e salve para confirmar.' : ' Preencha o horário de atendimento de cada dia e salve.') : '') :
-      (db.exemplo && db.exemplo.horario ? ' O horário abaixo é um exemplo: a empresa não tem horário no Google.' : ' O horário veio do Google da barbearia; ajuste se mudou.');
+      (db.exemplo && db.exemplo.horario ? ' O horário abaixo é um exemplo: a empresa não tem horário no Google.' : tx(' O horário veio do Google da barbearia; ajuste se mudou.', ' O horário veio do Google do consultório; ajuste se mudou.'));
     return cab('Configurações', 'Funcionamento', 'Horário de cada dia, regras do agendamento online, feriados e datas especiais.' + subFunc) +
       '<form class="pn-card pn-form" data-form="funcionamento" novalidate><h2 class="pn-h2">Horário de atendimento</h2><div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div>' +
       '<div class="pn-dias-sem">' + ordemDias.map(linhaDiaSemana).join('') + '</div>' +
       '<h2 class="pn-h2 pn-h2-meio">Regras do agendamento online</h2>' + regras +
       '<div class="pn-form-fim"><button type="submit" class="btn btn-cor">' + ico('check') + '<span>Salvar funcionamento</span></button></div></form>' +
       '<div class="pn-func-listas">' +
-      '<section class="pn-card"><h2 class="pn-h2">Feriados</h2><p class="pn-card-sub">Fechado nesses dias. Os nacionais já vêm cadastrados; remova se a barbearia abrir.</p>' + listaFer +
+      '<section class="pn-card"><h2 class="pn-h2">Feriados</h2><p class="pn-card-sub">Fechado nesses dias. Os nacionais já vêm cadastrados; ' + tx('remova se a barbearia abrir.', 'remova se o consultório atender.') + '</p>' + listaFer +
       '<form class="pn-form pn-form-linha" data-form="feriado" novalidate>' + campo('pn-fe-data', 'Data', '<input type="date" id="pn-fe-data" name="data" min="' + a.data + '" required>') +
       campo('pn-fe-nome', 'Nome', '<input id="pn-fe-nome" name="nome" maxlength="50" autocomplete="off" placeholder="Ex.: aniversário da cidade" required>') +
       '<button type="submit" class="btn btn-linha">' + ico('mais') + '<span>Adicionar</span></button></form></section>' +
@@ -927,7 +1083,7 @@
       '<button type="button" class="btn btn-linha" data-acao="bloquear">' + ico('bloqueio') + '<span>Bloquear horário</span></button></section></div>';
   };
   function enviarFuncionamento(f) {
-    var d = { dias: {}, multiplos: f.elements.multiplos.checked };
+    var d = { dias: {}, multiplos: f.elements.multiplos ? f.elements.multiplos.checked : false };
     for (var k = 0; k < 7; k++) {
       d.dias[k] = { aberto: f.elements['aberto-' + k].checked, abre: f.elements['abre-' + k].value, fecha: f.elements['fecha-' + k].value,
         pausaIni: f.elements['pausaIni-' + k].value, pausaFim: f.elements['pausaFim-' + k].value };
@@ -996,7 +1152,7 @@
   // ─── Ações ────────────────────────────────────────────────────────────────
   function restaurarPerguntar() {
     abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">Restaurar o exemplo?</h2>' +
-      '<p class="ag-dlg-txt">Apaga o que foi feito neste aparelho (agendamentos de teste, preços, profissionais e horários) e volta aos dados fictícios de hoje.</p>' +
+      '<p class="ag-dlg-txt">Apaga o que foi feito neste aparelho (' + tx('agendamentos de teste, preços, profissionais e horários', 'agendamentos de teste, atendimentos, profissionais e horários') + ') e volta aos dados fictícios de hoje.</p>' +
       '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Manter como está</button><button type="button" class="btn btn-cor" data-acao="restaurar-sim">' + ico('refazer') + '<span>Restaurar</span></button></div>');
   }
   // ─── Versão oficial: abrir e fechar a agenda, trocar a senha ──────────────
@@ -1004,13 +1160,14 @@
     return executar(abrir ? 'agenda-abrir' : 'agenda-fechar', {}).then(function (r) {
       if (!r.ok) { if (dlg.aberta() && UI.$('pn-form-erro')) mostrarErroForm(r.erros); else erro(r.erros.join(' ')); pintar(false); return; }
       dlg.fechar();
-      avisar(abrir ? 'Agenda aberta: os clientes já podem agendar pelo site.' : 'Agenda fechada: os clientes não agendam mais pelo site. Os agendamentos feitos continuam valendo.');
+      avisar(abrir ? tx('Agenda aberta: os clientes já podem agendar pelo site.', 'Agenda aberta: os pacientes já podem agendar pelo site.') :
+        tx('Agenda fechada: os clientes não agendam mais pelo site.', 'Agenda fechada: os pacientes não agendam mais pelo site.') + ' Os agendamentos feitos continuam valendo.');
       pintar(false);
     });
   }
   function perguntarFecharAgenda() {
-    abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">Fechar a agenda para clientes?</h2>' +
-      '<p class="ag-dlg-txt">Os clientes deixam de agendar pelo site até você abrir de novo. Os agendamentos já feitos continuam valendo, e você segue usando o painel normalmente.</p>' +
+    abrirJanela('<h2 class="ag-dlg-tit" id="pn-dialogo-tit">' + tx('Fechar a agenda para clientes?', 'Fechar a agenda para pacientes?') + '</h2>' +
+      '<p class="ag-dlg-txt">' + tx('Os clientes', 'Os pacientes') + ' deixam de agendar pelo site até você abrir de novo. Os agendamentos já feitos continuam valendo, e você segue usando o painel normalmente.</p>' +
       '<div class="ag-alerta" id="pn-form-erro" role="alert" hidden></div>' +
       '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Manter aberta</button><button type="button" class="btn ag-btn-perigo-cheio" data-acao="agenda-fechar-sim">' + ico('cadeado') + '<span>Sim, fechar</span></button></div>');
   }
@@ -1058,6 +1215,9 @@
     if (acao === 'editar') { dlg.fechar(); return abrirForm(id); }
     if (acao === 'status') return mudarStatus(id, b.getAttribute('data-status'));
     if (acao === 'cancelar') { dlg.fechar(); return perguntarCancelar(id); }
+    if (OD && acao === 'confirmar') return confirmarSolicitacao(id);
+    if (OD && acao === 'recusar') { if (dlg.aberta()) dlg.fechar(); return perguntarRecusar(id); }
+    if (OD && acao === 'avisar-demo') { var nd = UI.$('pn-msg-demo'); if (nd) { nd.hidden = false; UI.anunciar(anuncio, nd.textContent); } return; }
     if (acao === 'cliente') { dlg.fechar(); return abrirCliente(b.getAttribute('data-chave')); }
     if (acao === 'desbloquear') {
       return executar('desbloquear', { id: id }).then(function (r) { if (r.ok) { avisar('Horário desbloqueado.'); pintar(false); } else if (r.erros.length) erro(r.erros.join(' ')); });
@@ -1096,10 +1256,12 @@
       if (!r.ok) return erro(r.erros.join(' '));
       avisar('Agendamento cancelado. O horário ficou livre.');
       pintar(false);
+      if (OD && r.agendamento) abrirAvisoPaciente(r.agendamento, 'cancelado');
     });
   }
   var ENVIOS = { agendamento: enviarForm, bloqueio: enviarBloqueio, prof: enviarProf, serv: enviarServ, funcionamento: enviarFuncionamento, feriado: enviarFeriado, especial: enviarEspecial, cancelar: cancelarAgendamento };
   if (OFICIAL && SESSAO === 'dono') ENVIOS.senha = enviarSenha;
+  if (OD) ENVIOS.recusar = recusarSolicitacao;
   document.addEventListener('submit', function (e) {
     var f = e.target.closest('form[data-form]');
     if (!f) return;
@@ -1129,7 +1291,8 @@
     }
     if (t.id === 'pn-ir-data') { if (M.dataValida(t.value)) { ag.data = t.value; pintar(false); UI.anunciar(anuncio, periodo()); } return; }
     if (!form || !t.closest('form[data-form="agendamento"]')) return;
-    if (t.name === 'servico') {
+    if (t.name === 'servico' && OD) form.servicos = [t.value]; // consultório: um atendimento por consulta
+    else if (t.name === 'servico') {
       var s = M.servico(db, t.value);
       if (t.checked && s) {
         var combo = M.servicosDe(db, form.servicos).filter(function (x) { return (x.itens || []).indexOf(s.id) >= 0; })[0];
@@ -1164,14 +1327,14 @@
   function novosPeloSite(antes, depois) {
     var vistos = {};
     ((antes && antes.agendamentos) || []).forEach(function (x) { vistos[x.id] = 1; });
-    return ((depois && depois.agendamentos) || []).filter(function (x) { return !vistos[x.id] && x.origem === 'site' && x.status === 'confirmado'; });
+    return ((depois && depois.agendamentos) || []).filter(function (x) { return !vistos[x.id] && x.origem === 'site' && (x.status === 'confirmado' || (OD && x.status === 'pendente')); });
   }
   loja.aoMudar(function (novo) {
     var novos = OFICIAL ? novosPeloSite(db, novo) : [];
     db = novo;
     if (novos.length === 1) {
       var n1 = novos[0];
-      avisar('Novo agendamento pelo site: ' + ((n1.cliente && n1.cliente.nome) || 'cliente') + ', ' + UI.dataMini(n1.data) + ' às ' + M.hhmm(n1.ini) + '.');
+      avisar((n1.status === 'pendente' ? 'Nova solicitação pelo site: ' : 'Novo agendamento pelo site: ') + ((n1.cliente && n1.cliente.nome) || tx('cliente', 'paciente')) + ', ' + UI.dataMini(n1.data) + ' às ' + M.hhmm(n1.ini) + '.');
     } else if (novos.length > 1) {
       avisar(novos.length + ' novos agendamentos pelo site.');
     }

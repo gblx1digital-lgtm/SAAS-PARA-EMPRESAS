@@ -308,7 +308,20 @@ function consultasDeExemplo(db, { agora, slug }) {
       }
     }
   }
-  return lista.sort((x, y) => (x.data === y.data ? x.ini - y.ini : x.data < y.data ? -1 : 1));
+  lista.sort((x, y) => (x.data === y.data ? x.ini - y.ini : x.data < y.data ? -1 : 1));
+  // Duas solicitações aguardando o consultório (para o dono testar Confirmar e Recusar): a primeira consulta de
+  // exemplo de cada um dos próximos dias vira o pedido de um atendimento que o consultório confirma
+  const aguardam = servs.filter(s => s.confirmacao === 'consultorio');
+  const escolhas = [aguardam.find(s => s.tratamento !== 'retorno') || aguardam[0], aguardam.find(s => s.tratamento === 'retorno') || aguardam[0]].filter(Boolean);
+  const dias = new Set();
+  for (const a of lista) {
+    if (dias.size >= escolhas.length) break;
+    const s = escolhas[dias.size];
+    if (a.status !== 'confirmado' || a.data <= agora.data || dias.has(a.data) || s.duracao > a.duracao) continue;
+    dias.add(a.data);
+    Object.assign(a, { status: 'pendente', servicos: [s.id], duracao: s.duracao, fim: a.ini + s.duracao });
+  }
+  return lista;
 }
 
 /** Banco da demonstração do consultório (mesmo formato do da barbearia, com nicho: 'odontologia'). */

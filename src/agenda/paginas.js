@@ -1,6 +1,7 @@
 /**
- * Páginas da demonstração do agendamento (só barbearias): /p/<código>/agendar (o cliente agenda em 6 etapas)
- * e /p/<código>/painel (o painel do dono). Mesmo tema, fontes e ícone do site da empresa.
+ * Páginas da demonstração do agendamento (barbearias e consultórios de odontologia): /p/<código>/agendar (o cliente
+ * agenda em etapas) e /p/<código>/painel (o painel do dono). Mesmo tema, fontes e ícone do site da empresa.
+ * As telas são as mesmas nos dois nichos; no consultório, as palavras mudam (paciente, atendimento, consultório).
  *
  * - O HTML traz os dados iniciais (src/agenda/exemplo.js) num bloco JSON; o resto roda no navegador,
  *   com o mesmo motor de horários (src/agenda/motor.js) e os dados guardados só no aparelho (demo-loja.js).
@@ -14,6 +15,7 @@ const pagina = require('../site/pagina');
 const pj = require('../site/projeto');
 const temas = require('../site/temas');
 const { icone } = require('../site/icones');
+const tratamentos = require('../site/odontologia-tratamentos');
 const exemplo = require('./exemplo');
 
 const esc = pagina.esc;
@@ -57,15 +59,25 @@ const ICONES_TELA = ['check', 'seta', 'anterior', 'proxima', 'relogio', 'calenda
   'mais', 'editar', 'lixo', 'bloqueio', 'grafico', 'busca', 'baixar', 'ajustes', 'lista', 'refazer', 'copiar', 'tesoura', 'navalha', 'pente', 'bigode',
   'estrela', 'cadeado', 'conversa', 'casa', 'cartao', 'whatsapp', 'olho', 'telefone'];
 const corpoIcone = (n) => icone(n).replace(/^<svg[^>]*>|<\/svg>$/g, '');
+// Consultório: sem os ícones de barbearia, com o dente e os desenhos próprios da odontologia (odontologia-tratamentos.js)
+const BARBEARIA_SO = ['tesoura', 'navalha', 'pente', 'bigode'];
+const ICONES_TELA_OD = [...ICONES_TELA.filter(n => !BARBEARIA_SO.includes(n)), 'dente', 'prancheta'];
+const corpoIconeOd = (n) => tratamentos.icone(n).replace(/^<svg[^>]*>|<\/svg>$/g, '');
 /** JSON seguro dentro de <script type="application/json"> (não fecha a tag nem quebra a linha). */
 const SEPARADORES = new RegExp('[' + String.fromCharCode(0x2028) + String.fromCharCode(0x2029) + ']', 'g');
 const jsonSeguro = (o) => JSON.stringify(o).replace(/</g, '\\u003c').replace(SEPARADORES, (c) => (c.charCodeAt(0) === 0x2028 ? '\\u2028' : '\\u2029'));
 
-/** Os desenhos dos ícones que a tela usa (os de sempre e os dos serviços da barbearia). */
+/** Os desenhos dos ícones que a tela usa (os de sempre e os dos serviços da barbearia ou dos atendimentos do consultório). */
 function iconesPara(db) {
+  if (db.nicho === 'odontologia') {
+    const nomes = new Set([...ICONES_TELA_OD, ...(db.servicos || []).map(s => s.icone).filter(Boolean)]);
+    return Object.fromEntries([...nomes].map(n => [n, corpoIconeOd(n)]));
+  }
   const nomes = new Set([...ICONES_TELA, ...(db.servicos || []).map(s => s.icone).filter(Boolean)]);
   return Object.fromEntries([...nomes].map(n => [n, corpoIcone(n)]));
 }
+/** Consultório de odontologia? (as páginas falam em consulta, paciente e consultório) */
+const ehOd = (c) => c.seg.site === 'odontologia';
 
 /** Dados que a página entrega para a tela: o banco inicial da demonstração, os ícones e os endereços. */
 function dadosDaPagina(lead, { agora = new Date() } = {}) {
@@ -124,10 +136,11 @@ function paginaAgendar(lead, { agora = new Date() } = {}) {
   const c = pagina.contexto(lead, { modo: 'demo', agora });
   const slug = c.pv.slug;
   const dados = dadosDaPagina(lead, { agora });
+  const od = ehOd(c);
   return `<!doctype html>
 <html lang="pt-BR" class="${classes(c, 'pg-agendar')}">
-${cabeca(c, { titulo: `Agendar horário · ${c.n}`, script: 'agendar.js' })}
-<body class="ag-corpo" data-modo="demo" data-previa="${esc(slug)}" data-pagina="agendar" data-nome="${esc(c.n)}">
+${cabeca(c, { titulo: `${od ? 'Agendar consulta' : 'Agendar horário'} · ${c.n}`, script: 'agendar.js' })}
+<body class="ag-corpo" data-modo="demo" data-previa="${esc(slug)}" data-pagina="agendar" data-nome="${esc(c.n)}"${od ? ' data-nicho="odontologia"' : ''}>
 <a class="pular" href="#ag-tela">Pular para o agendamento</a>
 ${pagina.faixaGbl(c)}
 <header class="topo topo-solido ag-topo" id="topo">
@@ -138,13 +151,13 @@ ${pagina.faixaGbl(c)}
     </nav>
   </div>
 </header>
-<div class="ag-aviso" role="note"><div class="wrap">${icone('info')}<p><strong>Demonstração:</strong> o agendamento funciona de verdade, mas nenhum horário é reservado na ${esc(c.n)} e nada é enviado. Os dados ficam só neste aparelho.</p></div></div>
+<div class="ag-aviso" role="note"><div class="wrap">${icone('info')}<p><strong>Demonstração:</strong> o agendamento funciona de verdade, mas nenhum horário é reservado ${od ? 'no consultório' : `na ${esc(c.n)}`} e nada é enviado. Os dados ficam só neste aparelho.</p></div></div>
 <main id="conteudo" class="ag">
   <div class="wrap ag-grade">
     <div class="ag-principal">
       <header class="ag-cab">
         <p class="rotulo">Agendamento online</p>
-        <h1 class="ag-h1">Agende seu próximo corte</h1>
+        <h1 class="ag-h1">${od ? 'Agende sua consulta' : 'Agende seu próximo corte'}</h1>
         <p class="ag-sub">${icone('local')}<span>${esc(c.n)}${c.endereco ? ` · ${esc(c.endereco)}` : ''}</span></p>
       </header>
       <ol class="ag-progresso" id="ag-progresso" aria-label="Etapas do agendamento"></ol>
@@ -170,24 +183,28 @@ function paginaPainel(lead, { agora = new Date() } = {}) {
   const c = pagina.contexto(lead, { modo: 'demo', agora });
   const slug = c.pv.slug;
   const dados = dadosDaPagina(lead, { agora });
-  const abas = [['inicio', 'Início', 'grafico'], ['agenda', 'Agenda', 'calendario'], ['clientes', 'Clientes', 'pessoas'], ['profissionais', 'Profissionais', 'usuario'], ['servicos', 'Serviços', 'tesoura'], ['funcionamento', 'Funcionamento', 'relogio']];
+  const od = ehOd(c);
+  const abas = od
+    ? [['inicio', 'Início', 'grafico'], ['agenda', 'Agenda', 'calendario'], ['clientes', 'Pacientes', 'pessoas'], ['profissionais', 'Profissionais', 'usuario'], ['servicos', 'Atendimentos', 'dente'], ['funcionamento', 'Funcionamento', 'relogio']]
+    : [['inicio', 'Início', 'grafico'], ['agenda', 'Agenda', 'calendario'], ['clientes', 'Clientes', 'pessoas'], ['profissionais', 'Profissionais', 'usuario'], ['servicos', 'Serviços', 'tesoura'], ['funcionamento', 'Funcionamento', 'relogio']];
+  const casa = od ? 'Painel do consultório' : 'Painel da barbearia';
   return `<!doctype html>
 <html lang="pt-BR" class="${classes(c, 'pg-painel')}">
-${cabeca(c, { titulo: `Painel da barbearia · ${c.n}`, script: 'painel.js', tema: '?pg=painel' })}
-<body class="pn-corpo" data-modo="demo" data-previa="${esc(slug)}" data-pagina="painel" data-nome="${esc(c.n)}">
+${cabeca(c, { titulo: `${casa} · ${c.n}`, script: 'painel.js', tema: '?pg=painel' })}
+<body class="pn-corpo" data-modo="demo" data-previa="${esc(slug)}" data-pagina="painel" data-nome="${esc(c.n)}"${od ? ' data-nicho="odontologia"' : ''}>
 <a class="pular" href="#pn-conteudo">Pular para o conteúdo</a>
 ${pagina.faixaGbl(c)}
 <header class="pn-topo" id="topo">
   <div class="pn-topo-in">
     ${marca(c, `/p/${slug}`)}
-    <p class="pn-titulo"><span>Painel da barbearia</span><span class="pn-selo">Demonstração</span></p>
+    <p class="pn-titulo"><span>${casa}</span><span class="pn-selo">Demonstração</span></p>
     <div class="pn-topo-acoes">
-      <a class="btn btn-linha btn-sm" href="/p/${esc(slug)}/agendar" target="_blank" rel="noopener">${icone('olho')}<span>Ver como cliente</span></a>
+      <a class="btn btn-linha btn-sm" href="/p/${esc(slug)}/agendar" target="_blank" rel="noopener">${icone('olho')}<span>${od ? 'Ver como paciente' : 'Ver como cliente'}</span></a>
       <button class="btn btn-linha btn-sm" type="button" id="pn-restaurar">${icone('refazer')}<span>Restaurar exemplo</span></button>
     </div>
   </div>
 </header>
-<div class="pn-aviso" role="note">${icone('info')}<p><strong>Painel de demonstração com dados fictícios.</strong> Tudo o que você mudar fica só neste aparelho. Na versão oficial, o painel tem login com senha e os agendamentos dos clientes chegam de verdade.</p></div>
+<div class="pn-aviso" role="note">${icone('info')}<p><strong>Painel de demonstração com dados fictícios.</strong> Tudo o que você mudar fica só neste aparelho. Na versão oficial, o painel tem login com senha e os agendamentos dos ${od ? 'pacientes' : 'clientes'} chegam de verdade.</p></div>
 <div class="pn">
   <nav class="pn-abas" aria-label="Seções do painel">
     <ul>${abas.map(([id, nome, ico]) => `<li><a class="pn-aba" href="#${id}" data-aba="${id}">${icone(ico)}<span>${esc(nome)}</span></a></li>`).join('')}</ul>

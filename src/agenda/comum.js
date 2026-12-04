@@ -211,12 +211,16 @@
   }
   /** Evento de um agendamento (na demonstração, o título diz que é demonstração). */
   function eventoDe(db, ag) {
-    var nome = (db.empresa && db.empresa.nome) || 'Barbearia';
+    var od = db.nicho === 'odontologia';
+    var nome = (db.empresa && db.empresa.nome) || (od ? 'Consultório' : 'Barbearia');
     var p = M.profissional(db, ag.profissional);
     var oficial = !!dados.oficial;
     var titulo = nomesServicos(db, ag.servicos) + ' · ' + nome + (oficial ? '' : ' (demonstração)');
-    var desc = [oficial ? 'Agendamento na ' + nome + '.' : 'Agendamento de demonstração (não reservado na barbearia).', 'Código: ' + M.codigoTexto(ag.codigo),
-      'Profissional: ' + (p ? p.nome : 'a definir'), 'Serviços: ' + nomesServicos(db, ag.servicos)].join('\n');
+    var desc = od
+      ? [oficial ? 'Consulta em ' + nome + '.' : 'Agendamento de demonstração (não reservado no consultório).', 'Código: ' + M.codigoTexto(ag.codigo),
+        'Profissional: ' + (p ? p.nome : 'a definir'), 'Atendimento: ' + nomesServicos(db, ag.servicos)].join('\n')
+      : [oficial ? 'Agendamento na ' + nome + '.' : 'Agendamento de demonstração (não reservado na barbearia).', 'Código: ' + M.codigoTexto(ag.codigo),
+        'Profissional: ' + (p ? p.nome : 'a definir'), 'Serviços: ' + nomesServicos(db, ag.servicos)].join('\n');
     var fuso = db.config.fuso;
     return { uid: ag.id + (oficial ? '@gbl-agenda-' + db.slug : '@gbl-demonstracao'), titulo: titulo, inicio: instante(fuso, ag.data, ag.ini), fim: instante(fuso, ag.data, ag.fim), local: [nome, db.empresa && db.empresa.endereco].filter(Boolean).join(', '), descricao: desc };
   }

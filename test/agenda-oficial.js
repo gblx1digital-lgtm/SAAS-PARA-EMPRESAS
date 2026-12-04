@@ -1,7 +1,8 @@
 /**
  * Testes da versão oficial do agendamento das barbearias (/s/<código>), com o servidor de verdade e uma pasta de
  * dados temporária. Sem internet, sem IA e sem WhatsApp de verdade:
- * - ativação: 404 antes de ativar (sem criar nada no disco), recusa quem não é barbearia ou não tem o site novo,
+ * - ativação: 404 antes de ativar (sem criar nada no disco), recusa quem não é barbearia (o consultório ainda não
+ *   tem versão oficial) ou não tem o site novo,
  *   ativar duas vezes dá 409, nada inventado (serviços desligados e "a revisar", sem equipe), senha só com scrypt;
  * - agenda fechada até a lista estar completa; login, sessão por barbearia, troca de senha derruba os outros aparelhos;
  * - agendamento: 20 pedidos ao mesmo tempo para o mesmo horário → só 1 confirma; 201 só com o agendamento gravado;
@@ -34,6 +35,7 @@ const lerJson = (arq) => JSON.parse(fs.readFileSync(arq, 'utf8'));
 // ─── Empresas de teste ────────────────────────────────────────────────────────
 const projetoB = pj.conferir(copia(fx.PROJETO_BARBEARIA), fx.BARBEARIA, { totalFotos: 0 }).projeto;
 const projetoP = pj.conferir(copia(fx.PROJETO_PIZZARIA), fx.PIZZARIA, { totalFotos: 0 }).projeto;
+const projetoC = pj.conferir(copia(fx.PROJETO_CLINICA), fx.CLINICA, { totalFotos: 0 }).projeto;
 function leadDe(base, projeto, id, slug) {
   const l = copia(base);
   l.id = id;
@@ -141,7 +143,8 @@ async function principal() {
   const barbB = leadDe({ ...fx.BARBEARIA, name: 'Barbearia Dois Irmãos', placeId: 'p-b' }, projetoB, 'teste-b', 'barbearia-dois-irmaos-d4e5f6');
   const semSite = leadDe({ ...fx.BARBEARIA, name: 'Barbearia Sem Site', placeId: 'p-s' }, null, 'teste-sem-site');
   const pizza = leadDe(fx.PIZZARIA, projetoP, 'teste-pizza', 'pizzaria-teste-g7h8i9');
-  fs.writeFileSync(path.join(dataDir, 'leads.json'), JSON.stringify([barbA, barbB, semSite, pizza]));
+  const clinica = leadDe(fx.CLINICA, projetoC, 'teste-clinica', 'clinica-sorriso-leve-j1k2l3');
+  fs.writeFileSync(path.join(dataDir, 'leads.json'), JSON.stringify([barbA, barbB, semSite, pizza, clinica]));
   const limites = { agendar: [600000, 6], consultar: [600000, 5], entrar: [900000, 4], alterar: [600000, 40], leitura: [60000, 2000], paginas: [60000, 2000], painel: [60000, 2000] };
   const srv = subir(ambiente({ PORT: String(port), DATA_DIR: dataDir, PREVIA_URL: BASE, AGENDA_LIMITES: JSON.stringify(limites) }));
   const PASTA = path.join(dataDir, 'barbearias');
@@ -167,11 +170,19 @@ async function principal() {
     check('quadro da GBL: pizzaria não tem versão oficial do agendamento', r.status === 200 && r.dados === null, r.texto.slice(0, 120));
     r = await post('/api/leads/teste-pizza/oficial/ativar', {}, { ap: gbl });
     check('ativar uma pizzaria dá 400', r.status === 400 && /barbearias/i.test(r.dados.error), r.texto.slice(0, 160));
+    // O consultório tem agendamento e painel na demonstração, mas a versão oficial dele ainda não existe
+    r = await get('/api/leads/teste-clinica', { ap: gbl });
+    check('ficha do consultório: sem o quadro "Versão oficial" (ainda é só das barbearias)', r.status === 200 && r.dados && r.dados.id === 'teste-clinica' && r.dados.oficial === null, r.texto.slice(0, 160));
+    r = await get('/api/leads/teste-clinica/oficial', { ap: gbl });
+    check('quadro da GBL: o consultório ainda não tem versão oficial', r.status === 200 && r.dados === null, r.texto.slice(0, 120));
+    r = await post('/api/leads/teste-clinica/oficial/ativar', {}, { ap: gbl });
+    check('ativar um consultório dá 400 (nada de conta de barbearia para clínica)', r.status === 400 && /barbearias/i.test(r.dados.error), r.texto.slice(0, 160));
     r = await post('/api/leads/teste-sem-site/oficial/ativar', {}, { ap: gbl });
     check('ativar barbearia sem o site novo dá 400 (com o motivo)', r.status === 400 && /site novo/i.test(r.dados.error), r.texto.slice(0, 160));
     r = await post('/api/leads/teste-a/oficial/ativar', {}, { origem: false });
     check('ativar sem entrar no sistema da GBL dá 401', r.status === 401, r.status);
-    check('as recusas não criam nada no disco', !fs.existsSync(PASTA));
+    check('as recusas não criam nada no disco', !fs.existsSync(PASTA) && !fs.existsSync(path.join(dataDir, 'consultorios')) &&
+      !(lerJson(path.join(dataDir, 'leads.json')).find(l => l.id === 'teste-clinica') || {}).oficial);
 
     // ─── 2. Ativação ───────────────────────────────────────────────────────────
     r = await post('/api/leads/teste-a/oficial/ativar', {}, { ap: gbl });

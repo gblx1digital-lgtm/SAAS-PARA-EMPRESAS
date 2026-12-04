@@ -307,10 +307,12 @@ function fichaCompleta(id) {
 }
 
 // ─── Versão oficial do agendamento (barbearias que fecharam) ──────────────────
+/** Por enquanto, só a barbearia tem versão oficial: a do consultório (com CRO e responsável técnico) ainda não existe. */
+const temVersaoOficial = (lead) => pj.segmentoDe(lead).site === 'barbearia';
 /** O que falta para ativar (vazio = pode ativar). */
 function motivosParaNaoAtivar(lead) {
   const m = [];
-  if (!agendaExemplo.temAgenda(lead)) m.push('Só barbearias com o site novo têm a versão oficial do agendamento.');
+  if (!agendaExemplo.temAgenda(lead) || !temVersaoOficial(lead)) m.push('Só barbearias com o site novo têm a versão oficial do agendamento.');
   if (!previa.configurada()) m.push('Falta o endereço público do sistema (PREVIA_URL ou o domínio do Railway): sem ele, os links do agendamento não funcionam.');
   if (!volume.atual().persistente) m.push('Crie o volume do Railway antes: sem ele, os agendamentos sumiriam a cada publicação.');
   return m;
@@ -323,7 +325,7 @@ function oficialDe(lead) {
     const r = agendaContas.resumo(codigo, { base: previa.base() });
     if (r) return r;
   }
-  if (!pj.segmentoDe(lead).agenda) return null;
+  if (!pj.segmentoDe(lead).agenda || !temVersaoOficial(lead)) return null;
   return { existe: false, podeAtivar: motivosParaNaoAtivar(lead).length === 0, motivos: motivosParaNaoAtivar(lead) };
 }
 
