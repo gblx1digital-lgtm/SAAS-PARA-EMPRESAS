@@ -202,6 +202,10 @@ function problemas(html, lead, modo) {
 // ─── 3. As 7 identidades × 5 aberturas, em demonstração e oficial ─────────────
 {
   const COMP = { imersiva: 'imersiva', dividida: 'dividida', editorial: 'editorial', mosaico: 'mosaico', tipografica: 'painel' };
+  // Sem foto do Google (tipográfica), a abertura usa uma imagem ilustrativa numa das composições da identidade
+  const compOk = (idt, abertura, cls) => (abertura === 'tipografica'
+    ? cls.includes('capa-banco') && [...od.IDENTIDADES[idt].comps, 'dividida'].some(x => cls.includes(`comp-${x}`))
+    : cls.includes(`comp-${COMP[abertura]}`) && cls.includes('capa-google'));
   const erros = [];
   for (const idt of Object.keys(IDT)) {
     for (const abertura of pj.ABERTURAS) {
@@ -212,27 +216,35 @@ function problemas(html, lead, modo) {
         const pr = problemas(html, lead, modo);
         const cls = classesDe(html);
         if (!cls.includes('od') || !cls.includes(`id-${idt}`)) pr.push(`identidade errada (${cls.join(' ')})`);
-        if (!cls.includes(`comp-${COMP[abertura]}`)) pr.push(`composição errada (${cls.join(' ')})`);
+        if (!compOk(idt, abertura, cls)) pr.push(`composição errada (${cls.join(' ')})`);
         if (pr.length) erros.push(`${idt}/${abertura}/${modo}: ${pr.join(', ')}`);
       }
     }
   }
   check('página: as 7 identidades × 5 aberturas montam (demonstração e oficial), cada uma com a sua composição', !erros.length, erros.slice(0, 3).join(' | '));
 
-  // Sem foto boa: o painel (cartão do consultório e próximos horários), em toda abertura, sem nenhuma foto
+  // Sem foto do Google: o topo com uma imagem ilustrativa (marcada), em toda abertura; nenhuma foto do Google
   const semFoto = [];
   for (const idt of Object.keys(IDT)) {
     for (const abertura of pj.ABERTURAS) {
       const lead = leadDe(idt, abertura, 0);
       const html = pagina.pagina(lead, DEMO);
       const pr = problemas(html, lead, 'demo');
-      if (!classesDe(html).includes('comp-painel') || !/class="hero od-painel-hero/.test(html)) pr.push('sem o painel');
-      if (/\/foto\/\d/.test(html) || /<img\b/.test(html)) pr.push('foto na página');
-      if (!/<div class="od-cm" aria-hidden="true">/.test(html) || !/class="od-ch"/.test(html)) pr.push('sem os cartões do painel');
+      const hero = (html.match(/<section class="hero[\s\S]*?<\/section>/) || [''])[0];
+      if (!classesDe(html).includes('capa-banco') || !/data-ilustrativa="/.test(hero) || !/class="od-aviso-ilus[^"]*">(?:Imagem ilustrativa|Imagens ilustrativas)</.test(hero)) pr.push('sem a imagem ilustrativa marcada no topo');
+      if (/\/foto\/\d/.test(html)) pr.push('foto do Google na página');
       if (pr.length) semFoto.push(`${idt}/${abertura}: ${pr.join(', ')}`);
     }
   }
-  check('página sem foto: o topo vira o painel (cartão do consultório e próximos horários), sem foto nem dente gigante', !semFoto.length, semFoto.slice(0, 3).join(' | '));
+  check('página sem foto do Google: o topo usa uma imagem ilustrativa marcada (nunca o dente gigante)', !semFoto.length, semFoto.slice(0, 3).join(' | '));
+  // Sem o banco de imagens (catálogo inválido): o painel de antes (cartão do consultório e próximos horários), sem foto
+  const il = require('../src/site/ilustrativas');
+  il._usar(null);
+  const semBanco = pagina.pagina(leadDe('moderna', 'tipografica', 0), DEMO);
+  il._usar(undefined);
+  check('sem o banco de imagens: o topo volta ao painel (cartão do consultório e próximos horários), sem nenhuma foto',
+    classesDe(semBanco).includes('comp-painel') && /class="hero od-painel-hero/.test(semBanco) && !/<img\b/.test(semBanco) &&
+    /<div class="od-cm" aria-hidden="true">/.test(semBanco) && /class="od-ch"/.test(semBanco) && !problemas(semBanco, leadDe('moderna', 'tipografica', 0), 'demo').length);
 
   // Com 1 foto só, o mosaico vira a abertura dividida (nunca um mosaico vazio)
   const html1 = pagina.pagina(leadDe('multidisciplinar', 'mosaico', 1), DEMO);
@@ -301,9 +313,9 @@ const slug = clinica.previa.slug;
   const pessoa = leadDe('sofisticada', 'tipografica', 0, { nome: 'Dra. Marina Lopes', extra: { bairro: 'Cambuí', city: 'Campinas', uf: 'SP', address: 'Rua Exemplo, 120 - Cambuí, Campinas - SP, 13025-000' } });
   const html = pagina.pagina(pessoa, DEMO);
   const oficial = pagina.pagina(pessoa, OFICIAL);
-  check('profissional: cartão com o monograma, o nome e "Dentista" (sem foto de banco, sem título, sem frase)',
-    /<div class="od-prof rv">\s*<span class="od-prof-mono" aria-hidden="true">ML<\/span>\s*<p class="od-prof-nome">Dra\. Marina Lopes<\/p>\s*<p class="od-prof-cargo">Dentista<\/p>/.test(html) &&
-    classesDe(html).includes('od-pessoa') && !/id="equipe"/.test(html));
+  check('profissional: bloco tipográfico com o nome e "Dentista" (sem foto de banco, sem círculo de iniciais, sem título, sem frase)',
+    /<div class="od-prof rv">\s*<p class="od-prof-rot"><span>Quem atende<\/span>[\s\S]*?<\/p>\s*<p class="od-prof-nome">Dra\. Marina Lopes<\/p>\s*<p class="od-prof-cargo">Dentista<\/p>/.test(html) && !/od-prof-mono|od-membro-av/.test(html) &&
+    /Agendar com a Dra\. Marina/.test(html) && classesDe(html).includes('od-pessoa') && !/id="equipe"/.test(html));
   check('profissional: na demonstração, a nota do que entra na versão oficial (CRO, formação); no oficial sem os dados do consultório, nada disso',
     /Na versão oficial entram o CRO, a formação e as especialidades/.test(html) && !/CRO|Na versão oficial/.test(oficial));
   const agenda = exemplo.demonstracao(pessoa, { agora: AGORA });

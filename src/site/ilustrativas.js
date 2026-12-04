@@ -148,7 +148,7 @@ function serveNaAbertura(f, comp) {
  * Fotos do banco para uma clínica.
  * - chave: identifica a clínica (o código do lead); idt: identidade visual; pessoa: a empresa tem o nome de um dentista;
  * - topo: composições da abertura em ordem de preferência (['arco', 'editorial']...), ou vazio quando a abertura já
- *   tem foto real; extrasTopo: fotos a mais da abertura (mosaico);
+ *   tem foto real; extrasTopo: fotos a mais da abertura (um número ou, por composição, { mosaico: 2 });
  * - sobre, experiencia, final: true quando o lugar precisa de foto do banco;
  * - tratamentos: [{ id, tema }] na ordem da página (id da biblioteca; tema da foto);
  * - evitar: assinaturas (dh) das fotos reais da página (nada quase igual a elas).
@@ -182,13 +182,15 @@ function escolher({ chave, idt, pessoa = false, topo = [], extrasTopo = 0, sobre
 
   const r = { ...vazio, tratamentos: [] };
   for (const comp of topo || []) {
-    // Arco: a foto em pé preenche melhor a forma alta
+    // Arco: a foto em pé preenche melhor a forma alta; editorial: a faixa larga pede foto deitada
     const lista = candidatas('topo', 'topo', f => serveNaAbertura(f, comp));
-    const preferidas = comp === 'arco' ? lista.filter(f => !deitada(f)) : lista;
+    const preferidas = comp === 'arco' ? lista.filter(f => !deitada(f)) : comp === 'editorial' ? lista.filter(deitada) : lista;
     const f = melhor(preferidas.length ? preferidas : lista, `topo-${comp}`);
     if (f) { r.comp = comp; r.topo = usar(f); break; }
   }
-  if (r.topo) for (let i = 0; i < extrasTopo; i++) {
+  // extrasTopo: um número ou, por composição, { mosaico: 2 } (só a composição escolhida leva fotos a mais)
+  const nExtras = extrasTopo && typeof extrasTopo === 'object' ? (extrasTopo[r.comp] || 0) : (extrasTopo || 0);
+  if (r.topo) for (let i = 0; i < nExtras; i++) {
     const f = melhor(cat.fotos.filter(x => x.identidades.includes(idt) && ['topo', 'sobre', 'experiencia'].some(u => x.usos.includes(u)) && podePessoa(x, 'extra') && livre(x)), `extra-${i}`);
     if (f) r.extras.push(usar(f));
   }
@@ -221,8 +223,8 @@ function img(r, f, { sizes = '100vw', cls = '', eager = false, max = 1920, alt }
   const base = ws.includes(800) ? 800 : ws[ws.length - 1];
   return `<img class="od-ilus-img${cls ? ` ${cls}` : ''}" src="${esc(url(r, f.arquivos[base]))}" srcset="${ws.map(w => `${esc(url(r, f.arquivos[w]))} ${w}w`).join(', ')}" sizes="${esc(sizes)}" width="800" height="${Math.round(800 * f.h / f.w)}" alt="${esc(alt == null ? f.alt : alt)}" data-ilustrativa="${esc(f.id)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="${eager ? 'sync' : 'async'}">`;
 }
-/** O selo que acompanha toda foto do banco. */
-const selo = (cls = '') => `<span class="od-selo-ilus${cls ? ` ${cls}` : ''}">${SELO}</span>`;
+/** O selo que acompanha toda foto do banco (plural: um selo só para uma colagem de fotos). */
+const selo = (cls = '', { plural = false } = {}) => `<span class="od-aviso-ilus${cls ? ` ${cls}` : ''}">${plural ? 'Imagens ilustrativas' : SELO}</span>`;
 /** Primeira largura do srcset (para o preload da abertura). */
 function preload(r, f, sizes) {
   const ws = LARGURAS.filter(w => f.arquivos[w]);

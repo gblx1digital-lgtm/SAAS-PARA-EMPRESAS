@@ -305,8 +305,9 @@ for (const c of CASOS) {
   const semFotos = pj.conferir(copia(c.projeto), { ...c.lead, photos: [] }, { totalFotos: 0 }).projeto;
   const html0 = pagina.pagina(leadCom(c, semFotos, 0), { base: 'https://exemplo.com.br' });
   // (barbearia: a abertura "marca", com o monograma e a faixa listrada)
-  // (odontologia: o "painel", com o cartão do consultório e os próximos horários)
-  check(`página (${c.nome}): sem fotos, abertura tipográfica e nenhuma foto`, /hero-tipografica|hero bb-marca|od-painel-hero/.test(html0) && !/\/foto\//.test(html0));
+  // (odontologia: uma imagem ilustrativa do banco, marcada; nenhuma foto do Google)
+  check(`página (${c.nome}): sem fotos, abertura tipográfica e nenhuma foto`, /hero-tipografica|hero bb-marca|od-painel-hero|\bcapa-banco\b/.test(html0) && !/\/foto\//.test(html0),
+    (html0.match(/<html[^>]*>/) || [''])[0].slice(0, 160));
 }
 
 // ─── 3b. Barbearia: padrão do nicho, formulário com "Serviço" e ícones próprios ─

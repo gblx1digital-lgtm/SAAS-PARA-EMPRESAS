@@ -4,15 +4,22 @@
  * Usa o mesmo projeto da IA (textos, fotos, paleta, fontes, abertura e cantos), com um visual próprio:
  * - IDENTIDADE: sete linguagens (sofisticada, moderna, familiar, especializada, multidisciplinar, alto padrão e infantil),
  *   pelo começo de direcao.estilo ou, sem ela, pelo nome do consultório e pelo par de fontes. A identidade muda o desenho
- *   dos tratamentos, a forma das fotos, os botões e o movimento; paleta, fontes, abertura e cantos continuam vindo da IA;
- * - abertura com foto do consultório (dividida, editorial, imersiva ou mosaico) ou, sem foto boa, o "painel": o cartão do
- *   consultório e os próximos horários livres (nada de dente gigante nem de foto de banco no lugar do profissional);
- * - tratamentos em vitrine: "Saiba mais" abre uma janela com o texto educativo da biblioteca (src/site/odontologia-tratamentos.js)
- *   e "Agendar" abre o agendamento com o atendimento já escolhido (?servico=s1, s2... na ordem do catálogo);
- * - o profissional: com o nome de um dentista na empresa, o cartão dele com o monograma (sem foto, título, formação ou frase
- *   atribuída); numa clínica, a equipe (na demonstração, os profissionais de exemplo, marcados);
- * - "Sua primeira consulta" com os passos do agendamento e os próximos horários livres; dúvidas; localização com o mapa
- *   ilustrado (o mapa do Google só carrega no clique); chamada final e a barra "Agendar avaliação" no celular.
+ *   dos tratamentos, a forma das fotos, as transições entre seções, os botões e o movimento; paleta, fontes, abertura e
+ *   cantos continuam vindo da IA;
+ * - VARIAÇÃO por clínica (pelo código do lead, sempre a mesma): a composição da abertura, a ordem das seções principais,
+ *   o lado da foto e os ornamentos. Duas clínicas da mesma identidade não ficam iguais;
+ * - FOTOS em toda clínica: as do Google quando são boas; senão, imagens ilustrativas licenciadas (src/site/ilustrativas.js),
+ *   sempre com o selo "Imagem ilustrativa", nunca no lugar do dentista, da equipe ou da estrutura e nunca como resultado
+ *   de tratamento. Sem o banco de imagens (catálogo inválido), a abertura volta ao "painel" sem foto;
+ * - abertura com o cartão dos próximos horários (miniAgenda) sobre a foto e o "Agendar avaliação" em destaque;
+ * - tratamentos em vitrine com foto, ícone e categorias: "Conhecer" abre uma janela com o texto educativo da biblioteca
+ *   (src/site/odontologia-tratamentos.js) e "Agendar" abre o agendamento com o atendimento já escolhido (?servico=s1...);
+ * - "Para cada momento" (#experiencia): situações comuns (dor, receio, dúvidas, pouco tempo, criança) e como começar,
+ *   com textos de orientação do repertório (src/site/odontologia-textos.js), sem promessa;
+ * - o profissional: com o nome de um dentista na empresa, um bloco tipográfico (nome, "Dentista", o CRO no oficial), sem
+ *   foto inventada nem círculo de iniciais; numa clínica, a equipe em placas (na demonstração, os de exemplo, marcados);
+ * - "Sua primeira consulta", dúvidas em duas colunas, localização com o mapa ilustrado (o do Google só no clique),
+ *   chamada final com foto e a barra "Agendar avaliação" no celular.
  *
  * O WhatsApp fica só para dúvidas (Dúvidas e Contato). Sem avaliações, notas ou depoimentos. Sem estilo nem script em linha.
  * CSS em src/site/odontologia.css (tudo dentro de html.od).
@@ -26,6 +33,8 @@ const pj = require('./projeto');
 const temas = require('./temas');
 const bb = require('./barbearia');
 const T = require('./odontologia-tratamentos');
+const TX = require('./odontologia-textos');
+const il = require('./ilustrativas');
 const M = require('../agenda/motor');
 const exemplo = require('../agenda/exemplo');
 
@@ -34,15 +43,24 @@ const { esc, LARGURAS } = P;
 const semAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 // ─── Identidades ──────────────────────────────────────────────────────────────
-// tratamentos: desenho da vitrine; forma: recorte das fotos (o CSS faz o resto, por html.id-<identidade> e forma-<forma>)
+// tratamentos: desenho da vitrine; forma: recorte das fotos e transição das seções (o CSS faz o resto, por
+// html.id-<identidade> e forma-<forma>); comps: composições da abertura com foto ilustrativa (a clínica pega uma das
+// duas, pela variação); ordens: as duas ordens possíveis das seções principais
 const IDENTIDADES = {
-  sofisticada: { nome: 'estética sofisticada', tratamentos: 'lista', forma: 'arco' },
-  moderna: { nome: 'moderna', tratamentos: 'cartoes', forma: 'canto' },
-  familiar: { nome: 'familiar e acolhedora', tratamentos: 'cartoes', forma: 'organica' },
-  especializada: { nome: 'especializada', tratamentos: 'destaque', forma: 'canto' },
-  multidisciplinar: { nome: 'multidisciplinar', tratamentos: 'cartoes', forma: 'canto', filtro: true },
-  altopadrao: { nome: 'alto padrão', tratamentos: 'lista', forma: 'reta' },
-  infantil: { nome: 'infantil', tratamentos: 'cartoes', forma: 'organica' }
+  sofisticada: { nome: 'estética sofisticada', tratamentos: 'lista', forma: 'arco', comps: ['arco', 'editorial'],
+    ordens: [['sobre', 'tratamentos', 'experiencia'], ['tratamentos', 'sobre', 'experiencia']] },
+  moderna: { nome: 'moderna', tratamentos: 'cartoes', forma: 'canto', comps: ['dividida', 'imersiva'],
+    ordens: [['tratamentos', 'sobre', 'experiencia'], ['tratamentos', 'experiencia', 'sobre']] },
+  familiar: { nome: 'familiar e acolhedora', tratamentos: 'cartoes', forma: 'organica', comps: ['organica', 'dividida'],
+    ordens: [['tratamentos', 'experiencia', 'sobre'], ['experiencia', 'tratamentos', 'sobre']] },
+  especializada: { nome: 'especializada', tratamentos: 'destaque', forma: 'canto', comps: ['editorial', 'dividida'],
+    ordens: [['tratamentos', 'sobre', 'experiencia'], ['tratamentos', 'experiencia', 'sobre']] },
+  multidisciplinar: { nome: 'multidisciplinar', tratamentos: 'cartoes', forma: 'canto', comps: ['mosaico', 'editorial'],
+    ordens: [['tratamentos', 'experiencia', 'sobre'], ['tratamentos', 'sobre', 'experiencia']] },
+  altopadrao: { nome: 'alto padrão', tratamentos: 'lista', forma: 'reta', comps: ['imersiva', 'arco'],
+    ordens: [['sobre', 'tratamentos', 'experiencia'], ['tratamentos', 'sobre', 'experiencia']] },
+  infantil: { nome: 'infantil', tratamentos: 'cartoes', forma: 'organica', comps: ['organica', 'dividida'],
+    ordens: [['experiencia', 'tratamentos', 'sobre'], ['tratamentos', 'experiencia', 'sobre']] }
 };
 // Outras palavras que a IA (ou o projeto padrão) usa para o estilo
 const APELIDOS = {
@@ -74,12 +92,27 @@ function identidadeDe(d, lead) {
   return PELA_FONTE[d && d.fontes] || 'moderna';
 }
 
+/**
+ * Variação da clínica dentro da identidade (determinística, pelo código do lead): a ordem das duas composições da
+ * abertura com foto ilustrativa, a ordem das seções principais, o lado da foto (espelho) e os ornamentos (a, b ou c).
+ */
+function variacaoDe(chave, id) {
+  const idt = IDENTIDADES[id] || IDENTIDADES.moderna;
+  const h = il.pontuacao(String(chave || ''), 'variacao', id);
+  return {
+    comps: h & 1 ? [idt.comps[1], idt.comps[0]] : [...idt.comps],
+    ordem: idt.ordens[(h >>> 1) & 1],
+    espelho: Boolean((h >>> 2) & 1),
+    mc: ['a', 'b', 'c'][(h >>> 3) % 3]
+  };
+}
+
 // Palavras que não entram no monograma do logo (o nicho, títulos, artigos e preposições)
 const FORA_DO_MONOGRAMA = new Set(('odontologia odontologica odontologico odonto odontoclinica clinica clinicas consultorio consultorios dental ' +
   'dentista dentistas dr dra doutor doutora centro instituto espaco studio estudio saude oral bucal de da do das dos e o a os as em ltda me ' +
   'eireli cia the and by').split(' '));
 
-/** Composição da abertura: a escolha da IA, com as fotos que existem; sem foto boa, o painel. */
+/** Composição da abertura com as fotos do Google: a escolha da IA; sem foto boa, o painel (o banco decide depois). */
 function composicaoDe(c) {
   const ab = c.d.abertura;
   if (!c.capa || ab === 'tipografica') return 'painel';
@@ -88,6 +121,15 @@ function composicaoDe(c) {
   if (ab === 'mosaico') return 'mosaico';
   return 'dividida';
 }
+// sizes das fotos da abertura (o preload usa o mesmo)
+const TAMANHOS = {
+  imersiva: '100vw',
+  dividida: '(min-width: 960px) 50vw, 100vw',
+  arco: '(min-width: 960px) 40vw, 100vw',
+  organica: '(min-width: 960px) 44vw, 100vw',
+  editorial: '(min-width: 1600px) 1400px, (min-width: 1280px) 1280px, 100vw',
+  mosaico: '(min-width: 960px) 32vw, 62vw'
+};
 
 // ─── Peças ────────────────────────────────────────────────────────────────────
 // Sem agendamento online (site exportado sem a versão oficial ativa), o botão leva ao contato
@@ -95,9 +137,20 @@ const destino = (c) => c.urlAgendar || '#contato';
 const cta = (c, texto, cls) => `<a class="${cls}" href="${esc(destino(c))}"><span>${esc(texto || c.t.abertura.cta)}</span>${icone('seta')}</a>`;
 const tomDe = (c, tom) => (tom === 'alt' ? 'secao-alt' : tom === 'inv' ? `od-inv od-inv-${c.od.invBase}` : '');
 const comTom = (c, tom) => { const t = tomDe(c, tom); return t ? ` ${t}` : ''; };
-const imgDentro = (c, f, opts) => `<span class="od-foto-in">${P.img(c, f, opts)}</span>`;
 const nota = (html, cls = '') => `<p class="od-nota${cls ? ` ${cls}` : ''}">${icone('info')}<span>${html}</span></p>`;
 const agendarDe = (c, extra = '') => (c.agenda ? `${c.urlAgendar}${extra}` : '#contato');
+const FOCO = { centro: 'foco-centro', topo: 'foco-topo', baixo: 'foco-baixo', esquerda: 'foco-esquerda', direita: 'foco-direita' };
+
+/** Foto do banco de imagens ilustrativas? (as do Google não têm a lista de arquivos) */
+const ehBanco = (f) => Boolean(f && f.arquivos);
+/** <img> de uma foto da página: do Google (P.img) ou do banco (il.img, sempre dentro de uma moldura com o selo). */
+const imagem = (c, f, opts = {}) => (ehBanco(f) ? il.img(c.r, f, opts) : P.img(c, f, opts));
+const focoDe = (c, f) => (ehBanco(f) ? FOCO[f.foco] : FOCO[c.d.foco]) || 'foco-centro';
+const imgDentro = (c, f, opts) => `<span class="od-foto-in">${imagem(c, f, opts)}</span>`;
+/** Selo "Imagem ilustrativa" de uma foto do banco (nada nas fotos reais). */
+const seloDe = (f, cls = '') => (ehBanco(f) ? il.selo(cls) : '');
+/** Ornamento desenhado (filetes e uma onda): no bloco do profissional e nas placas da equipe. */
+const ORNAMENTO = '<svg class="od-orn" viewBox="0 0 160 16" aria-hidden="true" focusable="false"><path d="M0 8H60M100 8H160"/><path d="M68 8c4-6 8-6 12 0s8 6 12 0"/></svg>';
 
 /** Horário do consultório para o "Aberto agora" do navegador (pelo horário que o site mostra, no fuso da UF). */
 function funcionamentoDoSite(c) {
@@ -116,6 +169,7 @@ function proximos(c, max) {
 }
 const quandoDe = (px) => (px.ehHoje ? 'hoje' : M.textoData(px.data));
 const linkHora = (c, px, ini) => `${c.urlAgendar}?servico=${px.servico.id}&data=${px.data}&hora=${M.hhmm(ini)}`;
+const linksDeHora = (c, px) => px.horarios.map(ini => `<li><a href="${esc(linkHora(c, px, ini))}" aria-label="${esc(`Agendar ${px.servico.nome} ${quandoDe(px)} às ${M.hhmm(ini)}`)}">${M.hhmm(ini)}</a></li>`).join('');
 
 // ─── Topo ─────────────────────────────────────────────────────────────────────
 function topo(c, links, transparente) {
@@ -145,10 +199,24 @@ function selos(c) {
   if (f) itens.push(`<li class="od-aberto" hidden data-funcionamento="${esc(JSON.stringify(f.faixas))}" data-fuso="${esc(f.fuso)}" data-feriados="${esc(f.feriados.join(','))}">${icone('relogio')}<span></span></li>`);
   return itens.length ? `<ul class="od-selos">${itens.join('')}</ul>` : '';
 }
+
+/**
+ * Título da abertura palavra por palavra (cada uma entra com um pequeno atraso, só pelo CSS): o primeiro *trecho*
+ * vira <em>, como em P.comDestaque; os outros asteriscos somem.
+ */
+function palavras(titulo) {
+  let n = 0;
+  const marcar = (txt) => String(txt).split(/(\s+)/).map(p => (!p || /^\s+$/.test(p) ? p : `<span class="od-p od-w${Math.min(12, ++n)}">${esc(p)}</span>`)).join('');
+  const s = String(titulo || '');
+  const m = /\*([^*]{1,60})\*/.exec(s);
+  if (!m) return marcar(s.replace(/\*/g, ''));
+  return `${marcar(s.slice(0, m.index).replace(/\*/g, ''))}<em>${marcar(m[1])}</em>${marcar(s.slice(m.index + m[0].length).replace(/\*/g, ''))}`;
+}
+
 function textoDaAbertura(c, { claro = false, linha = false } = {}) {
   const t = c.t.abertura;
   const rotulo = t.rotulo ? `<p class="rotulo hero-rotulo">${esc(t.rotulo)}</p>` : '';
-  const titulo = `<h1 id="hero-tit" class="hero-tit ${bb.classeTitulo(t.titulo)}">${P.comDestaque(t.titulo)}</h1>`;
+  const titulo = `<h1 id="hero-tit" class="hero-tit od-palavras ${bb.classeTitulo(t.titulo)}">${palavras(t.titulo)}</h1>`;
   const sub = `<p class="hero-sub">${esc(t.subtitulo)}</p>`;
   const [ancora, rotuloAncora] = c.vitrine.length ? ['#catalogo', 'Conhecer tratamentos'] : ['#sobre', 'Conhecer o consultório'];
   const acoes = `<div class="acoes">${cta(c, t.cta, `btn ${claro ? 'btn-claro' : 'btn-cor'} btn-lg`)}<a class="btn ${claro ? 'btn-vidro' : 'btn-linha'} btn-lg" href="${ancora}"><span>${rotuloAncora}</span></a></div>`;
@@ -156,20 +224,32 @@ function textoDaAbertura(c, { claro = false, linha = false } = {}) {
   return `<div class="hero-txt">${rotulo}${titulo}${sub}${acoes}${selos(c)}</div>`;
 }
 
-/** Cartão "próximo horário livre" sobre a foto da abertura (demonstração) ou o convite para agendar (site oficial). */
-function flutuante(c) {
+/**
+ * Cartão dos próximos horários sobre a foto da abertura: na demonstração, até 3 horários livres de exemplo (cada um
+ * abre o agendamento já no horário) e "Ver todos os horários"; no site oficial com agenda, o convite para agendar;
+ * sem agendamento online, nada.
+ */
+function miniAgenda(c, onde) {
   if (!c.agenda) return '';
-  const px = proximos(c, 1);
+  const px = proximos(c, 3);
   if (px && px.horarios.length) {
-    const ini = px.horarios[0];
-    return `<a class="od-flutua" href="${esc(linkHora(c, px, ini))}">${icone('calendario')}<span><small>Próximo horário livre</small><strong>${esc(`${px.ehHoje ? 'Hoje' : M.textoData(px.data)}, ${M.hhmm(ini)}`)}</strong></span>${icone('seta')}</a>`;
+    return `<div class="od-mini od-mini-${onde}">
+        <p class="od-mini-tit">${icone('relogio')}<span>${esc(TX.MINI.titulo)}</span><span class="etq etq-ex">exemplo</span></p>
+        <p class="od-mini-sub">${esc(px.servico.nome)} · ${esc(quandoDe(px))}</p>
+        <ul class="od-mini-horas">${linksDeHora(c, px)}</ul>
+        <a class="od-mini-todos" href="${esc(c.urlAgendar)}"><span>${esc(TX.MINI.todos)}</span>${icone('seta')}</a>
+      </div>`;
   }
-  return `<a class="od-flutua" href="${esc(c.urlAgendar)}">${icone('calendario')}<span><small>Agendamento online</small><strong>Escolha o dia e o horário</strong></span>${icone('seta')}</a>`;
+  return `<div class="od-mini od-mini-convite od-mini-${onde}">
+        <p class="od-mini-tit">${icone('calendario')}<span>${esc(TX.MINI.conviteTitulo)}</span></p>
+        <p class="od-mini-sub">${esc(TX.MINI.conviteTexto)}</p>
+        <a class="od-mini-todos" href="${esc(c.urlAgendar)}"><span>${esc(TX.MINI.conviteBotao)}</span>${icone('seta')}</a>
+      </div>`;
 }
 
 /**
- * Abertura sem foto: o cartão do consultório (monograma, nome e lugar) e o cartão dos próximos horários livres, sobre
- * formas suaves nas cores da marca. Nada de ilustração genérica nem de foto de banco no lugar do profissional.
+ * Abertura sem foto nenhuma (só quando o banco de imagens falta): o cartão do consultório (monograma, nome e lugar) e o
+ * cartão dos próximos horários livres, sobre formas suaves nas cores da marca.
  */
 function cartoesDoPainel(c) {
   const p = c.od.pessoa;
@@ -185,7 +265,7 @@ function cartoesDoPainel(c) {
     horas = `<div class="od-ch">
         <p class="od-ch-tit">${icone('relogio')}<span>Próximos horários</span></p>
         <p class="od-ch-sub">${esc(px.servico.nome)} · ${esc(quandoDe(px))}</p>
-        <ul class="od-ch-lista">${px.horarios.map(ini => `<li><a href="${esc(linkHora(c, px, ini))}" aria-label="${esc(`Agendar ${px.servico.nome} ${quandoDe(px)} às ${M.hhmm(ini)}`)}">${M.hhmm(ini)}</a></li>`).join('')}</ul>
+        <ul class="od-ch-lista">${linksDeHora(c, px)}</ul>
         <p class="od-ch-nota">Horários de exemplo da demonstração</p>
       </div>`;
   } else if (c.agenda) {
@@ -201,29 +281,36 @@ function cartoesDoPainel(c) {
 }
 
 function abertura(c) {
-  const comp = c.od.comp;
-  const foco = { centro: 'foco-centro', topo: 'foco-topo', baixo: 'foco-baixo', esquerda: 'foco-esquerda', direita: 'foco-direita' }[c.d.foco] || 'foco-centro';
-  const extras = c.od.fotos.hero;
+  const { comp, capa } = c.od;
+  const banco = ehBanco(capa);
+  const foco = focoDe(c, capa);
+  const extras = c.od.extrasTopo;
   if (comp === 'imersiva') {
-    return `<section class="hero hero-imersiva od-imersiva" id="inicio" aria-labelledby="hero-tit">
-    <div class="hero-midia">${P.img(c, c.capa, { cls: `hero-img ${foco}`, eager: true, sizes: '100vw' })}</div>
-    <div class="wrap hero-in">${textoDaAbertura(c, { claro: true })}</div>
+    return `<section class="hero hero-imersiva od-imersiva${banco ? ` od-veu-${capa.veu}` : ''}" id="inicio" aria-labelledby="hero-tit">
+    <div class="hero-midia">${imagem(c, capa, { cls: `hero-img ${foco}`, eager: true, sizes: TAMANHOS.imersiva })}</div>
+    ${banco ? il.selo('od-aviso-topo') : ''}
+    <div class="wrap hero-in">${textoDaAbertura(c, { claro: true })}${miniAgenda(c, 'imersiva')}</div>
   </section>`;
   }
-  if (comp === 'dividida') {
-    return `<section class="hero od-dividida" id="inicio" aria-labelledby="hero-tit">
-    <div class="od-dividida-grade">
-      <figure class="hero-foto od-capa">${imgDentro(c, c.capa, { cls: foco, eager: true, sizes: '(min-width: 960px) 50vw, 100vw' })}${flutuante(c)}</figure>
+  if (comp === 'dividida' || comp === 'arco' || comp === 'organica') {
+    // Recorte da foto: o da composição (arco e orgânica) ou, na dividida, o da identidade
+    const recorte = comp !== 'dividida' ? comp : ['arco', 'organica'].includes(c.od.idt.forma) ? c.od.idt.forma : 'reto';
+    const bolhas = recorte === 'organica' ? '<div class="hero-deco od-bolhas" aria-hidden="true"><span class="b1"></span><span class="b2"></span><span class="b3"></span></div>' : '';
+    const mini = miniAgenda(c, 'capa');
+    return `<section class="hero od-dividida od-recorte-${recorte}${mini ? ' com-mini' : ''}" id="inicio" aria-labelledby="hero-tit">
+    ${bolhas}<div class="od-dividida-grade">
+      <figure class="hero-foto od-capa${banco ? ' od-ilus' : ''}">${imgDentro(c, capa, { cls: foco, eager: true, sizes: TAMANHOS[comp] })}${seloDe(capa)}${mini}</figure>
       <div class="od-dividida-txt">${textoDaAbertura(c)}</div>
     </div>
   </section>`;
   }
   if (comp === 'editorial') {
-    const mini = extras[0];
-    return `<section class="hero od-editorial" id="inicio" aria-labelledby="hero-tit">
+    const extra = !banco ? extras[0] : null;
+    const mini = miniAgenda(c, 'editorial');
+    return `<section class="hero od-editorial${mini ? ' com-mini' : ''}" id="inicio" aria-labelledby="hero-tit">
     <div class="wrap">
       ${textoDaAbertura(c, { linha: true })}
-      <figure class="hero-foto od-ed-foto">${imgDentro(c, c.capa, { cls: foco, eager: true, sizes: '(min-width: 1240px) 1200px, 100vw' })}${mini ? `<span class="od-ed-mini">${P.img(c, mini, { sizes: '(min-width: 768px) 300px, 1px' })}</span>` : ''}</figure>
+      <figure class="hero-foto od-ed-foto${banco ? ' od-ilus' : ''}">${imgDentro(c, capa, { cls: foco, eager: true, sizes: TAMANHOS.editorial })}${extra ? `<span class="od-ed-mini">${P.img(c, extra, { sizes: '(min-width: 768px) 300px, 1px' })}</span>` : ''}${seloDe(capa)}${mini}</figure>
     </div>
   </section>`;
   }
@@ -231,14 +318,15 @@ function abertura(c) {
     return `<section class="hero od-mosaico" id="inicio" aria-labelledby="hero-tit">
     <div class="wrap od-mosaico-in">
       ${textoDaAbertura(c)}
-      <div class="od-colagem">
-        <figure class="od-c1">${P.img(c, c.capa, { cls: foco, eager: true, sizes: '(min-width: 960px) 32vw, 62vw' })}</figure>
-        ${extras.map((f, i) => `<figure class="od-c${i + 2}">${P.img(c, f, { sizes: '(min-width: 960px) 24vw, 46vw' })}</figure>`).join('')}
+      <div class="od-colagem${banco ? ' od-ilus' : ''}">
+        <figure class="od-c1">${imagem(c, capa, { cls: foco, eager: true, sizes: TAMANHOS.mosaico })}</figure>
+        ${extras.map((f, i) => `<figure class="od-c${i + 2}">${imagem(c, f, { cls: focoDe(c, f), sizes: '(min-width: 960px) 24vw, 46vw' })}</figure>`).join('')}
+        ${banco ? il.selo('', { plural: true }) : ''}${miniAgenda(c, 'colagem')}
       </div>
     </div>
   </section>`;
   }
-  // Painel: sem foto boa
+  // Painel: sem foto nenhuma (reserva para quando o banco de imagens falta)
   return `<section class="hero od-painel-hero" id="inicio" aria-labelledby="hero-tit">
     <div class="hero-deco od-formas" aria-hidden="true"><span class="f1"></span><span class="f2"></span><span class="f3"></span></div>
     <div class="wrap od-painel-grade">
@@ -257,11 +345,11 @@ function destaqueDe(c, itens) {
     itens.find(x => x.info.id !== 'avaliacao') || itens[0];
 }
 const iconeDo = (x) => icone(x.info.reconhecido ? x.info.icone : (x.i.icone || 'dente'));
-const etiqueta = (i) => (i.origem === 'exemplo' ? '<span class="etq etq-ex">exemplo</span>' : '');
 /** A etiqueta "exemplo" (só na demonstração: o site oficial só mostra tratamentos confirmados). */
-const comEtiqueta = (c, x) => (x.i.origem === 'exemplo' && !c.oficial ? ` ${etiqueta(x.i)}` : '');
+const comEtiqueta = (c, x) => (x.i.origem === 'exemplo' && !c.oficial ? ' <span class="etq etq-ex">exemplo</span>' : '');
 /**
- * Os tratamentos que o site mostra, cada um com o atendimento da agenda (s1, s2... na ordem do catálogo):
+ * Os tratamentos que o site mostra, cada um com o atendimento da agenda (s1, s2... na ordem do catálogo) e o grupo da
+ * biblioteca (as categorias clicáveis):
  * - demonstração: todos (os de exemplo marcados), com "Agendar" no atendimento de exemplo;
  * - site oficial: só os confirmados (do perfil do Google, ou de exemplo que o consultório ligou na agenda), com
  *   "Agendar" só quando o atendimento está ativo na agenda de verdade.
@@ -270,19 +358,29 @@ function vitrineDe(c) {
   const ativos = c.agendaReal ? new Set(c.demo().servicos.filter(s => s.ativo !== false && !s.revisar).map(s => s.id)) : null;
   return c.t.catalogo.itens.map((i, k) => {
     const servico = `s${k + 1}`;
-    return { i, k, info: T.informacoesDe(i), servico, agendavel: c.oficial ? Boolean(ativos && ativos.has(servico)) : c.agenda };
+    const info = T.informacoesDe(i);
+    return { i, k, info, servico, grupo: T.GRUPOS[info.grupo] || T.GRUPOS.outros, foto: null,
+      agendavel: c.oficial ? Boolean(ativos && ativos.has(servico)) : c.agenda };
   }).filter(x => !c.oficial || x.i.origem !== 'exemplo' || x.agendavel);
 }
 function acoesDoItem(c, x) {
   const { i, k } = x;
-  const saiba = `<button type="button" class="od-saiba" data-janela="tr-${k + 1}" aria-haspopup="dialog"><span>Saiba mais</span><span class="sr"> sobre ${esc(i.nome)}</span></button>`;
+  const saiba = `<button type="button" class="od-saiba" data-janela="tr-${k + 1}" aria-haspopup="dialog"><span>Conhecer</span><span class="sr"> o tratamento: ${esc(i.nome)}</span></button>`;
   const agendar = c.agenda && x.agendavel ? `<a class="od-agendar" href="${esc(`${c.urlAgendar}?servico=${x.servico}`)}" aria-label="${esc(`Agendar: ${i.nome}`)}"><span>Agendar</span>${icone('seta')}</a>` : '';
   return `<div class="od-trat-acoes">${saiba}${agendar}</div>`;
 }
-function itemTratamento(c, x, n) {
-  return `<li class="od-trat rv rv-d${(n % 3) + 1}" data-cat="${esc(x.i.categoria)}">
-          <span class="od-trat-ico" aria-hidden="true">${iconeDo(x)}</span>
+/** Foto do tratamento (do banco, com o selo; nunca de resultado) ou, sem foto, o ícone grande na cor da marca. */
+function midiaDoTratamento(c, x, sizes) {
+  if (x.foto) return `<figure class="od-trat-midia od-ilus">${il.img(c.r, x.foto, { sizes, max: 800, alt: '' })}${il.selo()}</figure>`;
+  return `<span class="od-trat-midia od-trat-sem" aria-hidden="true">${iconeDo(x)}</span>`;
+}
+const TAM_TRAT = { cartoes: '(min-width: 1100px) 400px, (min-width: 640px) 46vw, 112px', lista: '(min-width: 960px) 168px, 112px' };
+function itemTratamento(c, x, n, lay) {
+  const numero = lay === 'lista' && c.od.id === 'altopadrao';
+  return `<li class="od-trat ${x.foto ? 'com-foto' : 'sem-foto'} rv rv-d${(n % 3) + 1}" data-cat="${esc(x.grupo)}">
+          ${midiaDoTratamento(c, x, TAM_TRAT[lay])}
           <div class="od-trat-corpo">
+            <span class="od-trat-ico" aria-hidden="true">${numero ? `<span class="od-trat-n">${String(n + 1).padStart(2, '0')}</span>` : iconeDo(x)}</span>
             <h3>${esc(x.i.nome)}${comEtiqueta(c, x)}</h3>
             ${x.i.descricao ? `<p class="od-trat-desc">${esc(x.i.descricao)}</p>` : ''}
             ${acoesDoItem(c, x)}
@@ -290,13 +388,24 @@ function itemTratamento(c, x, n) {
         </li>`;
 }
 function cartaoDestaque(c, x) {
-  return `<article class="od-trat-destaque rv" data-cat="${esc(x.i.categoria)}">
-        <span class="od-trat-ico" aria-hidden="true">${iconeDo(x)}</span>
-        <h3>${esc(x.i.nome)}${comEtiqueta(c, x)}</h3>
-        ${x.i.descricao ? `<p class="od-trat-desc">${esc(x.i.descricao)}</p>` : ''}
-        ${x.info.reconhecido && x.info.oQueE !== x.i.descricao ? `<p class="od-trat-oque">${esc(x.info.oQueE)}</p>` : ''}
-        ${acoesDoItem(c, x)}
+  const midia = x.foto ? `<figure class="od-dest-midia od-ilus">${il.img(c.r, x.foto, { sizes: '(min-width: 960px) 40vw, 100vw', max: 800, alt: '' })}${il.selo()}</figure>` : '';
+  return `<article class="od-trat-destaque${x.foto ? ' com-foto' : ''} rv" data-cat="${esc(x.grupo)}">
+        ${midia}<div class="od-dest-corpo">
+          <span class="od-trat-ico" aria-hidden="true">${iconeDo(x)}</span>
+          <h3>${esc(x.i.nome)}${comEtiqueta(c, x)}</h3>
+          ${x.i.descricao ? `<p class="od-trat-desc">${esc(x.i.descricao)}</p>` : ''}
+          ${x.info.reconhecido && x.info.oQueE !== x.i.descricao ? `<p class="od-trat-oque">${esc(x.info.oQueE)}</p>` : ''}
+          ${acoesDoItem(c, x)}
+        </div>
       </article>`;
+}
+
+/** Categorias clicáveis: com 5 ou mais tratamentos em 2 a 5 grupos (e ao menos 2 grupos com mais de um tratamento). */
+function filtroDe(itens) {
+  const grupos = Object.values(T.GRUPOS).filter(g => itens.some(x => x.grupo === g));
+  const quantos = (g) => itens.filter(x => x.grupo === g).length;
+  if (itens.length < 5 || grupos.length < 2 || grupos.length > 5 || grupos.filter(g => quantos(g) >= 2).length < 2) return '';
+  return `<div class="filtro od-filtro rv" role="group" aria-label="Filtrar por área"><button type="button" class="filtro-btn" aria-pressed="true" data-cat="*">Todos</button>${grupos.map(g => `<button type="button" class="filtro-btn" aria-pressed="false" data-cat="${esc(g)}">${esc(g)}</button>`).join('')}</div>`;
 }
 
 function tratamentos(c, tom) {
@@ -304,23 +413,20 @@ function tratamentos(c, tom) {
   const lay = c.od.idt.tratamentos;
   const itens = c.vitrine;
   if (!itens.length) return '';
-  const cats = t.categorias.filter(cat => itens.some(x => x.i.categoria === cat));
-  const filtro = c.od.idt.filtro && cats.length > 1 && itens.length > 4
-    ? `<div class="filtro rv" role="group" aria-label="Filtrar por área"><button type="button" class="filtro-btn" aria-pressed="true" data-cat="*">Todos</button>${cats.map(cat => `<button type="button" class="filtro-btn" aria-pressed="false" data-cat="${esc(cat)}">${esc(cat)}</button>`).join('')}</div>`
-    : '';
   let corpo;
   if (lay === 'destaque' && itens.length >= 3) {
     const d = destaqueDe(c, itens);
-    corpo = `<div class="od-destaque-grade">${cartaoDestaque(c, d)}<ul class="od-trats od-t-lista">${itens.filter(x => x !== d).map((x, n) => itemTratamento(c, x, n)).join('')}</ul></div>`;
+    corpo = `<div class="od-destaque-grade">${cartaoDestaque(c, d)}<ul class="od-trats od-t-lista">${itens.filter(x => x !== d).map((x, n) => itemTratamento(c, x, n, 'lista')).join('')}</ul></div>`;
   } else {
-    corpo = `<ul class="od-trats od-t-${lay === 'destaque' ? 'cartoes' : lay} n${Math.min(itens.length, 9)}">${itens.map((x, n) => itemTratamento(c, x, n)).join('')}</ul>`;
+    const l = lay === 'destaque' ? 'cartoes' : lay;
+    corpo = `<ul class="od-trats od-t-${l} n${Math.min(itens.length, 9)}">${itens.map((x, n) => itemTratamento(c, x, n, l)).join('')}</ul>`;
   }
   const comExemplo = itens.some(x => x.i.origem === 'exemplo');
-  const aviso = c.oficial ? '' : nota(`Toque em <strong>Saiba mais</strong> para ver o que é cada tratamento e como ele começa.${comExemplo ? ' Os itens marcados como <strong>exemplo</strong> mostram como a lista vai ficar: no site oficial entram só os tratamentos que o consultório faz.' : ''}`, 'rv');
-  return `<section class="secao od-tratamentos${comTom(c, tom)}" id="catalogo" aria-labelledby="cat-tit">
+  const aviso = c.oficial ? '' : nota(`Toque em <strong>Conhecer</strong> para ver o que é cada tratamento e como ele começa.${comExemplo ? ' Os itens marcados como <strong>exemplo</strong> mostram como a lista vai ficar: no site oficial entram só os tratamentos que o consultório faz.' : ''}`, 'rv');
+  return `<section class="secao od-tratamentos od-v-${lay}${comTom(c, tom)}" id="catalogo" aria-labelledby="cat-tit">
     <div class="wrap">
       ${P.cabeca(c, { rotulo: t.rotulo || 'Tratamentos', titulo: t.titulo }, { id: 'cat-tit', texto: t.texto })}
-      ${filtro}
+      ${filtroDe(itens)}
       ${corpo}
       ${aviso}
       <div class="acoes rv">${cta(c, c.t.abertura.cta, 'btn btn-cor btn-lg')}</div>
@@ -328,19 +434,22 @@ function tratamentos(c, tom) {
   </section>`;
 }
 
-/** Janelas "Saiba mais" (uma por tratamento): o que é, quando procurar e como começa, com o aviso e o agendar. */
+/** Janelas "Conhecer" (uma por tratamento): o que é, quando procurar e como começa, com o aviso e o agendar. */
 function janelasDosTratamentos(c) {
   return c.vitrine.map((x) => {
     const { i, k, info } = x;
-    const blocos = [['O que é', info.oQueE], ['Quando procurar', info.quando], ['Como começa', info.comeca]].filter(([, x]) => x);
+    const blocos = [['O que é', info.oQueE], ['Quando procurar', info.quando], ['Como começa', info.comeca]].filter(([, v]) => v);
     const id = `tr-${k + 1}`;
+    const topoJanela = x.foto
+      ? `<figure class="od-janela-midia od-ilus">${il.img(c.r, x.foto, { sizes: '(min-width: 640px) 580px, 100vw', max: 800, alt: '' })}${il.selo()}</figure>`
+      : `<span class="od-janela-ico" aria-hidden="true">${icone(info.reconhecido ? info.icone : (i.icone || 'dente'))}</span>`;
     return `<dialog class="od-janela" id="${id}" aria-labelledby="${id}-tit">
-  <div class="od-janela-caixa">
+  <div class="od-janela-caixa${x.foto ? ' com-foto' : ''}">
     <button class="od-fechar" type="button" data-fechar aria-label="Fechar">${icone('fechar')}</button>
-    <span class="od-janela-ico" aria-hidden="true">${icone(info.reconhecido ? info.icone : (i.icone || 'dente'))}</span>
+    ${topoJanela}
     <p class="od-janela-rotulo">Tratamento${i.origem === 'exemplo' && !c.oficial ? ' de exemplo' : ''}</p>
     <h2 id="${id}-tit">${esc(i.nome)}</h2>
-    <dl class="od-info">${blocos.map(([tit, x]) => `<div><dt>${esc(tit)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>
+    <dl class="od-info">${blocos.map(([tit, v]) => `<div><dt>${esc(tit)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
     ${nota(esc(T.AVISO), 'od-nota-janela')}
     <div class="od-janela-acao"><a class="btn btn-cor btn-lg btn-bloco" href="${esc(agendarDe(c, x.agendavel ? `?servico=${x.servico}` : ''))}"><span>${esc(c.t.abertura.cta)}</span>${icone('seta')}</a></div>
   </div>
@@ -367,17 +476,20 @@ function rtEhAPessoa(rt, pessoa) {
   return a.length > 0 && a.every(w => b.has(w));
 }
 /**
- * Cartão do profissional (empresa com o nome de um dentista): monograma, nome e "Dentista". Sem foto, título ou frase.
+ * O profissional (empresa com o nome de um dentista): um bloco tipográfico com o nome em destaque, "Dentista" e o
+ * agendar. Sem foto, título, formação ou frase atribuída (o monograma aparece só como grafismo de fundo, sem círculo).
  * No site oficial, com o CRO quando ele é o responsável técnico informado na ativação.
  */
 function cartaoProfissional(c) {
   const p = c.od.pessoa;
   const cro = rtEhAPessoa(c.rt, p) ? c.rt.cro : '';
+  const chamar = `Agendar com ${p.titulo === 'Dra.' ? 'a' : 'o'} ${p.titulo} ${p.nome.split(' ')[0]}`;
   return `<div class="od-prof rv">
-          <span class="od-prof-mono" aria-hidden="true">${esc(p.iniciais)}</span>
+          <p class="od-prof-rot"><span>Quem atende</span>${ORNAMENTO}</p>
           <p class="od-prof-nome">${esc(p.completo)}</p>
           <p class="od-prof-cargo">Dentista${cro ? ` · <span class="od-cro">${esc(cro)}</span>` : ''}</p>
-          ${cta(c, c.t.abertura.cta, 'btn btn-cor btn-sm od-prof-btn')}
+          ${cta(c, chamar, 'btn od-prof-btn')}
+          <span class="od-prof-fundo" aria-hidden="true">${esc(p.iniciais)}</span>
         </div>`;
 }
 /**
@@ -393,19 +505,23 @@ function blocoRt(c) {
   if (!nome && !linhas.length) return texto;
   return `${texto}<div class="od-rt rv">${nome}${linhas.length ? `<dl class="od-rt-dl">${linhas.map(([tit, v]) => `<div><dt>${esc(tit)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}</div>`;
 }
+/**
+ * Sobre: com foto real (Google), a foto grande e o texto ao lado; numa clínica sem foto real, uma imagem ilustrativa de
+ * atendimento (paciente ou mãos, nunca sala vazia: pareceria a estrutura); com o nome de um dentista, o bloco dele.
+ */
 function sobre(c, tom) {
   const t = c.t.sobre;
   const p = c.od.pessoa;
-  const foto = c.od.fotos.sobre;
+  const real = c.od.fotos.sobre;
+  const foto = real || (!p && c.od.banco ? c.od.banco.sobre : null);
   const texto = `${t.rotulo ? `<p class="rotulo rv">${esc(t.rotulo)}</p>` : ''}
           <h2 id="sobre-tit" class="rv">${esc(t.titulo)}</h2>
           <p class="od-sobre-p rv">${esc(t.texto)}</p>
           ${t.destaque ? `<p class="od-fato rv">${icone('check')}<span>${esc(t.destaque)}</span></p>` : ''}${blocoRt(c)}
           ${p && !c.oficial ? nota('Na versão oficial entram o CRO, a formação e as especialidades confirmadas pelo consultório.', 'rv') : ''}`;
-  const figura = foto ? `<figure class="od-sobre-fig rv"><span class="od-par" data-parallax="0.06">${P.img(c, foto, { sizes: '(min-width: 960px) 46vw, 100vw' })}</span>${foto.autor ? `<figcaption>Foto: ${esc(foto.autor)} · Google Maps</figcaption>` : ''}</figure>` : '';
-  const lado = p
-    ? `<div class="od-sobre-lado${foto ? ' com-foto' : ''}">${figura}${cartaoProfissional(c)}</div>`
-    : figura;
+  const legenda = real && real.autor ? `<figcaption>Foto: ${esc(real.autor)} · Google Maps</figcaption>` : '';
+  const figura = foto ? `<figure class="od-sobre-fig rv${ehBanco(foto) ? ' od-ilus' : ''}"><span class="od-par" data-parallax="0.06">${imagem(c, foto, { cls: focoDe(c, foto), sizes: '(min-width: 960px) 44vw, 100vw', max: 1200 })}</span>${legenda}${seloDe(foto)}</figure>` : '';
+  const lado = p ? `<div class="od-sobre-lado${foto ? ' com-foto' : ''}">${figura}${cartaoProfissional(c)}</div>` : figura;
   return `<section class="secao od-sobre${p ? ' od-sobre-pessoa' : ''}${lado ? '' : ' od-sobre-so'}${comTom(c, tom)}" id="sobre" aria-labelledby="sobre-tit">
     <div class="wrap">
       <div class="od-sobre-grade">
@@ -417,15 +533,54 @@ function sobre(c, tom) {
   </section>`;
 }
 
-/** Equipe da clínica: na demonstração, os profissionais de exemplo (os mesmos do agendamento); no oficial, os cadastrados. */
+/**
+ * "Para cada momento": situações comuns (dor, receio, entender um tratamento, pouco tempo e a primeira consulta da
+ * criança) com o primeiro passo de cada uma. Orientação, não afirmação sobre o consultório (textos do repertório).
+ */
+function experiencia(c, tom) {
+  const cab = TX.cabecaDaExperiencia(c.od.chave, c.od.id);
+  const criancas = ['infantil', 'familiar'].includes(c.od.id) || c.vitrine.some(x => x.info.id === 'infantil');
+  const duvidas = Boolean(c.t.perguntas && (c.t.perguntas.itens || []).length >= 2);
+  const servicoDe = (ids) => { const x = ids.map(id => c.vitrine.find(v => v.info.id === id && v.agendavel)).find(Boolean); return x ? `?servico=${x.servico}` : ''; };
+  const ACOES = {
+    dor: () => [agendarDe(c, servicoDe(['urgencia', 'avaliacao'])), c.agenda ? 'Ver horários' : 'Falar com o consultório'],
+    receio: () => (duvidas ? ['#duvidas', 'Ver dúvidas comuns'] : [agendarDe(c, servicoDe(['avaliacao'])), c.agenda ? 'Agendar avaliação' : 'Falar com o consultório']),
+    entender: () => ['#catalogo', 'Ver os tratamentos'],
+    rotina: () => [c.urlAgendar, 'Escolher um horário'],
+    crianca: () => [agendarDe(c, servicoDe(['infantil', 'avaliacao'])), c.agenda ? 'Agendar a consulta' : 'Falar com o consultório']
+  };
+  const sits = TX.situacoes({ idt: c.od.id, temVitrine: c.vitrine.length > 0, agenda: c.agenda, criancas });
+  const foto = c.od.banco ? c.od.banco.experiencia : null;
+  const cartoes = sits.map((s, i) => {
+    const [href, rotulo] = ACOES[s.id]();
+    return `<li class="od-sit rv rv-d${(i % 4) + 1}">
+            <span class="od-sit-ico" aria-hidden="true">${icone(s.icone)}</span>
+            <h3>${esc(s.titulo)}</h3>
+            <p>${esc(s.texto)}</p>
+            <a class="od-sit-link" href="${esc(href)}"><span>${esc(rotulo)}</span>${icone('seta')}</a>
+          </li>`;
+  }).join('');
+  const figura = foto ? `<figure class="od-exp-fig od-ilus rv"><span class="od-par" data-parallax="0.08">${il.img(c.r, foto, { cls: FOCO[foto.foco], sizes: '(min-width: 960px) 40vw, 100vw', max: 1200 })}</span>${il.selo()}</figure>` : '';
+  return `<section class="secao od-exp${foto ? '' : ' od-exp-so'}${comTom(c, tom)}" id="experiencia" aria-labelledby="exp-tit">
+    <div class="wrap od-exp-grade">
+      ${figura}
+      <div class="od-exp-txt">
+        ${P.cabeca(c, { rotulo: cab.rotulo, titulo: cab.titulo }, { id: 'exp-tit', texto: cab.texto })}
+        <ul class="od-sits n${sits.length}">${cartoes}</ul>
+      </div>
+    </div>
+  </section>`;
+}
+
+/** Equipe da clínica em placas (sem foto inventada nem círculo de iniciais): na demonstração, os de exemplo; no oficial, os cadastrados. */
 function equipe(c, tom) {
   const profs = c.demo().profissionais.filter(p => p.ativo !== false);
   if (!profs.length) return '';
   return `<section class="secao od-equipe${comTom(c, tom)}" id="equipe" aria-labelledby="equipe-tit">
     <div class="wrap">
       ${P.cabeca(c, { rotulo: 'Equipe', titulo: 'Quem atende' }, { id: 'equipe-tit', texto: 'Agende com o profissional da sua preferência ou com o primeiro horário livre.' })}
-      <ul class="od-equipe-lista n${Math.min(profs.length, 4)}">${profs.map((p, i) => `<li class="od-membro rv rv-d${(i % 3) + 1}">
-          <span class="od-membro-av" aria-hidden="true">${esc(p.iniciais || p.nome.replace(/^(dra?\.?\s+)/i, '').charAt(0))}</span>
+      <ul class="od-equipe-lista n${Math.min(profs.length, 4)}">${profs.map((p, i) => `<li class="od-membro od-placa rv rv-d${(i % 3) + 1}">
+          <span class="od-placa-n" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>
           <h3>${esc(p.nome)}${p.exemplo ? ' <span class="etq etq-ex">exemplo</span>' : ''}</h3>
           <p class="od-membro-cargo">Dentista${p.cro ? ` · <span class="od-cro">${esc(p.cro)}</span>` : ''}</p>
           ${p.descricao ? `<p>${esc(p.descricao)}</p>` : ''}
@@ -436,7 +591,7 @@ function equipe(c, tom) {
   </section>`;
 }
 
-/** Estrutura do consultório: só com 3 ou mais fotos reais (sem repetir as da abertura e do Sobre). */
+/** Estrutura do consultório: só com 3 ou mais fotos reais (sem repetir as da abertura e do Sobre). Nunca do banco. */
 function estrutura(c, tom) {
   const fotos = c.od.fotos.galeria;
   if (fotos.length < 3) return '';
@@ -474,7 +629,7 @@ function agende(c, tom) {
   const horas = px && px.horarios.length ? `<div class="od-horas rv rv-d2">
         <p class="od-horas-tit">${icone('relogio')}<span>Próximos horários livres</span></p>
         <p class="od-horas-sub">${esc(px.servico.nome)} · ${esc(M.textoDuracao(px.servico.duracao))} · ${esc(quandoDe(px))}</p>
-        <ul class="agende-horas">${px.horarios.map(ini => `<li><a href="${esc(linkHora(c, px, ini))}" aria-label="${esc(`Agendar ${px.servico.nome} ${quandoDe(px)} às ${M.hhmm(ini)}`)}">${M.hhmm(ini)}</a></li>`).join('')}</ul>
+        <ul class="agende-horas">${linksDeHora(c, px)}</ul>
         ${nota('Horários de exemplo: a agenda desta demonstração tem consultas fictícias e nenhum horário é reservado de verdade.')}
       </div>` : '';
   return `<section class="secao od-agende${comTom(c, tom)}" id="${esc(c.idForm)}" aria-labelledby="agende-tit">
@@ -577,16 +732,30 @@ function perguntasDoSite(c) {
   const velha = (q) => /agend|marc/i.test(q.pergunta) && /formul|whats|mensagem|telefone|liga/i.test(q.resposta);
   return { ...t, itens: (t.itens || []).map(q => (velha(q) ? { ...q, resposta: como } : q)) };
 }
+/** Dúvidas em duas colunas (no computador): o título e o "Ficou com outra dúvida?" ao lado, as perguntas na outra. */
+function duvidas(c, tom) {
+  const t = c.t.perguntas;
+  return `<section class="secao secao-perguntas od-duvidas${comTom(c, tom)}" id="duvidas" aria-labelledby="faq-tit">
+    <div class="wrap od-faq-grade">
+      <div class="od-faq-lado">
+        ${P.cabeca(c, t, { id: 'faq-tit' })}
+        <div class="faq-mais rv"><p>Ficou com outra dúvida?</p>${P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' })}</div>
+      </div>
+      <div class="faq">${t.itens.map((q, i) => `<details class="rv"${i === 0 ? ' open' : ''}><summary><span>${esc(q.pergunta)}</span>${icone('mais', 'ico faq-ico')}</summary><div class="faq-resp"><p>${esc(q.resposta)}</p></div></details>`).join('')}</div>
+    </div>
+  </section>`;
+}
 
 // ─── Final, rodapé e barra ────────────────────────────────────────────────────
-function final(c, v) {
+/** Chamada final: faixa com foto (a do Google que sobrou ou uma ilustrativa, com o selo) e véu; sem foto, na cor da marca. */
+function final(c) {
   const t = { ...c.t.final };
   // Projetos de antes do agendamento online: "pelo formulário" / "pelo WhatsApp" vira o texto padrão da odontologia
   const pd = pj.segmentoDe(c.l).padrao || {};
   if (c.agenda && pd.finalTexto && /formul|whats|mensagem/i.test(t.texto || '')) t.texto = pd.finalTexto;
-  const foto = v === 'foto' ? c.od.fotos.final : null;
+  const foto = c.od.fotos.final || (c.od.banco ? c.od.banco.final : null);
   return `<section class="secao final od-final final-${foto ? 'foto' : 'cor'}" id="final" aria-labelledby="final-tit">
-    ${foto ? `<div class="faixa-midia">${P.img(c, foto, { sizes: '100vw', alt: '' })}</div>` : ''}
+    ${foto ? `<div class="faixa-midia">${imagem(c, foto, { cls: focoDe(c, foto), sizes: '100vw', alt: '' })}</div>${seloDe(foto, 'od-aviso-final')}` : ''}
     <div class="wrap estreito">
       <h2 id="final-tit" class="rv">${esc(t.titulo)}</h2>
       ${t.texto ? `<p class="rv">${esc(t.texto)}</p>` : ''}
@@ -595,7 +764,7 @@ function final(c, v) {
   </section>`;
 }
 
-function rodape(c) {
+function rodape(c, comIlustrativas) {
   const ano = new Date(c.agora.getTime() - 3 * 3600000).getUTCFullYear();
   const mono = c.od.mono;
   return `<footer class="rodape">
@@ -608,6 +777,7 @@ function rodape(c) {
       <p>© ${ano} ${esc(pj.comPonto(c.n))}${c.oficial ? ' Site criado pela GBL.' : ' Demonstração não oficial criada pela GBL, ainda não publicada pela empresa.'}</p>
       ${c.rt ? `<p class="od-rt-rodape">Responsável técnico: ${esc(c.rt.responsavel)} · <span class="od-cro">${esc(c.rt.cro)}</span></p>` : ''}
       ${c.creditos.length ? `<p>Fotos do Google Maps, publicadas por: ${esc(c.creditos.join(', '))}.</p>` : ''}
+      ${comIlustrativas ? '<p class="od-ilus-creditos">Imagens ilustrativas: banco Pexels. Elas não mostram o consultório, a equipe nem resultados de tratamento.</p>' : ''}
     </div>
   </div>
 </footer>`;
@@ -618,15 +788,20 @@ const barra = (c) => (c.agenda ? `<div class="barra-agendar" id="barra-agendar">
 
 // ─── Página ───────────────────────────────────────────────────────────────────
 /**
- * Seções: a mesma ordem em todo consultório (tratamentos, sobre, equipe, estrutura, agendamento, dúvidas, contato e
- * final); entram só as que têm conteúdo de verdade. Fundos alternados e o agendamento em destaque (seção invertida).
+ * Seções: as principais (tratamentos, sobre e "para cada momento") na ordem da variação da clínica ("sobre" só abre
+ * a página com foto de verdade); depois equipe, estrutura, agendamento, dúvidas, contato e final. Entram só as que têm
+ * conteúdo de verdade. Fundos alternados e o agendamento em destaque (seção invertida).
  */
 function blocosDe(c) {
   const t = c.t;
-  const blocos = [
-    ...(c.vitrine.length ? [{ tipo: 'tratamentos', id: 'catalogo', nav: t.catalogo.rotulo && t.catalogo.rotulo.length <= 14 ? t.catalogo.rotulo : 'Tratamentos' }] : []),
-    { tipo: 'sobre', id: 'sobre', nav: 'Sobre' }
-  ];
+  const principais = {
+    tratamentos: c.vitrine.length ? { tipo: 'tratamentos', id: 'catalogo', nav: t.catalogo.rotulo && t.catalogo.rotulo.length <= 14 ? t.catalogo.rotulo : 'Tratamentos' } : null,
+    sobre: { tipo: 'sobre', id: 'sobre', nav: 'Sobre' },
+    experiencia: { tipo: 'experiencia', id: 'experiencia' }
+  };
+  let ordem = [...c.od.vr.ordem];
+  if (ordem[0] === 'sobre' && !c.od.fotos.sobre) ordem = ['tratamentos', 'sobre', 'experiencia'];
+  const blocos = ordem.map(k => principais[k]).filter(Boolean);
   if (!c.od.pessoa && c.agenda && c.demo().profissionais.some(p => p.ativo !== false)) blocos.push({ tipo: 'equipe', id: 'equipe', nav: 'Equipe' });
   if (c.od.fotos.galeria.length >= 3) blocos.push({ tipo: 'estrutura', id: 'estrutura', nav: 'Estrutura' });
   blocos.push({ tipo: 'agende', fixo: 'inv' });
@@ -642,53 +817,95 @@ function blocosDe(c) {
   return blocos;
 }
 
+/**
+ * As fotos da página: as do Google como antes (bb.fotosDoSite) e, do banco de imagens ilustrativas, o que falta: a
+ * abertura (sem foto boa do Google), a imagem do "Sobre" (clínica sem foto real), a de "Para cada momento", a da chamada
+ * final e a de cada tratamento. Nada do banco quase igual a uma foto do Google da página.
+ */
+function fotosDaPagina(c, { chave, id, pessoa, vr }) {
+  let comp = composicaoDe(c);
+  let fotos = bb.fotosDoSite(c, comp);
+  if (comp === 'mosaico' && fotos.hero.length < 2) { comp = 'dividida'; fotos = bb.fotosDoSite(c, comp); }
+  const dh = (f) => ((c.pv.fotos || [])[f.k] || {}).dh;
+  const evitar = [c.capa, ...fotos.hero, fotos.sobre, ...fotos.galeria, fotos.final].filter(Boolean).map(dh).filter(Boolean);
+  const banco = il.disponivel(c.r) ? il.escolher({
+    chave, idt: id, pessoa: Boolean(pessoa),
+    topo: comp === 'painel' ? [...new Set([...vr.comps, 'dividida'])] : [],
+    extrasTopo: { mosaico: 2 },
+    sobre: !pessoa && !fotos.sobre,
+    experiencia: true,
+    final: !fotos.final,
+    tratamentos: c.vitrine.map(x => ({ id: x.info.id, tema: x.info.foto })),
+    evitar
+  }) : null;
+  let capa = comp === 'painel' ? null : c.capa;
+  let extrasTopo = fotos.hero;
+  if (comp === 'painel' && banco && banco.topo) {
+    comp = banco.comp;
+    capa = banco.topo;
+    extrasTopo = banco.extras;
+    if (comp === 'mosaico' && extrasTopo.length < 2) comp = 'dividida';
+  }
+  if (banco) c.vitrine.forEach((x, n) => { x.foto = banco.tratamentos[n] || null; });
+  return { comp, capa, extrasTopo, fotos, banco, capaTipo: !capa ? 'nenhuma' : ehBanco(capa) ? 'banco' : 'google' };
+}
+
 function pagina(lead, opts = {}) {
   const c = P.contexto(lead, opts);
   const cores = temas.cores(c.d.paleta, c.d.corMarca);
   const id = identidadeDe(c.d, lead);
   const pessoa = T.pessoaDe(c.n);
-  let comp = composicaoDe(c);
-  let fotos = bb.fotosDoSite(c, comp);
-  if (comp === 'mosaico' && fotos.hero.length < 2) { comp = 'dividida'; fotos = bb.fotosDoSite(c, comp); }
-  c.od = {
-    id, idt: IDENTIDADES[id], pessoa, comp, fotos, invBase: cores.base === 'escuro' ? 'claro' : 'escuro',
-    mono: pessoa ? pessoa.iniciais : bb.monograma(c.n, { fora: FORA_DO_MONOGRAMA, reserva: 'O' })
-  };
+  const chave = String(lead.id || c.pv.slug || c.n);
+  const vr = variacaoDe(chave, id);
   c.t = { ...c.t, perguntas: perguntasDoSite(c) };
   // Site oficial: o responsável técnico e o CRO da versão oficial (a exportação só sai com os dois)
   const k = opts.consultorio;
   c.rt = c.oficial && k && k.responsavel && k.cro ? k : null;
   c.vitrine = vitrineDe(c);
+  const f = fotosDaPagina(c, { chave, id, pessoa, vr });
+  const comp = f.comp;
+  c.od = {
+    id, idt: IDENTIDADES[id], pessoa, chave, vr, comp, capa: f.capa, extrasTopo: f.extrasTopo, capaTipo: f.capaTipo,
+    fotos: f.fotos, banco: f.banco, invBase: cores.base === 'escuro' ? 'claro' : 'escuro',
+    mono: pessoa ? pessoa.iniciais : bb.monograma(c.n, { fora: FORA_DO_MONOGRAMA, reserva: 'O' })
+  };
   const t = c.t;
   const blocos = blocosDe(c);
-  const varFinal = (c.secoes.find(s => s.tipo === 'final') || {}).variante || 'cor';
   const RENDER = {
     tratamentos: (b) => tratamentos(c, b.tom),
     sobre: (b) => sobre(c, b.tom),
+    experiencia: (b) => experiencia(c, b.tom),
     equipe: (b) => equipe(c, b.tom),
     estrutura: (b) => estrutura(c, b.tom),
     agende: (b) => agende(c, b.tom),
-    perguntas: (b) => P.perguntas(c, '', tomDe(c, b.tom)),
+    perguntas: (b) => duvidas(c, b.tom),
     localizacao: (b) => localizacao(c, b.tom),
-    final: () => final(c, varFinal)
+    final: () => final(c)
   };
-  const secoes = blocos.map(b => RENDER[b.tipo](b)).filter(Boolean).join('\n  ');
+  const corpo = `${abertura(c)}
+  ${blocos.map(b => RENDER[b.tipo](b)).filter(Boolean).join('\n  ')}`;
+  const janelasTr = janelasDosTratamentos(c);
+  const comIlustrativas = /data-ilustrativa="/.test(corpo + janelasTr);
   let links = blocos.filter(b => b.nav).map(b => [`#${b.id}`, b.nav]);
   if (links.length > 5) links = links.filter(([h]) => h !== '#estrutura');
   const { preload } = temas.fontesDoPar(c.d.fontes, '');
-  const tamanhos = { imersiva: '100vw', dividida: '(min-width: 960px) 50vw, 100vw', editorial: '(min-width: 1240px) 1200px, 100vw', mosaico: '(min-width: 960px) 32vw, 62vw' };
-  const capaPreload = c.capa && comp !== 'painel'
-    ? `<link rel="preload" as="image" href="${esc(c.r.foto(c.capa.k, 800))}" imagesrcset="${LARGURAS.map(w => `${esc(c.r.foto(c.capa.k, w))} ${w}w`).join(', ')}" imagesizes="${tamanhos[comp]}" fetchpriority="high">`
-    : '';
+  const capa = c.od.capa;
+  let capaPreload = '';
+  if (capa && comp !== 'painel') {
+    capaPreload = ehBanco(capa)
+      ? il.preload(c.r, capa, TAMANHOS[comp])
+      : `<link rel="preload" as="image" href="${esc(c.r.foto(capa.k, 800))}" imagesrcset="${LARGURAS.map(w => `${esc(c.r.foto(capa.k, w))} ${w}w`).join(', ')}" imagesizes="${TAMANHOS[comp]}" fetchpriority="high">`;
+  }
   const url = c.base && !c.oficial ? `${c.base}/p/${c.pv.slug}` : '';
-  const ogImg = c.base && !c.oficial && c.capa ? `${c.base}/p/${c.pv.slug}/foto/${c.capa.k}/1200` : '';
+  let ogImg = '';
+  if (c.base && !c.oficial && capa) ogImg = ehBanco(capa) ? (capa.arquivos.og ? `${c.base}${il.url(c.r, capa.arquivos.og)}` : '') : `${c.base}/p/${c.pv.slug}/foto/${capa.k}/1200`;
   const classes = ['od', `id-${id}`, `comp-${comp}`, `forma-${c.od.idt.forma}`, `cantos-${c.d.cantos}`, `base-${cores.base}`, `par-${c.d.fontes}`, `ab-${c.d.abertura}`,
-    pessoa ? 'od-pessoa' : 'od-clinica', c.agenda ? 'com-agenda' : ''].filter(Boolean).join(' ');
+    pessoa ? 'od-pessoa' : 'od-clinica', c.agenda ? 'com-agenda' : '', `capa-${c.od.capaTipo}`, vr.espelho ? 'od-espelho' : '', `od-mc-${vr.mc}`].filter(Boolean).join(' ');
   const pacotes = require('../agenda/paginas');
   const cssOd = c.r.od || pacotes.rota('odontologia.css');
   const jsOd = c.r.odJs || pacotes.rota('odontologia.js');
   // Lightbox: só as fotos da estrutura (sem as repetidas)
-  const janelas = P.janelas({ ...c, galeria: fotos.galeria, tem: (tipo) => (tipo === 'galeria' ? blocos.some(b => b.tipo === 'estrutura') : c.tem(tipo)) });
+  const janelas = P.janelas({ ...c, galeria: c.od.fotos.galeria, tem: (tipo) => (tipo === 'galeria' ? blocos.some(b => b.tipo === 'estrutura') : c.tem(tipo)) });
   return `<!doctype html>
 <html lang="pt-BR" class="${classes}">
 <head>
@@ -717,11 +934,10 @@ ${capaPreload}
 ${P.faixaGbl(c)}
 ${topo(c, links, comp === 'imersiva')}
 <main id="conteudo">
-  ${abertura(c)}
-  ${secoes}
+  ${corpo}
 </main>
-${rodape(c)}
-${c.agenda ? `${barra(c)}\n` : ''}${janelasDosTratamentos(c)}
+${rodape(c, comIlustrativas)}
+${c.agenda ? `${barra(c)}\n` : ''}${janelasTr}
 ${janelas}
 </body>
 </html>`;
@@ -733,4 +949,4 @@ function cssTema(lead) {
   return `.od-inv{${temas.cssCores(temas.coresInvertidas(d.paleta, d.corMarca))}}\n`;
 }
 
-module.exports = { pagina, cssTema, identidadeDe, composicaoDe, IDENTIDADES, FORA_DO_MONOGRAMA };
+module.exports = { pagina, cssTema, identidadeDe, composicaoDe, variacaoDe, IDENTIDADES, FORA_DO_MONOGRAMA };

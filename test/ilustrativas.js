@@ -105,7 +105,7 @@ for (const papel of il.PROIBIDOS) {
 }
 check('lugar desconhecido também é erro', (() => { try { il.exigirPapel('qualquer'); return false; } catch (e) { return true; } })());
 check('lugares permitidos passam', ['topo', 'sobre', 'experiencia', 'final', 'tratamento', 'extra'].every(p => { try { il.exigirPapel(p); return true; } catch (e) { return false; } }));
-check('o selo diz "Imagem ilustrativa"', il.selo() === '<span class="od-selo-ilus">Imagem ilustrativa</span>');
+check('o selo diz "Imagem ilustrativa"', il.selo() === '<span class="od-aviso-ilus">Imagem ilustrativa</span>');
 const imgHtml = il.img({ odBanco: (a) => `/p/arquivos/od/${a}` }, cat.fotos[0], { sizes: '50vw' });
 check('<img> do banco: srcset com as larguras, medidas, texto alternativo e a marca data-ilustrativa', /src="\/p\/arquivos\/od\/[^"]+-800\.webp"/.test(imgHtml) && /480w/.test(imgHtml) && /width="800" height="\d+"/.test(imgHtml) && imgHtml.includes(`data-ilustrativa="${cat.fotos[0].id}"`) && imgHtml.includes('loading="lazy"'));
 check('disponível só com a rota do banco (prévia e .zip; o agendamento não usa)', il.disponivel({ odBanco: () => '' }) && !il.disponivel({ foto: () => '' }) && !il.disponivel(null));

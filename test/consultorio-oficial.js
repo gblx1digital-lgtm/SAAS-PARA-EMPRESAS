@@ -469,8 +469,9 @@ async function principal() {
     check('.zip: o responsável técnico e o CRO no rodapé (o CRO sem quebrar); a equipe da conta, com o CRO de quem informou',
       semTags(html).includes('Responsável técnico: Helena Prado Costa · CRO-MG 23456') && html.includes('<span class="od-cro">CRO-MG 23456</span>') &&
       /Dentista · CRO-MG 23456/.test(semTags(html)) && /Dr\. Rafael Nunes/.test(html));
-    check('.zip: a inicial de cada dentista sem o título ("Dra. Helena" → H, "Dr. Rafael" → R)', /class="od-membro-av" aria-hidden="true">H</.test(html) &&
-      /class="od-membro-av" aria-hidden="true">R</.test(html), (html.match(/class="od-membro-av"[^<]*</g) || []).join(' '));
+    check('.zip: a equipe em placas numeradas, sem círculo de iniciais (os nomes com o título)', /class="od-placa-n" aria-hidden="true">01</.test(html) &&
+      /class="od-placa-n" aria-hidden="true">02</.test(html) && !/od-membro-av|od-prof-mono/.test(html) && /<h3>Dra\. Helena/.test(html),
+      (html.match(/class="od-placa-n"[^<]*</g) || []).join(' '));
     check('.zip: nenhum item nem nota de exemplo, sem a faixa da demonstração', !/de exemplo|class="etiqueta|Demonstração não oficial|faixa-gbl/i.test(html) && /data-modo="oficial"/.test(html));
     check('.zip: o LEIA-ME explica o agendamento online e traz o responsável técnico', /AGENDAMENTO ONLINE/.test(leia) && leia.includes(`${BASE}/s/${KA}/agendar`) && /Helena Prado Costa/.test(leia),
       leia.slice(0, 200));
