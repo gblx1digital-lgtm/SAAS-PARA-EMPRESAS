@@ -492,6 +492,27 @@ async function movimentoReduzido(browser, srv) {
   await ctx.close();
 }
 
+// ─── A conferência do sistema (src/site/qa.js) percorre o agendamento do consultório ─
+// A mesma rotina que a conferência no navegador usa para dar a nota do site (no celular, como ela).
+async function conferenciaDoSistema(browser, srv) {
+  for (const c of CASOS) {
+    const pre = `conferência do sistema (${c.rotulo})`;
+    const ctx = await browser.createBrowserContext();
+    const page = await ctx.newPage();
+    await page.setViewport({ width: 360, height: 780, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+    const v = await vigiar(page, pre);
+    await page.goto(`${srv.url(c.slug)}/agendar`, { waitUntil: 'load' });
+    let erro = '';
+    try { await qa.percorrerAgendamento(page); } catch (e) { erro = e.message || String(e); }
+    const db = await page.evaluate(k => JSON.parse(localStorage.getItem(k)), `gbl-agenda:${c.slug}`);
+    const feito = db && db.agendamentos.find(a => a.cliente && a.cliente.nome === 'Teste da Conferência');
+    check(`${pre}: agenda até "Seu agendamento foi confirmado!" (${c.etapas} etapas)`, !erro && (await page.$eval('.ag-ok-tit', e => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => '')) === 'Seu agendamento foi confirmado!' &&
+      feito && feito.status === 'confirmado', erro || JSON.stringify(feito));
+    check(`${pre}: sem erros no console`, !v.erros.length, v.erros.join('\n'));
+    await ctx.close();
+  }
+}
+
 (async () => {
   const inicio = Date.now();
   const srv = await subirServidor();
@@ -502,6 +523,7 @@ async function movimentoReduzido(browser, srv) {
   try {
     for (const c of CASOS) await consultorio(browser, srv, c);
     await movimentoReduzido(browser, srv);
+    await conferenciaDoSistema(browser, srv);
   } catch (e) {
     falhas++;
     console.log(`FALHA o teste parou: ${e.stack || e}`);

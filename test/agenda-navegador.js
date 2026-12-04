@@ -771,6 +771,24 @@ async function painelNoCelular(browser, url) {
   await ctx.close();
 }
 
+// ─── A conferência do sistema (src/site/qa.js) percorre o agendamento da barbearia ─
+// A mesma rotina que a conferência no navegador usa para dar a nota do site (no celular, como ela).
+async function conferenciaDoSistema(browser, url) {
+  const pre = 'conferência do sistema';
+  const ctx = await browser.createBrowserContext();
+  const page = await ctx.newPage();
+  await page.setViewport({ width: 360, height: 780, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  const v = await vigiar(page, pre);
+  await page.goto(`${url}/agendar`, { waitUntil: 'load' });
+  let erro = '';
+  try { await qa.percorrerAgendamento(page); } catch (e) { erro = e.message || String(e); }
+  const db = await page.evaluate(k => JSON.parse(localStorage.getItem(k)), `gbl-agenda:${SLUG}`);
+  const feito = db && db.agendamentos.find(a => a.cliente && a.cliente.nome === 'Teste da Conferência');
+  check(`${pre}: agenda as 7 etapas até "confirmado com sucesso"`, !erro && feito && feito.status === 'confirmado', erro || JSON.stringify(feito));
+  check(`${pre}: sem erros no console`, !v.erros.length, v.erros.join('\n'));
+  await ctx.close();
+}
+
 (async () => {
   const inicio = Date.now();
   const srv = await subirServidor();
@@ -783,6 +801,7 @@ async function painelNoCelular(browser, url) {
     await agendamento(browser, srv.url, { nome: 'computador', largura: 1280, altura: 900 });
     await painel(browser, srv.url);
     await painelNoCelular(browser, srv.url);
+    await conferenciaDoSistema(browser, srv.url);
   } catch (e) {
     falhas++;
     console.log(`FALHA o teste parou: ${e.stack || e}`);

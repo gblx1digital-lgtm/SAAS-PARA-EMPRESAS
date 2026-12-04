@@ -46,6 +46,55 @@ function conferir(url, opts = {}) {
 
 const espera = (ms) => new Promise(r => setTimeout(r, ms));
 
+/**
+ * Percorre o agendamento online aberto na página, como um cliente, até a confirmação. Lança um erro com o motivo
+ * quando uma etapa não funciona. naPrimeiraTela: roda na escolha do serviço (a captura da conferência).
+ * - Barbearia: 7 etapas (vários serviços e "Continuar"; o horário numa etapa própria).
+ * - Consultório (odontologia): um atendimento por consulta, que já avança; o profissional só quando mais de um atende;
+ *   a data e o horário na mesma tela; a confirmação na hora ou o pedido que o consultório confirma.
+ */
+async function percorrerAgendamento(pg, { naPrimeiraTela } = {}) {
+  const confirmar = (cond, msg) => { if (!cond) throw new Error(msg); };
+  const etapa = (id) => pg.waitForFunction((x) => document.body.getAttribute('data-etapa') === x, { timeout: 8000 }, id).catch(() => { throw new Error(`não chegou na etapa "${id}"`); });
+  // o "Continuar" que está na tela (no celular, o da barra de baixo)
+  const continuar = () => pg.evaluate(() => { const bs = [...document.querySelectorAll('.ag-continuar')]; const b = bs.find(x => x.getClientRects().length) || bs[0]; if (b) b.click(); return Boolean(b); });
+  const qualquerProfissional = () => pg.evaluate(() => { const b = document.querySelector('.ag-prof[data-id="qualquer"]') || document.querySelector('.ag-prof'); if (b) b.click(); return Boolean(b); });
+  const od = await pg.evaluate(() => document.body.getAttribute('data-nicho') === 'odontologia');
+  await etapa('servico');
+  if (naPrimeiraTela) await naPrimeiraTela();
+  if (od) {
+    // de preferência um atendimento confirmado na hora (o que o consultório confirma também vale)
+    confirmar(await pg.evaluate(() => { const l = [...document.querySelectorAll('.ag-serv')]; const b = l.find(x => !x.querySelector('.ag-conf.is-consultorio')) || l[0]; if (b) b.click(); return Boolean(b); }), 'não há atendimentos para escolher');
+    await pg.waitForFunction(() => /^(profissional|data)$/.test(document.body.getAttribute('data-etapa') || ''), { timeout: 8000 }).catch(() => { throw new Error('o atendimento escolhido não avançou'); });
+    if ((await pg.evaluate(() => document.body.getAttribute('data-etapa'))) === 'profissional') confirmar(await qualquerProfissional(), 'não há profissionais para escolher');
+  } else {
+    confirmar(await pg.evaluate(() => { const b = document.querySelector('.ag-serv'); if (b) b.click(); return Boolean(b); }), 'não há serviços para escolher');
+    confirmar(await continuar(), 'não há o botão "Continuar"');
+    await etapa('profissional');
+    confirmar(await qualquerProfissional(), 'não há profissionais para escolher');
+  }
+  await etapa('data');
+  let dia = false;
+  for (let mes = 0; mes < 3 && !dia; mes++) {
+    dia = await pg.evaluate(() => { const b = document.querySelector('.ag-dia.is-livre'); if (b) b.click(); return Boolean(b); });
+    if (!dia) { await pg.evaluate(() => { const b = document.querySelector('[data-acao="mes"][data-d="1"]'); if (b) b.click(); }); await espera(200); }
+  }
+  confirmar(dia, 'o calendário não mostrou nenhum dia livre');
+  // consultório: os horários do dia aparecem logo abaixo do calendário, na mesma etapa
+  if (od) await pg.waitForFunction(() => Boolean(document.querySelector('#ag-horas .ag-hora[data-acao="hora"]')), { timeout: 8000 }).catch(() => { throw new Error('o dia escolhido não mostrou horários livres'); });
+  else await etapa('horario');
+  confirmar(await pg.evaluate(() => { const b = document.querySelector('.ag-hora[data-acao="hora"]'); if (b) b.click(); return Boolean(b); }), 'o dia escolhido não mostrou horários livres');
+  await etapa('dados');
+  await pg.type('#ag-nome', 'Teste da Conferência');
+  await pg.type('#ag-whats', '11987654321');
+  confirmar(await continuar(), 'não há o botão "Revisar"');
+  await etapa('revisao');
+  await pg.evaluate(() => document.getElementById('ag-confirmar').click());
+  await etapa('confirmado');
+  confirmar(await pg.evaluate((consultorio) => (consultorio ? /Seu agendamento foi confirmado!|Solicitação recebida\. Aguardando confirmação do consultório\./ : /confirmado com sucesso/i)
+    .test(document.getElementById('ag-tela').innerText), od), 'a confirmação não apareceu');
+}
+
 // Nos testes do robô (QA_FALSO=1): só confere que a página abre, sem navegador (rápido)
 async function falsa(url) {
   const inicio = Date.now();
@@ -409,38 +458,13 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
       await folha(page, 'celular-pagina.jpg', { escala: 1, coluna: 2000 });
       await page.close();
 
-      // ── Barbearia: agendamento online (as 7 etapas, até a confirmação) e painel do dono, no celular ──
+      // ── Agendamento online (até a confirmação) e painel, no celular ──
       // Tudo fica no navegador da conferência (dados de demonstração): nada é enviado.
       if (comAgenda) {
         await tentar('agendamento online', async () => {
           const { page: pg, log: lg } = await abrir(tela, { caminho: '/agendar' });
           try {
-            const etapa = (id) => pg.waitForFunction((x) => document.body.getAttribute('data-etapa') === x, { timeout: 8000 }, id).catch(() => { throw new Error(`não chegou na etapa "${id}"`); });
-            // o "Continuar" que está na tela (no celular, o da barra de baixo)
-            const continuar = () => pg.evaluate(() => { const bs = [...document.querySelectorAll('.ag-continuar')]; const b = bs.find(x => x.getClientRects().length) || bs[0]; if (b) b.click(); return Boolean(b); });
-            await etapa('servico');
-            await salvar(pg, 'celular-agendar.jpg');
-            confirmar(await pg.evaluate(() => { const b = document.querySelector('.ag-serv'); if (b) b.click(); return Boolean(b); }), 'não há serviços para escolher');
-            confirmar(await continuar(), 'não há o botão "Continuar"');
-            await etapa('profissional');
-            confirmar(await pg.evaluate(() => { const b = document.querySelector('.ag-prof[data-id="qualquer"]') || document.querySelector('.ag-prof'); if (b) b.click(); return Boolean(b); }), 'não há profissionais para escolher');
-            await etapa('data');
-            let dia = false;
-            for (let mes = 0; mes < 3 && !dia; mes++) {
-              dia = await pg.evaluate(() => { const b = document.querySelector('.ag-dia.is-livre'); if (b) b.click(); return Boolean(b); });
-              if (!dia) { await pg.evaluate(() => { const b = document.querySelector('[data-acao="mes"][data-d="1"]'); if (b) b.click(); }); await espera(200); }
-            }
-            confirmar(dia, 'o calendário não mostrou nenhum dia livre');
-            await etapa('horario');
-            confirmar(await pg.evaluate(() => { const b = document.querySelector('.ag-hora[data-acao="hora"]'); if (b) b.click(); return Boolean(b); }), 'o dia escolhido não mostrou horários livres');
-            await etapa('dados');
-            await pg.type('#ag-nome', 'Teste da Conferência');
-            await pg.type('#ag-whats', '11987654321');
-            confirmar(await continuar(), 'não há o botão "Revisar"');
-            await etapa('revisao');
-            await pg.evaluate(() => document.getElementById('ag-confirmar').click());
-            await etapa('confirmado');
-            confirmar(await pg.evaluate(() => /confirmado com sucesso/i.test(document.getElementById('ag-tela').innerText)), 'a confirmação não apareceu');
+            await percorrerAgendamento(pg, { naPrimeiraTela: () => salvar(pg, 'celular-agendar.jpg') });
             await rolarAteOFim(pg);
             await medirExtra(pg, lg, 'no agendamento (celular)');
           } finally { await pg.close(); }
@@ -524,4 +548,4 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
   return { disponivel: true, ok: erros.size === 0, erros: [...erros], avisos: [...avisos], tetos, motivosTeto, medidas, interacoes, capturas, duracaoMs: Date.now() - inicio };
 }
 
-module.exports = { conferir, disponivel, ehConferencia, cabecalhos, caminhoChromium, CABECALHO };
+module.exports = { conferir, disponivel, ehConferencia, cabecalhos, caminhoChromium, percorrerAgendamento, CABECALHO };
