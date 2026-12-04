@@ -43,7 +43,8 @@ async function bytesDaFoto(lead, k, w, { baixar } = {}) {
  */
 function agendaOficialDe(lead, base) {
   const codigo = lead.oficial && lead.oficial.codigo;
-  if (!codigo || !pj.segmentoDe(lead).agenda) return { situacao: 'sem' };
+  // Por enquanto só a barbearia tem a agenda oficial (a da odontologia vem com a versão oficial dela)
+  if (!codigo || pj.segmentoDe(lead).site !== 'barbearia') return { situacao: 'sem' };
   const contas = require('../agenda/contas');
   const c = contas.conta(codigo);
   if (!c || c.situacao !== 'ativa' || !c.agendaAberta || !base) return { situacao: 'fechada' };
@@ -84,7 +85,8 @@ function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem'
   if (odonto) linhas.push('- Odontologia: coloque o nome e o CRO do responsável técnico no rodapé (exigência do CFO).');
   if (!(lead.mobile && digitos)) linhas.push('- A empresa não tem celular no Google: os botões viram "Ligar". Para receber pelo WhatsApp, coloque o número em data-wa no <body> do index.html (só números, com 55 e DDD).');
   if (semFotos.length) linhas.push(`- Atenção: ${semFotos.length} foto(s) não puderam ser incluídas. Coloque as fotos oficiais na pasta fotos/.`);
-  const barbearia = Boolean(pj.segmentoDe(lead).agenda);
+  const site = pj.segmentoDe(lead).site;
+  const barbearia = site === 'barbearia';
   if (barbearia) {
     linhas.push('', 'AGENDAMENTO ONLINE');
     if (agenda.situacao === 'ligada') {
@@ -100,7 +102,7 @@ function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem'
       linhas.push('  Com a versão oficial ativada e a agenda aberta, exporte de novo para levar ao agendamento de verdade.');
     }
   }
-  linhas.push('', 'ARQUIVOS', '- index.html: a página.', `- assets/: estilo (site.css${barbearia ? ', barbearia.css' : ''} e tema.css), script (site.js), fontes e ícone.`, '- fotos/: as fotos em três tamanhos (o navegador escolhe a certa para cada tela).', '');
+  linhas.push('', 'ARQUIVOS', '- index.html: a página.', `- assets/: estilo (site.css${barbearia ? ', barbearia.css' : site === 'odontologia' ? ', odontologia.css' : ''} e tema.css), script (site.js${site === 'odontologia' ? ' e odontologia.js' : ''}), fontes e ícone.`, '- fotos/: as fotos em três tamanhos (o navegador escolhe a certa para cada tela).', '');
   return linhas.join('\r\n');
 }
 
@@ -118,8 +120,13 @@ async function exportar(lead, { agora = new Date(), baixar, base = '' } = {}) {
   add('index.html', pagina.pagina(lead, { modo: 'oficial', rotas, agora, agendaOficial: agenda.situacao === 'ligada' ? agenda : null }));
   add('assets/site.css', fs.readFileSync(path.join(PASTA, 'estilo.css')));
   add('assets/site.js', fs.readFileSync(path.join(PASTA, 'site.js')));
-  // Barbearia: o estilo próprio do site (src/site/barbearia.css)
-  if (pj.segmentoDe(lead).agenda) add('assets/barbearia.css', fs.readFileSync(path.join(PASTA, 'barbearia.css')));
+  // Barbearia e odontologia: o estilo próprio do site (src/site/barbearia.css, src/site/odontologia.css)
+  const site = pj.segmentoDe(lead).site;
+  if (site === 'barbearia') add('assets/barbearia.css', fs.readFileSync(path.join(PASTA, 'barbearia.css')));
+  if (site === 'odontologia') {
+    add('assets/odontologia.css', fs.readFileSync(path.join(PASTA, 'odontologia.css')));
+    add('assets/odontologia.js', fs.readFileSync(path.join(PASTA, 'odontologia-navegador.js')));
+  }
   add('assets/tema.css', pagina.css(lead, { rotas }));
   add('assets/icone.svg', pagina.iconeSvg(lead));
   const mapa = temas.arquivosDeFontes();

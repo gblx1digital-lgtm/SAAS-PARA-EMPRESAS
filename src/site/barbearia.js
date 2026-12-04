@@ -65,12 +65,15 @@ function classeTitulo(titulo) {
 // Palavras que não entram no monograma (o nicho, artigos e preposições)
 const FORA_DO_MONOGRAMA = new Set(['barbearia', 'barbearias', 'barbershop', 'barber', 'barbers', 'barbeiro', 'barbeiros', 'shop', 'studio', 'estudio',
   'salao', 'club', 'clube', 'hair', 'cabeleireiro', 'cabelereiro', 'the', 'and', 'by', 'de', 'da', 'do', 'das', 'dos', 'e', 'o', 'a', 'os', 'as', 'em', 'ltda', 'me', 'cia']);
-/** Monograma do logo: as iniciais do nome (sem "Barbearia", "Barber"...). "TG Barbershop" → "TG"; "Dom Bigode" → "DB". */
-function monograma(nome) {
+/**
+ * Monograma do logo: as iniciais do nome (sem "Barbearia", "Barber"...). "TG Barbershop" → "TG"; "Dom Bigode" → "DB".
+ * fora e reserva: as palavras que não entram e a letra sem nome (a odontologia usa as suas).
+ */
+function monograma(nome, { fora = FORA_DO_MONOGRAMA, reserva = 'B' } = {}) {
   const palavras = String(nome || '').split(/[\s\-–—_/|·.,&+]+/).map(p => p.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean);
-  const proprias = palavras.filter(p => !FORA_DO_MONOGRAMA.has(semAcento(p)));
+  const proprias = palavras.filter(p => !fora.has(semAcento(p)));
   const base = proprias.length ? proprias : palavras;
-  if (!base.length) return 'B';
+  if (!base.length) return reserva;
   const p0 = base[0];
   if (base.length === 1) {
     if (/^[\p{Lu}\d]{2,3}$/u.test(p0)) return p0;

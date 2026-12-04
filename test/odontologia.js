@@ -1,0 +1,437 @@
+/**
+ * Testes do site da odontologia (src/site/odontologia.js, odontologia.css e odontologia-navegador.js), sem internet,
+ * sem IA e sem navegador:
+ * - identidade do consultório (pelo estilo, pelo nome e pelas fontes) e o profissional pelo nome da empresa;
+ * - as 7 identidades × 5 aberturas montam, em demonstração e oficial (sem foto: o painel, nunca o dente gigante);
+ * - vitrine: cada "Saiba mais" abre a sua janela (o que é, quando procurar, como começa e o aviso) e cada "Agendar"
+ *   leva ao atendimento certo da agenda de exemplo;
+ * - profissional sem nada inventado, equipe de exemplo marcada, nada de avaliação nem as palavras proibidas pelo CFO;
+ * - mapa só no clique, selo "Aberto agora" (o script do navegador roda aqui com o relógio parado) e o .zip;
+ * - o CSS só vale dentro do site da odontologia (.od), para não mexer em nenhum outro nicho.
+ * A conferência no navegador (celular, tablet e computador) é a de src/site/qa.js.
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const vm = require('vm');
+
+process.env.NODE_ENV = 'test';
+process.env.ANTHROPIC_API_KEY = '';
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'odontologia-'));
+for (const k of Object.keys(process.env)) if (k.startsWith('RAILWAY_')) delete process.env[k];
+
+const pagina = require('../src/site/pagina');
+const pj = require('../src/site/projeto');
+const od = require('../src/site/odontologia');
+const T = require('../src/site/odontologia-tratamentos');
+const exportar = require('../src/site/exportar');
+const exemplo = require('../src/agenda/exemplo');
+const paginas = require('../src/agenda/paginas');
+const fx = require('./fixtures/sites');
+
+let ok = 0;
+let falhas = 0;
+function check(nome, cond, extra = '') {
+  if (cond) { ok++; console.log(`OK   ${nome}`); } else { falhas++; console.log(`FALHA ${nome}${extra ? ` → ${extra}` : ''}`); }
+}
+const copia = (o) => JSON.parse(JSON.stringify(o));
+const semAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const AGORA = new Date('2026-12-03T10:20:00-03:00'); // quinta-feira, consultório aberto
+const DEMO = { base: 'https://exemplo.com.br', agora: AGORA };
+const OFICIAL = { ...DEMO, modo: 'oficial', rotas: pagina.ROTAS_EXPORTACAO };
+
+// ─── Consultórios de teste ───────────────────────────────────────────────────
+const IDT = {
+  sofisticada: { estilo: 'Estética sofisticada, champanhe e creme, serifas finas.', fontes: 'sofisticado', paleta: 'champanhe' },
+  moderna: { estilo: 'Moderna, azul e branco, tipografia limpa.', fontes: 'clinico', paleta: 'oceano' },
+  familiar: { estilo: 'Familiar e acolhedora, tons de mel.', fontes: 'acolhedor', paleta: 'mel' },
+  especializada: { estilo: 'Especializada, petróleo e branco.', fontes: 'classico', paleta: 'petroleo' },
+  multidisciplinar: { estilo: 'Multidisciplinar, aqua e branco.', fontes: 'contemporaneo', paleta: 'aqua' },
+  altopadrao: { estilo: 'Alto padrão, ônix e dourado.', fontes: 'sofisticado', paleta: 'onix' },
+  infantil: { estilo: 'Infantil, coral e menta.', fontes: 'infantil', paleta: 'coral' }
+};
+const ITENS_MULTI = [
+  { nome: 'Avaliação', descricao: 'Primeira consulta para entender o que você precisa.', categoria: 'Prevenção', icone: 'dente', origem: 'citado' },
+  { nome: 'Limpeza', descricao: 'Remoção de tártaro e orientação de higiene.', categoria: 'Prevenção', icone: 'brilho', origem: 'citado' },
+  { nome: 'Clareamento', descricao: 'Clareamento com acompanhamento do dentista.', categoria: 'Estética', icone: 'sorriso', origem: 'citado' },
+  { nome: 'Implantes', descricao: 'Reposição de dentes perdidos, com planejamento.', categoria: 'Reabilitação', icone: 'dente', origem: 'citado' },
+  { nome: 'Prótese', descricao: 'Prótese fixa ou removível, conforme o caso.', categoria: 'Reabilitação', icone: 'dente', origem: 'exemplo' },
+  { nome: 'Harmonização orofacial', descricao: 'Procedimentos da face planejados na consulta.', categoria: 'Estética', icone: 'sorriso', origem: 'exemplo' },
+  { nome: 'Tratamento de bruxismo', descricao: 'Placa e acompanhamento para quem range os dentes.', categoria: 'Reabilitação', icone: 'dente', origem: 'exemplo' }
+];
+// Assinaturas de foto distintas (a retirada de fotos repetidas não tira nenhuma)
+const DH = ['0f0f0f0f0f0f0f0f112233', 'f0f0f0f0f0f0f0f0445566', '00ff00ff00ff00ff778899', 'ffff0000ffff0000aabbcc', '3c3c3c3c3c3c3c3cddeeff'];
+const fotosDe = (n) => Array.from({ length: n }, (_, k) => ({ i: k, name: `places/x/photos/F${k + 1}`, autor: k < 3 ? 'Consultório' : 'Cliente Teste', daEmpresa: k < 3, w: 1600, h: 1200, luz: 0.55, dh: DH[k % DH.length] }));
+
+/** Consultório de teste: a ficha da clínica de exemplo, com a identidade, a abertura e as fotos pedidas. */
+function leadDe(idt, abertura, totalFotos, { nome, itens, extra = {}, projeto: mexer } = {}) {
+  const base = { ...copia(fx.CLINICA), ...extra, id: `od-${idt}-${abertura}-${totalFotos}` };
+  if (nome) base.name = nome;
+  let p = copia(fx.PROJETO_CLINICA);
+  if (nome) p = JSON.parse(JSON.stringify(p).replace(/Clínica Sorriso Leve|Sorriso Leve/g, nome));
+  Object.assign(p.direcao, IDT[idt], { abertura, topo: abertura === 'imersiva' ? 'transparente' : 'solido', capa: totalFotos && abertura !== 'tipografica' ? 1 : 0 });
+  p.direcao.fotos = Array.from({ length: totalFotos }, (_, k) => ({ n: k + 1, uso: k === 1 ? 'sobre' : 'galeria', alt: `Foto ${k + 1} do consultório` }));
+  if (itens) { p.textos.catalogo.itens = copia(itens); p.textos.catalogo.categorias = [...new Set(itens.map(i => i.categoria))]; }
+  if (mexer) mexer(p);
+  const conf = pj.conferir(p, base, { totalFotos });
+  const fotos = fotosDe(totalFotos);
+  base.photos = fotos.map(f => ({ name: f.name, width: f.w, height: f.h, authorAttributions: [{ displayName: f.autor }] }));
+  base.previa = {
+    versao: 2, slug: `od-${idt}-${abertura}-abc123`, projeto: conf.projeto, fotos, contato: { nome: 'Gabriel', wa: '5511900000000' },
+    criadaEm: new Date(AGORA.getTime() - 86400000).toISOString(), expiraEm: new Date(AGORA.getTime() + 29 * 86400000).toISOString()
+  };
+  return base;
+}
+
+// Pedaços de texto da página: o que aparece e os textos de acessibilidade e do Google (sem ícones e scripts)
+const pedacosDoHtml = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<script[\s\S]*?<\/script>/g, ' ')
+  .replace(/\s(?:alt|aria-label|title|content|data-msg|data-leg|placeholder)="([^"]*)"/g, '>$1<').split(/<[^>]*>/)
+  .map(s => s.replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+const atributo = (s) => String(s || '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const classesDe = (html) => (html.match(/<html lang="pt-BR" class="([^"]*)"/) || ['', ''])[1].split(' ');
+
+/** Problemas gerais de uma página (os mesmos da conferência dos outros nichos) e os da odontologia. */
+function problemas(html, lead, modo) {
+  const p = [];
+  if (/\sstyle="/i.test(html) || /<style[\s>]/i.test(html)) p.push('estilo em linha (a política de segurança bloqueia)');
+  if (/undefined|NaN|\[object Object\]/.test(html)) p.push('valor vazio no HTML');
+  const scripts = html.match(/<script\b[^>]*>/gi) || [];
+  if (scripts.length !== 2 || !/src="[^"]*site\.js(\?v=[0-9a-f]+)?"/.test(scripts[0]) || !/src="[^"]*odontologia\.js(\?v=[0-9a-f]+)?"/.test(scripts[1]) || !scripts.every(x => /\bdefer\b/.test(x))) p.push(`scripts: ${scripts.join(' ')}`);
+  if (!/<link rel="stylesheet" href="[^"]*odontologia\.css(\?v=[0-9a-f]+)?">/.test(html)) p.push('sem o odontologia.css');
+  for (const tag of ['section', 'div', 'ul', 'ol', 'li', 'a', 'button', 'dialog', 'details', 'dl', 'p', 'span']) {
+    const abre = (html.match(new RegExp(`<${tag}[\\s>]`, 'g')) || []).length;
+    const fecha = (html.match(new RegExp(`</${tag}>`, 'g')) || []).length;
+    if (abre !== fecha) p.push(`<${tag}> ${abre} abertas e ${fecha} fechadas`);
+  }
+  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
+  const repetidos = ids.filter((x, i) => ids.indexOf(x) !== i);
+  if (repetidos.length) p.push(`id repetido: ${[...new Set(repetidos)].join(', ')}`);
+  for (const [, alvo] of html.matchAll(/href="#([^"]+)"/g)) if (!ids.includes(alvo)) p.push(`link para #${alvo}, que não existe`);
+  if ((html.match(/<table class="horarios">/g) || []).length !== 1) p.push('mais de uma tabela de horário');
+  if (/hero-tipografica|class="[^"]*\bhero-dente\b/.test(html)) p.push('o topo tipográfico com o dente gigante');
+  const pedacos = pedacosDoHtml(html);
+  const texto = semAcento(pedacos.join(' \n '));
+  if (/avaliacoes|elogi|depoimento|estrelas|\b4[,.]9\b|\b86 (avalia|opini|pacientes|clientes)/.test(texto)) p.push('fala de avaliação');
+  if (/adorei|sem dor nenhuma/.test(texto)) p.push('trecho de avaliação do Google');
+  const tel = String(lead.phone).replace(/\D/g, '');
+  if (modo === 'demo') {
+    if (!/noindex/.test(html)) p.push('sem noindex');
+    if (!/data-previa/.test(html)) p.push('sem a marca data-previa');
+    if (html.includes(`tel:+55${tel}`)) p.push('telefone real da empresa na demonstração');
+  } else {
+    if (/data-previa|demonstração não oficial/i.test(html)) p.push('versão oficial com a faixa de demonstração');
+    if (/noindex/.test(html)) p.push('versão oficial com noindex');
+    if (!html.includes(`tel:+55${tel}`)) p.push('sem o telefone real na versão oficial');
+  }
+  return p;
+}
+
+// ─── 1. Identidade e profissional ────────────────────────────────────────────
+{
+  const casos = [
+    [{ estilo: 'Estética sofisticada, champanhe' }, {}, 'sofisticada'],
+    [{ estilo: 'Moderna, azul e branco' }, {}, 'moderna'],
+    [{ estilo: 'Familiar e acolhedora, tons quentes' }, {}, 'familiar'],
+    [{ estilo: 'Especializada, petróleo' }, {}, 'especializada'],
+    [{ estilo: 'Multidisciplinar, aqua' }, {}, 'multidisciplinar'],
+    [{ estilo: 'Alto padrão, ônix' }, {}, 'altopadrao'],
+    [{ estilo: 'Infantil, coral e menta' }, {}, 'infantil'],
+    [{ estilo: 'Premium, preto e dourado' }, {}, 'altopadrao'],
+    [{ estilo: 'Clara e serena', fontes: 'acolhedor' }, { name: 'Odontokids Pequeno Sorriso' }, 'infantil'],
+    [{ estilo: 'Clara e serena' }, { name: 'Instituto Alinhar Ortodontia' }, 'especializada'],
+    [{ estilo: 'Clara e serena' }, { name: 'Clínica Integrada Pontes' }, 'multidisciplinar'],
+    [{ estilo: 'Clara e serena' }, { name: 'Estética Dental Aurora' }, 'sofisticada'],
+    [{ estilo: 'Clara e serena', fontes: 'acolhedor' }, { name: 'Consultório Bem Viver' }, 'familiar'],
+    [{ estilo: 'Clara e serena', fontes: 'classico' }, { name: 'Consultório Bem Viver' }, 'especializada'],
+    [{ estilo: '' }, { name: 'Consultório Bem Viver' }, 'moderna']
+  ];
+  const erradas = casos.map(([d, l, quer]) => [d, l, quer, od.identidadeDe(d, l)]).filter(([, , quer, deu]) => quer !== deu);
+  check('identidade: pelo estilo (inclusive apelidos), pelo nome do consultório e, por fim, pelas fontes', !erradas.length,
+    erradas.map(([d, l, quer, deu]) => `${d.estilo || l.name}: ${deu} (devia ser ${quer})`).join('; '));
+  check('identidade: as 7 identidades existem, cada uma com a vitrine e a forma das fotos', Object.keys(od.IDENTIDADES).length === 7 &&
+    Object.values(od.IDENTIDADES).every(x => ['lista', 'cartoes', 'destaque'].includes(x.tratamentos) && ['arco', 'canto', 'organica', 'reta'].includes(x.forma)));
+
+  const pessoas = [
+    ['Dra. Tatiani Siqueira', 'Dra. Tatiani Siqueira', 'TS'],
+    ['DRA. TATIANI SIQUEIRA', 'Dra. Tatiani Siqueira', 'TS'],
+    ['Dr. João da Silva Odontologia', 'Dr. João da Silva', 'JS'],
+    ['Dra. Ana Lima - Ortodontia', 'Dra. Ana Lima', 'AL'],
+    ['Consultório Dra. Beatriz Souza', 'Dra. Beatriz Souza', 'BS'],
+    ['Doutora Carla Mendes | Implantes', 'Dra. Carla Mendes', 'CM'],
+    ['Clínica Sorriso Leve', null],
+    ['Dr. Paulo e Dra. Ana', null],
+    ['Dra.', null],
+    ['Odontologia Dra', null]
+  ];
+  const erradas2 = pessoas.filter(([n, quer, ini]) => { const p = T.pessoaDe(n); return quer ? !p || p.completo !== quer || p.iniciais !== ini : p !== null; });
+  check('profissional: só empresa com Dr./Dra. e um nome próprio é de uma pessoa (dois títulos ou nenhum nome: clínica)', !erradas2.length,
+    erradas2.map(([n]) => `${n}: ${JSON.stringify(T.pessoaDe(n))}`).join('; '));
+}
+
+// ─── 2. Biblioteca de tratamentos ────────────────────────────────────────────
+{
+  const REGRAS = require('../src/site/projeto');
+  const conferir = (texto) => REGRAS.regraQuebrada(texto, { horario: false });
+  const ruins = [];
+  for (const t of T.TRATAMENTOS) {
+    for (const campo of ['oQueE', 'quando', 'comeca']) {
+      const x = t[campo];
+      if (!x || x.length < 30) ruins.push(`${t.id}.${campo} vazio`);
+      const s = semAcento(x);
+      if (/garant|sem dor|indolor|r\$|\d\s?%|gratis|especialista|antes e depois|definitiv|perfeit|em (uma|1|duas|2) sess/.test(s)) ruins.push(`${t.id}.${campo}: "${x}"`);
+      if (conferir(x)) ruins.push(`${t.id}.${campo}: ${conferir(x)}`);
+    }
+    // Começa pela avaliação (ou pela consulta: a primeira do bebê, a urgência combinada com o consultório)
+    if (t.id !== 'avaliacao' && !/avaliacao|consulta/.test(semAcento(t.comeca))) ruins.push(`${t.id}: "como começa" sem a avaliação`);
+    if (!['automatica', 'consultorio'].includes(t.confirmacao)) ruins.push(`${t.id}: confirmação ${t.confirmacao}`);
+    if (!T.ICONES_OD[t.icone] && !require('../src/site/icones').NOMES.includes(t.icone)) ruins.push(`${t.id}: ícone ${t.icone} não existe`);
+  }
+  check(`tratamentos: os ${T.TRATAMENTOS.length} textos educativos existem, começam pela avaliação e não prometem nada (sem preço, prazo, "sem dor" ou título)`, !ruins.length, ruins.slice(0, 4).join(' | '));
+  const nomes = [['Aparelho ortodôntico', 'ortodontia'], ['Clareamento dental', 'clareamento'], ['Implante', 'implantes'], ['Tratamento de canal', 'canal'],
+    ['Limpeza', 'limpeza'], ['Lentes de contato dental', 'facetas'], ['Primeira consulta do bebê', 'infantil'], ['Urgência', 'urgencia'], ['Selante', 'prevencao'], ['Coisa nova', null]];
+  const erradas = nomes.filter(([n, id]) => ((T.tratamentoDe(n) || {}).id || null) !== id);
+  check('tratamentos: reconhecidos pelo nome (também nos projetos antigos); o desconhecido fica com o texto geral', !erradas.length, erradas.map(([n]) => n).join(', '));
+  const geral = T.informacoesDe({ nome: 'Coisa nova', descricao: 'Descrição escrita pela IA.' });
+  check('tratamentos: o desconhecido usa a descrição da IA no "O que é" e o "como começa" pela avaliação', !geral.reconhecido && geral.oQueE === 'Descrição escrita pela IA.' && /avaliação/.test(geral.comeca));
+  check('tratamentos: o aviso diz que só o dentista indica o tratamento', /Só o dentista, na avaliação, indica/.test(T.AVISO));
+  check('tratamentos: urgência e harmonização são confirmadas pelo consultório; avaliação e limpeza, na hora',
+    T.tratamentoDe('Urgência').confirmacao === 'consultorio' && T.tratamentoDe('Harmonização orofacial').confirmacao === 'consultorio' &&
+    T.tratamentoDe('Avaliação').confirmacao === 'automatica' && T.tratamentoDe('Limpeza').confirmacao === 'automatica');
+}
+
+// ─── 3. As 7 identidades × 5 aberturas, em demonstração e oficial ─────────────
+{
+  const COMP = { imersiva: 'imersiva', dividida: 'dividida', editorial: 'editorial', mosaico: 'mosaico', tipografica: 'painel' };
+  const erros = [];
+  for (const idt of Object.keys(IDT)) {
+    for (const abertura of pj.ABERTURAS) {
+      for (const modo of ['demo', 'oficial']) {
+        const lead = leadDe(idt, abertura, 5, { itens: idt === 'multidisciplinar' ? ITENS_MULTI : null });
+        let html;
+        try { html = pagina.pagina(lead, modo === 'oficial' ? OFICIAL : DEMO); } catch (e) { erros.push(`${idt}/${abertura}/${modo}: ${e.message}`); continue; }
+        const pr = problemas(html, lead, modo);
+        const cls = classesDe(html);
+        if (!cls.includes('od') || !cls.includes(`id-${idt}`)) pr.push(`identidade errada (${cls.join(' ')})`);
+        if (!cls.includes(`comp-${COMP[abertura]}`)) pr.push(`composição errada (${cls.join(' ')})`);
+        if (pr.length) erros.push(`${idt}/${abertura}/${modo}: ${pr.join(', ')}`);
+      }
+    }
+  }
+  check('página: as 7 identidades × 5 aberturas montam (demonstração e oficial), cada uma com a sua composição', !erros.length, erros.slice(0, 3).join(' | '));
+
+  // Sem foto boa: o painel (cartão do consultório e próximos horários), em toda abertura, sem nenhuma foto
+  const semFoto = [];
+  for (const idt of Object.keys(IDT)) {
+    for (const abertura of pj.ABERTURAS) {
+      const lead = leadDe(idt, abertura, 0);
+      const html = pagina.pagina(lead, DEMO);
+      const pr = problemas(html, lead, 'demo');
+      if (!classesDe(html).includes('comp-painel') || !/class="hero od-painel-hero/.test(html)) pr.push('sem o painel');
+      if (/\/foto\/\d/.test(html) || /<img\b/.test(html)) pr.push('foto na página');
+      if (!/<div class="od-cm" aria-hidden="true">/.test(html) || !/class="od-ch"/.test(html)) pr.push('sem os cartões do painel');
+      if (pr.length) semFoto.push(`${idt}/${abertura}: ${pr.join(', ')}`);
+    }
+  }
+  check('página sem foto: o topo vira o painel (cartão do consultório e próximos horários), sem foto nem dente gigante', !semFoto.length, semFoto.slice(0, 3).join(' | '));
+
+  // Com 1 foto só, o mosaico vira a abertura dividida (nunca um mosaico vazio)
+  const html1 = pagina.pagina(leadDe('multidisciplinar', 'mosaico', 1), DEMO);
+  check('página: mosaico com uma foto só vira a abertura dividida', classesDe(html1).includes('comp-dividida'));
+}
+
+// ─── 4. Primeira dobra, vitrine e "Saiba mais" ───────────────────────────────
+const clinica = leadDe('moderna', 'dividida', 5);
+const htmlClinica = pagina.pagina(clinica, DEMO);
+const oficialClinica = pagina.pagina(clinica, OFICIAL);
+const slug = clinica.previa.slug;
+{
+  const hero = (htmlClinica.match(/<section class="hero[\s\S]*?<\/section>/) || [''])[0];
+  check('abertura: "Agendar avaliação" leva ao agendamento e "Conhecer tratamentos" à vitrine',
+    hero.includes(`<a class="btn btn-cor btn-lg" href="/p/${slug}/agendar"><span>Agendar avaliação</span>`) && /<a class="btn btn-linha btn-lg" href="#catalogo"><span>Conhecer tratamentos<\/span><\/a>/.test(hero), hero.slice(0, 300));
+  check('abertura: rótulo, título com destaque, subtítulo e selos verificáveis (bairro e agendamento online), sem nota nem estrela',
+    /class="rotulo hero-rotulo"/.test(hero) && /<h1[^>]*class="hero-tit[^"]*"[^>]*>[\s\S]*<em>/.test(hero) && /class="hero-sub"/.test(hero) &&
+    /class="od-selos"/.test(hero) && /Funcionários, Belo Horizonte/.test(hero) && /Agendamento online/.test(hero) && !/estrela|★|4,9/.test(hero));
+  const aberto = (hero.match(/<li class="od-aberto" hidden data-funcionamento="([^"]*)" data-fuso="([^"]*)" data-feriados="([^"]*)">/) || []);
+  let faixas = null;
+  try { faixas = JSON.parse(atributo(aberto[1])); } catch { /* fica null */ }
+  check('abertura: o selo "Aberto agora" sai escondido, com o horário do site, o fuso e os feriados (o navegador calcula)',
+    faixas && faixas[1] && faixas[1][0][0] === 480 && faixas[1][0][1] === 1080 && !(faixas[0] || []).length && !(faixas[6] || []).length &&
+    aberto[2] === 'America/Sao_Paulo' && aberto[3].split(',').includes('2026-12-25') && aberto[3].split(',').includes('2027-01-01'), aberto.slice(1, 3).join(' '));
+
+  const itens = clinica.previa.projeto.textos.catalogo.itens;
+  const botoes = [...htmlClinica.matchAll(/<button type="button" class="od-saiba" data-janela="(tr-\d+)"/g)].map(m => m[1]);
+  const janelas = [...htmlClinica.matchAll(/<dialog class="od-janela" id="(tr-\d+)" aria-labelledby="tr-\d+-tit">([\s\S]*?)<\/dialog>/g)];
+  const semBloco = janelas.filter(([, , corpo]) => !['O que é', 'Quando procurar', 'Como começa'].every(x => corpo.includes(`<dt>${x}</dt>`)) || !corpo.includes(T.AVISO) || !/data-fechar aria-label="Fechar"/.test(corpo));
+  check(`vitrine: um "Saiba mais" por tratamento (${itens.length}), cada um com a sua janela`, botoes.length === itens.length && janelas.length === itens.length &&
+    botoes.every((b, k) => b === `tr-${k + 1}` && janelas[k][1] === b), `${botoes.length} botões, ${janelas.length} janelas`);
+  check('vitrine: cada janela tem "O que é", "Quando procurar", "Como começa", o aviso e o botão de fechar', !semBloco.length, semBloco.map(j => j[1]).join(', '));
+
+  // Cada "Agendar" (cartão e janela) leva ao atendimento certo da agenda de exemplo
+  const demo = exemplo.demonstracao(clinica, { agora: AGORA });
+  const servicos = new Map(demo.servicos.filter(s => s.ativo !== false).map(s => [s.id, s]));
+  const links = [...htmlClinica.matchAll(/href="\/p\/[^"/]+\/agendar\?servico=([a-z0-9]+)(?:&amp;data=(\d{4}-\d\d-\d\d)&amp;hora=(\d\d:\d\d))?"/g)];
+  const quebrados = links.filter(([, id]) => !servicos.has(id)).map(m => m[1]);
+  const doCartao = itens.map((i, k) => servicos.get(`s${k + 1}`)).map((s, k) => (s && s.descricao === itens[k].descricao && semAcento(s.nome).includes(semAcento(itens[k].nome).slice(0, 6)) ? null : itens[k].nome)).filter(Boolean);
+  check('vitrine: cada "Agendar" abre o agendamento com o atendimento daquele tratamento já escolhido', links.length >= itens.length * 2 && !quebrados.length && !doCartao.length,
+    `${links.length} links; quebrados: ${quebrados.join(', ')}; trocados: ${doCartao.join(', ')}`);
+  const horas = links.filter(m => m[2]);
+  check('próximos horários: links com o atendimento, o dia e a hora, a partir de hoje', horas.length >= 4 && horas.every(m => m[2] >= '2026-12-03'), `${horas.length} horários`);
+  check('vitrine: itens de exemplo marcados, com a nota na demonstração', /<span class="etq etq-ex">exemplo<\/span>/.test(htmlClinica) && /Os itens marcados como <strong>exemplo<\/strong>/.test(htmlClinica));
+
+  // Versão oficial sem agenda ativa: nada aponta para o agendamento de exemplo
+  check('oficial (sem a agenda oficial): os botões levam ao contato e não há horários de exemplo',
+    !/\/agendar|\/p\//.test(oficialClinica) && /<a class="btn btn-cor btn-lg" href="#contato"><span>Agendar avaliação<\/span>/.test(oficialClinica) &&
+    !/Horários de exemplo|horários de exemplo/.test(oficialClinica) && !/id="equipe"/.test(oficialClinica) && !/class="barra-agendar"/.test(oficialClinica));
+  check('oficial: as janelas "Saiba mais" continuam, com o botão para o contato', (oficialClinica.match(/class="btn btn-cor btn-lg btn-bloco" href="#contato"/g) || []).length === itens.length);
+}
+
+// ─── 5. Profissional, equipe e textos ────────────────────────────────────────
+{
+  const pessoa = leadDe('sofisticada', 'tipografica', 0, { nome: 'Dra. Marina Lopes', extra: { bairro: 'Cambuí', city: 'Campinas', uf: 'SP', address: 'Rua Exemplo, 120 - Cambuí, Campinas - SP, 13025-000' } });
+  const html = pagina.pagina(pessoa, DEMO);
+  const oficial = pagina.pagina(pessoa, OFICIAL);
+  check('profissional: cartão com o monograma, o nome e "Dentista" (sem foto de banco, sem título, sem frase)',
+    /<div class="od-prof rv">\s*<span class="od-prof-mono" aria-hidden="true">ML<\/span>\s*<p class="od-prof-nome">Dra\. Marina Lopes<\/p>\s*<p class="od-prof-cargo">Dentista<\/p>/.test(html) &&
+    classesDe(html).includes('od-pessoa') && !/id="equipe"/.test(html));
+  check('profissional: na demonstração, a nota do que entra na versão oficial (foto autorizada, CRO, formação); no oficial, nada disso',
+    /Na versão oficial entram a foto autorizada, o CRO/.test(html) && !/CRO|Na versão oficial/.test(oficial));
+  const agenda = exemplo.demonstracao(pessoa, { agora: AGORA });
+  check('profissional: a agenda de exemplo tem só a própria dentista (a etapa do profissional some)', agenda.profissionais.length === 1 && agenda.profissionais[0].nome === 'Dra. Marina Lopes');
+  check('profissional: o logo usa as iniciais da dentista', /<span class="logo-marca od-mono mono-n2" aria-hidden="true">ML<\/span>/.test(html));
+
+  check('clínica: equipe com os 2 profissionais de exemplo, marcados, cada um com o seu "Agendar com"',
+    (htmlClinica.match(/<li class="od-membro /g) || []).length === 2 && (htmlClinica.match(/<h3>Dr[a]?\. [A-Z][a-z]+ <span class="etq etq-ex">exemplo<\/span><\/h3>/g) || []).length === 2 &&
+    /href="\/p\/[^"]+\/agendar\?profissional=p1"/.test(htmlClinica) && /Profissionais de exemplo, só para a demonstração/.test(htmlClinica) && !/class="od-prof /.test(htmlClinica));
+  check('clínica: o logo usa as iniciais do nome, sem "Clínica"', /<span class="logo-marca od-mono mono-n2" aria-hidden="true">SL<\/span>/.test(htmlClinica));
+
+  // Nada de avaliação e nada do que o CFO proíbe, em todas as identidades
+  const ruins = [];
+  for (const idt of Object.keys(IDT)) {
+    for (const [lead, modo] of [[leadDe(idt, 'dividida', 5), 'demo'], [leadDe(idt, 'dividida', 5), 'oficial'], [leadDe(idt, 'tipografica', 0, { nome: 'Dra. Marina Lopes' }), 'demo']]) {
+      const h = pagina.pagina(lead, modo === 'oficial' ? OFICIAL : DEMO);
+      // As notas da demonstração falam do que entra na versão oficial (CRO, formação, especialidades): ficam de fora
+      const texto = pedacosDoHtml(h.replace(/<p class="od-nota[\s\S]*?<\/p>/g, '')).join('\n');
+      const regra = pj.regraQuebrada(texto, { horario: false });
+      if (regra) ruins.push(`${idt}/${modo}: ${regra}`);
+      const s = semAcento(texto);
+      const cfo = [/\bgarantid/, /\bsem dor\b|\bindolor/, /\bespecialista/, /\bantes e depois\b/, /\bgratis\b/, /r\$\s?\d/, /\d\s?%/, /\banos de experiencia\b/].filter(re => re.test(s));
+      if (cfo.length) ruins.push(`${idt}/${modo}: ${cfo.join(' ')}`);
+    }
+  }
+  check('textos: nada de avaliação, preço, promessa, "sem dor", especialista ou anos de experiência (7 identidades)', !ruins.length, ruins.slice(0, 3).join(' | '));
+
+  // Projetos de antes do agendamento online: "como agendar" e a chamada final falavam do formulário ou do WhatsApp
+  const padrao = pj.segmentoDe(clinica).padrao;
+  check('dúvidas: "Como faço para agendar?" responde com o agendamento do site (no lugar do formulário)',
+    htmlClinica.includes(padrao.comoAgendar.replace(/"/g, '&quot;')) && !/Pelo formulário do site/.test(htmlClinica));
+  const antigo = leadDe('moderna', 'dividida', 5, { projeto: (p) => { p.textos.final.texto = 'Escolha o dia e mande a mensagem pelo WhatsApp.'; } });
+  const htmlAntigo = pagina.pagina(antigo, DEMO);
+  check('chamada final: o texto do WhatsApp vira o padrão da odontologia; no oficial sem agenda, fica como estava',
+    htmlAntigo.includes(padrao.finalTexto) && !/mande a mensagem pelo WhatsApp/.test(htmlAntigo) && /mande a mensagem pelo WhatsApp/.test(pagina.pagina(antigo, OFICIAL)));
+}
+
+// ─── 6. Agendamento, localização e mapa ──────────────────────────────────────
+{
+  const agende = (htmlClinica.match(/<section class="secao od-agende[\s\S]*?<\/section>/) || [''])[0];
+  check('agende: "Sua primeira consulta" com os 3 passos, o agendar e o "Consultar meu agendamento"',
+    /Sua primeira consulta/.test(agende) && (agende.match(/<li><span class="od-passo-n"/g) || []).length === 3 &&
+    agende.includes(`href="/p/${slug}/agendar#consultar"`) && /Horários de exemplo/.test(agende));
+  check('agende: a clínica de exemplo tem atendimentos confirmados na hora e pelo consultório, e o texto diz isso',
+    /Alguns atendimentos são confirmados na hora; outros, depois que o consultório confirma\./.test(agende));
+  const local = (htmlClinica.match(/<section class="secao od-local[\s\S]*?<\/section>/) || [''])[0];
+  check('localização: endereço, a única tabela de horário, WhatsApp para dúvidas, Google Maps e Waze',
+    /Avenida do Contorno, 5000/.test(local) && /<table class="horarios">/.test(local) && /href="https:\/\/waze\.com\/ul\?q=/.test(local) && /Google Maps<\/a>/.test(local));
+  check('mapa: o do Google só carrega no clique (nenhum iframe na página); no lugar, o mapa ilustrado e o "Ver mapa"',
+    !/<iframe/i.test(htmlClinica) && /<div class="mapa od-mapa rv" id="mapa" data-src="https:\/\/www\.google\.com\/maps\?q=/.test(local) &&
+    /<svg class="od-mapa-svg" viewBox="0 0 640 420" preserveAspectRatio="none" aria-hidden="true"/.test(local) && /id="mapa-carregar"[^>]*>[\s\S]*?Ver mapa/.test(local));
+  // O desenho do mapa fica dentro da caixa (nada sai pelas bordas no celular)
+  const svg = (local.match(/<svg class="od-mapa-svg"[\s\S]*?<\/svg>/) || [''])[0];
+  const numeros = [...svg.replace(/<svg[^>]*>/, '').matchAll(/(?:x|y|width|height)="(-?\d+)"|[MHVLC ](-?\d+)/g)].map(m => Number(m[1] || m[2]));
+  check('mapa: o desenho fica dentro da caixa (0–640 × 0–420)', numeros.length > 20 && numeros.every(n => n >= 0 && n <= 640), numeros.filter(n => n < 0 || n > 640).join(', '));
+  const outro = pagina.pagina(leadDe('moderna', 'dividida', 5, { nome: 'Consultório Bem Viver' }), DEMO);
+  const svg2 = (outro.match(/<svg class="od-mapa-svg"[\s\S]*?<\/svg>/) || [''])[0];
+  check('mapa: o desenho muda de um consultório para outro (e é o mesmo a cada vez)', svg2 && svg2 !== svg && svg === (pagina.pagina(clinica, DEMO).match(/<svg class="od-mapa-svg"[\s\S]*?<\/svg>/) || [''])[0]);
+  check('barra do celular: só o agendar (o WhatsApp fica em Dúvidas e Contato)',
+    /<div class="barra-agendar" id="barra-agendar"><a class="btn btn-cor" href="\/p\/[^"]+\/agendar">/.test(htmlClinica) && !/class="flutuante|class="wa-flutuante/.test(htmlClinica));
+}
+
+// ─── 7. Selo "Aberto agora" (o script do navegador, com o relógio parado) ─────
+{
+  const CODIGO = fs.readFileSync(path.join(__dirname, '..', 'src', 'site', 'odontologia-navegador.js'), 'utf8');
+  const aberto = (htmlClinica.match(/data-funcionamento="([^"]*)" data-fuso="([^"]*)" data-feriados="([^"]*)"/) || []);
+  const FAIXAS = JSON.parse(atributo(aberto[1]));
+  const FERIADOS = aberto[3].split(',');
+  function selo(quando, { faixas = FAIXAS, feriados = FERIADOS, fuso = 'America/Sao_Paulo' } = {}) {
+    const span = { textContent: '' };
+    const classes = new Set();
+    const el = {
+      hidden: true,
+      getAttribute: (n) => ({ 'data-funcionamento': JSON.stringify(faixas), 'data-feriados': feriados.join(','), 'data-fuso': fuso })[n],
+      querySelector: () => span,
+      classList: { add: (x) => classes.add(x) }
+    };
+    const raiz = new Set();
+    const doc = { documentElement: { classList: { add: (x) => raiz.add(x) } }, querySelectorAll: (sel) => (sel === '[data-funcionamento]' ? [el] : []) };
+    const FIXO = new Date(quando).getTime();
+    class Relogio extends Date { constructor(...a) { if (a.length) super(...a); else super(FIXO); } static now() { return FIXO; } }
+    vm.runInNewContext(CODIGO, { document: doc, Date: Relogio, Intl });
+    return { texto: el.hidden ? null : span.textContent, agora: classes.has('agora'), odJs: raiz.has('od-js') };
+  }
+  const casos = [
+    ['2026-12-03T10:20:00-03:00', 'Aberto agora · até 18h', true],
+    ['2026-12-03T07:00:00-03:00', 'Fechado agora · abre às 8h'],
+    ['2026-12-03T19:00:00-03:00', 'Fechado agora · abre amanhã às 8h'],
+    ['2026-12-04T19:00:00-03:00', 'Fechado agora · abre segunda às 8h'],
+    ['2026-12-05T11:00:00-03:00', 'Fechado agora · abre segunda às 8h'],
+    ['2026-12-25T10:00:00-03:00', null], // Natal: o selo não aparece
+    ['2026-12-24T19:00:00-03:00', 'Fechado agora · abre segunda às 8h'], // pula o feriado
+    ['2026-12-07T12:30:00-03:00', 'Fechado agora · abre às 14h', false, { faixas: { 1: [[480, 720], [840, 1080]] } }],
+    ['2026-12-07T20:00:00-03:00', 'Aberto agora · até meia-noite', true, { faixas: { 1: [[1080, 1440]] } }],
+    ['2026-12-03T11:30:00-03:00', 'Fechado agora · abre às 11h', false, { faixas: { 4: [[660, 1080]] }, fuso: 'America/Manaus' }] // 10h30 em Manaus
+  ];
+  const errados = casos.map(([q, quer, agora = false, o]) => [q, quer, agora, selo(q, o)]).filter(([, quer, agora, r]) => r.texto !== quer || r.agora !== agora);
+  check('selo: aberto até o fim da faixa, fechado com a próxima abertura (hoje, amanhã ou o dia), pulando feriados, no fuso do consultório',
+    !errados.length, errados.map(([q, quer, , r]) => `${q}: "${r.texto}" (devia ser "${quer}")`).join('; '));
+  check('script: marca a página com od-js (os botões "Saiba mais" só aparecem com ele)', selo('2026-12-03T10:20:00-03:00').odJs);
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'site', 'odontologia.css'), 'utf8');
+  check('sem o script: "Saiba mais" escondido e selo escondido (o resto da página funciona)',
+    /\.od \.od-saiba \{[^}]*display: none/.test(css) && /\.od\.od-js \.od-saiba \{ display: inline-flex; \}/.test(css) && /<li class="od-aberto" hidden /.test(htmlClinica));
+}
+
+// ─── 8. CSS e arquivos ───────────────────────────────────────────────────────
+{
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'site', 'odontologia.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const keyframes = [...css.matchAll(/@keyframes\s+([\w-]+)/g)].map(m => m[1]);
+  const semKf = css.replace(/@keyframes[^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+  const fora = [];
+  for (const m of semKf.matchAll(/([^{};]+)\{/g)) {
+    const sel = m[1].trim();
+    if (!sel || sel.startsWith('@')) continue;
+    for (const s of sel.split(',').map(x => x.trim())) if (!/^(html)?(\.js)?\.od([.:\s[]|$)/.test(s)) fora.push(s);
+  }
+  check('CSS: toda regra vale só dentro do site da odontologia (.od), sem mexer nos outros nichos', !fora.length, fora.slice(0, 5).join(' | '));
+  check('CSS: as animações têm nome próprio (od-...)', keyframes.length >= 3 && keyframes.every(k => k.startsWith('od-')), keyframes.join(', '));
+  check('CSS: com "reduzir movimento", as animações e transições param', /@media \(prefers-reduced-motion: reduce\)/.test(css));
+  check('pacotes: odontologia.css e odontologia.js servidos pelo sistema, com o número de versão',
+    paginas.PACOTES['odontologia.css'] && paginas.PACOTES['odontologia.js'] && /odontologia\.css\?v=[0-9a-f]+/.test(htmlClinica) && /odontologia\.js\?v=[0-9a-f]+/.test(htmlClinica) &&
+    paginas.pacote('odontologia.js').conteudo.toString().includes('od-js'));
+}
+
+// ─── 9. Exportação (.zip) ────────────────────────────────────────────────────
+(async () => {
+  const lead = leadDe('familiar', 'dividida', 5, { nome: 'Odontologia Bem Viver', extra: { mobile: true, phone: '(31) 99876-5432' } });
+  const { arquivos } = await exportar.exportar(lead, { agora: AGORA });
+  check('.zip: leva o odontologia.css e o odontologia.js (além do site.js e do site.css de todos)',
+    ['index.html', 'assets/site.css', 'assets/site.js', 'assets/odontologia.css', 'assets/odontologia.js', 'assets/tema.css', 'LEIA-ME.txt'].every(n => arquivos.includes(n)), arquivos.join(', '));
+  const html = pagina.pagina(lead, { modo: 'oficial', rotas: pagina.ROTAS_EXPORTACAO, agora: AGORA });
+  check('.zip: a página aponta para os arquivos da pasta assets, sem nada do sistema da GBL',
+    /href="assets\/odontologia\.css"/.test(html) && /src="assets\/odontologia\.js" defer/.test(html) && !/\/p\/arquivos|\/p\//.test(html) && !problemas(html, lead, 'oficial').length,
+    problemas(html, lead, 'oficial').join(', '));
+  check('.zip: sem a agenda oficial, os botões levam ao contato, com o WhatsApp do consultório',
+    /href="#contato"><span>Agendar avaliação/.test(html) && /Conversar no WhatsApp/.test(html) && html.includes('wa.me/5531998765432'));
+  const leia = exportar.leiaMe(lead);
+  check('LEIA-ME: cita o odontologia.css e o odontologia.js', /odontologia\.css/.test(leia) && /odontologia\.js/.test(leia));
+
+  console.log(`\n${ok} ok, ${falhas} falhas`);
+  process.exit(falhas ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

@@ -46,6 +46,8 @@ const SEGMENTOS = {
     fontes: 'urbano', paleta: 'noite', abertura: 'dividida', motivo: 'Serviço',
     // Agendamento online próprio (página de agendamento e painel do dono, src/agenda): os botões de agendar vão para ela
     agenda: true,
+    // Montador do site (src/site/barbearia.js); sem ele, o site sai do montador comum (src/site/pagina.js)
+    site: 'barbearia',
     // Visual do projeto padrão (quando a IA falha): um por empresa, pelo nome, em vez de sempre o mesmo
     estilos: [
       { nome: 'clássica', fontes: 'classico', paleta: 'couro', cantos: 'retos' },
@@ -81,10 +83,47 @@ const SEGMENTOS = {
   odontologia: {
     acao: 'agendamento', icone: 'dente', catalogo: 'Tratamentos', categorias: ['Tratamentos'], motivo: 'Motivo',
     fontes: 'clinico', paleta: 'oceano', abertura: 'dividida',
-    exemplos: [['Avaliação', 'Primeira consulta para entender o que você precisa.', 'Tratamentos', 'dente'], ['Limpeza', 'Remoção de tártaro e prevenção.', 'Tratamentos', 'brilho'],
-      ['Clareamento', 'Dentes mais claros, com acompanhamento.', 'Tratamentos', 'sorriso'], ['Restauração', 'Recupera a forma e a função do dente.', 'Tratamentos', 'dente'],
-      ['Tratamento de canal', 'Para aliviar a dor e salvar o dente.', 'Tratamentos', 'escudo'], ['Aparelho ortodôntico', 'Alinhamento dos dentes.', 'Tratamentos', 'aparelho'],
-      ['Implantes', 'Reposição de dentes perdidos.', 'Tratamentos', 'implante']]
+    // Agendamento de consultas (confirmação na hora ou pelo consultório) e painel do consultório; site próprio (src/site/odontologia.js)
+    agenda: true,
+    site: 'odontologia',
+    // Visual do projeto padrão (quando a IA falha): uma identidade por empresa, pelo nome
+    estilos: [
+      { nome: 'moderna', fontes: 'contemporaneo', paleta: 'aqua', cantos: 'suaves' },
+      { nome: 'familiar', fontes: 'acolhedor', paleta: 'mel', cantos: 'suaves' },
+      { nome: 'sofisticada', fontes: 'sofisticado', paleta: 'champanhe', cantos: 'suaves' },
+      { nome: 'especializada', fontes: 'classico', paleta: 'petroleo', cantos: 'suaves' },
+      { nome: 'multidisciplinar', fontes: 'contemporaneo', paleta: 'oceano', cantos: 'suaves' },
+      { nome: 'moderna', fontes: 'clinico', paleta: 'marinho', cantos: 'suaves' },
+      { nome: 'familiar', fontes: 'acolhedor', paleta: 'salvia', cantos: 'suaves' }
+    ],
+    exemplos: [['Avaliação', 'Primeira consulta para entender o que você precisa.', 'Tratamentos', 'dente'], ['Limpeza', 'Remoção de tártaro e orientação para o cuidado em casa.', 'Tratamentos', 'brilho'],
+      ['Clareamento', 'Dentes mais claros, com acompanhamento do dentista.', 'Tratamentos', 'sorriso'], ['Restauração', 'Recupera a forma e a função do dente.', 'Tratamentos', 'dente'],
+      ['Tratamento de canal', 'Cuida da parte interna do dente, para tentar preservá-lo.', 'Tratamentos', 'escudo'], ['Aparelho ortodôntico', 'Alinhamento dos dentes e da mordida.', 'Tratamentos', 'aparelho'],
+      ['Implantes', 'Reposição de dentes perdidos.', 'Tratamentos', 'implante']],
+    // Textos do projeto padrão (quando a IA falha): sem promessa e sem dizer por onde se agenda
+    padrao: {
+      titulo: 'Cuidado sem pressa, *perto de você*',
+      dor: 'Insegurança na primeira consulta e não saber como marcar um horário.',
+      passosTitulo: 'Sua primeira consulta',
+      passos: [{ titulo: 'Escolha o horário', texto: 'Escolha o tipo de atendimento, o dia e o horário que ficam melhor para você.' },
+        { titulo: 'Receba a confirmação', texto: 'A confirmação aparece na tela. Alguns atendimentos são confirmados pelo consultório.' },
+        { titulo: 'Venha ao consultório', texto: 'É só chegar no horário marcado.' }],
+      final: 'Que tal marcar a sua avaliação?',
+      subtitulo: 'Escolha o tipo de atendimento, o dia e o horário em poucos toques.',
+      catalogoTexto: 'Tudo começa com uma avaliação, para entender o que você precisa.',
+      finalTexto: 'Escolha o dia e o horário que ficam melhor para você.',
+      posicionamento: 'tratamentos explicados com clareza e consulta com hora marcada.',
+      argumento: 'Um site com os tratamentos explicados e o agendamento de consultas online, com um painel para o consultório acompanhar a agenda.',
+      comoAgendar: 'É só tocar em "Agendar avaliação" aqui no site e escolher o atendimento, o dia e o horário.',
+      beneficio: { icone: 'calendario', titulo: 'Hora marcada', texto: 'Escolha o dia e o horário que ficam melhor para você.' },
+      sobre: (n, cidade) => `${n} atende${cidade ? ` em ${cidade}` : ''}. Aqui você conhece os tratamentos, vê o endereço e escolhe o melhor horário para a sua consulta. Qualquer dúvida, é só chamar no WhatsApp.`,
+      perguntas: [{ pergunta: 'Quanto custa a consulta?', resposta: 'O valor depende da avaliação. Para saber mais, é só chamar no WhatsApp.' },
+        { pergunta: 'Preciso levar alguma coisa?', resposta: 'Leve um documento com foto e, se tiver, exames ou radiografias recentes.' }],
+      // Formas de pagamento não entram como argumento (o CFO não permite anunciar modalidades de pagamento)
+      semPagamento: true,
+      cta: 'Agendar avaliação',
+      seo: 'Agende a sua avaliação'
+    }
   },
   outro: {
     acao: 'contato', icone: 'estrela', catalogo: 'Serviços', categorias: ['Serviços'],
@@ -125,6 +164,10 @@ const USOS = ['galeria', 'sobre', 'nao_usar'];
 const USOS_AGENDA = ['corte', 'ambiente', ...USOS];
 // Título da abertura da barbearia: o guia pede até 36 letras; acima de 46 volta para a reescrita
 const TITULO_AGENDA = { pedido: 36, maximo: 46 };
+// Odontologia: a "Estrutura do consultório" usa só fotos do ambiente; o título pede até 40 letras (acima de 50, reescrita)
+const USOS_ODONTO = ['ambiente', ...USOS];
+const TITULO_ODONTO = { pedido: 40, maximo: 50 };
+const usosDe = (seg) => (seg.site === 'barbearia' ? USOS_AGENDA : seg.site === 'odontologia' ? USOS_ODONTO : USOS);
 
 // Tamanhos máximos (letras). A IA recebe os números; a conferência mede.
 const LIM = {
@@ -199,7 +242,7 @@ Varie as escolhas: empresas diferentes merecem sites diferentes.
 - Tamanhos máximos, em letras: rótulos ${LIM.rotulo}; títulos ${LIM.titulo}; subtítulo da abertura ${LIM.subtitulo}; botões ${LIM.cta}; textos curtos ${LIM.texto}; sobre.texto ${LIM.longo}; nome de item ${LIM.item}; descrição de item ${LIM.itemDesc}; categoria ${LIM.categoria}; título de benefício ${LIM.benTitulo}; texto de benefício ${LIM.benTexto}; título de passo ${LIM.passoTitulo}; texto de passo ${LIM.passoTexto}; destaque ${LIM.destaque}; pergunta ${LIM.pergunta}; resposta ${LIM.resposta}; seo.titulo ${LIM.seoTitulo}; seo.descricao ${LIM.seoDesc}.
 
 ## Pares de fontes
-${Object.entries(temas.PARES).map(([id, p]) => `- ${id}: ${p.resumo}`).join('\n')}
+${Object.entries(temas.PARES).filter(([, p]) => !p.nichos).map(([id, p]) => `- ${id}: ${p.resumo}`).join('\n')}
 
 ## Paletas
 ${Object.entries(temas.PALETAS).filter(([, p]) => !p.nichos).map(([id, p]) => `- ${id} (${p.base}): ${p.clima}`).join('\n')}
@@ -245,10 +288,15 @@ const SCHEMA = obj({
  * Pedido de cada empresa: ficha, fotos numeradas (as imagens vão junto, na mesma ordem),
  * combinações já usadas em sites parecidos e, se for o caso, o projeto anterior com os problemas.
  */
-/** Guia do nicho com agendamento online (barbearia): identidade visual, tamanhos e uso das fotos. */
+/** Guia do nicho com site próprio (barbearia e odontologia): identidade visual, tamanhos, textos e uso das fotos. */
 function guiaDoNicho(lead) {
   const seg = segmentoDe(lead);
-  if (!seg.agenda) return '';
+  if (seg.site === 'barbearia') return guiaBarbearia(lead);
+  if (seg.site === 'odontologia') return guiaOdontologia(lead);
+  return '';
+}
+
+function guiaBarbearia(lead) {
   const exclusivas = Object.entries(temas.PALETAS).filter(([, p]) => p.nichos && p.nichos.includes(lead.segment));
   return `Guia deste nicho (barbearia com agendamento online):
 - O site de demonstração tem agendamento online próprio (o cliente escolhe o serviço, o profissional, o dia e um horário livre) e um painel separado para o dono acompanhar a agenda. O sistema monta sozinho a equipe, os próximos horários livres, os botões de agendar e os passos do agendamento.
@@ -279,6 +327,53 @@ Fotos (direcao.fotos):
 - Nesta barbearia, o uso de cada foto é um destes: "corte" (resultado de corte ou barba, visto de lado ou de costas), "ambiente" (o salão, as cadeiras, a fachada, os detalhes da casa), "sobre" (uma foto para a seção Sobre: o ambiente ou a equipe trabalhando, de longe) ou "nao_usar".
 - Rosto em destaque (cliente ou funcionário de frente, em primeiro plano) continua "nao_usar".
 - O site separa a galeria em "Cortes" e "Ambiente" e não repete foto: se duas fotos mostram a mesma cena, marque a pior como "nao_usar".`;
+}
+
+function guiaOdontologia(lead) {
+  const paletas = Object.entries(temas.PALETAS).filter(([, p]) => p.nichos && p.nichos.includes(lead.segment));
+  const pares = Object.entries(temas.PARES).filter(([, p]) => p.nichos && p.nichos.includes(lead.segment));
+  return `Guia deste nicho (odontologia, com agendamento de consultas):
+- O site de demonstração tem agendamento próprio: o paciente escolhe o tipo de atendimento, o dia e um horário livre. Alguns atendimentos são confirmados na hora e outros ficam aguardando a confirmação do consultório, que acompanha tudo num painel separado. O sistema monta sozinho os botões de agendar, os próximos horários livres, a seção "Sua primeira consulta", a seção de quem atende, o texto educativo de cada tratamento e o mapa.
+- Nos seus textos, fale em agendar a avaliação ou a consulta sem dizer por onde: não escreva "pelo WhatsApp", "online" nem "pelo site" junto de agendar, e não escreva que o horário é confirmado pelo WhatsApp. O WhatsApp pode aparecer só para dúvidas.
+- cta: "Agendar avaliação" (é o botão que abre o agendamento).
+
+Antes de escrever, analise o consultório pela ficha e pelas fotos: se é uma pessoa atendendo (o nome da empresa é o de um dentista) ou uma clínica com equipe, o público (famílias, crianças, adultos, estética), os tratamentos que a ficha mostra, o bairro e o clima das fotos. Escreva para esse paciente.
+
+Textos (saúde pede cuidado; o CFO tem regras para a publicidade):
+- Tom humano, calmo e claro, sem jargão. Explique, não prometa.
+- Proibido: promessa de resultado ("resultado garantido", "sorriso perfeito", "sem dor", "indolor"), "o melhor dentista", "número 1", diagnóstico antecipado, prazo de tratamento ("em uma sessão"), preço, desconto, porcentagem, "grátis" ou "avaliação gratuita", "antes e depois", anos de experiência, títulos (especialista, especialização, mestrado, doutorado, pós-graduação), certificados, prêmios e convênios que a ficha não traz. Especialidade só com registro no CRO, que a demonstração não tem: não use "especialista" nem "especializado".
+- Não explore inseguranças (vergonha do sorriso, dentes feios, medo de sorrir).
+- Não escreva frases entre aspas nem frases atribuídas ao dentista. sobre.destaque é um fato do consultório, não uma citação.
+- Quando o nome da empresa é o de um dentista (ex.: "Dra. Ana Lima"), escreva sobre o consultório sem inventar formação, carreira ou especialidade.
+
+Tamanhos:
+- abertura.rotulo: a odontologia e o lugar (ex.: "Odontologia no Centro de Campinas"), até ${LIM.rotulo} letras.
+- abertura.titulo: até ${TITULO_ODONTO.pedido} letras (de 3 a 6 palavras), humano e específico. Ex.: "Cuidado sem pressa, *perto de você*".
+- abertura.subtitulo: até 140 letras.
+- catalogo.itens: de 4 a 8 tratamentos com nomes simples (ex.: "Avaliação", "Limpeza", "Clareamento", "Implantes", "Aparelho e alinhadores", "Restauração", "Tratamento de canal", "Odontopediatria") e descrição de uma frase, sem promessa. Origem "citado" só para o que a ficha mostra; os outros são "exemplo". Categorias: uma só ("Tratamentos") ou, com muitas áreas, até 3 curtas (ex.: "Prevenção", "Estética", "Reabilitação").
+- beneficios.itens: exatamente 3 (aparecem como diferenciais), só com fatos da ficha ou do que as fotos mostram (localização, estrutura, acessibilidade, estacionamento, hora marcada). Formas de pagamento não entram como argumento.
+- perguntas.itens: de 3 a 5. Preço: "o valor depende da avaliação". Convênios: só o que a ficha mostra; senão, "é só chamar no WhatsApp". Sem parcelamento, desconto ou promoção.
+
+Identidade visual (vale para o site inteiro):
+- direcao.estilo começa com o nome de UMA identidade, dois-pontos e a ideia visual. Ex.: "familiar: tons de mel, fotos do consultório e cantos arredondados". A identidade decide o desenho dos tratamentos, da abertura, dos botões e do movimento:
+  - sofisticada: estética, lentes e clareamento; delicada, serifada fina. Fontes sofisticado; paletas champanhe, rose ou areia.
+  - moderna: clínica geral com estrutura nova; limpa e tecnológica. Fontes contemporaneo ou clinico; paletas aqua, oceano ou marinho.
+  - familiar: consultório de bairro, família; calorosa e acolhedora. Fontes acolhedor ou editorial; paletas mel, salvia ou menta.
+  - especializada: foco num tratamento (aparelho, implantes, canal); técnica e confiável. Fontes classico ou clinico; paletas petroleo ou marinho.
+  - multidisciplinar: muitas áreas; organizada, com os tratamentos por área. Fontes contemporaneo ou clinico; paletas oceano, aqua ou menta.
+  - altopadrao: estética premium, bairro nobre; escura e discreta. Fontes sofisticado; paletas onix ou areia; cantos retos.
+  - infantil: odontopediatria; alegre e colorida, sem exagero. Fontes infantil; paletas coral ou menta.
+- Escolha pelo consultório (nome, fotos, público e tratamentos), não por costume. Varie: evite repetir a identidade e a combinação dos últimos sites deste segmento.
+- Pares de fontes extras, só para este nicho:
+${pares.map(([id, p]) => `  - ${id}: ${p.resumo}`).join('\n')}
+- Paletas extras, só para este nicho:
+${paletas.map(([id, p]) => `  - ${id} (${p.base}): ${p.clima}`).join('\n')}
+- Abertura: "dividida" com uma boa foto do consultório; "imersiva" só com uma foto forte e bonita; "editorial" com uma foto larga; "mosaico" com 3 fotos boas; "tipografica" sem foto boa (o sistema monta uma composição com a agenda e o nome do consultório, sem foto de pessoa).
+
+Fotos (direcao.fotos):
+- Nesta clínica, o uso de cada foto é um destes: "ambiente" (recepção, sala de espera, consultório, cadeira, equipamentos, fachada, detalhes), "sobre" (uma foto do consultório para a seção Sobre) ou "nao_usar".
+- "nao_usar" para fotos com rosto de pessoa (paciente, dentista ou equipe), boca, dentes de perto, procedimento, "antes e depois", raio-x, documentos e telas.
+- O site não repete foto: se duas fotos mostram a mesma cena, marque a pior como "nao_usar".`;
 }
 
 function pedido(lead, { fotos = [], recentes = [], anterior, problemas, revisao } = {}) {
@@ -316,6 +411,22 @@ const CHAVOES = [
   [/\bpreco(s)? justo(s)?\b/, '"preço justo"'], [/\bsatisfacao garantida\b/, '"satisfação garantida"'], [/\bfeito(s)? com (muito )?amor\b/, '"feito com amor"'],
   [/\b(o|a|os|as) melhor(es)? .{0,30}\b(da|do|de) (cidade|regiao|bairro|estado|brasil|mundo)\b/, '"o melhor da cidade"'], [/\bnumero 1\b|\bn[oº°] ?1\b/, '"número 1"'],
   [/\bgarant(ido|ida|imos|e)\b/, 'promessa de garantia'], [/\bnao perca tempo\b/, '"não perca tempo"'], [/\bcompromisso com a qualidade\b/, '"compromisso com a qualidade"']
+];
+// Odontologia (publicidade em saúde, regras do CFO, e nada inventado sobre o profissional): só neste nicho
+const REGRAS_ODONTO = [
+  [/\bsem dor\b|\bindolor(es)?\b|\bnao doi\b|\bsem sentir (nada|dor)\b/, 'promessa de "sem dor"'],
+  [/\b(o|a|os|as) melhor(es)? (dentista|clinica|consultorio|tratamento|atendimento|resultado|profissional|odontologia)s?\b/, '"o melhor"'],
+  [/\bespecialistas?\b|\bespecializad[oa]s?\b|\bespecializac(ao|oes)\b|\bespecialidades?\b|\bmestrado\b|\bdoutorado\b|\bpos[- ]?graduad[oa]s?\b|\bpos[- ]?graduac(ao|oes)\b|\bcertificad[oa]s?\b|\bpremiad[oa]s?\b/, 'títulos e especialidades (só com registro no CRO)'],
+  [/\bantes e depois\b/, '"antes e depois"'],
+  [/\bgratis\b|\bgratuit[oa]s?\b|\bsem custo\b|\bcortesia\b|\bdescontos?\b|\bpromoc(ao|oes|ional)\b|\bparcel(a|as|amos|amento|ado|ada)\b/, 'grátis, desconto, promoção e parcelamento'],
+  [/\d\s?%|\bpor cento\b/, 'porcentagem'],
+  [/\b\d+\s+anos (de|no|na|em|cuidando|atendendo)\b|\b(anos|decadas) de (experiencia|atuacao|mercado|historia|tradicao|carreira|profissao)\b|\bdesde (19|20)\d\d\b|\bmais de \d+ anos\b/, 'anos de experiência'],
+  [/\b(sorriso|dentes|resultado)s? (perfeit|impecave|ideal|ideais|dos sonhos)/, 'promessa de resultado'],
+  [/\bresultados? (garantid|imediat|rapid|definitiv)|\bresultado na hora\b/, 'promessa de resultado'],
+  [/\bem (uma|1|duas|2|tres|3|\d+) (sessao|sessoes)\b|\b(em|com) (apenas |so )?(\d+|um|uma|dois|duas|tres) (dia|dias|semana|semanas|mes|meses)\b/, 'prazo de tratamento'],
+  [/\bdiagnostico (online|na hora|imediato|rapido|preciso|gratuito)\b/, 'diagnóstico antecipado'],
+  [/\bvergonha\b|\bconstrang|\besconder o sorriso\b|\bmedo de sorrir\b|\bdentes feios\b|\bsorriso feio\b/, 'exploração de inseguranças'],
+  [/\b(dra?|doutora?)\.? [a-z]+( [a-z]+)? (diz|afirma|garante|conta|explica|ressalta|destaca|acredita|costuma dizer)\b/, 'frases atribuídas ao dentista']
 ];
 
 // ─── O que o site não mostra ──────────────────────────────────────────────────
@@ -476,7 +587,7 @@ function conferirDirecao(d, { totalFotos = 0, lead = {} } = {}) {
   const vis = visualPadrao(lead);
   const dir = {
     estilo: semAst(d && d.estilo).slice(0, LIM.estilo),
-    fontes: temas.PARES[d && d.fontes] ? d.fontes : vis.fontes,
+    fontes: temas.parDoNicho(d && d.fontes, lead && lead.segment) ? d.fontes : vis.fontes,
     paleta: temas.paletaDoNicho(d && d.paleta, lead && lead.segment) ? d.paleta : vis.paleta,
     corMarca: temas.HEX.test(limpa(d && d.corMarca)) ? limpa(d.corMarca).toUpperCase() : '',
     cantos: d && d.cantos === 'retos' ? 'retos' : 'suaves',
@@ -487,7 +598,7 @@ function conferirDirecao(d, { totalFotos = 0, lead = {} } = {}) {
     fotos: []
   };
   // Uma entrada por foto (a última vale, se repetir); fotos sem entrada ficam de fora
-  const usos = seg.agenda ? USOS_AGENDA : USOS;
+  const usos = usosDe(seg);
   const porN = new Map();
   for (const f of arr(d && d.fotos)) {
     if (Number.isInteger(f && f.n) && f.n >= 1 && f.n <= totalFotos) porN.set(f.n, { n: f.n, uso: usos.includes(f.uso) ? f.uso : 'nao_usar', alt: semAst(f.alt).slice(0, LIM.alt) });
@@ -556,6 +667,11 @@ function conferir(json, lead = {}, { totalFotos = 0 } = {}) {
   const limpeza = limparTextos(textos, { catalogo: { categorias: seg.categorias } });
   textos = limpeza.textos;
   textos.catalogo.categorias = textos.catalogo.categorias.filter(c => textos.catalogo.itens.some(i => i.categoria === c));
+  // Odontologia: o botão principal abre o agendamento (o texto precisa dizer isso)
+  if (seg.site === 'odontologia') {
+    if (textos.abertura.cta && !/agend/i.test(textos.abertura.cta)) textos.abertura.cta = seg.padrao.cta;
+    if (textos.final.botao && !/agend/i.test(textos.final.botao)) textos.final.botao = seg.padrao.cta;
+  }
 
   // Seções: válidas, sem repetição, possíveis com os dados; obrigatórias entram; final por último
   const boas = direcao.fotos.filter(f => f.uso !== 'nao_usar').length;
@@ -622,8 +738,11 @@ function conferir(json, lead = {}, { totalFotos = 0 } = {}) {
   medir(textos.final.titulo, LIM.titulo, 'final.titulo'); medir(textos.final.texto, LIM.texto, 'final.texto'); medir(textos.final.botao, LIM.cta, 'final.botao');
   medir(textos.seo.titulo, LIM.seoTitulo, 'seo.titulo'); medir(textos.seo.descricao, LIM.seoDesc, 'seo.descricao'); medir(analise.argumento, LIM.argumento, 'analise.argumento');
   if (grandes.length) p.push(`Textos acima do tamanho máximo em: ${[...new Set(grandes)].join(', ')}.`);
-  if (seg.agenda && ab.titulo.replace(/\*/g, '').length > TITULO_AGENDA.maximo && !grandes.includes('abertura.titulo')) {
+  if (seg.site === 'barbearia' && ab.titulo.replace(/\*/g, '').length > TITULO_AGENDA.maximo && !grandes.includes('abertura.titulo')) {
     p.push(`O título da abertura está longo para a barbearia: use até ${TITULO_AGENDA.pedido} letras (de 2 a 5 palavras).`);
+  }
+  if (seg.site === 'odontologia' && ab.titulo.replace(/\*/g, '').length > TITULO_ODONTO.maximo && !grandes.includes('abertura.titulo')) {
+    p.push(`O título da abertura está longo: use até ${TITULO_ODONTO.pedido} letras (de 3 a 6 palavras).`);
   }
 
   // Conteúdo
@@ -636,6 +755,10 @@ function conferir(json, lead = {}, { totalFotos = 0 } = {}) {
   if (regras.contaEmojis(visiveis) > 0) p.push('Não use emojis.');
   const achados = CHAVOES.filter(([re]) => re.test(s)).map(([, nome]) => nome);
   if (achados.length) p.push(`Tire os chavões e exageros: ${achados.join(', ')}.`);
+  if (seg.site === 'odontologia') {
+    const od = [...new Set(REGRAS_ODONTO.filter(([re]) => re.test(s)).map(([, nome]) => nome))];
+    if (od.length) p.push(`Odontologia (regras do CFO): tire ${od.join(', ')}. Escreva fatos do consultório, sem promessa e sem títulos.`);
+  }
   // Vai ter reescrita e a limpeza tirou alguma coisa: o motivo vai junto (para a IA não escrever de novo)
   if (p.length && limpeza.removidos.length) {
     const onde = (regra) => [...new Set(limpeza.removidos.filter(r => r.regra === regra).map(r => r.campo))].join(', ');
@@ -690,7 +813,8 @@ function perguntasPadrao(l, acao, pd = {}) {
   if (acao === 'pedido') itens.push({ pergunta: 'Vocês fazem entrega?', resposta: delivery ? (delivery.value ? 'Sim, fazemos delivery. Peça pelo WhatsApp e informe o seu endereço.' : 'No momento, não fazemos entrega. Peça pelo WhatsApp e retire no local.') : `Para saber sobre entrega, ${zap}` });
   else if (acao === 'agendamento') itens.push({ pergunta: 'Como faço para agendar?', resposta: pd.comoAgendar || 'Pelo WhatsApp: escolha o melhor dia e período e a gente confirma o seu horário.' });
   else itens.push({ pergunta: 'Como faço para falar com vocês?', resposta: 'Pelo WhatsApp: conte o que você precisa e a gente responde.' });
-  itens.push({ pergunta: 'Quais formas de pagamento vocês aceitam?', resposta: pagamento.length ? `Aceitamos: ${pagamento.join(', ')}.` : `Para saber as formas de pagamento, ${zap}` });
+  if (!pd.semPagamento) itens.push({ pergunta: 'Quais formas de pagamento vocês aceitam?', resposta: pagamento.length ? `Aceitamos: ${pagamento.join(', ')}.` : `Para saber as formas de pagamento, ${zap}` });
+  for (const q of pd.perguntas || []) itens.push({ ...q });
   return itens.map(q => ({ ...q, resposta: q.resposta.length > LIM.resposta ? `${q.resposta.slice(0, LIM.resposta - 1)}…` : q.resposta }));
 }
 
@@ -723,7 +847,7 @@ function projetoPadrao(lead, { totalFotos = 0 } = {}) {
   const bens = [];
   if (servico(l, 'Delivery') && servico(l, 'Delivery').value) bens.push({ icone: 'moto', titulo: 'Delivery', texto: 'Peça pelo WhatsApp e receba em casa.' });
   if (servico(l, 'Retirada no local') && servico(l, 'Retirada no local').value) bens.push({ icone: 'sacola', titulo: 'Retirada no local', texto: 'Peça antes e passe aqui para retirar.' });
-  if (sim(l.payment).length) bens.push({ icone: 'cartao', titulo: 'Formas de pagamento', texto: `${sim(l.payment).slice(0, 3).join(', ')}.` });
+  if (sim(l.payment).length && !pd.semPagamento) bens.push({ icone: 'cartao', titulo: 'Formas de pagamento', texto: `${sim(l.payment).slice(0, 3).join(', ')}.` });
   bens.push({ ...(pd.beneficio || BENEFICIO_DA_ACAO[acao]) });
   bens.push({ icone: 'conversa', titulo: 'Atendimento pelo WhatsApp', texto: 'Tire dúvidas e fale com a gente em um toque.' });
   bens.push({ icone: 'local', titulo: cidade ? `Em ${cidade}` : 'Fácil de chegar', texto: 'Veja o endereço e o caminho no mapa.' });
@@ -737,7 +861,7 @@ function projetoPadrao(lead, { totalFotos = 0 } = {}) {
       argumento: pd.argumento || (comida ? `Um site com o cardápio e o pedido direto pelo WhatsApp, sem taxa de aplicativo.` : `Um site que explica os serviços e leva o cliente direto para o WhatsApp.`)
     },
     direcao: {
-      estilo: seg.agenda && vis.nome ? vis.nome : '', fontes: vis.fontes, paleta: vis.paleta, corMarca: '', cantos: vis.cantos,
+      estilo: seg.estilos && vis.nome ? vis.nome : '', fontes: vis.fontes, paleta: vis.paleta, corMarca: '', cantos: vis.cantos,
       abertura: totalFotos ? seg.abertura : 'tipografica', topo: totalFotos && seg.abertura === 'imersiva' ? 'transparente' : 'solido',
       capa: totalFotos ? 1 : 0, foco: 'centro', fotos: fotosPadrao(totalFotos, n)
     },
@@ -758,7 +882,7 @@ function projetoPadrao(lead, { totalFotos = 0 } = {}) {
         rotulo: [l.category || seg.catalogo, cidade].filter(Boolean).join(' · ').slice(0, LIM.rotulo),
         titulo: pd.titulo || (comida ? (l.segment === 'pizzaria' ? 'Pizza quentinha, do *seu jeito*' : 'Seu lanche *do seu jeito*') : acao === 'agendamento' ? 'Cuidado com o seu *sorriso*' : `Fale direto com a *${n}*`.slice(0, LIM.titulo + 2)),
         subtitulo: pd.subtitulo || `${at.verbo} direto pelo WhatsApp, de um jeito simples e rápido.`,
-        cta: at.cta
+        cta: pd.cta || at.cta
       },
       catalogo: {
         rotulo: seg.catalogo, titulo: comida ? 'Escolha o seu pedido' : `Conheça os ${seg.catalogo.toLowerCase()}`,
@@ -774,14 +898,14 @@ function projetoPadrao(lead, { totalFotos = 0 } = {}) {
       },
       sobre: {
         rotulo: 'Sobre', titulo: `Conheça a ${n}`.slice(0, LIM.titulo),
-        texto: `${n} atende${cidade ? ` em ${cidade}` : ''}. Aqui você encontra ${comida ? 'o cardápio, o horário e o jeito mais fácil de pedir' : 'os serviços, o horário e o jeito mais fácil de falar com a gente'}. Qualquer dúvida, é só chamar no WhatsApp.`,
+        texto: pd.sobre ? pd.sobre(n, cidade) : `${n} atende${cidade ? ` em ${cidade}` : ''}. Aqui você encontra ${comida ? 'o cardápio, o horário e o jeito mais fácil de pedir' : 'os serviços, o horário e o jeito mais fácil de falar com a gente'}. Qualquer dúvida, é só chamar no WhatsApp.`,
         destaque: comida ? 'Peça do jeito mais simples: direto com a gente.' : 'Atendimento direto, sem complicação.'
       },
       galeria: { rotulo: 'Fotos', titulo: `Um pouco da ${n}`.slice(0, LIM.titulo) },
       perguntas: { rotulo: 'Dúvidas', titulo: 'Perguntas frequentes', itens: perguntasPadrao(l, acao, pd) },
       formulario: { rotulo: 'Pelo WhatsApp', titulo: at.form, texto: 'Preencha e a sua mensagem já vai pronta para o nosso WhatsApp.', botao: 'Enviar pelo WhatsApp' },
       localizacao: { rotulo: 'Onde estamos', titulo: 'Venha nos visitar' },
-      final: { titulo: pd.final || (comida ? 'Bateu a fome?' : 'Vamos conversar?'), texto: pd.finalTexto || `${at.verbo} pelo WhatsApp em poucos toques.`, botao: at.cta },
+      final: { titulo: pd.final || (comida ? 'Bateu a fome?' : 'Vamos conversar?'), texto: pd.finalTexto || `${at.verbo} pelo WhatsApp em poucos toques.`, botao: pd.cta || at.cta },
       seo: { titulo: `${n}${cidade ? ` em ${cidade}` : ''}`.slice(0, LIM.seoTitulo), descricao: `${pd.seo || `${at.verbo} pelo WhatsApp`}. Veja ${seg.catalogo.toLowerCase()}, horário e localização da ${n}.`.slice(0, LIM.seoDesc) }
     }
   };
@@ -821,18 +945,21 @@ function recursos(projeto, lead = {}) {
   const nCats = cat.categorias.length;
   const nomeCat = String(cat.rotulo || segmentoDe(lead).catalogo).toLowerCase();
   const partes = [`${nomeCat}${nCats > 1 ? ` em ${nCats} categorias` : ''}`];
-  if (segmentoDe(lead).agenda) partes.push('agendamento online (o cliente escolhe serviço, profissional, dia e horário livre) e um painel para o dono acompanhar a agenda, em demonstração com dados fictícios');
+  const site = segmentoDe(lead).site;
+  if (site === 'odontologia') partes.push('agendamento online de consultas (o paciente escolhe o atendimento, o dia e um horário livre; alguns atendimentos são confirmados na hora e outros pelo consultório) e um painel para o consultório acompanhar a agenda, em demonstração com dados fictícios');
+  else if (segmentoDe(lead).agenda) partes.push('agendamento online (o cliente escolhe serviço, profissional, dia e horário livre) e um painel para o dono acompanhar a agenda, em demonstração com dados fictícios');
   else partes.push({ pedido: 'pedido pelo WhatsApp com a mensagem pronta', agendamento: 'agendamento pelo WhatsApp com a mensagem pronta', orcamento: 'pedido de orçamento pelo WhatsApp', reserva: 'reserva pelo WhatsApp', contato: 'contato direto pelo WhatsApp' }[acao]);
   if (tem('galeria')) partes.push('galeria de fotos');
   partes.push('horário com mapa');
   return `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}`;
 }
 
-/** Combinação visual em uma linha (para variar entre empresas do mesmo segmento). Barbearia: com a identidade. */
+/** Combinação visual em uma linha (para variar entre empresas do mesmo segmento). Barbearia e odontologia: com a identidade. */
 function combinacao(projeto, lead) {
   const d = projeto && projeto.direcao;
   if (!d) return '';
-  const idt = lead && segmentoDe(lead).agenda ? `identidade ${require('./barbearia').identidadeDe(d)}, ` : '';
+  const site = lead ? segmentoDe(lead).site : '';
+  const idt = site === 'barbearia' ? `identidade ${require('./barbearia').identidadeDe(d)}, ` : site === 'odontologia' ? `identidade ${require('./odontologia').identidadeDe(d, lead)}, ` : '';
   return `${idt}fontes ${d.fontes}, paleta ${d.paleta}, abertura ${d.abertura}, seções ${projeto.secoes.map(s => `${s.tipo}:${s.variante}`).join(' > ')}`;
 }
 

@@ -353,8 +353,9 @@ const leadB = leadDe(fx.BARBEARIA, projetoB, 'barbearia-teste-abc123');
   check('demonstração: os próximos horários do site estão livres de verdade (e depois de agora)', ph.horarios.length === 8 && ph.horarios.every(h => livresHoje.includes(h) && (ph.data > hoje.data || h > hoje.min)));
   const domingo = exemplo.previaDoPainel(db, { agora: new Date('2026-12-06T10:00:00-03:00') });
   check('demonstração: com a barbearia fechada hoje, a prévia mostra o próximo dia aberto', !domingo.ehHoje && domingo.data === '2026-12-08');
-  check('demonstração: só barbearia tem o agendamento', exemplo.temAgenda(leadB) && !exemplo.temAgenda(leadDe(fx.PIZZARIA, fx.PROJETO_PIZZARIA, 'pizzaria-teste-abc123')) &&
-    !exemplo.temAgenda(leadDe(fx.CLINICA, fx.PROJETO_CLINICA, 'clinica-teste-abc123')) && !exemplo.temAgenda({ ...fx.BARBEARIA }));
+  check('demonstração: só barbearia e odontologia têm o agendamento', exemplo.temAgenda(leadB) && !exemplo.temAgenda(leadDe(fx.PIZZARIA, fx.PROJETO_PIZZARIA, 'pizzaria-teste-abc123')) &&
+    !exemplo.temAgenda(leadDe(fx.HAMBURGUERIA, fx.PROJETO_HAMBURGUERIA, 'hamburgueria-teste-abc123')) &&
+    exemplo.temAgenda(leadDe(fx.CLINICA, fx.PROJETO_CLINICA, 'clinica-teste-abc123')) && !exemplo.temAgenda({ ...fx.BARBEARIA }) && !exemplo.temAgenda({ ...fx.CLINICA }));
 }
 
 // ─── 3. Páginas ───────────────────────────────────────────────────────────────
@@ -441,8 +442,9 @@ function problemasDeSeguranca(html) {
   check('site exportado (.zip): continua com o formulário do WhatsApp, sem o agendamento de demonstração', /id="form-acao"/.test(oficial) && !/\/agendar|painel-do-dono|site-agenda|com-agenda|barra-agendar|fictício/.test(oficial));
 }
 {
-  // Os outros nichos continuam iguais
-  for (const [nome, base, projeto] of [['pizzaria', fx.PIZZARIA, fx.PROJETO_PIZZARIA], ['hamburgueria', fx.HAMBURGUERIA, fx.PROJETO_HAMBURGUERIA], ['clínica', fx.CLINICA, fx.PROJETO_CLINICA]]) {
+  // Os outros nichos continuam iguais (o "outro" usa a ficha da pizzaria com outro segmento)
+  const OUTRO = { ...copia(fx.PIZZARIA), id: 'teste-outro', name: 'Ateliê Ponto Firme', segment: 'outro', category: 'Loja de artesanato' };
+  for (const [nome, base, projeto] of [['pizzaria', fx.PIZZARIA, fx.PROJETO_PIZZARIA], ['hamburgueria', fx.HAMBURGUERIA, fx.PROJETO_HAMBURGUERIA], ['outro', OUTRO, fx.PROJETO_PIZZARIA]]) {
     const l = leadDe(base, pj.conferir(copia(projeto), base, { totalFotos: 0 }).projeto, `${nome.normalize('NFD').replace(/[^a-z]/g, '')}-teste-abc123`);
     for (const modo of ['demo', 'oficial']) {
       const html = pagina.pagina(l, modo === 'oficial' ? { base: 'https://exemplo.com.br', modo, rotas: pagina.ROTAS_EXPORTACAO } : { base: 'https://exemplo.com.br' });
@@ -450,6 +452,18 @@ function problemasDeSeguranca(html) {
         !/\/agendar|\/painel|site-agenda|com-agenda|barra-agendar|item-agendar|agende-horas|dono-painel/.test(html));
     }
     check(`outros nichos (${nome}): sem o guia da barbearia no pedido à IA`, !JSON.stringify(pj.pedido(base)).includes('Guia deste nicho') && !/agendamento online/.test(pj.recursos(l.previa.projeto, base)));
+  }
+  // Odontologia: agendamento de consultas na demonstração (o .zip leva ao contato até a versão oficial do consultório)
+  {
+    const l = leadDe(fx.CLINICA, pj.conferir(copia(fx.PROJETO_CLINICA), fx.CLINICA, { totalFotos: 0 }).projeto, 'clinica-teste-abc123');
+    const demo = pagina.pagina(l, { base: 'https://exemplo.com.br' });
+    const zip = pagina.pagina(l, { base: 'https://exemplo.com.br', modo: 'oficial', rotas: pagina.ROTAS_EXPORTACAO });
+    check('odontologia (demonstração): agendamento online no lugar do formulário do WhatsApp', !/id="form-acao"/.test(demo) &&
+      /href="\/p\/clinica-teste-abc123\/agendar"/.test(demo) && /class="od [^"]*com-agenda/.test(demo) && /class="barra-agendar"/.test(demo));
+    check('odontologia (exportado): sem a agenda oficial, os botões levam ao contato (sem agendamento de exemplo)', !/id="form-acao"/.test(zip) &&
+      !/\/agendar|\/painel|com-agenda|barra-agendar|agende-horas/.test(zip) && /href="#contato"><span>Agendar avaliação/.test(zip));
+    check('odontologia: o pedido à IA leva o guia da odontologia (e não o da barbearia)', JSON.stringify(pj.pedido(fx.CLINICA)).includes('Guia deste nicho (odontologia') &&
+      !/Não use preto com dourado por padrão/.test(pj.guiaDoNicho(fx.CLINICA)) && /agendamento online de consultas/.test(pj.recursos(l.previa.projeto, fx.CLINICA)));
   }
   check('barbearia: o pedido à IA leva o guia do nicho (visual variado, textos sem dizer o canal)', JSON.stringify(pj.pedido(fx.BARBEARIA)).includes('Guia deste nicho') &&
     /Não use preto com dourado por padrão/.test(pj.guiaDoNicho(fx.BARBEARIA)) && /sem dizer por onde/.test(pj.guiaDoNicho(fx.BARBEARIA)));

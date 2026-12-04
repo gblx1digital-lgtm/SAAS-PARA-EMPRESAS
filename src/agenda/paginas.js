@@ -30,7 +30,10 @@ const PACOTES = {
   'oficial-painel.js': { tipo: JS, partes: ['motor.js', 'oficial-loja.js', 'comum.js', 'painel.js'] },
   'agenda.css': { tipo: CSS, partes: ['agenda.css'] },
   // Estilo do site das barbearias (src/site/barbearia.css): com a versão no endereço, como os outros
-  'barbearia.css': { tipo: CSS, partes: ['../site/barbearia.css'] }
+  'barbearia.css': { tipo: CSS, partes: ['../site/barbearia.css'] },
+  // Estilo e script do site da odontologia (src/site/odontologia.css e odontologia-navegador.js; o site.js dos outros não muda)
+  'odontologia.css': { tipo: CSS, partes: ['../site/odontologia.css'] },
+  'odontologia.js': { tipo: JS, partes: ['../site/odontologia-navegador.js'] }
 };
 const cache = new Map();
 /** Conteúdo do pacote (lido uma vez por processo) e a versão (pedaço do hash do conteúdo). */

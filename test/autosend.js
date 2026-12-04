@@ -1069,7 +1069,9 @@ async function testesDaPrevia() {
     const rb = await publico('/robots.txt');
     check('robots.txt válido: painel fechado, sites de demonstração lidos só para verem o noindex', rb.s === 200 && /text\/plain/.test(rb.type) && /User-agent: \*\nAllow: \/p\/\nDisallow: \/\n/.test(rb.text), rb.text.slice(0, 120));
     const scripts = pg.text.match(/<script[^>]*>[\s\S]*?<\/script>/gi) || [];
-    check('página: só o script do próprio sistema, sem nada em linha (CSP)', scripts.length === 1 && scripts[0] === '<script src="/p/arquivos/v2/site.js" defer></script>' &&
+    // Odontologia: o script de todos os sites e o dela (janelas "Saiba mais" e o selo "Aberto agora")
+    check('página: só os scripts do próprio sistema, sem nada em linha (CSP)', scripts.length === 2 && scripts[0] === '<script src="/p/arquivos/v2/site.js" defer></script>' &&
+      /^<script src="\/p\/arquivos\/v2\/odontologia\.js\?v=[0-9a-f]+" defer><\/script>$/.test(scripts[1]) &&
       /script-src 'self'/.test(pg.csp) && /style-src 'self'/.test(pg.csp) && !/ style="/.test(pg.text) && !/ on[a-z]+="/.test(pg.text), JSON.stringify(scripts));
     check('página: compactada (gzip)', pg.encoding === 'gzip', pg.encoding);
     const arquivosPg = [...new Set([...pg.text.matchAll(/(?:href|src)="(\/p\/[^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&')))];

@@ -44,7 +44,7 @@ function rotasPrevia(slug) {
   };
 }
 const ROTAS_EXPORTACAO = {
-  css: 'assets/site.css', js: 'assets/site.js', tema: 'assets/tema.css', icone: 'assets/icone.svg', bb: 'assets/barbearia.css',
+  css: 'assets/site.css', js: 'assets/site.js', tema: 'assets/tema.css', icone: 'assets/icone.svg', bb: 'assets/barbearia.css', od: 'assets/odontologia.css', odJs: 'assets/odontologia.js',
   fonteHtml: (a) => `assets/${a}`, fonteCss: (a) => a,
   foto: (k, w) => `fotos/foto-${k + 1}-${w}.jpg`
 };
@@ -589,8 +589,10 @@ const RENDER = { provas, catalogo, beneficios, passos, sobre, galeria, perguntas
 
 /** HTML completo do site. modo: 'demo' (prévia) ou 'oficial' (exportação). */
 function pagina(lead, opts = {}) {
-  // Barbearia: site próprio (src/site/barbearia.js); os outros nichos continuam aqui, sem mudança
-  if (pj.segmentoDe(lead).agenda) return require('./barbearia').pagina(lead, opts);
+  // Barbearia e odontologia: site próprio (src/site/barbearia.js e src/site/odontologia.js); os outros nichos continuam aqui
+  const site = pj.segmentoDe(lead).site;
+  if (site === 'barbearia') return require('./barbearia').pagina(lead, opts);
+  if (site === 'odontologia') return require('./odontologia').pagina(lead, opts);
   const c = contexto(lead, opts);
   const t = c.t;
   const { preload } = temas.fontesDoPar(c.d.fontes, '');
@@ -652,6 +654,14 @@ function veuDaAbertura(luz) {
 `;
 }
 
+/** CSS do tema que só o site próprio do nicho usa (as cores da seção invertida da barbearia e da odontologia). */
+function cssDoSite(lead) {
+  const site = pj.segmentoDe(lead).site;
+  if (site === 'barbearia') return require('./barbearia').cssTema(lead);
+  if (site === 'odontologia') return require('./odontologia').cssTema(lead);
+  return '';
+}
+
 function css(lead, { rotas } = {}) {
   const pv = lead.previa || {};
   const d = pv.projeto.direcao;
@@ -666,7 +676,7 @@ function css(lead, { rotas } = {}) {
   const capa = d.abertura === 'imersiva' && d.capa ? (pv.fotos || [])[d.capa - 1] : null;
   return `${facesOk}
 :root{${temas.cssCores(cores)};--f-tit:"${famTit.css}",${famTit.reserva};--f-txt:"${famTxt.css}",${famTxt.reserva};--tit-peso:${par.peso};--tit-espaco:${par.espaco};--tit-altura:${par.altura};--tit-caixa:${par.caixa ? 'uppercase' : 'none'};--tit-escala:${par.escala};--em-estilo:${par.italico ? 'italic' : 'normal'};--txt-forte:${pesoTxtForte}}
-${capa ? veuDaAbertura(capa.luz) : ''}${pj.segmentoDe(lead).agenda ? require('./barbearia').cssTema(lead) : ''}`;
+${capa ? veuDaAbertura(capa.luz) : ''}${cssDoSite(lead)}`;
 }
 
 /** Ícone da aba do navegador: o ícone do segmento sobre a cor principal do site. */

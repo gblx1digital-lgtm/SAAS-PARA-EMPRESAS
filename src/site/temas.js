@@ -70,8 +70,22 @@ const PARES = {
     nome: 'Artesanal', resumo: 'serifada gorducha e simpática (Young Serif) + texto contemporâneo (Instrument Sans); padaria, empório, comida caseira',
     tit: ['youngserif', [[400, 'normal']]], txt: ['instrumentsans', [[400, 'normal'], [600, 'normal']]],
     peso: 400, espaco: '-0.02em', altura: 1.08, italico: false, caixa: false, escala: 0.98
+  },
+  // Só para os nichos indicados (não entram nas instruções gerais da IA: os outros nichos continuam com a mesma lista).
+  // Usam arquivos de fonte que o sistema já serve.
+  acolhedor: {
+    nome: 'Acolhedor', resumo: 'serifada calorosa (Fraunces) + texto amigável e redondo (Figtree); consultório familiar, de bairro, acolhedor',
+    tit: ['fraunces', [[600, 'normal'], [600, 'italic']]], txt: ['figtree', [[400, 'normal'], [700, 'normal']]],
+    peso: 600, espaco: '-0.015em', altura: 1.08, italico: true, caixa: false, escala: 0.98, nichos: ['odontologia']
+  },
+  infantil: {
+    nome: 'Infantil', resumo: 'grotesca divertida (Bricolage Grotesque) + texto amigável (Figtree), com mais respiro; odontopediatria, crianças e famílias',
+    tit: ['bricolage', [[800, 'normal']]], txt: ['figtree', [[400, 'normal'], [700, 'normal']]],
+    peso: 800, espaco: '-0.02em', altura: 1.04, italico: false, caixa: false, escala: 0.94, nichos: ['odontologia']
   }
 };
+/** O par de fontes pode ser usado neste nicho? (os gerais servem para todos) */
+const parDoNicho = (id, nicho) => Boolean(PARES[id]) && (!PARES[id].nichos || PARES[id].nichos.includes(nicho));
 
 const arquivoFonte = (fam, peso, estilo) => `fontes/${fam}-${peso}${estilo === 'italic' ? '-italico' : ''}.woff2`;
 
@@ -170,7 +184,13 @@ const PALETAS = {
   vinho: { nome: 'Vinho', base: 'escuro', clima: 'vinho profundo e dourado; elegante, noturno, especial', fundo: '#1A0F13', tinta: '#F6ECE8', primaria: '#D6A65C', acento: '#D6A65C', escuro: '#100A0C' },
   // Só para os nichos indicados (não entram nas instruções gerais da IA: os outros nichos continuam com a mesma lista)
   couro: { nome: 'Couro', base: 'claro', clima: 'couro, creme e grafite; barbearia clássica e tradicional, cadeira de couro', fundo: '#F7F1E8', tinta: '#231A14', primaria: '#7B4A2A', acento: '#A86B32', escuro: '#1E1611', nichos: ['barbearia'] },
-  ingles: { nome: 'Verde inglês', base: 'escuro', clima: 'verde inglês profundo, latão e creme; barbearia de luxo, clube de cavalheiros', fundo: '#0F1A16', tinta: '#EEF2EC', primaria: '#D4AF6A', acento: '#8CC7A6', escuro: '#08110E', nichos: ['barbearia'] }
+  ingles: { nome: 'Verde inglês', base: 'escuro', clima: 'verde inglês profundo, latão e creme; barbearia de luxo, clube de cavalheiros', fundo: '#0F1A16', tinta: '#EEF2EC', primaria: '#D4AF6A', acento: '#8CC7A6', escuro: '#08110E', nichos: ['barbearia'] },
+  champanhe: { nome: 'Champanhe', base: 'claro', clima: 'champanhe, off-white e cacau; estética sofisticada, delicada, lentes e clareamento', fundo: '#FBF7F2', tinta: '#2A2220', primaria: '#7E5E45', acento: '#C29B6C', escuro: '#251C18', nichos: ['odontologia'] },
+  aqua: { nome: 'Água', base: 'claro', clima: 'azul-água, branco e coral suave; moderna, fresca, consultório com estrutura nova', fundo: '#F4F9FB', tinta: '#0D2330', primaria: '#0A6F94', acento: '#F08A5D', escuro: '#0B2230', nichos: ['odontologia'] },
+  mel: { nome: 'Mel', base: 'claro', clima: 'mel, creme e verde-oliva; familiar e acolhedora, consultório de bairro', fundo: '#FBF6EE', tinta: '#2B2318', primaria: '#8A5410', acento: '#6E8B3D', escuro: '#281F15', nichos: ['odontologia'] },
+  petroleo: { nome: 'Petróleo', base: 'claro', clima: 'verde-petróleo profundo, gelo e cobre; especializada, técnica e confiável', fundo: '#F3F7F7', tinta: '#0F2326', primaria: '#0E4D52', acento: '#B9733F', escuro: '#0B1E21', nichos: ['odontologia'] },
+  onix: { nome: 'Ônix', base: 'escuro', clima: 'ônix, marfim e dourado suave; alto padrão, discreto e sofisticado', fundo: '#121315', tinta: '#F2EEE7', primaria: '#D8B98C', acento: '#D8B98C', escuro: '#09090B', nichos: ['odontologia'] },
+  coral: { nome: 'Coral', base: 'claro', clima: 'coral, menta e amarelo-sol; odontopediatria, alegre e acolhedora', fundo: '#FFF8F2', tinta: '#2A1A17', primaria: '#C9452C', acento: '#1E9C8C', escuro: '#2A1A17', nichos: ['odontologia'] }
 };
 /** A paleta pode ser usada neste nicho? (as gerais servem para todos) */
 const paletaDoNicho = (id, nicho) => Boolean(PALETAS[id]) && (!PALETAS[id].nichos || PALETAS[id].nichos.includes(nicho));
@@ -220,7 +240,7 @@ function coresDe(p, corMarca = '') {
 }
 
 /**
- * Cores da seção invertida (só nas barbearias): na paleta escura, uma seção clara (creme tirado da cor
+ * Cores da seção invertida (barbearias e odontologia): na paleta escura, uma seção clara (creme tirado da cor
  * do texto); na clara, uma faixa escura (o escuro da paleta). Mesmas regras de contraste da paleta;
  * a cor principal escurece ou clareia até se destacar do fundo novo (3:1).
  */
@@ -259,5 +279,5 @@ function paresDeContraste(c) {
 }
 
 module.exports = {
-  PARES, PALETAS, FAMILIAS, arquivosDeFontes, fontesDoPar, cores, coresInvertidas, cssCores, paresDeContraste, contraste, misturar, comContraste, HEX, paletaDoNicho
+  PARES, PALETAS, FAMILIAS, arquivosDeFontes, fontesDoPar, cores, coresInvertidas, cssCores, paresDeContraste, contraste, misturar, comContraste, HEX, paletaDoNicho, parDoNicho
 };

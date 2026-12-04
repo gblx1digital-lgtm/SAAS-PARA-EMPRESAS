@@ -198,11 +198,154 @@ function bloqueioDeExemplo(db, agora) {
   return null;
 }
 
+// ─── Odontologia (consultórios) ───────────────────────────────────────────────
+// Tratamentos que o paciente marca direto; os outros viram "Avaliação para <tratamento>" (tudo começa pela avaliação)
+const DIRETOS = ['avaliacao', 'limpeza', 'prevencao', 'clinica', 'urgencia', 'infantil'];
+const DURACAO_OD = { limpeza: 45 };
+const MARCAS = /^(invisalign|botox)$/;
+/** "Implantes dentários" → "implantes dentários" (sem mexer em siglas e marcas). */
+function minuscula(nome) {
+  const s = String(nome || '').trim();
+  const primeira = s.split(/\s+/)[0] || '';
+  if (/^\p{Lu}[\p{Ll}]/u.test(primeira) && !MARCAS.test(semAcento(primeira))) return s.charAt(0).toLowerCase() + s.slice(1);
+  return s;
+}
+
+/**
+ * Atendimentos da demonstração do consultório: a "Primeira avaliação" (ou a avaliação do site), um para cada tratamento
+ * do site (s1, s2... na ordem do catálogo, os mesmos códigos dos botões "Agendar") e a "Consulta de retorno", confirmada
+ * pelo consultório. confirmacao: 'automatica' (confirmado na hora) ou 'consultorio' (aguarda o consultório).
+ * Sem preço (a odontologia não mostra valores) e com durações de exemplo.
+ */
+function servicosOdonto(projeto) {
+  const T = require('../site/odontologia-tratamentos');
+  const itens = (projeto && projeto.textos && projeto.textos.catalogo && projeto.textos.catalogo.itens) || [];
+  const base = (extra) => ({ descricao: '', categoria: 'Consultas', preco: null, precoExemplo: null, itens: [], ativo: true, exemplo: true, origem: 'exemplo', ...extra });
+  const doSite = itens.map((i, k) => {
+    const t = T.tratamentoDe(i.nome);
+    const tipo = t ? t.id : 'geral';
+    const direto = DIRETOS.includes(tipo);
+    return base({
+      id: `s${k + 1}`, nome: direto ? String(i.nome) : `Avaliação para ${minuscula(i.nome)}`, descricao: String(i.descricao || ''),
+      categoria: String(i.categoria || 'Tratamentos'), duracao: DURACAO_OD[tipo] || 30, confirmacao: t ? t.confirmacao : 'automatica',
+      tratamento: tipo, exemplo: i.origem === 'exemplo', origem: i.origem || 'exemplo', icone: (t && t.icone) || i.icone || 'dente'
+    });
+  });
+  const avaliacao = doSite.find(s => s.tratamento === 'avaliacao');
+  const primeira = avaliacao ? [] : [base({ id: 'av', nome: 'Primeira avaliação', descricao: 'A primeira conversa com o dentista, para entender o que você precisa.', duracao: 30, confirmacao: 'automatica', tratamento: 'avaliacao', icone: 'prancheta' })];
+  const retorno = base({ id: 'ret', nome: 'Consulta de retorno', descricao: 'Para quem já é paciente e vai continuar um tratamento.', duracao: 30, confirmacao: 'consultorio', tratamento: 'retorno', icone: 'calendario' });
+  // A avaliação vem primeiro (é o atendimento mais comum e o dos "próximos horários" do site)
+  return [...primeira, ...(avaliacao ? [avaliacao] : []), ...doSite.filter(s => s !== avaliacao), retorno];
+}
+
+const PROFISSIONAIS_OD = [
+  { id: 'p1', nome: 'Dra. Helena', iniciais: 'H', descricao: 'Primeiras consultas, prevenção e tratamentos do dia a dia.', almoco: ['12:00', '13:00'] },
+  { id: 'p2', nome: 'Dr. Paulo', iniciais: 'P', descricao: 'Primeiras consultas e acompanhamento dos tratamentos.', almoco: ['13:00', '14:00'], folga: true }
+];
+/**
+ * Quem atende na demonstração: com o nome de um dentista na empresa ("Dra. Tatiani Siqueira"), só essa pessoa (a etapa
+ * do profissional some do agendamento); numa clínica, 2 profissionais de exemplo (marcados, sem foto, sem especialidade).
+ */
+function profissionaisOdonto(lead, servicos, funcionamento) {
+  const pessoa = require('../site/odontologia-tratamentos').pessoaDe(regras.nomeCurto(lead.name));
+  const todos = servicos.map(s => s.id);
+  const almoco = (a, b, nome = 'Almoço') => [{ dias: [], ini: M.paraMin(a), fim: M.paraMin(b), nome }];
+  if (pessoa) {
+    return [{
+      id: 'p1', nome: pessoa.completo, iniciais: pessoa.iniciais, cor: 1, especialidades: [], descricao: '', servicos: todos, horarios: null,
+      intervalos: almoco('12:00', '13:00'), folgas: [], ferias: [], ativo: true, exemplo: false, pessoa: true
+    }];
+  }
+  const folga = [3, 2, 1, 4].find(d => (funcionamento[d] || []).length);
+  return PROFISSIONAIS_OD.map((p, i) => ({
+    id: p.id, nome: p.nome, iniciais: p.iniciais, cor: i + 1, especialidades: [], descricao: p.descricao, servicos: todos, horarios: null,
+    intervalos: almoco(p.almoco[0], p.almoco[1]), folgas: p.folga && folga !== undefined ? [folga] : [], ferias: [], ativo: true, exemplo: true
+  }));
+}
+
+const PACIENTES = ['Ana Paula Ribeiro', 'Mariana Costa', 'Juliana Alves', 'Camila Rocha', 'Fernanda Lima', 'Beatriz Souza', 'Larissa Martins',
+  'Patrícia Gomes', 'Renata Dias', 'Carolina Reis', 'Aline Freitas', 'Vanessa Moura', 'Letícia Ramos', 'Gabriela Nunes', 'Isabela Teixeira',
+  'Luana Barros', 'Pedro Henrique', 'João Vitor', 'Lucas Oliveira', 'Rafael Santos', 'Bruno Carvalho', 'Thiago Pereira', 'Gustavo Ribeiro',
+  'Felipe Araújo', 'Rodrigo Mendes', 'André Lopes', 'Marcelo Pires', 'Eduardo Castro', 'Daniel Moreira', 'Vinícius Prado', 'Sérgio Antunes',
+  'Cláudia Medeiros', 'Helena Duarte', 'Roberto Vieira', 'Tânia Cardoso', 'Márcio Batista'];
+// Consultório: menos cheio que uma barbearia (consultas mais longas e espaçadas)
+const ocupacaoOd = (dias) => (dias <= 0 ? 0.5 : Math.max(0.12, 0.4 - dias * 0.05));
+
+/** Consultas fictícias (sem telefone e sem nenhuma informação clínica): só nome, atendimento, dia e situação. */
+function consultasDeExemplo(db, { agora, slug }) {
+  const lista = [];
+  const servs = db.servicos.filter(s => s.ativo !== false);
+  const peso = (s) => (s.tratamento === 'avaliacao' ? 5 : s.tratamento === 'retorno' ? 3 : s.tratamento === 'limpeza' ? 3 : 1);
+  for (let d = -7; d <= 7; d++) {
+    const data = M.somarDias(agora.data, d);
+    const rnd = sorteio(hash(`od:${slug}:${data}`));
+    for (const p of db.profissionais) {
+      const meus = servs.filter(s => p.servicos.includes(s.id));
+      if (!meus.length) continue;
+      const total = meus.reduce((t, s) => t + peso(s), 0);
+      const escolher = () => { let r = rnd() * total; for (const s of meus) { r -= peso(s); if (r <= 0) return s; } return meus[meus.length - 1]; };
+      for (const [a, b] of M.janelas(db, p, data)) {
+        let t = a;
+        while (t < b) {
+          if (rnd() < ocupacaoOd(d)) {
+            const s = escolher();
+            if (t + s.duracao > b) break;
+            const fim = t + s.duracao;
+            const passou = d < 0 || (d === 0 && fim <= agora.min);
+            const r = rnd();
+            const status = passou ? (r < 0.06 ? 'faltou' : r < 0.12 ? 'cancelado' : 'concluido') : (r < 0.05 ? 'cancelado' : 'confirmado');
+            lista.push({
+              id: `ex-${data}-${p.id}-${t}`, codigo: M.novoCodigo({ agendamentos: lista }, rnd), profissional: p.id, servicos: [s.id],
+              data, ini: t, fim, duracao: s.duracao, valor: null,
+              cliente: { nome: PACIENTES[Math.floor(rnd() * PACIENTES.length)], whats: '', obs: '' },
+              status, origem: 'exemplo'
+            });
+            t = fim + (rnd() < 0.4 ? 15 : 0);
+          } else {
+            t += rnd() < 0.5 ? 30 : 60;
+          }
+        }
+      }
+    }
+  }
+  return lista.sort((x, y) => (x.data === y.data ? x.ini - y.ini : x.data < y.data ? -1 : 1));
+}
+
+/** Banco da demonstração do consultório (mesmo formato do da barbearia, com nicho: 'odontologia'). */
+function demonstracaoOdonto(lead, { agora = new Date() } = {}) {
+  const pv = lead.previa || {};
+  const fuso = M.fusoDaUF(lead.uf);
+  const hoje = M.agoraNoFuso(fuso, agora);
+  const servicos = servicosOdonto(pv.projeto);
+  const g = funcionamentoDoGoogle(lead.hours);
+  const ano = Number(hoje.data.slice(0, 4));
+  const feriados = [...M.feriadosNacionais(ano), ...M.feriadosNacionais(ano + 1)].filter(f => f.data >= M.somarDias(hoje.data, -10));
+  const profissionais = profissionaisOdonto(lead, servicos, g.funcionamento);
+  const db = {
+    versao: VERSAO, nicho: 'odontologia', slug: pv.slug, geradoEm: hoje.data,
+    empresa: {
+      nome: regras.nomeCurto(lead.name), endereco: lead.address || [lead.bairro, lead.city, lead.uf].filter(Boolean).join(', '),
+      cidade: [lead.city, lead.uf].filter(Boolean).join(' - ')
+    },
+    exemplo: { horario: g.exemplo, profissionais: profissionais.some(p => p.exemplo), duracoes: true },
+    config: {
+      fuso, passoMin: 15, intervaloMin: 0, antecedenciaMin: 60, horizonteDias: 45, multiplos: false, cancelamentoHoras: 24,
+      funcionamento: g.funcionamento, feriados, especiais: [], bloqueios: []
+    },
+    servicos,
+    profissionais,
+    agendamentos: []
+  };
+  db.agendamentos = consultasDeExemplo(db, { agora: hoje, slug: pv.slug || lead.id || '' });
+  return db;
+}
+
 /**
  * Banco inicial da demonstração (o que a página de agendamento e o painel carregam).
  * agora: Date (o dia e a hora são os da barbearia, pelo fuso da UF).
  */
 function demonstracao(lead, { agora = new Date() } = {}) {
+  if (pj.segmentoDe(lead).site === 'odontologia') return demonstracaoOdonto(lead, { agora });
   const pv = lead.previa || {};
   const projeto = pv.projeto;
   const fuso = M.fusoDaUF(lead.uf);

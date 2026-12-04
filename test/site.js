@@ -220,7 +220,7 @@ function avaliacaoNoHtml(html, lead) {
 // O horário completo só na tabela do cartão de localização (a linha "Hoje: ..." da abertura pode). A seção
 // "Como o dono acompanha a agenda" (barbearia) diz que o painel tem o horário de funcionamento: não é o horário.
 function horarioForaDoCartao(html) {
-  const fora = html.replace(/<section class="secao local-(?:cartao|mapa)(?: [^"]*)?" id="contato"[\s\S]*?<\/section>/, '').replace(/<section class="secao dono" id="painel-do-dono"[\s\S]*?<\/section>/, '');
+  const fora = html.replace(/<section class="secao (?:local-(?:cartao|mapa)|od-local)(?: [^"]*)?" id="contato"[\s\S]*?<\/section>/, '').replace(/<section class="secao dono" id="painel-do-dono"[\s\S]*?<\/section>/, '');
   return pedacosDoHtml(fora).filter(s => !/^Hoje: /.test(s) && pj.regraQuebrada(s) === 'horario');
 }
 function problemasDoHtml(html, lead, modo) {
@@ -237,7 +237,11 @@ function problemasDoHtml(html, lead, modo) {
   if (/undefined|NaN|\[object Object\]/.test(html)) p.push('valor vazio no HTML');
   if (/\sstyle="/i.test(html) || /<style[\s>]/i.test(html)) p.push('estilo em linha (a política de segurança bloqueia)');
   const scripts = html.match(/<script\b[^>]*>/gi) || [];
-  if (scripts.length !== 1 || !/src="[^"]*site\.js"/.test(scripts[0]) || !/\bdefer\b/.test(scripts[0])) p.push(`scripts: ${scripts.join(' ')}`);
+  // Odontologia: o site.js de todos e o script próprio dela (janelas dos tratamentos e "Aberto agora"), os dois com defer
+  const odonto = /<html[^>]* class="od\b/.test(html);
+  const scriptsOk = scripts.length === (odonto ? 2 : 1) && /src="[^"]*site\.js"/.test(scripts[0]) && scripts.every(x => /\bdefer\b/.test(x)) &&
+    (!odonto || /src="[^"]*odontologia\.js(\?v=[0-9a-f]+)?"/.test(scripts[1]));
+  if (!scriptsOk) p.push(`scripts: ${scripts.join(' ')}`);
   for (const tag of ['section', 'div', 'ul', 'a', 'button', 'form', 'dialog', 'details']) {
     const abre = (html.match(new RegExp(`<${tag}[\\s>]`, 'g')) || []).length;
     const fecha = (html.match(new RegExp(`</${tag}>`, 'g')) || []).length;
@@ -301,7 +305,8 @@ for (const c of CASOS) {
   const semFotos = pj.conferir(copia(c.projeto), { ...c.lead, photos: [] }, { totalFotos: 0 }).projeto;
   const html0 = pagina.pagina(leadCom(c, semFotos, 0), { base: 'https://exemplo.com.br' });
   // (barbearia: a abertura "marca", com o monograma e a faixa listrada)
-  check(`página (${c.nome}): sem fotos, abertura tipográfica e nenhuma foto`, /hero-tipografica|hero bb-marca/.test(html0) && !/\/foto\//.test(html0));
+  // (odontologia: o "painel", com o cartão do consultório e os próximos horários)
+  check(`página (${c.nome}): sem fotos, abertura tipográfica e nenhuma foto`, /hero-tipografica|hero bb-marca|od-painel-hero/.test(html0) && !/\/foto\//.test(html0));
 }
 
 // ─── 3b. Barbearia: padrão do nicho, formulário com "Serviço" e ícones próprios ─
@@ -335,7 +340,8 @@ for (const c of CASOS) {
   const corpo = (n) => icones.icone(n).replace(/^<svg[^>]*>|<\/svg>$/g, '');
   check('barbearia: os ícones próprios aparecem no site (pente, navalha e bigode)', ['pente', 'navalha', 'bigode'].every(n => html.includes(corpo(n))));
   const htmlClinica = pagina.pagina(leadCom(CASOS[2], pj.conferir(copia(fx.PROJETO_CLINICA), fx.CLINICA, { totalFotos: 0 }).projeto, 0), { base: 'https://exemplo.com.br' });
-  check('clínica: o formulário continua pedindo o "Motivo"', /<label for="f-motivo">Motivo<\/label>/.test(htmlClinica) && /data-rotulo="Motivo"/.test(htmlClinica));
+  check('clínica (demonstração): sem o formulário do WhatsApp; "Agendar avaliação" leva ao agendamento online', !/id="form-acao"/.test(htmlClinica) &&
+    /<a class="btn btn-cor btn-lg" href="\/p\/teste-clinica-abc123\/agendar"><span>Agendar avaliação<\/span>/.test(htmlClinica), (htmlClinica.match(/<div class="acoes">.{0,200}/) || [''])[0]);
   const site = fs.readFileSync(require('path').join(__dirname, '..', 'src', 'site', 'site.js'), 'utf8');
   check('script do site: a mensagem do agendamento usa o rótulo do campo ("Serviço: ...")', /getAttribute\('data-rotulo'\)/.test(site));
 }
@@ -552,7 +558,7 @@ for (const c of CASOS) {
       const lead = leadCom(c, antigo, 0);
       const html = pagina.pagina(lead, modo === 'oficial' ? { base: 'https://exemplo.com.br', modo, rotas: pagina.ROTAS_EXPORTACAO } : { base: 'https://exemplo.com.br' });
       const pr = problemasDoHtml(html, lead, modo);
-      const lista = html.match(/<(ul|ol) class="(?:ben-(?:lista|faixa-lista|grade)|bb-difs-lista)[^"]*">([\s\S]*?)<\/\1>/);
+      const lista = html.match(/<(ul|ol) class="(?:ben-(?:lista|faixa-lista|grade)|bb-difs-lista|od-difs-lista)[^"]*">([\s\S]*?)<\/\1>/);
       const beneficios = lista ? (lista[2].match(/<li[\s>]/g) || []).length : 0;
       if (beneficios < 3) pr.push(`${beneficios} benefícios`);
       if (/Elogiado|class="etq etq-fav"/.test(html)) pr.push('etiqueta "Elogiado"');
