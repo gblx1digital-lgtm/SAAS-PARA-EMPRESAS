@@ -18,6 +18,7 @@ const temas = require('./temas');
 const pagina = require('./pagina');
 const fotos = require('./fotos');
 const pj = require('./projeto');
+const ilustrativas = require('./ilustrativas');
 
 const PASTA = __dirname;
 
@@ -70,7 +71,7 @@ function consultorioDe(lead) {
   return { responsavel: k.responsavel, cro: k.cro, especialidades: k.especialidades || '', formacao: k.formacao || '', texto: k.texto || '' };
 }
 
-function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem' }, agora = new Date(), consultorio = null } = {}) {
+function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem' }, agora = new Date(), consultorio = null, ilustrativas: banco = [] } = {}) {
   const n = regras.nomeCurto(lead.name);
   const odonto = lead.segment === 'odontologia';
   const digitos = String(lead.phone || '').replace(/\D/g, '');
@@ -133,7 +134,11 @@ function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem'
       linhas.push('  Com a versão oficial ativada e a agenda aberta, exporte de novo para levar ao agendamento de verdade.');
     }
   }
-  linhas.push('', 'ARQUIVOS', '- index.html: a página.', `- assets/: estilo (site.css${barbearia ? ', barbearia.css' : site === 'odontologia' ? ', odontologia.css' : ''} e tema.css), script (site.js${site === 'odontologia' ? ' e odontologia.js' : ''}), fontes e ícone.`, '- fotos/: as fotos em três tamanhos (o navegador escolhe a certa para cada tela).', '');
+  // Odontologia: imagens ilustrativas do banco do sistema (licença e a página de cada uma)
+  if (banco.length) linhas.push('', 'IMAGENS ILUSTRATIVAS', ...ilustrativas.creditos(banco));
+  linhas.push('', 'ARQUIVOS', '- index.html: a página.', `- assets/: estilo (site.css${barbearia ? ', barbearia.css' : site === 'odontologia' ? ', odontologia.css' : ''} e tema.css), script (site.js${site === 'odontologia' ? ' e odontologia.js' : ''}), fontes e ícone.`, '- fotos/: as fotos em três tamanhos (o navegador escolhe a certa para cada tela).');
+  if (banco.length) linhas.push('- assets/ilustrativas/: as imagens ilustrativas (WebP), nos tamanhos que a página usa.');
+  linhas.push('');
   return linhas.join('\r\n');
 }
 
@@ -151,7 +156,8 @@ async function exportar(lead, { agora = new Date(), baixar, base = '' } = {}) {
   // Consultório: sem o responsável técnico e o CRO da versão oficial, nada é montado (erro 409)
   const consultorio = site === 'odontologia' ? consultorioDe(lead) : null;
   const agenda = agendaOficialDe(lead, base);
-  add('index.html', pagina.pagina(lead, { modo: 'oficial', rotas, agora, agendaOficial: agenda.situacao === 'ligada' ? agenda : null, ...(consultorio ? { consultorio } : {}) }));
+  const html = pagina.pagina(lead, { modo: 'oficial', rotas, agora, agendaOficial: agenda.situacao === 'ligada' ? agenda : null, ...(consultorio ? { consultorio } : {}) });
+  add('index.html', html);
   add('assets/site.css', fs.readFileSync(path.join(PASTA, 'estilo.css')));
   add('assets/site.js', fs.readFileSync(path.join(PASTA, 'site.js')));
   // Barbearia e odontologia: o estilo próprio do site (src/site/barbearia.css, src/site/odontologia.css)
@@ -160,7 +166,11 @@ async function exportar(lead, { agora = new Date(), baixar, base = '' } = {}) {
     add('assets/odontologia.css', fs.readFileSync(path.join(PASTA, 'odontologia.css')));
     add('assets/odontologia.js', fs.readFileSync(path.join(PASTA, 'odontologia-navegador.js')));
   }
-  add('assets/tema.css', pagina.css(lead, { rotas }));
+  const tema = pagina.css(lead, { rotas });
+  add('assets/tema.css', tema);
+  // Odontologia: só as imagens ilustrativas que a página usa
+  const nomesBanco = site === 'odontologia' ? ilustrativas.usadas(html + tema) : [];
+  for (const n of nomesBanco) add(rotas.odBanco(n), fs.readFileSync(ilustrativas.arquivo(n).caminho));
   add('assets/icone.svg', pagina.iconeSvg(lead));
   const mapa = temas.arquivosDeFontes();
   for (const a of temas.fontesDoPar(pv.projeto.direcao.fontes, '').arquivos) add(`assets/${a}`, fs.readFileSync(mapa[a]));
@@ -178,7 +188,8 @@ async function exportar(lead, { agora = new Date(), baixar, base = '' } = {}) {
   }
   // Com a agenda de verdade, os serviços do site são os da barbearia (sem itens de exemplo); o consultório nunca tem
   const exemplos = agenda.situacao === 'ligada' || consultorio ? [] : pv.projeto.textos.catalogo.itens.filter(i => i.origem === 'exemplo').map(i => i.nome);
-  add('LEIA-ME.txt', leiaMe(lead, { semFotos, exemplos, agenda, agora, ...(consultorio ? { consultorio } : {}) }));
+  const banco = ilustrativas.fotosDosArquivos(nomesBanco);
+  add('LEIA-ME.txt', leiaMe(lead, { semFotos, exemplos, agenda, agora, ...(consultorio ? { consultorio } : {}), ...(banco.length ? { ilustrativas: banco } : {}) }));
   const nome = `site-${kit.slug(regras.nomeCurto(lead.name))}.zip`;
   return { zip: kit.makeZip(arquivos, agora), nome, arquivos: arquivos.map(a => a.name) };
 }

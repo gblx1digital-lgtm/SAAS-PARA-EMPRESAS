@@ -190,7 +190,7 @@ function recentes(lead, n = 6) {
 // ─── Validação do link público ────────────────────────────────────────────────
 /**
  * Abre o link público como a empresa vai abrir: a página (200 e a marca da prévia) e os arquivos
- * dela (CSS, script, ícone, fonte e a foto da capa). Devolve { ok, erro }.
+ * dela (CSS, script, ícone, fonte, a foto da capa e, na odontologia, uma imagem ilustrativa). Devolve { ok, erro }.
  */
 async function validarLink(lead) {
   const url = urlPublica(lead);
@@ -214,6 +214,8 @@ async function validarLink(lead) {
     if (!html.includes(`data-previa="${lead.previa.slug}"`)) throw new Error('a página abriu, mas não é o site desta empresa');
     const essenciais = new Set(essenciaisDe(html));
     const capa = arquivosDe(html).find(a => /\/foto\/\d+\/\d+$/.test(a));
+    // Odontologia: uma das imagens ilustrativas da página (o banco do sistema)
+    const ilustrativa = arquivosDe(html).find(a => a.startsWith('/p/arquivos/od/'));
     // Barbearia: o agendamento online e o painel do dono (demonstração) também precisam abrir
     if (agendaExemplo.temAgenda(lead)) {
       for (const extra of ['agendar', 'painel']) {
@@ -222,7 +224,7 @@ async function validarLink(lead) {
         for (const a of essenciaisDe(h)) essenciais.add(a);
       }
     }
-    for (const a of [...essenciais, ...(capa ? [capa] : [])]) await pegar(`${base()}${a}`);
+    for (const a of [...essenciais, ...(capa ? [capa] : []), ...(ilustrativa ? [ilustrativa] : [])]) await pegar(`${base()}${a}`);
     return { ok: true };
   } catch (e) {
     return { ok: false, erro: `O link público não abriu direito: ${String(e.message || e).slice(0, 200)}.` };

@@ -40,13 +40,16 @@ function rotasPrevia(slug) {
   return {
     css: '/p/arquivos/v2/site.css', js: '/p/arquivos/v2/site.js', tema: `/p/${slug}/estilo.css`, icone: `/p/${slug}/icone.svg`,
     fonteHtml: (a) => `/p/arquivos/${a}`, fonteCss: (a) => `/p/arquivos/${a}`,
-    foto: (k, w) => `/p/${slug}/foto/${k}/${w}`
+    foto: (k, w) => `/p/${slug}/foto/${k}/${w}`,
+    // Odontologia: imagens ilustrativas do banco (src/site/ilustrativas.js)
+    odBanco: (a) => `/p/arquivos/od/${a}`
   };
 }
 const ROTAS_EXPORTACAO = {
   css: 'assets/site.css', js: 'assets/site.js', tema: 'assets/tema.css', icone: 'assets/icone.svg', bb: 'assets/barbearia.css', od: 'assets/odontologia.css', odJs: 'assets/odontologia.js',
   fonteHtml: (a) => `assets/${a}`, fonteCss: (a) => a,
-  foto: (k, w) => `fotos/foto-${k + 1}-${w}.jpg`
+  foto: (k, w) => `fotos/foto-${k + 1}-${w}.jpg`,
+  odBanco: (a) => `assets/ilustrativas/${a}`
 };
 
 /** Tudo o que as seções precisam, calculado uma vez. */

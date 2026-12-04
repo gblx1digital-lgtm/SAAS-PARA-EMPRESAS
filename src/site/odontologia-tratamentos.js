@@ -37,119 +37,124 @@ function icone(nome, cls = 'ico') {
 // ─── Tratamentos ──────────────────────────────────────────────────────────────
 // re: reconhece pelo nome (sem acento, minúsculo); a ordem importa (o mais específico primeiro).
 // confirmacao: como o agendamento da demonstração trata a avaliação deste tratamento ('automatica' ou 'consultorio').
-// foto: tema da foto ilustrativa (banco src/site/ilustrativas/odontologia), quando houver.
+// foto: tema da foto ilustrativa (banco src/site/ilustrativas/odontologia; estética só com a escala de cor, nunca
+// com pessoas, para a foto não parecer resultado). grupo: a categoria clicável da vitrine (GRUPOS).
+const GRUPOS = {
+  prevencao: 'Prevenção e rotina', estetica: 'Estética', restauracao: 'Restauração e canal', reabilitacao: 'Reabilitação',
+  ortodontia: 'Ortodontia', criancas: 'Crianças', gengiva: 'Gengiva e cirurgia', urgencia: 'Urgência', outros: 'Outros cuidados'
+};
 const TRATAMENTOS = [
   {
-    id: 'urgencia', re: /urgenc|emergenc|pronto[- ]atend|plantao/, icone: 'alerta', foto: 'consultorio', confirmacao: 'consultorio',
+    id: 'urgencia', re: /urgenc|emergenc|pronto[- ]atend|plantao/, icone: 'alerta', foto: 'sala', grupo: 'urgencia', confirmacao: 'consultorio',
     oQueE: 'Atendimento para situações que não podem esperar, como dor de dente forte, inchaço ou um dente quebrado.',
     quando: 'Quando a dor é forte, há inchaço no rosto ou na gengiva, sangramento que não para ou um dente quebrou.',
     comeca: 'Entre em contato com o consultório: ele confere a disponibilidade de horário e orienta o que fazer até a consulta.'
   },
   {
-    id: 'infantil', re: /infantil|crianc|kids|odontopediat|bebe|pediatr|odontobebe/, icone: 'crianca', foto: 'infantil', confirmacao: 'automatica',
+    id: 'infantil', re: /infantil|crianc|kids|odontopediat|bebe|pediatr|odontobebe/, icone: 'crianca', foto: 'escova', grupo: 'criancas', confirmacao: 'automatica',
     oQueE: 'Atendimento para bebês, crianças e adolescentes: prevenção, orientação aos pais e tratamento quando for preciso.',
     quando: 'Desde os primeiros dentes, para acompanhar o crescimento e criar na criança o hábito de ir ao dentista.',
     comeca: 'Com uma consulta tranquila, para a criança conhecer o consultório e o dentista, com os pais por perto.'
   },
   {
-    id: 'implantes', re: /implant|protocolo|carga imediata/, icone: 'implante', foto: 'modelo', confirmacao: 'automatica',
+    id: 'implantes', re: /implant|protocolo|carga imediata/, icone: 'implante', foto: 'modelo', grupo: 'reabilitacao', confirmacao: 'automatica',
     oQueE: 'Reposição de um dente perdido com um pino fixado no osso, que depois recebe uma coroa no lugar do dente.',
     quando: 'Quando falta um ou mais dentes e você quer conversar sobre as formas de repor.',
     comeca: 'Com uma avaliação e, se o dentista pedir, exames de imagem para planejar cada etapa.'
   },
   {
-    id: 'ortodontia', re: /ortodon|aparelho|alinhador|invisalign|ortopedia funcional|mordida/, icone: 'aparelho', foto: 'alinhador', confirmacao: 'automatica',
+    id: 'ortodontia', re: /ortodon|aparelho|alinhador|invisalign|ortopedia funcional|mordida/, icone: 'aparelho', foto: 'alinhador', grupo: 'ortodontia', confirmacao: 'automatica',
     oQueE: 'Tratamento para alinhar os dentes e ajustar a mordida, com aparelho fixo ou alinhadores, conforme a indicação.',
     quando: 'Quando os dentes estão tortos, apinhados ou separados, ou quando a mordida não encaixa bem.',
     comeca: 'Com uma avaliação e a documentação ortodôntica (fotos e exames) que o dentista pede para planejar o tratamento.'
   },
   {
-    id: 'facetas', re: /lente|faceta|laminad/, icone: 'faceta', foto: 'modelo', confirmacao: 'automatica',
+    id: 'facetas', re: /lente|faceta|laminad/, icone: 'faceta', foto: 'escala', grupo: 'estetica', confirmacao: 'automatica',
     oQueE: 'Lâminas finas, de porcelana ou de resina, coladas na frente dos dentes para mudar a forma, a cor ou o tamanho.',
     quando: 'Quando você quer mudar a aparência do sorriso e o dentista avalia que as facetas são indicadas para o seu caso.',
     comeca: 'Com uma avaliação e o planejamento do sorriso, em que o dentista mostra as possibilidades e os limites de cada opção.'
   },
   {
-    id: 'clareamento', re: /clarea|branqueam/, icone: 'brilho', foto: 'sorriso', confirmacao: 'automatica',
+    id: 'clareamento', re: /clarea|branqueam/, icone: 'brilho', foto: 'escala', grupo: 'estetica', confirmacao: 'automatica',
     oQueE: 'Procedimento estético para deixar os dentes mais claros, feito com produtos próprios e acompanhamento do dentista.',
     quando: 'Quando a cor dos dentes incomoda. Antes, o dentista confere se dentes e gengiva estão saudáveis para clarear.',
     comeca: 'Com uma avaliação: o dentista indica se o clareamento é adequado para você e qual técnica faz sentido.'
   },
   {
-    id: 'harmonizacao', re: /harmoniz|botox|toxina|preenchim|bichectom/, icone: 'harmonia', foto: 'consultorio', confirmacao: 'consultorio',
+    id: 'harmonizacao', re: /harmoniz|botox|toxina|preenchim|bichectom/, icone: 'harmonia', foto: 'sala', grupo: 'estetica', confirmacao: 'consultorio',
     oQueE: 'Procedimentos estéticos da face feitos pelo dentista habilitado, sempre com avaliação e planejamento individual.',
     quando: 'Quando você quer conversar sobre a estética do rosto e do sorriso com um profissional.',
     comeca: 'Com uma consulta de avaliação, em que o dentista explica o que é indicado, os cuidados e as contraindicações.'
   },
   {
-    id: 'canal', re: /canal|endodon|pulp/, icone: 'canal', foto: 'instrumentos', confirmacao: 'consultorio',
+    id: 'canal', re: /canal|endodon|pulp/, icone: 'canal', foto: 'instrumentos', grupo: 'restauracao', confirmacao: 'consultorio',
     oQueE: 'Tratamento da parte interna do dente quando o nervo está inflamado ou infeccionado, para tentar preservar o dente.',
     quando: 'Quando há dor forte, sensibilidade ao frio ou ao calor que demora a passar, ou inchaço perto de um dente.',
     comeca: 'Com uma avaliação e, se necessário, uma radiografia, para o dentista confirmar a indicação.'
   },
   {
-    id: 'gengiva', re: /gengiv|periodon|raspagem/, icone: 'gengiva', foto: 'instrumentos', confirmacao: 'automatica',
+    id: 'gengiva', re: /gengiv|periodon|raspagem/, icone: 'gengiva', foto: 'instrumentos', grupo: 'gengiva', confirmacao: 'automatica',
     oQueE: 'Cuidado da gengiva e das estruturas que sustentam os dentes, da limpeza mais profunda ao acompanhamento.',
     quando: 'Quando a gengiva sangra ao escovar, fica inchada ou retraída, ou há mau hálito frequente.',
     comeca: 'Com uma avaliação da gengiva, para o dentista indicar o cuidado e a frequência das consultas.'
   },
   {
-    id: 'cirurgia', re: /siso|extra[cç]|cirurg|exodont/, icone: 'siso', foto: 'instrumentos', confirmacao: 'consultorio',
+    id: 'cirurgia', re: /siso|extra[cç]|cirurg|exodont/, icone: 'siso', foto: 'instrumentos', grupo: 'gengiva', confirmacao: 'consultorio',
     oQueE: 'Remoção de dentes que não podem ser mantidos ou que estão mal posicionados, como os do siso, com planejamento.',
     quando: 'Quando o siso incomoda, nasce torto ou o dentista indica a remoção de um dente.',
     comeca: 'Com uma avaliação e, quando o dentista pedir, exames de imagem para planejar a cirurgia.'
   },
   {
-    id: 'protese', re: /protese|dentadura|coroa|ponte fixa|\bponte\b|onlay|inlay/, icone: 'protese', foto: 'modelo', confirmacao: 'automatica',
+    id: 'protese', re: /protese|dentadura|coroa|ponte fixa|\bponte\b|onlay|inlay/, icone: 'protese', foto: 'modelo', grupo: 'reabilitacao', confirmacao: 'automatica',
     oQueE: 'Substituição de dentes perdidos ou muito danificados por peças fixas ou removíveis, feitas sob medida.',
     quando: 'Quando faltam dentes, um dente está muito desgastado ou uma prótese antiga não está mais adaptada.',
     comeca: 'Com uma avaliação para indicar o tipo de prótese e explicar as etapas.'
   },
   {
-    id: 'restauracao', re: /restaura|obtura|carie|resina/, icone: 'dente', foto: 'instrumentos', confirmacao: 'automatica',
+    id: 'restauracao', re: /restaura|obtura|carie|resina/, icone: 'dente', foto: 'instrumentos', grupo: 'restauracao', confirmacao: 'automatica',
     oQueE: 'Recupera a forma e a função de um dente com cárie, fratura ou desgaste, com o material indicado pelo dentista.',
     quando: 'Quando um dente tem cárie, lascou, ficou sensível ou uma restauração antiga quebrou.',
     comeca: 'Com uma avaliação para ver o tamanho do problema e o material mais adequado.'
   },
   {
-    id: 'bruxismo', re: /bruxism|\bplaca\b|\batm\b|\bdtm\b|mandibul|apertamento|ranger/, icone: 'placa', foto: 'modelo', confirmacao: 'automatica',
+    id: 'bruxismo', re: /bruxism|\bplaca\b|\batm\b|\bdtm\b|mandibul|apertamento|ranger/, icone: 'placa', foto: 'modelo', grupo: 'outros', confirmacao: 'automatica',
     oQueE: 'Acompanhamento de quem range ou aperta os dentes, com orientação e, quando indicado, uma placa para usar ao dormir.',
     quando: 'Quando você acorda com dor na mandíbula ou de cabeça, ou percebe desgaste nos dentes.',
     comeca: 'Com uma avaliação para entender os sinais e indicar o cuidado.'
   },
   {
-    id: 'limpeza', re: /limpeza|profilax|tartaro/, icone: 'escova', foto: 'escova', confirmacao: 'automatica',
+    id: 'limpeza', re: /limpeza|profilax|tartaro/, icone: 'escova', foto: 'escova', grupo: 'prevencao', confirmacao: 'automatica',
     oQueE: 'Remoção da placa bacteriana e do tártaro que a escovação do dia a dia não alcança, com orientação para o cuidado em casa.',
     quando: 'Na rotina de prevenção, com a frequência que o dentista indicar, ou quando a gengiva sangra ao escovar.',
     comeca: 'Com uma avaliação, que mostra o que precisa ser feito e com que frequência voltar.'
   },
   {
-    id: 'prevencao', re: /preven|fluor|selante/, icone: 'escudo', foto: 'escova', confirmacao: 'automatica',
+    id: 'prevencao', re: /preven|fluor|selante/, icone: 'escudo', foto: 'escova', grupo: 'prevencao', confirmacao: 'automatica',
     oQueE: 'Cuidados para evitar cáries e problemas na gengiva: consultas de rotina, limpeza, flúor e orientação de higiene.',
     quando: 'Sempre: com consultas regulares, na frequência que o dentista indicar para você.',
     comeca: 'Com uma avaliação, que mostra o que está bem e o que precisa de atenção.'
   },
   {
-    id: 'clinica', re: /clinic[oa] geral|odontologia geral|dentista geral|dentistica/, icone: 'dente', foto: 'consultorio', confirmacao: 'automatica',
+    id: 'clinica', re: /clinic[oa] geral|odontologia geral|dentista geral|dentistica/, icone: 'dente', foto: 'sala', grupo: 'prevencao', confirmacao: 'automatica',
     oQueE: 'Os cuidados do dia a dia com os dentes: consultas, limpeza, restaurações, prevenção e orientação.',
     quando: 'Para manter a saúde da boca em dia ou quando algo incomoda.',
     comeca: 'Com uma avaliação, em que o dentista examina dentes e gengiva e explica o que encontrou.'
   },
   {
-    id: 'estetica', re: /estetic|sorriso/, icone: 'sorriso', foto: 'sorriso', confirmacao: 'automatica',
+    id: 'estetica', re: /estetic|sorriso/, icone: 'sorriso', foto: 'escala', grupo: 'estetica', confirmacao: 'automatica',
     oQueE: 'Tratamentos para melhorar a aparência do sorriso, como clareamento, facetas e restaurações estéticas.',
     quando: 'Quando algo na aparência do sorriso incomoda você.',
     comeca: 'Com uma avaliação, em que o dentista explica quais opções são indicadas para o seu caso e os limites de cada uma.'
   },
   {
-    id: 'avaliacao', re: /avalia|consulta|primeira|check[- ]?up|revisao|diagnost|exame/, icone: 'prancheta', foto: 'consultorio', confirmacao: 'automatica',
+    id: 'avaliacao', re: /avalia|consulta|primeira|check[- ]?up|revisao|diagnost|exame/, icone: 'prancheta', foto: 'sala', grupo: 'prevencao', confirmacao: 'automatica',
     oQueE: 'A primeira conversa com o dentista: ele ouve o que você sente, examina dentes e gengiva e explica o que encontrou.',
     quando: 'Quando faz tempo desde a última consulta, quando algo incomoda ou antes de começar qualquer tratamento.',
     comeca: 'Você escolhe o horário, conta o que está sentindo e o dentista explica as opções antes de qualquer procedimento.'
   }
 ];
 const PADRAO = {
-  id: 'geral', icone: 'dente', foto: 'consultorio', confirmacao: 'automatica',
+  id: 'geral', icone: 'dente', foto: 'sala', grupo: 'outros', confirmacao: 'automatica',
   oQueE: '',
   quando: 'Converse com o consultório para saber se este tratamento é indicado para você.',
   comeca: 'Com uma avaliação, em que o dentista explica as opções antes de qualquer procedimento.'
@@ -209,4 +214,4 @@ function pessoaDe(nomeEmpresa) {
   return { titulo, nome: nomes.join(' '), completo: `${titulo} ${nomes.join(' ')}`, iniciais };
 }
 
-module.exports = { TRATAMENTOS, PADRAO, AVISO, ICONES_OD, icone, tratamentoDe, informacoesDe, pessoaDe };
+module.exports = { TRATAMENTOS, GRUPOS, PADRAO, AVISO, ICONES_OD, icone, tratamentoDe, informacoesDe, pessoaDe };

@@ -28,6 +28,7 @@ const agendaPaginas = require('./src/agenda/paginas');
 const agendaExemplo = require('./src/agenda/exemplo');
 const agendaContas = require('./src/agenda/contas');
 const pj = require('./src/site/projeto');
+const ilustrativas = require('./src/site/ilustrativas');
 const agendaRotas = require('./src/agenda/rotas');
 const { SEGMENTS, ANTIGOS, DEFAULT_AREAS } = require('./src/segments');
 
@@ -103,6 +104,13 @@ app.get(/^\/p\/arquivos\/(.+)$/, previaLimiter, (req, res) => {
   if (pacote) {
     res.set('Cache-Control', IS_PROD ? 'public, max-age=86400' : 'no-cache');
     return res.type(pacote.tipo).send(pacote.conteudo);
+  }
+  // Odontologia: imagens ilustrativas do banco (só os arquivos do catálogo; o nome muda com o conteúdo: cache longo)
+  if (nome.startsWith('od/')) {
+    const il = ilustrativas.arquivo(nome.slice(3));
+    if (!il) return res.status(404).end();
+    res.set('Cache-Control', IS_PROD ? 'public, max-age=31536000, immutable' : 'no-cache');
+    return res.type(il.tipo).sendFile(il.caminho);
   }
   const a = ARQUIVOS_PREVIA[nome];
   if (!a) return res.status(404).end();

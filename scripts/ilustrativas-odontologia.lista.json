@@ -1,0 +1,816 @@
+{
+  "sobre": "Curadoria das imagens ilustrativas da odontologia (banco Pexels, licença livre para uso comercial, sem atribuição obrigatória). Cada foto foi olhada uma a uma: nada de marca, texto, sangue, boca aberta de perto, procedimento ou rosto de dentista. Profissional só de máscara, de costas ou só as mãos. Recusadas na curadoria (exemplos): 4269691 (gaze com sangue ao fundo), 6627574 (marca no espelho), 14052564 (marca no monitor e dentes na tela), 6812429 e 33812025 (logotipo na parede), 6502746 (seringa), 8224633, 6627526 e 14052568 (boca aberta, procedimento), 5355723, 12746003, 4270084 e 5355709 (rosto de dentista).",
+  "baixadaEm": "2026-12-04",
+  "fotos": [
+    {
+      "pexels": 35438269,
+      "tema": "sala",
+      "pessoas": "nenhuma",
+      "usos": [
+        "topo",
+        "tratamento"
+      ],
+      "identidades": [
+        "sofisticada",
+        "altopadrao",
+        "familiar",
+        "especializada"
+      ],
+      "tom": "quente",
+      "foco": "baixo",
+      "pagina": "https://www.pexels.com/photo/modern-dental-office-with-dental-chair-equipment-35438269/",
+      "alt": "Consultório odontológico iluminado, com cadeira bege perto da janela"
+    },
+    {
+      "pexels": 30902075,
+      "tema": "sala",
+      "pessoas": "nenhuma",
+      "usos": [
+        "topo",
+        "tratamento"
+      ],
+      "identidades": [
+        "moderna",
+        "especializada",
+        "multidisciplinar",
+        "altopadrao"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "pagina": "https://www.pexels.com/photo/modern-dental-office-interior-with-equipment-30902075/",
+      "alt": "Sala de atendimento odontológico clara e moderna, com cadeira e equipamentos"
+    },
+    {
+      "pexels": 4269276,
+      "tema": "sala",
+      "pessoas": "nenhuma",
+      "usos": [
+        "topo",
+        "tratamento"
+      ],
+      "identidades": [
+        "moderna",
+        "especializada",
+        "sofisticada",
+        "altopadrao"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "pagina": "https://www.pexels.com/photo/back-view-of-a-dental-chair-in-a-clinic-4269276/",
+      "alt": "Cadeira odontológica preta e branca em uma sala clara, perto da janela"
+    },
+    {
+      "pexels": 6812453,
+      "tema": "sala",
+      "pessoas": "nenhuma",
+      "usos": [
+        "topo",
+        "final",
+        "tratamento"
+      ],
+      "identidades": [
+        "moderna",
+        "multidisciplinar",
+        "especializada",
+        "familiar",
+        "altopadrao",
+        "sofisticada"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "pagina": "https://www.pexels.com/photo/a-dental-equipment-in-the-clinic-6812453/",
+      "alt": "Consultório odontológico com cadeira, mesa de apoio e relógio na parede"
+    },
+    {
+      "pexels": 287237,
+      "tema": "sala",
+      "pessoas": "nenhuma",
+      "usos": [
+        "topo",
+        "final",
+        "tratamento"
+      ],
+      "identidades": [
+        "moderna",
+        "especializada",
+        "multidisciplinar",
+        "sofisticada",
+        "altopadrao"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "recorte": {
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 0.826
+      },
+      "pagina": "https://www.pexels.com/photo/black-and-white-dentist-chair-and-equipment-287237/",
+      "alt": "Cadeira odontológica e equipamentos em uma sala branca"
+    },
+    {
+      "pexels": 3881161,
+      "tema": "paciente",
+      "pessoas": "paciente-adulto",
+      "usos": [
+        "topo",
+        "final",
+        "sobre",
+        "experiencia"
+      ],
+      "identidades": [
+        "sofisticada",
+        "familiar",
+        "moderna",
+        "especializada",
+        "multidisciplinar",
+        "altopadrao"
+      ],
+      "tom": "quente",
+      "foco": "esquerda",
+      "pagina": "https://www.pexels.com/photo/smiling-young-ethnic-female-patient-sitting-in-dental-chair-in-modern-clinic-3881161/",
+      "alt": "Mulher sorrindo, sentada com tranquilidade em uma cadeira odontológica"
+    },
+    {
+      "pexels": 3845843,
+      "tema": "paciente",
+      "pessoas": "paciente-adulto",
+      "usos": [
+        "topo",
+        "sobre",
+        "experiencia"
+      ],
+      "identidades": [
+        "moderna",
+        "familiar",
+        "multidisciplinar"
+      ],
+      "tom": "claro",
+      "foco": "topo",
+      "serie": "consultorio-a",
+      "pagina": "https://www.pexels.com/photo/smiling-man-in-gray-sweater-holding-orange-mirror-3845843/",
+      "alt": "Homem sorrindo com um espelho de mão na cadeira odontológica"
+    },
+    {
+      "pexels": 3845744,
+      "tema": "paciente",
+      "pessoas": "paciente-adulto",
+      "usos": [
+        "topo",
+        "final",
+        "sobre",
+        "experiencia"
+      ],
+      "identidades": [
+        "familiar",
+        "moderna",
+        "multidisciplinar"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "serie": "consultorio-a",
+      "pagina": "https://www.pexels.com/photo/woman-holding-orange-mirror-3845744/",
+      "alt": "Mulher sorrindo com um espelho de mão durante a consulta odontológica"
+    },
+    {
+      "pexels": 3845550,
+      "tema": "paciente",
+      "pessoas": "paciente-adulto",
+      "usos": [
+        "topo",
+        "final",
+        "sobre",
+        "experiencia"
+      ],
+      "identidades": [
+        "moderna",
+        "multidisciplinar",
+        "especializada"
+      ],
+      "tom": "claro",
+      "foco": "esquerda",
+      "serie": "consultorio-a",
+      "pagina": "https://www.pexels.com/photo/cheerful-ethnic-man-sitting-in-dental-chair-in-modern-dentist-office-3845550/",
+      "alt": "Homem sorrindo na cadeira odontológica, olhando para trás"
+    },
+    {
+      "pexels": 3946829,
+      "tema": "paciente",
+      "pessoas": "paciente-adulto",
+      "usos": [
+        "sobre",
+        "experiencia"
+      ],
+      "identidades": [
+        "sofisticada",
+        "altopadrao",
+        "especializada",
+        "moderna",
+        "familiar",
+        "multidisciplinar"
+      ],
+      "tom": "claro",
+      "foco": "esquerda",
+      "pagina": "https://www.pexels.com/photo/patient-lying-on-dental-chair-in-clinic-3946829/",
+      "alt": "Paciente deitada com tranquilidade na cadeira odontológica"
+    },
+    {
+      "pexels": 8460043,
+      "tema": "crianca",
+      "pessoas": "paciente-crianca",
+      "usos": [
+        "topo",
+        "final",
+        "sobre",
+        "experiencia"
+      ],
+      "identidades": [
+        "infantil",
+        "familiar"
+      ],
+      "tom": "colorido",
+      "foco": "centro",
+      "pagina": "https://www.pexels.com/photo/girl-wearing-yellow-dress-in-a-treatment-room-8460043/",
+      "alt": "Menina sorrindo em um consultório odontológico infantil"
+    },
+    {
+      "pexels": 10566161,
+      "tema": "crianca",
+      "pessoas": "paciente-crianca",
+      "usos": [
+        "topo",
+        "final",
+        "sobre",
+        "experiencia"
+      ],
+      "identidades": [
+        "infantil",
+        "familiar"
+      ],
+      "tom": "colorido",
+      "foco": "centro",
+      "pagina": "https://www.pexels.com/photo/cheerful-child-while-cleaning-teeth-10566161/",
+      "alt": "Menina sorrindo enquanto escova os dentes"
+    },
+    {
+      "pexels": 10565672,
+      "tema": "crianca",
+      "pessoas": "paciente-crianca",
+      "usos": [
+        "topo",
+        "final",
+        "sobre",
+        "experiencia"
+      ],
+      "identidades": [
+        "infantil",
+        "familiar"
+      ],
+      "tom": "quente",
+      "foco": "centro",
+      "pagina": "https://www.pexels.com/photo/dental-care-at-home-10565672/",
+      "alt": "Criança escovando os dentes com a ajuda de um adulto"
+    },
+    {
+      "pexels": 12917374,
+      "tema": "crianca",
+      "pessoas": "profissional-mascara",
+      "usos": [
+        "experiencia"
+      ],
+      "identidades": [
+        "infantil",
+        "familiar"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "pagina": "https://www.pexels.com/photo/dentist-and-her-patient-posing-at-the-camera-12917374/",
+      "alt": "Profissional de máscara e criança fazendo sinal de positivo no consultório"
+    },
+    {
+      "pexels": 7800560,
+      "tema": "crianca",
+      "pessoas": "profissional-mascara",
+      "usos": [
+        "experiencia"
+      ],
+      "identidades": [
+        "infantil",
+        "familiar"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "pagina": "https://www.pexels.com/photo/dentist-showing-a-dental-tool-to-patient-7800560/",
+      "alt": "Profissional de máscara mostrando um instrumento a uma menina sorridente"
+    },
+    {
+      "pexels": 3845810,
+      "tema": "cuidado",
+      "pessoas": "profissional-mascara",
+      "usos": [
+        "experiencia"
+      ],
+      "identidades": [
+        "moderna",
+        "multidisciplinar",
+        "familiar",
+        "especializada"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "serie": "consultorio-a",
+      "pagina": "https://www.pexels.com/photo/man-sitting-on-dental-chair-3845810/",
+      "alt": "Profissional de máscara conversando com um paciente sorridente na cadeira"
+    },
+    {
+      "pexels": 4269681,
+      "tema": "cuidado",
+      "pessoas": "profissional-mascara",
+      "usos": [
+        "experiencia"
+      ],
+      "identidades": [
+        "sofisticada",
+        "altopadrao",
+        "especializada",
+        "moderna",
+        "multidisciplinar",
+        "familiar"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "pagina": "https://www.pexels.com/photo/person-in-blue-gloves-showing-a-teeth-model-to-a-patient-4269681/",
+      "alt": "Profissional mostrando um modelo de arcada dentária a uma paciente"
+    },
+    {
+      "pexels": 6627599,
+      "tema": "escala",
+      "pessoas": "nenhuma",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "sofisticada",
+        "altopadrao",
+        "moderna",
+        "especializada",
+        "multidisciplinar",
+        "familiar"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "tratamentos": [
+        "facetas",
+        "clareamento",
+        "estetica"
+      ],
+      "pagina": "https://www.pexels.com/photo/close-up-of-teeth-veneers-6627599/",
+      "alt": "Escala de cor com dentes de porcelana"
+    },
+    {
+      "pexels": 6627604,
+      "tema": "escala",
+      "pessoas": "nenhuma",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "sofisticada",
+        "altopadrao",
+        "moderna",
+        "especializada",
+        "multidisciplinar",
+        "familiar"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "tratamentos": [
+        "clareamento",
+        "facetas",
+        "estetica"
+      ],
+      "pagina": "https://www.pexels.com/photo/close-up-artificial-teeth-6627604/",
+      "alt": "Escala de cores de dentes sobre uma mesa clara"
+    },
+    {
+      "pexels": 6502305,
+      "tema": "modelo",
+      "pessoas": "nenhuma",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "sofisticada",
+        "altopadrao",
+        "moderna",
+        "especializada",
+        "multidisciplinar",
+        "familiar"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "tratamentos": [
+        "implantes"
+      ],
+      "pagina": "https://www.pexels.com/photo/close-up-shot-of-dental-implant-model-6502305/",
+      "alt": "Modelo de implante dentário sobre uma superfície clara"
+    },
+    {
+      "pexels": 4687905,
+      "tema": "modelo",
+      "pessoas": "nenhuma",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "sofisticada",
+        "altopadrao",
+        "moderna",
+        "especializada",
+        "multidisciplinar"
+      ],
+      "tom": "escuro",
+      "foco": "centro",
+      "tratamentos": [
+        "implantes",
+        "protese"
+      ],
+      "pagina": "https://www.pexels.com/photo/dental-implants-with-screw-on-table-in-clinic-4687905/",
+      "alt": "Modelo de implante dentário sobre uma mesa escura"
+    },
+    {
+      "pexels": 12712256,
+      "tema": "modelo",
+      "pessoas": "nenhuma",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "moderna",
+        "especializada",
+        "multidisciplinar",
+        "familiar",
+        "altopadrao"
+      ],
+      "tom": "colorido",
+      "foco": "centro",
+      "tratamentos": [
+        "protese",
+        "implantes"
+      ],
+      "pagina": "https://www.pexels.com/photo/close-up-of-fake-teeth-lying-on-a-glass-surface-12712256/",
+      "alt": "Modelo de prótese dentária sobre fundo azul"
+    },
+    {
+      "pexels": 7422519,
+      "tema": "modelo",
+      "pessoas": "nenhuma",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "moderna",
+        "especializada",
+        "multidisciplinar",
+        "familiar",
+        "sofisticada"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "tratamentos": [
+        "protese",
+        "bruxismo"
+      ],
+      "pagina": "https://www.pexels.com/photo/teeth-and-dental-cast-models-7422519/",
+      "alt": "Modelos de arcada dentária sobre uma mesa"
+    },
+    {
+      "pexels": 4971514,
+      "tema": "modelo",
+      "pessoas": "maos",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "moderna",
+        "especializada",
+        "multidisciplinar",
+        "familiar"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "tratamentos": [
+        "canal",
+        "restauracao"
+      ],
+      "pagina": "https://www.pexels.com/photo/a-dentist-holding-a-tooth-model-and-a-dental-tool-4971514/",
+      "alt": "Mãos com luvas mostrando um modelo de dente em corte"
+    },
+    {
+      "pexels": 6529216,
+      "tema": "modelo",
+      "pessoas": "maos",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "moderna",
+        "especializada",
+        "multidisciplinar",
+        "familiar",
+        "infantil"
+      ],
+      "tom": "colorido",
+      "foco": "centro",
+      "tratamentos": [
+        "ortodontia"
+      ],
+      "pagina": "https://www.pexels.com/photo/cast-model-of-dentures-6529216/",
+      "alt": "Mãos com luvas segurando um modelo com aparelho ortodôntico"
+    },
+    {
+      "pexels": 4269698,
+      "tema": "modelo",
+      "pessoas": "maos",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "moderna",
+        "especializada",
+        "multidisciplinar",
+        "familiar"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "tratamentos": [
+        "limpeza",
+        "gengiva"
+      ],
+      "pagina": "https://www.pexels.com/photo/a-person-holding-a-teeth-model-and-a-dental-scaler-4269698/",
+      "alt": "Mãos com luvas segurando um modelo de arcada e um instrumento de limpeza"
+    },
+    {
+      "pexels": 10896051,
+      "tema": "alinhador",
+      "pessoas": "maos",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "moderna",
+        "especializada",
+        "multidisciplinar",
+        "familiar",
+        "sofisticada",
+        "altopadrao"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "tratamentos": [
+        "ortodontia"
+      ],
+      "pagina": "https://www.pexels.com/photo/a-clear-retainer-on-a-person-s-hands-wearing-gloves-10896051/",
+      "alt": "Mãos com luvas segurando um alinhador transparente"
+    },
+    {
+      "pexels": 28407748,
+      "tema": "alinhador",
+      "pessoas": "maos",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "moderna",
+        "especializada",
+        "multidisciplinar",
+        "sofisticada",
+        "altopadrao"
+      ],
+      "tom": "escuro",
+      "foco": "centro",
+      "tratamentos": [
+        "ortodontia"
+      ],
+      "pagina": "https://www.pexels.com/photo/invisalign-28407748/",
+      "alt": "Mãos segurando dois alinhadores transparentes"
+    },
+    {
+      "pexels": 3654597,
+      "tema": "escova",
+      "pessoas": "nenhuma",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "sofisticada",
+        "altopadrao",
+        "moderna",
+        "especializada",
+        "multidisciplinar",
+        "familiar",
+        "infantil"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "tratamentos": [
+        "limpeza",
+        "prevencao"
+      ],
+      "pagina": "https://www.pexels.com/photo/photo-of-toothbrush-3654597/",
+      "alt": "Escova de dentes de bambu na pia do banheiro"
+    },
+    {
+      "pexels": 7262938,
+      "tema": "escova",
+      "pessoas": "nenhuma",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "sofisticada",
+        "moderna",
+        "especializada",
+        "multidisciplinar",
+        "familiar",
+        "infantil"
+      ],
+      "tom": "quente",
+      "foco": "centro",
+      "tratamentos": [
+        "prevencao",
+        "limpeza",
+        "infantil"
+      ],
+      "pagina": "https://www.pexels.com/photo/many-timber-organic-brushes-at-home-7262938/",
+      "alt": "Escovas de dentes de bambu em um porta-escovas de madeira"
+    },
+    {
+      "pexels": 5478207,
+      "tema": "escova",
+      "pessoas": "nenhuma",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "sofisticada",
+        "moderna",
+        "multidisciplinar",
+        "familiar",
+        "infantil"
+      ],
+      "tom": "colorido",
+      "foco": "centro",
+      "tratamentos": [
+        "prevencao",
+        "infantil"
+      ],
+      "pagina": "https://www.pexels.com/photo/top-view-of-toothbrushes-5478207/",
+      "alt": "Escovas de dentes de bambu vistas de cima"
+    },
+    {
+      "pexels": 4465829,
+      "tema": "escova",
+      "pessoas": "nenhuma",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "moderna",
+        "multidisciplinar",
+        "familiar",
+        "infantil"
+      ],
+      "tom": "colorido",
+      "foco": "centro",
+      "tratamentos": [
+        "prevencao",
+        "limpeza"
+      ],
+      "pagina": "https://www.pexels.com/photo/organic-toothpaste-tube-and-bamboo-toothbrush-on-fresh-green-leaf-4465829/",
+      "alt": "Creme dental e escova de bambu sobre uma folha verde"
+    },
+    {
+      "pexels": 6627315,
+      "tema": "escova",
+      "pessoas": "maos",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "moderna",
+        "multidisciplinar",
+        "familiar",
+        "infantil",
+        "especializada"
+      ],
+      "tom": "colorido",
+      "foco": "centro",
+      "tratamentos": [
+        "prevencao",
+        "infantil",
+        "limpeza"
+      ],
+      "pagina": "https://www.pexels.com/photo/selective-focus-photo-of-a-dentist-demonstrating-how-to-brush-teeth-6627315/",
+      "alt": "Demonstração de escovação em um modelo de arcada dentária"
+    },
+    {
+      "pexels": 6627668,
+      "tema": "instrumentos",
+      "pessoas": "nenhuma",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "sofisticada",
+        "altopadrao",
+        "moderna",
+        "especializada",
+        "multidisciplinar",
+        "familiar"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "tratamentos": [
+        "canal",
+        "restauracao",
+        "cirurgia"
+      ],
+      "pagina": "https://www.pexels.com/photo/a-close-up-shot-of-dental-equipment-6627668/",
+      "alt": "Equipamentos de atendimento odontológico no suporte"
+    },
+    {
+      "pexels": 7787977,
+      "tema": "instrumentos",
+      "pessoas": "nenhuma",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "sofisticada",
+        "altopadrao",
+        "moderna",
+        "especializada",
+        "multidisciplinar",
+        "familiar"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "tratamentos": [
+        "cirurgia",
+        "gengiva",
+        "restauracao"
+      ],
+      "pagina": "https://www.pexels.com/photo/metal-dentist-instruments-for-treatment-and-inspection-7787977/",
+      "alt": "Instrumentos odontológicos de metal alinhados sobre fundo claro"
+    },
+    {
+      "pexels": 5622276,
+      "tema": "instrumentos",
+      "pessoas": "maos",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "moderna",
+        "especializada",
+        "multidisciplinar",
+        "familiar",
+        "altopadrao"
+      ],
+      "tom": "claro",
+      "foco": "centro",
+      "tratamentos": [
+        "canal",
+        "restauracao",
+        "gengiva"
+      ],
+      "pagina": "https://www.pexels.com/photo/close-up-shot-of-person-getting-sterile-dental-equipment-5622276/",
+      "alt": "Mão com luva pegando um equipamento odontológico"
+    },
+    {
+      "pexels": 33359445,
+      "tema": "cuidado",
+      "pessoas": "nenhuma",
+      "usos": [
+        "tratamento"
+      ],
+      "identidades": [
+        "moderna",
+        "multidisciplinar",
+        "familiar",
+        "infantil",
+        "especializada"
+      ],
+      "tom": "colorido",
+      "foco": "centro",
+      "tratamentos": [
+        "prevencao",
+        "limpeza",
+        "gengiva"
+      ],
+      "pagina": "https://www.pexels.com/photo/comprehensive-dental-care-tools-on-blue-background-33359445/",
+      "alt": "Escovas, fio dental e instrumentos de cuidado bucal sobre fundo azul"
+    }
+  ]
+}
