@@ -86,7 +86,8 @@ const SEGMENTOS = {
     // Agendamento de consultas (confirmação na hora ou pelo consultório) e painel do consultório; site próprio (src/site/odontologia.js)
     agenda: true,
     site: 'odontologia',
-    // Visual do projeto padrão (quando a IA falha): uma identidade por empresa, pelo nome
+    // Visual do projeto padrão (quando a IA falha): a identidade sai dos dados da clínica (identidadeOdonto, abaixo);
+    // esta lista só marca que o nicho tem identidades
     estilos: [
       { nome: 'moderna', fontes: 'contemporaneo', paleta: 'aqua', cantos: 'suaves' },
       { nome: 'familiar', fontes: 'acolhedor', paleta: 'mel', cantos: 'suaves' },
@@ -134,12 +135,51 @@ const SEGMENTOS = {
   }
 };
 const segmentoDe = (lead) => SEGMENTOS[lead && lead.segment] || SEGMENTOS.outro;
-/** Fontes, paleta e cantos do projeto padrão: o do nicho ou, com vários estilos, um por empresa (pelo nome). */
+const hashDe = (s) => {
+  let h = 0;
+  for (const ch of String(s || '')) h = (Math.imul(h, 31) + ch.codePointAt(0)) >>> 0;
+  return h;
+};
+// Odontologia sem IA (projeto padrão): as opções de fontes e paletas de cada identidade (as mesmas do guia da IA)
+const ESTILOS_ODONTO = {
+  sofisticada: { fontes: ['sofisticado'], paletas: ['champanhe', 'rose', 'areia'], cantos: 'suaves' },
+  moderna: { fontes: ['contemporaneo', 'clinico'], paletas: ['aqua', 'oceano', 'marinho'], cantos: 'suaves' },
+  familiar: { fontes: ['acolhedor', 'editorial'], paletas: ['mel', 'salvia', 'menta'], cantos: 'suaves' },
+  especializada: { fontes: ['classico', 'clinico'], paletas: ['petroleo', 'marinho'], cantos: 'suaves' },
+  multidisciplinar: { fontes: ['contemporaneo', 'clinico'], paletas: ['oceano', 'aqua', 'menta'], cantos: 'suaves' },
+  altopadrao: { fontes: ['sofisticado'], paletas: ['onix', 'areia'], cantos: 'retos' },
+  infantil: { fontes: ['infantil'], paletas: ['coral', 'menta'], cantos: 'suaves' }
+};
+/**
+ * Identidade da clínica pelos dados, sem IA: o nome e a categoria do Google (odontopediatria, ortodontia, implantes,
+ * estética...), a faixa de preço, "premium" e parecidos no nome e se o Google marca "Bom para crianças". Sem nenhum
+ * desses sinais, uma das identidades de clínica geral (moderna, familiar ou sofisticada), pelo nome.
+ */
+function identidadeOdonto(lead) {
+  const l = lead || {};
+  const nome = regras.semAcento(l.name);
+  const ambos = `${nome} ${regras.semAcento(l.category)}`;
+  if (/kids|crianc|infantil|odontopediat|\bbaby\b|\bbebes?\b/.test(ambos)) return 'infantil';
+  if (/premium|\bprime\b|exclusiv|boutique|signature|\bluxo\b/.test(nome) || ['$$$', '$$$$'].includes(l.priceLevel)) return 'altopadrao';
+  if (/ortodon|\borto\b|implant|endodon|periodon|protes/.test(ambos)) return 'especializada';
+  if (/integrad|multi/.test(nome)) return 'multidisciplinar';
+  if (/estetic|harmoniz|\blentes\b|facetas/.test(ambos)) return 'sofisticada';
+  if (/famil/.test(nome) || (l.services || []).some(x => x && x.label === 'Bom para crianças' && x.value === true)) return 'familiar';
+  return ['moderna', 'familiar', 'moderna', 'sofisticada', 'familiar'][hashDe(l.name || l.id) % 5];
+}
+/**
+ * Fontes, paleta e cantos do projeto padrão: o do nicho ou, com vários estilos, um por empresa (pelo nome).
+ * Odontologia: a identidade sai dos dados da clínica (identidadeOdonto) e as fontes e a paleta, das opções dela.
+ */
 function visualPadrao(lead) {
   const seg = segmentoDe(lead);
   if (!seg.estilos || !seg.estilos.length) return { fontes: seg.fontes, paleta: seg.paleta, cantos: 'suaves' };
-  let h = 0;
-  for (const ch of String((lead && (lead.name || lead.id)) || '')) h = (Math.imul(h, 31) + ch.codePointAt(0)) >>> 0;
+  const h = hashDe((lead && (lead.name || lead.id)) || '');
+  if (seg.site === 'odontologia') {
+    const nome = identidadeOdonto(lead);
+    const e = ESTILOS_ODONTO[nome];
+    return { nome, fontes: e.fontes[h % e.fontes.length], paleta: e.paletas[Math.floor(h / 7) % e.paletas.length], cantos: e.cantos };
+  }
   return seg.estilos[h % seg.estilos.length];
 }
 
@@ -334,7 +374,7 @@ function guiaOdontologia(lead) {
   const paletas = Object.entries(temas.PALETAS).filter(([, p]) => p.nichos && p.nichos.includes(lead.segment));
   const pares = Object.entries(temas.PARES).filter(([, p]) => p.nichos && p.nichos.includes(lead.segment));
   return `Guia deste nicho (odontologia, com agendamento de consultas):
-- O site de demonstração tem agendamento próprio: o paciente escolhe o tipo de atendimento, o dia e um horário livre. Alguns atendimentos são confirmados na hora e outros ficam aguardando a confirmação do consultório, que acompanha tudo num painel separado. O sistema monta sozinho os botões de agendar, os próximos horários livres, a seção "Sua primeira consulta", a seção "Para cada momento" (dor, receio, dúvidas e pouco tempo), a seção de quem atende, o texto educativo de cada tratamento, as imagens ilustrativas e o mapa.
+- O site de demonstração tem agendamento próprio: o paciente escolhe o tipo de atendimento, o dia e um horário livre. Alguns atendimentos são confirmados na hora e outros ficam aguardando a confirmação do consultório, que acompanha tudo num painel separado. O sistema escreve e monta sozinho os botões de agendar, os próximos horários livres, o conteúdo das seções "Sua primeira consulta" (agende), "Para cada momento" (dor, receio, dúvidas e pouco tempo) e de quem atende, o texto educativo de cada tratamento, as imagens ilustrativas e o mapa. A estrutura do site (a ordem das seções e o desenho de cada uma) é você quem monta: veja "Estrutura do site", no fim.
 - Nos seus textos, fale em agendar a avaliação ou a consulta sem dizer por onde: não escreva "pelo WhatsApp", "online" nem "pelo site" junto de agendar, e não escreva que o horário é confirmado pelo WhatsApp. O WhatsApp pode aparecer só para dúvidas.
 - cta: "Agendar avaliação" (é o botão que abre o agendamento).
 
@@ -383,7 +423,29 @@ ${paletas.map(([id, p]) => `  - ${id} (${p.base}): ${p.clima}`).join('\n')}
 Fotos (direcao.fotos):
 - Nesta clínica, o uso de cada foto é um destes: "ambiente" (recepção, sala de espera, consultório, cadeira, equipamentos, fachada, detalhes), "sobre" (uma foto do consultório para a seção Sobre) ou "nao_usar".
 - "nao_usar" para fotos com rosto de pessoa (paciente, dentista ou equipe), boca, dentes de perto, procedimento, "antes e depois", raio-x, documentos e telas.
-- O site não repete foto: se duas fotos mostram a mesma cena, marque a pior como "nao_usar".`;
+- O site não repete foto: se duas fotos mostram a mesma cena, marque a pior como "nao_usar".
+
+Estrutura do site (campo secoes):
+- Neste nicho, secoes usa os nomes e os desenhos (variante) abaixo, e não os do texto geral. Monte a estrutura pela análise deste consultório (público, tratamentos, posicionamento, fotos e se é uma pessoa ou uma clínica): a ordem das seções depois da abertura e o desenho de cada uma. Consultórios diferentes merecem estruturas diferentes, não só outras cores e fotos.
+- Seções e desenhos:
+  - topo (opcional, o primeiro item): o desenho da abertura: "dividida", "arco" (foto com recorte em arco), "organica" (recorte de formas suaves), "editorial", "mosaico" ou "imersiva" (tela cheia). Com foto do consultório na abertura, vale o direcao.abertura e só a "dividida" pode virar "arco" ou "organica"; sem foto boa, o sistema usa uma imagem ilustrativa no desenho que você escolher.
+  - tratamentos (obrigatória): "cartoes" (cartões com foto), "lista" (lista elegante, só texto), "destaque" (um tratamento em destaque e os outros ao lado), "abas" (os tratamentos separados por área, uma área por vez: pede 5 ou mais tratamentos em 2 ou 3 categorias) ou "carrossel" (cartões altos com foto, que rolam de lado: pede 4 ou mais tratamentos).
+  - clinica (obrigatória; usa os textos de sobre e de beneficios): "lado" (texto e foto lado a lado), "faixa" (foto de ponta a ponta com o texto num cartão: pede uma boa foto do consultório) ou "manifesto" (o texto em letra grande, uma foto menor e os diferenciais numerados).
+  - momentos ("Para cada momento"): "cartoes" ou "lista" (só tipografia).
+  - final (obrigatória, sempre a última): "foto" (foto de fundo com o convite), "dividido" (foto de um lado; os próximos horários e o botão do outro) ou "cartao" (foto de ponta a ponta e um cartão claro no centro).
+  - com um desenho só (variante ""): equipe (quem atende), estrutura (fotos do ambiente: só com 3 ou mais fotos boas), agende (obrigatória: o agendamento), faixa_agenda (faixa estreita no meio da página, com os próximos horários e o botão), duvidas e localizacao (obrigatória).
+- Como escolher (pelo consultório, não por costume):
+  - muitas áreas de tratamento → tratamentos em "abas";
+  - um tratamento forte no nome (ortodontia, implantes) → tratamentos em "destaque";
+  - crianças e famílias → tratamentos em "cartoes" ou "carrossel", com momentos logo no começo;
+  - estética e alto padrão → tratamentos em "lista", clinica em "manifesto" e final "dividido" ou "cartao";
+  - fotos boas do consultório → clinica em "faixa", ou abertura "mosaico" com 3 fotos boas;
+  - o nome da empresa é o de um dentista → clinica em "manifesto" (o bloco do dentista entra no lugar da foto);
+  - poucas fotos ou nenhuma → desenhos tipográficos fortes (tratamentos em "lista" ou "destaque", momentos em "lista"); as imagens ilustrativas entram onde podem.
+- Ordem: tratamentos entre as 3 primeiras seções, duvidas depois dos tratamentos, localizacao perto do fim e final por último. faixa_agenda ajuda quando o agende fica longe do começo da página.
+- O sistema confere cada escolha: troca o desenho que não cabe no conteúdo (ou que deixaria a página sem fotos por muito tempo) e completa as seções que você não citar (equipe, estrutura e duvidas só entram com conteúdo).
+- Os textos continuam nos mesmos campos: catalogo (tratamentos), sobre e beneficios (clinica), galeria (estrutura), perguntas (duvidas), localizacao e final. passos e formulario não aparecem neste site: deixe os textos deles vazios.
+- Varie: a estrutura precisa ser diferente das dos últimos sites deste segmento (listadas no fim do pedido), com outra ordem e outros desenhos nas seções principais.`;
 }
 
 function pedido(lead, { fotos = [], recentes = [], anterior, problemas, revisao } = {}) {
@@ -396,11 +458,20 @@ function pedido(lead, { fotos = [], recentes = [], anterior, problemas, revisao 
   partes.push(fotos.length
     ? `Fotos recebidas (na ordem das imagens): ${fotos.map((f, i) => `Foto ${i + 1}${f.daEmpresa ? ' (publicada pela empresa)' : ' (publicada por cliente)'}`).join('; ')}. Use estes números em capa e em fotos[].n.`
     : 'Nenhuma foto disponível: use a abertura "tipografica", capa 0, fotos vazia e sem galeria.');
+  const odonto = segmentoDe(lead).site === 'odontologia';
   if (recentes.length) {
-    partes.push(`Combinações usadas nos últimos sites deste segmento (evite repetir a mesma combinação de fontes, paleta e abertura):\n${recentes.map(r => `- ${r}`).join('\n')}`);
+    partes.push(`Combinações usadas nos últimos sites deste segmento (${odonto ? 'monte uma estrutura diferente de todas elas, com outra ordem e outros desenhos nas seções principais, e evite repetir a mesma combinação de fontes e paleta' : 'evite repetir a mesma combinação de fontes, paleta e abertura'}):\n${recentes.map(r => `- ${r}`).join('\n')}`);
   }
   if (anterior) {
-    partes.push(`O projeto anterior precisa melhorar:\n<projeto_anterior>\n${JSON.stringify(anterior)}\n</projeto_anterior>\nProblemas encontrados:\n${(problemas || []).map(p => `- ${p}`).join('\n')}${revisao ? `\n<revisao>\n${revisao}\n</revisao>` : ''}\nRefaça o projeto corrigindo esses pontos. Mantenha o que estava bom.`);
+    // Odontologia: a estrutura que o sistema montou (projeto.arte) vai resumida, fora do projeto
+    let ant = anterior;
+    let estrutura = '';
+    if (anterior.arte) {
+      ant = { ...anterior };
+      delete ant.arte;
+      estrutura = `\nEstrutura que o sistema montou com esse projeto: ${require('./odontologia-estrutura').resumo(anterior.arte)}.`;
+    }
+    partes.push(`O projeto anterior precisa melhorar:\n<projeto_anterior>\n${JSON.stringify(ant)}\n</projeto_anterior>${estrutura}\nProblemas encontrados:\n${(problemas || []).map(p => `- ${p}`).join('\n')}${revisao ? `\n<revisao>\n${revisao}\n</revisao>` : ''}\nRefaça o projeto corrigindo esses pontos. Mantenha o que estava bom.`);
   } else {
     partes.push('Monte o projeto do site desta empresa.');
   }
@@ -747,22 +818,27 @@ function conferir(json, lead = {}, { totalFotos = 0 } = {}) {
     if (s.tipo === 'final' && s.variante === 'foto' && !boas) s.variante = 'cor';
   }
 
-  // Textos obrigatórios
+  // Textos obrigatórios (a odontologia não mostra o formulário nem os passos e tem título de reserva para a galeria)
+  const odonto = seg.site === 'odontologia';
   const faltam = [];
   const exige = (v, nome) => { if (!v) faltam.push(nome); };
   exige(textos.abertura.titulo, 'abertura.titulo'); exige(textos.abertura.subtitulo, 'abertura.subtitulo'); exige(textos.abertura.cta, 'abertura.cta');
   exige(textos.catalogo.titulo, 'catalogo.titulo'); exige(textos.beneficios.titulo, 'beneficios.titulo'); exige(textos.sobre.titulo, 'sobre.titulo'); exige(textos.sobre.texto, 'sobre.texto');
-  exige(textos.perguntas.titulo, 'perguntas.titulo'); exige(textos.formulario.titulo, 'formulario.titulo'); exige(textos.formulario.botao, 'formulario.botao');
+  exige(textos.perguntas.titulo, 'perguntas.titulo');
+  if (!odonto) { exige(textos.formulario.titulo, 'formulario.titulo'); exige(textos.formulario.botao, 'formulario.botao'); }
   exige(textos.localizacao.titulo, 'localizacao.titulo'); exige(textos.final.titulo, 'final.titulo'); exige(textos.final.botao, 'final.botao');
   exige(textos.seo.titulo, 'seo.titulo'); exige(textos.seo.descricao, 'seo.descricao'); exige(analise.argumento, 'analise.argumento'); exige(analise.dor, 'analise.dor');
   if (vistos.has('sobre') && secoes.find(s => s.tipo === 'sobre').variante === 'citacao') exige(textos.sobre.destaque, 'sobre.destaque');
-  if (vistos.has('galeria')) exige(textos.galeria.titulo, 'galeria.titulo');
-  if (vistos.has('passos')) exige(textos.passos.titulo, 'passos.titulo');
+  if (vistos.has('galeria') && !odonto) exige(textos.galeria.titulo, 'galeria.titulo');
+  if (vistos.has('passos') && !odonto) exige(textos.passos.titulo, 'passos.titulo');
   if (faltam.length) p.push(`Preencha: ${faltam.join(', ')}.`);
   if (textos.catalogo.itens.length < 4 || textos.catalogo.itens.some(i => !i.nome || !i.descricao)) p.push('Escreva de 6 a 10 itens no catálogo, cada um com nome e descrição.');
   if (textos.beneficios.itens.length < 3 || textos.beneficios.itens.some(b => !b.titulo || !b.texto)) p.push('Escreva de 3 a 4 benefícios, cada um com título e texto.');
   if (textos.perguntas.itens.length < 3 || textos.perguntas.itens.some(q => !q.pergunta || !q.resposta)) p.push('Escreva de 3 a 5 perguntas, cada uma com a resposta.');
-  if (vistos.has('passos') && textos.passos.itens.some(s => !s.titulo || !s.texto)) p.push('Escreva os 3 passos, cada um com título e texto.');
+  if (vistos.has('passos') && !odonto && textos.passos.itens.some(s => !s.titulo || !s.texto)) p.push('Escreva os 3 passos, cada um com título e texto.');
+  // Odontologia: as seções ficam com os nomes e os desenhos do catálogo dela, na ordem pedida (a estrutura própria da
+  // clínica, projeto.arte, sai delas e dos dados: src/site/odontologia-estrutura.js)
+  if (odonto) secoes = require('./odontologia-estrutura').pedidoDe(j.secoes).map(x => ({ tipo: x.tipo, variante: x.modulo }));
   if (direcao.fotos.length < totalFotos) p.push(`Classifique todas as ${totalFotos} fotos em direcao.fotos (uso e alt).`);
 
   // Tamanhos
@@ -771,15 +847,16 @@ function conferir(json, lead = {}, { totalFotos = 0 } = {}) {
   const ab = textos.abertura;
   medir(ab.rotulo, LIM.rotulo, 'abertura.rotulo'); medir(ab.titulo.replace(/\*/g, ''), LIM.titulo, 'abertura.titulo'); medir(ab.subtitulo, LIM.subtitulo, 'abertura.subtitulo'); medir(ab.cta, LIM.cta, 'abertura.cta');
   for (const k of ['catalogo', 'beneficios', 'passos', 'sobre', 'galeria', 'perguntas', 'formulario', 'localizacao']) {
+    if (odonto && (k === 'passos' || k === 'formulario')) continue;
     medir(textos[k].rotulo, LIM.rotulo, `${k}.rotulo`); medir(textos[k].titulo, LIM.titulo, `${k}.titulo`);
   }
   medir(textos.catalogo.texto, LIM.texto, 'catalogo.texto'); textos.catalogo.categorias.forEach(c => medir(c, LIM.categoria, 'catalogo.categorias'));
   textos.catalogo.itens.forEach(i => { medir(i.nome, LIM.item, 'catalogo.itens'); medir(i.descricao, LIM.itemDesc, 'catalogo.itens'); });
   textos.beneficios.itens.forEach(b => { medir(b.titulo, LIM.benTitulo, 'beneficios.itens'); medir(b.texto, LIM.benTexto, 'beneficios.itens'); });
-  textos.passos.itens.forEach(s => { medir(s.titulo, LIM.passoTitulo, 'passos.itens'); medir(s.texto, LIM.passoTexto, 'passos.itens'); });
+  if (!odonto) textos.passos.itens.forEach(s => { medir(s.titulo, LIM.passoTitulo, 'passos.itens'); medir(s.texto, LIM.passoTexto, 'passos.itens'); });
   medir(textos.sobre.texto, LIM.longo, 'sobre.texto'); medir(textos.sobre.destaque, LIM.destaque, 'sobre.destaque');
   textos.perguntas.itens.forEach(q => { medir(q.pergunta, LIM.pergunta, 'perguntas.itens'); medir(q.resposta, LIM.resposta, 'perguntas.itens'); });
-  medir(textos.formulario.texto, LIM.texto, 'formulario.texto'); medir(textos.formulario.botao, LIM.cta, 'formulario.botao');
+  if (!odonto) { medir(textos.formulario.texto, LIM.texto, 'formulario.texto'); medir(textos.formulario.botao, LIM.cta, 'formulario.botao'); }
   medir(textos.final.titulo, LIM.titulo, 'final.titulo'); medir(textos.final.texto, LIM.texto, 'final.texto'); medir(textos.final.botao, LIM.cta, 'final.botao');
   medir(textos.seo.titulo, LIM.seoTitulo, 'seo.titulo'); medir(textos.seo.descricao, LIM.seoDesc, 'seo.descricao'); medir(analise.argumento, LIM.argumento, 'analise.argumento');
   if (grandes.length) p.push(`Textos acima do tamanho máximo em: ${[...new Set(grandes)].join(', ')}.`);
@@ -912,7 +989,8 @@ function projetoPadrao(lead, { totalFotos = 0 } = {}) {
       abertura: totalFotos ? seg.abertura : 'tipografica', topo: totalFotos && seg.abertura === 'imersiva' ? 'transparente' : 'solido',
       capa: totalFotos ? 1 : 0, foco: 'centro', fotos: fotosPadrao(totalFotos, n)
     },
-    secoes: [
+    // Odontologia: sem pedido de estrutura (o montador escolhe pelos dados da clínica: src/site/odontologia-estrutura.js)
+    secoes: seg.site === 'odontologia' ? [] : [
       { tipo: 'provas', variante: 'faixa' },
       { tipo: 'catalogo', variante: comida ? 'cardapio' : 'grade' },
       { tipo: 'passos', variante: 'linha' },
@@ -987,7 +1065,9 @@ function recursos(projeto, lead = {}) {
   const pj = projeto;
   if (!pj || !pj.secoes) return '';
   const acao = pj.analise.acao;
-  const tem = (tipo) => pj.secoes.some(s => s.tipo === tipo);
+  // Odontologia com estrutura própria: o que a página mostra é a estrutura (a "estrutura" do consultório é a galeria)
+  const arte = pj.arte && Array.isArray(pj.arte.secoes) ? pj.arte.secoes : null;
+  const tem = (tipo) => (arte && tipo === 'galeria' ? arte.some(s => s.tipo === 'estrutura') : pj.secoes.some(s => s.tipo === tipo));
   const cat = pj.textos.catalogo;
   const nCats = cat.categorias.length;
   const nomeCat = String(cat.rotulo || segmentoDe(lead).catalogo).toLowerCase();
@@ -1001,17 +1081,21 @@ function recursos(projeto, lead = {}) {
   return `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}`;
 }
 
-/** Combinação visual em uma linha (para variar entre empresas do mesmo segmento). Barbearia e odontologia: com a identidade. */
+/**
+ * Combinação visual em uma linha (para variar entre empresas do mesmo segmento). Barbearia e odontologia: com a
+ * identidade. Odontologia com estrutura própria: a estrutura que a página mostra, no lugar das seções pedidas.
+ */
 function combinacao(projeto, lead) {
   const d = projeto && projeto.direcao;
   if (!d) return '';
   const site = lead ? segmentoDe(lead).site : '';
   const idt = site === 'barbearia' ? `identidade ${require('./barbearia').identidadeDe(d)}, ` : site === 'odontologia' ? `identidade ${require('./odontologia').identidadeDe(d, lead)}, ` : '';
+  if (site === 'odontologia' && projeto.arte) return `${idt}fontes ${d.fontes}, paleta ${d.paleta}, estrutura: ${require('./odontologia-estrutura').resumo(projeto.arte)}`;
   return `${idt}fontes ${d.fontes}, paleta ${d.paleta}, abertura ${d.abertura}, seções ${projeto.secoes.map(s => `${s.tipo}:${s.variante}`).join(' > ')}`;
 }
 
 module.exports = {
-  SISTEMA, SCHEMA, pedido, conferir, projetoPadrao, projetoDeTextos, recursos, combinacao, provasDe, segmentoDe, visualPadrao, guiaDoNicho, todosOsTextos,
+  SISTEMA, SCHEMA, pedido, conferir, projetoPadrao, projetoDeTextos, recursos, combinacao, provasDe, segmentoDe, visualPadrao, identidadeOdonto, guiaDoNicho, todosOsTextos,
   limparTextos, regraQuebrada, regrasOdontoQuebradas, chavoesOdonto, semPontoFinal, comPonto,
   SEGMENTOS, ACOES, ACAO_TXT, SECOES, ABERTURAS, ORIGENS, LIM, USOS, USOS_AGENDA, TITULO_AGENDA, TITULO_ODONTO, sim, servico, origemConferida
 };

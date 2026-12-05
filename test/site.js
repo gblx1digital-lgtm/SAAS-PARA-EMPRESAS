@@ -58,7 +58,9 @@ const fotosDoProjeto = (p) => p.direcao.fotos.length;
 for (const c of CASOS) {
   const r = pj.conferir(copia(c.projeto), c.lead, { totalFotos: fotosDoProjeto(c.projeto) });
   check(`projeto: o de exemplo (${c.nome}) passa sem problemas`, r.problemas.length === 0, r.problemas.join(' | '));
-  check(`projeto: ${c.nome} com chamada final por último e formulário`, r.projeto.secoes[r.projeto.secoes.length - 1].tipo === 'final' && r.projeto.secoes.some(s => s.tipo === 'formulario'));
+  // Odontologia: as seções saem com os nomes do catálogo dela (o formulário vira o agende; src/site/odontologia-estrutura.js)
+  const form = c.lead.segment === 'odontologia' ? 'agende' : 'formulario';
+  check(`projeto: ${c.nome} com chamada final por último e ${form === 'agende' ? 'o agende (nomes da odontologia)' : 'formulário'}`, r.projeto.secoes[r.projeto.secoes.length - 1].tipo === 'final' && r.projeto.secoes.some(s => s.tipo === form));
   const padrao = pj.conferir(pj.projetoPadrao(c.lead, { totalFotos: 0 }), c.lead, { totalFotos: 0 });
   check(`projeto padrão do nicho (${c.nome}) passa sem problemas`, padrao.problemas.length === 0, padrao.problemas.join(' | '));
   const onde = padrao.projeto.textos.perguntas.itens.find(q => /Onde/.test(q.pergunta));

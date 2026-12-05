@@ -1514,7 +1514,7 @@ function fatosDaClinica(lead, opts = {}) {
     grupos: gruposDe(c.vitrine),
     // um tratamento forte no nome da empresa (ortodontia, implantes...): o destaque
     destaque: c.vitrine.some(x => x.info.reconhecido && ESPECIAIS.includes(x.info.id) && x.info.re.test(nome)),
-    criancas: ['infantil', 'familiar'].includes(id) || c.vitrine.some(x => x.info.id === 'infantil') || (c.l.services || []).includes('Bom para crianças'),
+    criancas: ['infantil', 'familiar'].includes(id) || c.vitrine.some(x => x.info.id === 'infantil') || (c.l.services || []).some(x => x && x.label === 'Bom para crianças' && x.value === true),
     agenda: Boolean(c.agenda),
     equipe: Boolean(!pessoa && c.agenda && c.demo().profissionais.some(p => p.ativo !== false)),
     estrutura: g.galeria.length >= 3,

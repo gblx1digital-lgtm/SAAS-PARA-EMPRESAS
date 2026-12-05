@@ -37,6 +37,7 @@ const qa = require('./site/qa');
 const revisao = require('./site/revisao');
 const exportador = require('./site/exportar');
 const agendaExemplo = require('./agenda/exemplo');
+const E = require('./site/odontologia-estrutura');
 
 const VALIDADE_MS = 30 * 86400000;
 const MAX_FOTOS = 8;
@@ -142,12 +143,14 @@ const EVENTOS = {
   melhorado: 'Projeto melhorado', publicado: 'Publicado', link: 'Link validado', link_erro: 'Link com erro',
   mensagem: 'Mensagem escrita', mensagem_erro: 'Mensagem com erro', aprovado: 'Aprovado', enviado: 'Enviado',
   aberto: 'Primeira abertura', aberto_painel: 'Painel aberto', desativado: 'Desativado', reativado: 'Reativado', exportado: 'Exportado',
-  pulado: 'Empresa pulada', interrompido: 'Montagem interrompida', erro: 'Erro', falha: 'Não deu para montar'
+  pulado: 'Empresa pulada', interrompido: 'Montagem interrompida', erro: 'Erro', falha: 'Não deu para montar',
+  estrutura: 'Estrutura do site'
 };
 function evento(lead, tipo, detalhe = '') {
   if (!lead.previa) return;
   const h = lead.previa.historico || (lead.previa.historico = []);
-  h.push({ em: new Date().toISOString(), tipo, detalhe: String(detalhe || '').slice(0, 300) });
+  // A estrutura do site (odontologia) leva o pedido da IA, o que ficou e o motivo de cada troca
+  h.push({ em: new Date().toISOString(), tipo, detalhe: String(detalhe || '').slice(0, tipo === 'estrutura' ? 700 : 300) });
   if (h.length > 80) h.splice(0, h.length - 80);
   storage.save('leads');
 }
@@ -179,12 +182,41 @@ function registrarDia(lead, motivo) {
   storage.save('previas-log');
 }
 
-/** Combinações usadas nos últimos sites do mesmo segmento (para a IA variar). */
-function recentes(lead, n = 6) {
+/** Combinações usadas nos últimos sites do mesmo segmento (para a IA variar). Odontologia: os 8 últimos (com a estrutura). */
+function recentes(lead, n = ehOdonto(lead) ? E.RECENTES : 6) {
   return leads.all()
     .filter(l => l !== lead && l.segment === lead.segment && l.previa && l.previa.versao === 2 && l.previa.projeto)
     .sort((a, b) => String(b.previa.criadaEm).localeCompare(String(a.previa.criadaEm)))
     .slice(0, n).map(l => pj.combinacao(l.previa.projeto, l));
+}
+
+// ─── Estrutura própria (odontologia) ──────────────────────────────────────────
+const ehOdonto = (lead) => pj.segmentoDe(lead).site === 'odontologia';
+/** As estruturas dos últimos sites de odontologia (do mais novo ao mais velho), para a próxima não repetir. */
+function recentesArte(lead, n = E.RECENTES) {
+  return leads.all()
+    .filter(l => l !== lead && l.segment === lead.segment && l.previa && l.previa.versao === 2 && l.previa.projeto && l.previa.projeto.arte)
+    .sort((a, b) => String(b.previa.criadaEm).localeCompare(String(a.previa.criadaEm)))
+    .slice(0, n).map(l => l.previa.projeto.arte);
+}
+/**
+ * Odontologia: a estrutura própria da clínica (projeto.arte), pelo pedido da IA (projeto.secoes), pelos dados e sem
+ * repetir a dos últimos sites (src/site/odontologia-estrutura.js). Precisa da prévia nova no lead (as fotos dela).
+ * Devolve { projeto, evento: [tipo, detalhe] }: o projeto com a estrutura e o registro para o histórico (o pedido, o
+ * que ficou e o motivo de cada troca). Se o montador falhar, o projeto volta sem estrutura (a página de sempre) e o
+ * registro é o erro. Os outros nichos não passam por aqui.
+ */
+function estruturar(lead, projeto, { restricoes } = {}) {
+  if (!ehOdonto(lead) || !projeto) return { projeto, evento: null };
+  const semArte = { ...projeto };
+  delete semArte.arte;
+  try {
+    const arte = require('./site/odontologia').estruturaDaClinica({ ...lead, previa: { ...lead.previa, projeto: semArte } }, { recentes: recentesArte(lead), restricoes });
+    const tr = arte.registro.trocas;
+    return { projeto: { ...semArte, arte }, evento: ['estrutura', `Pedido: ${arte.registro.pedido}. Ficou: ${E.resumo(arte)}.${tr.length ? ` Trocas: ${tr.join('; ')}.` : ''}`] };
+  } catch (e) {
+    return { projeto: semArte, evento: ['erro', `A estrutura própria do site não foi montada (${String(e.message || e).slice(0, 160)}). O site saiu com a estrutura de sempre.`] };
+  }
 }
 
 // ─── Validação do link público ────────────────────────────────────────────────
@@ -365,7 +397,12 @@ async function montar(lead, { motivo }) {
     ultimaAberturaPainelEm: (antes && antes.ultimaAberturaPainelEm) || null
   };
   delete lead.aprovacao; // site novo: precisa de aprovação de novo
+  // Odontologia: a estrutura própria da clínica entra no projeto antes da primeira conferência
+  const est = estruturar(lead, projeto);
+  projeto = est.projeto;
+  lead.previa.projeto = projeto;
   evento(lead, antes ? 'refeito' : 'criado', `${origem === 'ia' ? 'Projeto da IA' : 'Projeto padrão'}: ${pj.combinacao(projeto, lead)}`);
+  if (est.evento) evento(lead, ...est.evento);
 
   // 4 e 5. Conferência no navegador e revisão com nota (até 2 rodadas)
   const rodadas = [];
@@ -402,11 +439,14 @@ async function montar(lead, { motivo }) {
     if (!problemas.length || (origem === 'padrao' && !rev)) break;
     etapa(lead, 'melhorando', n);
     try {
-      const r = await ia.projetarSite(lead, { fotos: prontas, imagens, anterior: atual, problemas, revisao: rev ? rev.resumo : '', motivo: 'melhoria' });
+      // Odontologia: a IA vê de novo as estruturas dos últimos sites, e o montador confere a estrutura nova
+      const r = await ia.projetarSite(lead, { fotos: prontas, imagens, anterior: atual, problemas, revisao: rev ? rev.resumo : '', motivo: 'melhoria', ...(ehOdonto(lead) ? { recentes: recentes(lead) } : {}) });
       custo += r.custo;
-      atual = r.projeto;
+      const estM = estruturar(lead, r.projeto);
+      atual = estM.projeto;
       origem = 'ia';
       evento(lead, 'melhorado', `${problemas.length} ponto(s) para corrigir: ${problemas.slice(0, 3).join(' | ').slice(0, 240)}`);
+      if (estM.evento) evento(lead, ...estM.evento);
     } catch (e) {
       if (FATAIS.includes(e.tipo)) fatal = e;
       avisos.push(`A melhoria do projeto falhou (${String(e.message || e).slice(0, 120)}).`);
@@ -671,7 +711,7 @@ function info(lead) {
 module.exports = {
   base, configurada, ligada, aprovarAntes, sitesPorDia, sitesHoje, limiteDoDia, valida, pronta, desativada, urlPublica, urlDe, urlEnviavel, urlPainel, urlPainelEnviavel, porSlug, escolherFotos,
   preparar, montando, criando: montando, prepararTudo, validarLink, revalidar, iniciar, limparVencidas,
-  aprovada, aprovar, desaprovar, desativar, reativar, exportar, registrarAbertura, registrarAberturaPainel, registrarEnvio, arquivoCaptura, info, evento,
+  aprovada, aprovar, desaprovar, desativar, reativar, exportar, registrarAbertura, registrarAberturaPainel, registrarEnvio, arquivoCaptura, info, evento, estruturar, recentesArte,
   pagina: (lead) => pagina.pagina(lead, { base: base() }),
   css: (lead) => pagina.css(lead),
   icone: (lead) => pagina.iconeSvg(lead),

@@ -1083,11 +1083,16 @@ async function testesDaPrevia() {
     check('site: nota 9 em tudo → publicado, com o link validado', pv1.situacao === 'publicada' && pv1.qualidade.media === 9 && pv1.qualidade.minima === 9 &&
       pv1.qualidade.notas.length === 10 && pv1.qualidade.notas.every(n => n.nome && n.nota === 9) && pv1.validadaEm && pv1.pronta === true && !pv1.linkErro, JSON.stringify(pv1).slice(0, 500));
     check('site: link próprio, difícil de adivinhar, no endereço público', /^clinica-sorriso-leve-[a-z0-9]{6}$/.test(slug1) && pv1.url === `${BASE}/p/${slug1}`, pv1.url);
-    check('site: estratégia da IA na ficha (dor, ação, oportunidades) e a combinação visual', pv1.analise && pv1.analise.acao === 'agendamento' && pv1.analise.oportunidades.length === 2 &&
-      /abertura imersiva/.test(pv1.combinacao) && pv1.fotos === 5 && pv1.origem === 'ia', JSON.stringify({ a: pv1.analise, c: pv1.combinacao }));
+    // Odontologia: a combinação mostra a estrutura própria do site (a abertura em tela cheia é a da foto escolhida pela IA)
+    check('site: estratégia da IA na ficha (dor, ação, oportunidades) e a combinação visual com a estrutura do site', pv1.analise && pv1.analise.acao === 'agendamento' && pv1.analise.oportunidades.length === 2 &&
+      /estrutura: abertura tela cheia · tratamentos /.test(pv1.combinacao) && pv1.fotos === 5 && pv1.origem === 'ia', JSON.stringify({ a: pv1.analise, c: pv1.combinacao }));
     check('site: o custo da IA fica guardado no site', pv1.custo > 0, pv1.custo);
     const tipos1 = pv1.historico.map(h => h.tipo);
     check('site: histórico (criado, conferido, nota, publicado, link validado, mensagem)', ['criado', 'conferido', 'nota', 'publicado', 'link', 'mensagem'].every(t => tipos1.includes(t)), tipos1.join());
+    const est1 = pv1.historico.find(h => h.tipo === 'estrutura'); // o histórico da ficha vem do mais novo ao mais velho
+    check('consultório: a estrutura própria do site fica no histórico, logo depois de "criado" (o pedido da IA, com os nomes da odontologia, e o que ficou)',
+      est1 && tipos1.indexOf('estrutura') === tipos1.indexOf('criado') - 1 && /^Pedido: tratamentos:cartoes > clinica:lado > /.test(est1.detalhe) && /\. Ficou: abertura tela cheia · tratamentos /.test(est1.detalhe),
+      est1 ? est1.detalhe : tipos1.join());
     check('site: a tela mostrou as etapas', etapasVistas.size >= 1, [...etapasVistas].join());
     const msg1 = f.mensagemIA.texto || '';
     check('site: a mensagem já vem com o link, numa linha própria', msg1.split('\n').some(l => l.trim() === pv1.url) && !msg1.includes('[['), msg1);

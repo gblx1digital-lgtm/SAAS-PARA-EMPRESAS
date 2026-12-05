@@ -545,6 +545,65 @@ const slug = clinica.previa.slug;
   check('o mesmo consultório monta sempre o mesmo HTML (fotos, composição, título e ordem das seções)', iguais);
 }
 
+// ─── 5d. Estrutura própria: guia da IA, conferência, projeto padrão e resumos ───
+{
+  const E = require('../src/site/odontologia-estrutura');
+  const guia = pj.guiaDoNicho(fx.CLINICA);
+  const semDesenho = Object.entries(E.CATALOGO).filter(([, mods]) => mods.length > 1).flatMap(([tipo, mods]) => mods.filter(m => !guia.includes(`"${m}"`)).map(m => `${tipo}:${m}`));
+  check('guia da IA: a estrutura do site com todas as seções e todos os desenhos do catálogo da odontologia, como escolher e a ordem',
+    /Estrutura do site \(campo secoes\)/.test(guia) && Object.keys(E.CATALOGO).every(t => guia.includes(`${t} (`) || guia.includes(` ${t}`)) && !semDesenho.length &&
+    /muitas áreas de tratamento → tratamentos em "abas"/.test(guia) && /passos e formulario não aparecem neste site/.test(guia), semDesenho.join(', '));
+
+  // A IA pede a estrutura com os nomes da odontologia: ficam na ordem dela; nome fora do catálogo sai; sem cobrar os textos
+  // que a odontologia não mostra (formulário e passos)
+  const p = copia(fx.PROJETO_CLINICA);
+  p.secoes = [{ tipo: 'topo', variante: 'arco' }, { tipo: 'momentos', variante: 'lista' }, { tipo: 'tratamentos', variante: 'abas' }, { tipo: 'vitrine', variante: 'x' },
+    { tipo: 'clinica', variante: 'manifesto' }, { tipo: 'faixa_agenda', variante: '' }, { tipo: 'agende', variante: '' }, { tipo: 'localizacao', variante: '' }, { tipo: 'final', variante: 'cartao' }];
+  p.textos.formulario = { rotulo: '', titulo: '', texto: '', botao: '' };
+  p.textos.passos = { rotulo: '', titulo: '', itens: [] };
+  const r = pj.conferir(p, fx.CLINICA, { totalFotos: 5 });
+  check('conferência: a estrutura pedida fica com os nomes e desenhos da odontologia, na ordem da IA (o nome fora do catálogo sai)',
+    r.projeto.secoes.map(s => `${s.tipo}:${s.variante}`).join(' > ') === 'topo:arco > momentos:lista > tratamentos:abas > clinica:manifesto > faixa_agenda: > agende: > localizacao: > final:cartao',
+    r.projeto.secoes.map(s => `${s.tipo}:${s.variante}`).join(' > '));
+  check('conferência: sem cobrar o formulário e os passos (a odontologia não mostra) e sem problemas', !r.problemas.length, r.problemas.join(' | '));
+  const pz = copia(fx.PROJETO_PIZZARIA);
+  pz.textos.formulario = { rotulo: '', titulo: '', texto: '', botao: '' };
+  check('conferência: os outros nichos continuam cobrando o formulário', /formulario\.titulo/.test(pj.conferir(pz, fx.PIZZARIA, { totalFotos: 0 }).problemas.join(' ')));
+
+  // Projeto padrão: sem pedido de estrutura (o montador escolhe pelos dados) e a identidade pelos dados da clínica
+  const pad = pj.projetoPadrao(fx.CLINICA, { totalFotos: 0 });
+  const com = (extra) => pj.visualPadrao({ ...copia(fx.CLINICA), ...extra });
+  const visuais = [
+    ['infantil', { name: 'OdontoKids Centro' }], ['infantil', { name: 'Clínica Alfa', category: 'Odontopediatra' }], ['altopadrao', { name: 'Clínica Alfa', priceLevel: '$$$$' }],
+    ['altopadrao', { name: 'Prime Odontologia' }], ['especializada', { name: 'Clínica Alfa', category: 'Ortodontista' }], ['especializada', { name: 'Implantes Beta' }],
+    ['multidisciplinar', { name: 'Odonto Integrada Gama' }], ['sofisticada', { name: 'Studio de Lentes e Facetas' }],
+    ['familiar', { name: 'Clínica Alfa', services: [{ label: 'Bom para crianças', value: true }] }]
+  ].map(([quer, extra]) => [quer, com(extra)]);
+  const errados = visuais.filter(([quer, v]) => v.nome !== quer).map(([quer, v]) => `${quer} → ${v.nome}`);
+  const ESTILOS = { sofisticada: ['sofisticado'], moderna: ['contemporaneo', 'clinico'], familiar: ['acolhedor', 'editorial'], especializada: ['classico', 'clinico'], multidisciplinar: ['contemporaneo', 'clinico'], altopadrao: ['sofisticado'], infantil: ['infantil'] };
+  check('projeto padrão: sem pedido de estrutura (o montador escolhe pelos dados da clínica)', Array.isArray(pad.secoes) && pad.secoes.length === 0);
+  check('projeto padrão: a identidade sai dos dados da clínica (nome, categoria, faixa de preço, "Bom para crianças"), com as fontes dela, e a clínica é sempre a mesma',
+    !errados.length && visuais.every(([, v]) => ESTILOS[v.nome].includes(v.fontes) && (v.nome === 'altopadrao') === (v.cantos === 'retos')) &&
+    od.identidadeDe(pad.direcao, fx.CLINICA) === pj.visualPadrao(fx.CLINICA).nome && JSON.stringify(pj.visualPadrao(fx.CLINICA)) === JSON.stringify(pj.visualPadrao(copia(fx.CLINICA))), errados.join('; '));
+
+  // Combinação (a IA vê a estrutura dos últimos sites), o pedido da melhoria e o resumo do que o site tem
+  const lead = leadDe('moderna', 'dividida', 5);
+  const arte = od.estruturaDaClinica(lead);
+  const comArte = { ...lead.previa.projeto, arte };
+  const comb = pj.combinacao(comArte, lead);
+  check('combinação: com a estrutura própria, a linha mostra a estrutura que a página tem (e sem ela, a de sempre)',
+    comb.startsWith('identidade moderna, fontes clinico, paleta oceano, estrutura: abertura ') && comb.includes(` · ordem ${E.resumo(arte).split(' · ordem ')[1]}`) &&
+    / seções tratamentos:/.test(pj.combinacao(lead.previa.projeto, lead)), comb);
+  const ped = pj.pedido(lead, { anterior: comArte, problemas: ['Melhore a abertura.'] });
+  check('melhoria: o projeto anterior vai sem a estrutura montada (ela vai resumida numa linha)', !/"arte"/.test(ped) && ped.includes(`Estrutura que o sistema montou com esse projeto: ${E.resumo(arte)}.`));
+  check('pedido: as estruturas dos últimos sites, com o pedido de uma diferente', /monte uma estrutura diferente de todas elas/.test(pj.pedido(lead, { recentes: [comb] })) &&
+    /evite repetir a mesma combinação de fontes, paleta e abertura/.test(pj.pedido(fx.PIZZARIA, { recentes: ['x'] })));
+  const temEstrutura = arte.secoes.some(s => s.tipo === 'estrutura');
+  const semEstrutura = { ...arte, secoes: arte.secoes.filter(s => s.tipo !== 'estrutura') };
+  check('recursos: a galeria de fotos só quando a estrutura do site tem a seção de fotos do consultório',
+    temEstrutura && /galeria de fotos/.test(pj.recursos(comArte, lead)) && !/galeria de fotos/.test(pj.recursos({ ...comArte, arte: semEstrutura }, lead)), String(temEstrutura));
+}
+
 // ─── 6. Agendamento, localização e mapa ──────────────────────────────────────
 {
   const agende = (htmlClinica.match(/<section class="secao od-agende[\s\S]*?<\/section>/) || [''])[0];
