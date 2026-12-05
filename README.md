@@ -224,9 +224,9 @@ Para cada empresa da fila, a IA monta um **site de demonstração completo, com 
 - **Nada de avaliações:** o site não mostra nota, estrelas, quantidade de avaliações, elogios nem depoimentos. A IA lê as avaliações só para conhecer a empresa e escreve o que aprendeu como fato dela (ex.: "atendemos crianças desde bebê"). As prévias feitas antes desta regra também saem limpas, porque a página é montada na hora.
 - **Horário num lugar só:** o horário de funcionamento aparece uma vez, na tabela do cartão de localização (fora dele, nem nos benefícios, nem no Sobre, nem nas perguntas, nem no rodapé). Na abertura, pode aparecer só a linha "Hoje: …".
 - **Fotos:**
-  - sem foto boa, a abertura é só tipográfica;
-  - nunca é usada foto de banco de imagens nem de outra empresa;
-  - na odontologia, nada de foto de paciente nem de antes e depois.
+  - sem foto boa, a abertura é só tipográfica (na odontologia, entra uma imagem ilustrativa marcada; veja **Imagens ilustrativas**);
+  - nunca é usada foto de outra empresa, e foto de banco de imagens só na odontologia, sempre com o selo "Imagem ilustrativa";
+  - na odontologia, nenhuma foto do Google com paciente, boca, procedimento ou antes e depois.
 
 **Aba Aprovar** (em WhatsApp automático, com contador):
 - **Preparar a próxima:** monta o site da próxima empresa da fila. Com o robô ligado, ele mesmo mantém até 5 empresas prontas à frente.
@@ -409,13 +409,27 @@ Agendamento de verdade, gravado no servidor, e painel com senha para o dono. Usa
 Nos sites de **odontologia**, o botão principal **Agendar avaliação** abre o agendamento de consultas do próprio site, e não o WhatsApp. O mesmo vale para o menu, a barra fixa do celular e o **Agendar** de cada tratamento. O WhatsApp fica para dúvidas.
 
 **Visual:** cada consultório ganha uma das **7 identidades**, escolhida pela IA pelo perfil dele: estética sofisticada, moderna, familiar e acolhedora, especializada, multidisciplinar, alto padrão e infantil.
-- **Cada identidade muda:** letras, cores, o formato da foto do topo e a vitrine de tratamentos. Paleta, cor da marca e variantes continuam vindo da IA, para os sites não ficarem iguais.
-- **Topo:** a melhor foto da própria clínica, quando a IA aprova uma. Sem foto boa, o topo vira uma composição sem foto: o cartão do consultório (monograma, nome e lugar) e os próximos horários livres. Não há dente gigante nem banco de fotos (a chave do Pexels não foi liberada).
-- **Tratamentos:** cada cartão tem **Saiba mais** (o que é, quando procurar e como começa, sempre pela avaliação) e **Agendar**, que abre o agendamento com o tratamento já escolhido. O texto educativo vem de uma biblioteca revisada, não da IA. Só os tratamentos citados no perfil do Google ou nas avaliações aparecem como do consultório; os outros levam a etiqueta "exemplo".
-- **Profissional:** sem foto autorizada, um cartão com o monograma, o nome e "Dentista". Nunca uma foto de banco no lugar do dentista, nem frase atribuída, anos de experiência, títulos ou "especialista".
+- **Cada identidade tem direção de arte própria:** letras, cores, desenho das seções, transições entre elas e a vitrine de tratamentos. Mesmo dentro da identidade, cada clínica tem a sua composição do topo (arco, forma orgânica, dividida, editorial, mosaico ou tela cheia), o lado da foto, a ordem das seções e as fotos. Paleta e cor da marca continuam vindo da IA.
+- **Topo sempre com foto:** a melhor foto da própria clínica, quando a IA aprova uma. Sem ela, uma **imagem ilustrativa** do banco do sistema (veja abaixo). Sobre a foto fica um cartão com os próximos horários livres, marcado "exemplo" (cada horário abre o agendamento já nele), e o botão **Agendar avaliação** em destaque. No celular, a foto vem primeiro e o botão aparece sem rolar a tela.
+- **Tratamentos em vitrine:** foto, ícone e categorias clicáveis (com 5 tratamentos ou mais, em 2 grupos ou mais). Cada cartão tem **Conhecer** (o que é, quando procurar e como começa, sempre pela avaliação) e **Agendar**, que abre o agendamento com o tratamento já escolhido. O texto educativo vem de uma biblioteca revisada, não da IA. Só os tratamentos citados no perfil do Google ou nas avaliações aparecem como do consultório; os outros levam a etiqueta "exemplo".
+- **Clínica:** fotos reais (do Google, na demonstração) ao lado dos fatos verdadeiros: bairro, agendamento online e, quando informados, acessibilidade e estacionamento. A galeria **Estrutura** só aparece com 3 fotos reais ou mais.
+- **"Para cada momento":** situações comuns (dor, receio de dentista, dúvidas, rotina corrida e, em infantil e familiar, a primeira consulta da criança) e como começar. É orientação, nunca promessa.
+- **Profissional, sem círculo de iniciais:** sem foto, um bloco com o nome em letra grande e um ornamento; com retrato autorizado (só no site oficial), o retrato. Nunca uma foto de banco no lugar do dentista, nem frase atribuída, anos de experiência, títulos ou "especialista".
+- **Textos:** títulos próprios de cada clínica (com o bairro, a cidade ou o nome do dentista), em tom acolhedor. Título com frase pronta, como "transforme seu sorriso" ou "atendimento humanizado", volta para a IA refazer.
 - **Localização:** um mapa ilustrado no lugar do retângulo vazio. O mapa do Google só carrega quando a pessoa toca em **Ver mapa**.
 - **Sem avaliações, notas ou depoimentos.** A conferência do projeto recusa promessas ("sem dor", "garantido", "o melhor"), "antes e depois", preço, "grátis" e textos que exploram a insegurança do paciente.
-- **Movimento:** animações suaves; com "reduzir movimento" ligado no aparelho, tudo fica parado.
+- **Movimento:** o título do topo entra palavra por palavra, as fotos se revelam ao rolar, há um parallax leve no computador e os botões e cartões reagem ao toque. Com "reduzir movimento" ligado no aparelho, tudo fica parado e visível.
+- **Computador:** o conteúdo ocupa até 1280 px de largura (1400 px nas telas grandes), com textos maiores.
+
+### Imagens ilustrativas (banco do sistema)
+
+Sem foto boa da clínica, o site usa o **banco de imagens ilustrativas** que já vem no sistema: 37 fotos do Pexels (uso comercial liberado, sem custo), escolhidas e conferidas uma a uma, em `src/site/ilustrativas/odontologia/`. Nenhuma visita ao site chama o Pexels.
+- **Sempre com o selo "Imagem ilustrativa"** no canto da foto. O rodapé avisa: "Imagens ilustrativas: banco Pexels. Elas não mostram o consultório, a equipe nem resultados de tratamento."
+- **Onde nunca aparecem:** no lugar do dentista ou da equipe, na galeria **Estrutura** e como resultado de tratamento. Os cartões de estética (clareamento, lentes, facetas) só mostram objetos, como a escala de cor. Quando a empresa tem o nome de um dentista, nenhuma ilustrativa mostra um profissional, para ninguém achar que é ele.
+- **Ficaram de fora na escolha:** antes e depois, boca aberta de perto, procedimento, marca e texto na foto.
+- **Cada clínica tem as suas:** a mesma prévia mostra sempre as mesmas fotos, e clínicas da mesma identidade recebem fotos diferentes.
+- **No .zip** vão só as fotos que a página usa (`assets/ilustrativas/`), e o LEIA-ME traz a licença e o crédito de cada uma.
+- **Para trocar ou acrescentar fotos** (quem mantém o sistema): `scripts/ilustrativas-odontologia.js`, com a lista `scripts/ilustrativas-odontologia.lista.json`. O `test/ilustrativas.js` confere o catálogo e as regras.
 
 **Mensagem com 2 links**, no mesmo formato da barbearia:
 - 🦷 **Site e agendamento:** o endereço do site.
@@ -459,7 +473,26 @@ Funciona como a das barbearias: o mesmo quadro **Versão oficial** na ficha, a s
 - **CRO no site:** o responsável técnico e o CRO aparecem no rodapé, na página de privacidade, na seção do profissional e na equipe.
 - **Exportar .zip:** só sai com o CRO preenchido. Os botões **Agendar** levam ao agendamento de verdade, e só os atendimentos ativos aparecem.
 - **Onde ficam os dados:** `DATA_DIR/consultorios/<código>/`, com os mesmos arquivos das barbearias. A pasta das barbearias não muda, e a sessão de um consultório não abre outro.
-- **Ainda não tem:** envio da foto autorizada do profissional. Sem ela, o site oficial continua com o cartão do monograma.
+
+### Fotos autorizadas pelo consultório (site oficial)
+
+Quando o consultório fecha e manda fotos, envie pela ficha, no quadro **Versão oficial**, bloco **Fotos autorizadas pelo consultório**:
+1. **Tipo:** **foto do consultório** (recepção, sala de atendimento, equipamentos, fachada ou ambiente; até 9) ou **retrato** do responsável técnico ou de um profissional da agenda (um por pessoa; o novo substitui o antigo).
+2. **Descrição da foto**, se quiser (é o que o leitor de tela lê).
+3. **Arquivo:** JPEG ou PNG, até 12 MB, com pelo menos 600 px no lado menor. A prévia aparece antes do envio. Foto do iPhone em HEIC não é aceita: peça em JPEG (Ajustes › Câmera › Formatos › "Mais compatível").
+4. **Marque a autorização:** "O consultório autorizou o uso desta foto no site oficial, e as pessoas que aparecem nela também autorizaram." Sem ela, o envio é recusado. A data fica registrada na ficha e no histórico.
+5. Clique em **Enviar foto** e **exporte o .zip de novo**.
+
+- **Onde aparecem (só no site oficial, nunca na demonstração), sem o selo de ilustrativa:**
+  - no topo, o retrato do dentista do nome ou uma foto do consultório na horizontal;
+  - fotos do consultório na seção da clínica, na galeria **Estrutura** e na faixa final;
+  - o retrato do responsável técnico no bloco dele;
+  - os retratos dos profissionais na equipe, que só aparece com a agenda aberta para pacientes. Quem ainda não tem retrato ganha um painel com as iniciais.
+- **Retrato fora do site:** se o profissional sai da agenda ou o responsável técnico muda de nome, a ficha mostra "Fora do site" e o retrato não entra no .zip.
+- **Proteção:** o servidor regrava a foto em 3 tamanhos, com a rotação corrigida e sem os dados da câmera (EXIF e localização GPS). Os arquivos ficam em `DATA_DIR/consultorios/<código>/fotos/` (pasta 700, arquivos 600). As miniaturas da ficha só abrem com login, e nada da foto vai para os registros (logs).
+- **O .zip** leva só as fotos usadas, e o LEIA-ME registra quantas são, a data da autorização e como remover.
+- **Remover:** o botão **Remover** de cada foto apaga os arquivos e registra no histórico. Exporte o .zip de novo para o site ficar sem ela.
+- **Recusas:** sem a autorização; arquivo que não é JPEG nem PNG de verdade (inclusive HEIC); acima de 12 MB; menor que 600 px ou acima de 25 megapixels; PNG com transparência; e a 10ª foto do consultório.
 
 ## Dicas de busca
 
@@ -469,7 +502,7 @@ Funciona como a das barbearias: o mesmo quadro **Versão oficial** na ficha, a s
 
 ## Fotos e avaliações no site do cliente
 
-As fotos e avaliações vêm do Google Maps e pertencem a quem as publicou. Use-as para **conhecer a empresa e montar a prévia**. O site não mostra avaliações. No site final, use fotos que o próprio cliente enviar (ou que ele autorize).
+As fotos e avaliações vêm do Google Maps e pertencem a quem as publicou. Use-as para **conhecer a empresa e montar a prévia**. O site não mostra avaliações. No site final, use fotos que o próprio cliente enviar (ou que ele autorize). Na odontologia, o envio já está na ficha: veja **Fotos autorizadas pelo consultório**.
 
 ## Rodar no computador (opcional)
 
@@ -509,14 +542,16 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
   - limites e privacidade;
   - falha na gravação, arquivo danificado e cópias de segurança;
   - o .zip.
-- O `test/odontologia.js` e o `test/odontologia-agenda.js` conferem o site de odontologia (as 7 identidades, as regras dos textos, nada de avaliação) e o agendamento e o painel da demonstração.
+- O `test/odontologia.js` e o `test/odontologia-agenda.js` conferem o site de odontologia (as 7 identidades, as imagens ilustrativas sempre com o selo e longe da equipe e da estrutura, as fotos autorizadas só no oficial, as regras dos textos, nada de avaliação) e o agendamento e o painel da demonstração.
+- O `test/ilustrativas.js` confere o banco de imagens ilustrativas: os arquivos do catálogo e seus limites de tamanho, as regras de onde cada foto pode aparecer e a escolha fixa por clínica e variada entre clínicas.
 - O `test/consultorio-oficial.js` confere a versão oficial do consultório, também com um servidor de verdade:
   - ativação só com o responsável técnico e o CRO;
   - 20 pedidos ao mesmo tempo para o mesmo horário: só 1, nos dois tipos de confirmação;
   - o pedido que aguarda segura o horário e entra no limite por paciente;
   - a sessão de um consultório não abre outro;
   - o .zip exige o CRO;
-  - a demonstração não grava nada no servidor.
+  - a demonstração não grava nada no servidor;
+  - as fotos autorizadas: as recusas, a rotação corrigida sem EXIF nem GPS, o .zip e o **Remover** apagando os arquivos.
 
 Para testar o agendamento e o painel num navegador de verdade, no celular e no computador (usa o mesmo Chromium da conferência):
 - barbearia: a demonstração (`test/agenda-navegador.js`) e a versão oficial (`test/oficial-navegador.js`: duas abas disputando o mesmo horário, internet caindo, login e painel do dono);
