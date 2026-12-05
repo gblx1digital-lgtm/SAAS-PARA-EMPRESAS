@@ -890,7 +890,15 @@ function pagina(lead, opts = {}) {
   const comIlustrativas = /data-ilustrativa="/.test(corpo + janelasTr);
   let links = blocos.filter(b => b.nav).map(b => [`#${b.id}`, b.nav]);
   if (links.length > 5) links = links.filter(([h]) => h !== '#estrutura');
-  const { preload } = temas.fontesDoPar(c.d.fontes, '');
+  const { preload, par: parF, arquivos: arqsF } = temas.fontesDoPar(c.d.fontes, '');
+  // Além da fonte do título: o itálico do destaque do título (quando há um) e o texto, para a abertura não pular
+  // quando as fontes chegam (o bloco do topo é centralizado: uma linha a mais move tudo)
+  const [famTxt, [[pesoTxt, estTxt]]] = parF.txt;
+  const italTit = parF.italico && /\*[^*]+\*/.test(t.abertura.titulo || '') ? parF.tit[1].find(([, e]) => e === 'italic') : null;
+  const fontesExtras = [
+    italTit ? `fontes/${parF.tit[0]}-${italTit[0]}-italico.woff2` : '',
+    `fontes/${famTxt}-${pesoTxt}${estTxt === 'italic' ? '-italico' : ''}.woff2`
+  ].filter(a => a && a !== preload && arqsF.includes(a));
   const capa = c.od.capa;
   let capaPreload = '';
   if (capa && comp !== 'painel') {
@@ -924,6 +932,7 @@ ${url ? `<meta property="og:url" content="${esc(url)}">` : ''}
 ${ogImg ? `<meta property="og:image" content="${esc(ogImg)}">` : ''}
 <link rel="preload" href="${esc(c.r.fonteHtml(preload))}" as="font" type="font/woff2" crossorigin>
 ${capaPreload}
+${fontesExtras.map(a => `<link rel="preload" href="${esc(c.r.fonteHtml(a))}" as="font" type="font/woff2" crossorigin>`).join('\n')}
 <link rel="icon" href="${esc(c.r.icone)}" type="image/svg+xml">
 <link rel="stylesheet" href="${esc(c.r.css)}">
 <link rel="stylesheet" href="${esc(c.r.tema)}">
