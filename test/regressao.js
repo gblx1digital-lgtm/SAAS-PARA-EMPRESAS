@@ -5,7 +5,10 @@
  *   variantes de seção e fotos, com a data fixa;
  * - o .zip exportado (sem fotos), o pedido do projeto à IA, o projeto padrão, a conferência e a ficha;
  * - o pedido da mensagem à IA (com e sem a prévia) e a regra dos 2 links;
- * - as páginas de agendamento e do painel da barbearia (demonstração).
+ * - as páginas de agendamento e do painel da barbearia (demonstração);
+ * - a odontologia antiga: prévias sem estrutura escolhida (como todas as feitas antes da estrutura por clínica), com o
+ *   projeto guardado em test/fixtures/odontologia-antiga.json. O HTML (demonstração e oficial) e o CSS do tema não podem
+ *   mudar; o .zip e os arquivos comuns da odontologia (CSS e script) ganham regras novas e ficam de fora.
  * Os números de versão dos arquivos (?v=...) são ignorados: mudam sempre que um arquivo comum muda.
  *
  *   node test/regressao.js            confere
@@ -29,6 +32,7 @@ const paginas = require('../src/agenda/paginas');
 const fx = require('./fixtures/sites');
 
 const ARQUIVO = path.join(__dirname, 'fixtures', 'regressao.json');
+const ANTIGA = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'odontologia-antiga.json'), 'utf8'));
 const GRAVAR = process.argv.includes('--gravar');
 const AGORA = new Date('2026-12-03T13:00:00-03:00'); // quinta-feira, 13h
 const BASE = 'https://exemplo.com.br';
@@ -113,6 +117,15 @@ async function assinaturas() {
       }
     }
     por(`${nome}/mensagem-sem-previa`, regras.pedido(base, { remetente: 'Gabriel', saudacao: 'Bom dia', comPrevia: false }));
+  }
+  // Odontologia antiga: o projeto guardado de hoje (sem projeto.arte) monta a mesma página de sempre
+  const agoraOd = new Date(ANTIGA.agora);
+  for (const caso of ANTIGA.casos) {
+    const rotulo = `odontologia-antiga/${caso.rotulo}`;
+    por(`${rotulo}/demo`, pagina.pagina(copia(caso.lead), { base: BASE, agora: agoraOd }));
+    por(`${rotulo}/oficial`, pagina.pagina(copia(caso.lead), { base: BASE, modo: 'oficial', rotas: pagina.ROTAS_EXPORTACAO, agora: agoraOd, ...copia(caso.oficial || {}) }));
+    por(`${rotulo}/css`, pagina.css(copia(caso.lead)));
+    por(`${rotulo}/css-oficial`, pagina.css(copia(caso.lead), { rotas: pagina.ROTAS_EXPORTACAO }));
   }
   return a;
 }
