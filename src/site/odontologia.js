@@ -176,7 +176,7 @@ function topo(c, links, transparente) {
   const mono = c.od.mono;
   return `<header class="topo od-topo ${transparente ? 'topo-transparente' : 'topo-solido'}" id="topo">
   <div class="wrap topo-in">
-    <a class="logo${c.n.length > 26 ? ' logo-longo' : c.n.length > 17 ? ' logo-medio' : ''}" href="#inicio" aria-label="${esc(c.n)}, início"><span class="logo-marca od-mono mono-n${Math.min(4, mono.length)}" aria-hidden="true">${esc(mono)}</span><span class="logo-nome">${esc(c.n)}</span></a>
+    <a class="logo${c.n.length > 26 ? ' logo-longo' : c.n.length > 17 ? ' logo-medio' : ''}" href="#inicio" aria-label="${esc(c.n)}, início">${logoMono(mono)}<span class="logo-nome">${esc(c.n)}</span></a>
     <nav class="nav" id="nav" aria-label="Menu principal" data-espiao>
       <ul>${links.map(([href, txt]) => `<li><a href="${esc(href)}">${esc(txt)}</a></li>`).join('')}</ul>
       ${cta(c, c.t.abertura.cta, 'btn btn-cor btn-sm nav-cta')}
@@ -770,7 +770,7 @@ function rodape(c, comIlustrativas) {
   return `<footer class="rodape">
   <div class="wrap">
     <div class="rodape-in">
-      <div class="rodape-marca"><a class="logo" href="#inicio"><span class="logo-marca od-mono mono-n${Math.min(4, mono.length)}" aria-hidden="true">${esc(mono)}</span><span class="logo-nome">${esc(c.n)}</span></a><p>${esc(c.t.seo.descricao)}</p></div>
+      <div class="rodape-marca"><a class="logo" href="#inicio">${logoMono(mono)}<span class="logo-nome">${esc(c.n)}</span></a><p>${esc(c.t.seo.descricao)}</p></div>
       <div><h2 class="rodape-tit">Contato</h2><p>${esc(c.endereco)}</p>${c.telefone ? `<p>${esc(c.telefone)}</p>` : ''}<p class="rodape-links">${c.agenda ? `<a href="${esc(c.urlAgendar)}">${esc(c.t.abertura.cta)}</a>` : ''}${c.mapa ? `<a href="${esc(c.mapa)}" target="_blank" rel="noopener">Como chegar</a>` : ''}${c.insta ? `<a href="${esc(c.insta)}" target="_blank" rel="noopener">Instagram</a>` : ''}</p></div>
     </div>
     <div class="rodape-base">
@@ -867,7 +867,7 @@ function pagina(lead, opts = {}) {
   c.od = {
     id, idt: IDENTIDADES[id], pessoa, chave, vr, comp, capa: f.capa, extrasTopo: f.extrasTopo, capaTipo: f.capaTipo,
     fotos: f.fotos, banco: f.banco, invBase: cores.base === 'escuro' ? 'claro' : 'escuro',
-    mono: pessoa ? pessoa.iniciais : bb.monograma(c.n, { fora: FORA_DO_MONOGRAMA, reserva: 'O' })
+    mono: monogramaDe(c.n)
   };
   const t = c.t;
   const blocos = blocosDe(c);
@@ -943,10 +943,53 @@ ${janelas}
 </html>`;
 }
 
+/** Monograma do logo: as iniciais do dentista do nome da empresa ou as da clínica (sem "Clínica", "Odontologia"...). */
+function monogramaDe(nome) {
+  const pessoa = T.pessoaDe(nome);
+  return pessoa ? pessoa.iniciais : bb.monograma(nome, { fora: FORA_DO_MONOGRAMA, reserva: 'O' });
+}
+const logoMono = (mono) => `<span class="logo-marca od-mono mono-n${Math.min(4, mono.length)}" aria-hidden="true">${esc(mono)}</span>`;
+
+/**
+ * O que a página de agendamento da odontologia mostra do consultório (src/agenda/paginas.js e oficial-paginas.js),
+ * sem mudar as etapas: o monograma do logo (com a forma da identidade do site) e o quadro ao lado das etapas, a partir
+ * de 960 px, embaixo do resumo (o "Continuar" fica sempre à vista): na demonstração, a mesma foto do topo do site (com o
+ * crédito do Google ou o selo "Imagem ilustrativa"); no oficial, só texto. Os dois com o nome, os passos e o endereço
+ * (e, no oficial, o responsável técnico).
+ * c: o contexto da página de agendamento (pagina.contexto); rt: { responsavel, cro } da versão oficial.
+ * Devolve { classes, logo, quadro }.
+ */
+function agendamento(lead, c, { rt = null } = {}) {
+  const id = identidadeDe(c.d, lead);
+  const mono = monogramaDe(c.n);
+  let foto = null;
+  if (!c.oficial) {
+    const pessoa = T.pessoaDe(c.n);
+    const chave = String(lead.id || c.pv.slug || c.n);
+    const cc = { ...c };
+    cc.vitrine = vitrineDe(cc);
+    foto = fotosDaPagina(cc, { chave, id, pessoa, vr: variacaoDe(chave, id) }).capa;
+  }
+  const real = foto && !ehBanco(foto) ? foto : null;
+  const figura = foto ? `<figure class="od-agq-foto">${imagem(c, foto, { cls: focoDe(c, foto), sizes: '340px', max: 800 })}${seloDe(foto)}${real && real.autor ? `<figcaption>Foto: ${esc(real.autor)} · Google Maps</figcaption>` : ''}</figure>` : '';
+  const passos = ['Escolha o atendimento', 'Escolha o dia e o horário', 'Informe seus dados'];
+  const temRt = rt && rt.responsavel && rt.cro;
+  const quadro = `<aside class="od-agq${foto ? ' com-foto' : ''}" aria-label="Como agendar">
+        ${figura}<div class="od-agq-corpo">
+          <p class="od-agq-nome">${logoMono(mono)}<span>${esc(c.n)}</span></p>
+          <p class="od-agq-tit">Como agendar</p>
+          <ol class="od-agq-passos">${passos.map(x => `<li>${esc(x)}</li>`).join('')}</ol>${c.endereco ? `
+          <p class="od-agq-end">${icone('local')}<span>${esc(c.endereco)}</span></p>` : ''}${temRt ? `
+          <p class="od-agq-rt">Responsável técnico: ${esc(rt.responsavel)} · <span class="of-cro">${esc(rt.cro)}</span></p>` : ''}
+        </div>
+      </aside>`;
+  return { classes: `od-ag id-${id}`, logo: logoMono(mono), quadro };
+}
+
 /** CSS próprio da odontologia no tema de cada site (/p/<código>/estilo.css e tema.css do .zip): as cores da seção invertida. */
 function cssTema(lead) {
   const d = lead.previa.projeto.direcao;
   return `.od-inv{${temas.cssCores(temas.coresInvertidas(d.paleta, d.corMarca))}}\n`;
 }
 
-module.exports = { pagina, cssTema, identidadeDe, composicaoDe, variacaoDe, IDENTIDADES, FORA_DO_MONOGRAMA };
+module.exports = { pagina, cssTema, identidadeDe, composicaoDe, variacaoDe, agendamento, monogramaDe, IDENTIDADES, FORA_DO_MONOGRAMA };

@@ -17,6 +17,8 @@ const M = require('./motor');
 const paginas = require('./paginas');
 
 const esc = pagina.esc;
+// O resumo ao lado das etapas (o agendar.js o preenche); na odontologia, dentro do trilho com o quadro do consultório
+const RESUMO = '<aside class="ag-resumo" id="ag-resumo" aria-label="Resumo do agendamento"></aside>';
 
 /** Endereços dos arquivos: os do sistema (fontes, estilos) e os desta barbearia (tema e ícone). */
 function rotasOficiais(codigo) {
@@ -31,7 +33,7 @@ const contexto = (visual) => pagina.contexto(visual, { modo: 'oficial', rotas: r
 const css = (visual) => pagina.css(visual, { rotas: rotasOficiais(visual.previa.slug) });
 const iconeSvg = (visual) => pagina.iconeSvg(visual);
 
-function cabeca(c, { titulo, script = '' }) {
+function cabeca(c, { titulo, script = '', extra = '' }) {
   const { preload } = temas.fontesDoPar(c.d.fontes, '');
   const cores = temas.cores(c.d.paleta, c.d.corMarca);
   const codigo = c.pv.slug;
@@ -46,7 +48,7 @@ function cabeca(c, { titulo, script = '' }) {
 <link rel="icon" href="/s/${esc(codigo)}/icone.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/p/arquivos/v2/site.css">
 <link rel="stylesheet" href="${esc(paginas.rota('agenda.css'))}">
-<link rel="stylesheet" href="/s/${esc(codigo)}/tema.css">
+<link rel="stylesheet" href="/s/${esc(codigo)}/tema.css">${extra}
 ${script ? `<script src="${esc(paginas.rota(script))}" defer></script>\n` : ''}</head>`;
 }
 function classes(c, extra) {
@@ -63,8 +65,9 @@ function linhaRt(conta) {
   if (!k || !k.responsavel || !k.cro) return '';
   return `Responsável técnico: ${esc(k.responsavel)} · <span class="of-cro">${esc(k.cro)}</span>`;
 }
-function marca(c, href, rotulo) {
-  return `<a class="logo${c.n.length > 26 ? ' logo-longo' : ''}" href="${esc(href)}" aria-label="${esc(`${c.n}, ${rotulo}`)}"><span class="logo-marca">${icone(c.seg.icone)}</span><span class="logo-nome">${esc(c.n)}</span></a>`;
+// logo: o desenho no lugar do ícone do nicho (o monograma do consultório na página de agendamento da odontologia)
+function marca(c, href, rotulo, logo = '') {
+  return `<a class="logo${c.n.length > 26 ? ' logo-longo' : ''}" href="${esc(href)}" aria-label="${esc(`${c.n}, ${rotulo}`)}">${logo || `<span class="logo-marca">${icone(c.seg.icone)}</span>`}<span class="logo-nome">${esc(c.n)}</span></a>`;
 }
 /** "Segunda a sexta: 09:00 às 19:00" a partir do horário que o dono salvou (sem horário confirmado, nada). */
 function linhasDoHorario(db) {
@@ -84,13 +87,13 @@ function linhasDoHorario(db) {
   }
   return linhas.map(l => ({ dia: l.de === l.ate ? M.DIAS_TXT[l.de] : `${M.DIAS_TXT[l.de]} a ${M.DIAS_TXT[l.ate].toLowerCase()}`, horas: l.t }));
 }
-function rodape(c, conta, db) {
+function rodape(c, conta, db, logo = '') {
   const ano = new Date().getUTCFullYear();
   const horario = linhasDoHorario(db);
   return `<footer class="rodape ag-rodape">
   <div class="wrap">
     <div class="rodape-in">
-      <div class="rodape-marca">${marca(c, inicioDe(conta), 'página inicial')}<p>${esc(c.endereco)}</p></div>
+      <div class="rodape-marca">${marca(c, inicioDe(conta), 'página inicial', logo)}<p>${esc(c.endereco)}</p></div>
       ${horario.length ? `<div><h2 class="rodape-tit">Horário</h2>${horario.map(h => `<p>${esc(h.dia)}: ${esc(h.horas)}</p>`).join('')}</div>` : ''}
     </div>
     <div class="rodape-base"><p>© ${ano} ${esc(pj.comPonto(c.n))} <a href="/s/${esc(conta.codigo)}/privacidade">Privacidade</a></p>${linhaRt(conta) ? `<p class="of-rt">${linhaRt(conta)}</p>` : ''}</div>
@@ -109,14 +112,17 @@ function paginaAgendar(visual, { conta, publico, previaDono = false }) {
     base: publico, oficial: true, api: `/s/${cod}/api`, mapa: mapaDe(conta), icones: paginas.iconesPara(publico),
     rotas: { site: inicioDe(conta), agendar: `/s/${cod}/agendar`, privacidade: `/s/${cod}/privacidade` }
   };
+  // Odontologia: o monograma no logo e o quadro ao lado das etapas, só com texto (src/site/odontologia.js e odontologia-agenda.css)
+  const ag = od ? require('../site/odontologia').agendamento(visual, c, { rt: conta.consultorio }) : { classes: '', logo: '', quadro: '' };
+  const extra = od ? `\n<link rel="stylesheet" href="${esc(paginas.rota('odontologia-agenda.css'))}">` : '';
   return `<!doctype html>
-<html lang="pt-BR" class="${classes(c, 'pg-agendar')}">
-${cabeca(c, { titulo: `${od ? 'Agendar consulta' : 'Agendar horário'} · ${c.n}`, script: 'oficial-agendar.js' })}
+<html lang="pt-BR" class="${classes(c, od ? `pg-agendar ${ag.classes}` : 'pg-agendar')}">
+${cabeca(c, { titulo: `${od ? 'Agendar consulta' : 'Agendar horário'} · ${c.n}`, script: 'oficial-agendar.js', extra })}
 <body class="ag-corpo" data-modo="oficial" data-pagina="agendar" data-nome="${esc(c.n)}"${od ? ' data-nicho="odontologia"' : ''}>
 <a class="pular" href="#ag-tela">Pular para o agendamento</a>
 <header class="topo topo-solido ag-topo" id="topo">
   <div class="wrap topo-in">
-    ${marca(c, inicioDe(conta), 'página inicial')}
+    ${marca(c, inicioDe(conta), 'página inicial', ag.logo)}
     <nav class="ag-nav" aria-label="Agendamento">
       <a class="btn btn-linha btn-sm" href="#consultar" id="ag-meus">${icone('calendario')}<span>Meus agendamentos</span></a>
     </nav>
@@ -140,12 +146,12 @@ ${previaDono ? `<div class="ag-aviso of-previa" role="note"><div class="wrap">${
     ? 'Seu nome e seu WhatsApp são usados só pelo consultório, para cuidar da sua consulta. Não pedimos informações de saúde.'
     : `Seu nome e seu WhatsApp vão só para a ${esc(c.n)}, para cuidar do seu agendamento.`} <a href="/s/${esc(cod)}/privacidade">Como seus dados são usados</a></span></p>
     </div>
-    <aside class="ag-resumo" id="ag-resumo" aria-label="Resumo do agendamento"></aside>
+    ${ag.quadro ? `<div class="od-trilho">\n      ${RESUMO}\n      ${ag.quadro}\n    </div>` : RESUMO}
   </div>
 </main>
 <div class="ag-barra" id="ag-barra" hidden></div>
 <p class="sr" id="ag-anuncio" aria-live="polite"></p>
-${rodape(c, conta, publico)}
+${rodape(c, conta, publico, ag.logo)}
 <dialog class="ag-dialogo" id="ag-dialogo" aria-labelledby="ag-dialogo-tit"></dialog>
 <script type="application/json" id="agenda-dados">${paginas.jsonSeguro(dados)}</script>
 </body>

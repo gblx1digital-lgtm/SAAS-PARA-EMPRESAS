@@ -8,7 +8,9 @@
  *   o mapa só carrega no clique;
  * - agendamento: o atendimento confirmado na hora ("Seu agendamento foi confirmado!", com o arquivo da agenda) e o que
  *   o consultório confirma ("Solicitação recebida. Aguardando confirmação do consultório.", sem o arquivo); calendário
- *   e horários iguais aos do motor; o horário agendado some; "Meus agendamentos" com as duas situações;
+ *   e horários iguais aos do motor; o horário agendado some; "Meus agendamentos" com as duas situações; no computador,
+ *   o quadro do consultório (a foto do topo do site, com o selo) embaixo do resumo, só na primeira etapa, com o
+ *   "Continuar" sempre na tela; no celular, o quadro não aparece;
  * - painel: as solicitações do início, confirmar e recusar (o aviso ao paciente é só simulado, sem WhatsApp), novo
  *   agendamento pelo consultório (já confirmado), o tipo de confirmação de um atendimento (o paciente vê o selo novo)
  *   e a resposta do consultório em "Meus agendamentos";
@@ -192,6 +194,19 @@ async function consultorio(browser, srv, c) {
     await page.waitForSelector('#ag-busca');
   };
   const pilula = (id) => page.$eval(`.ag-meu[data-id="${id}"] .ag-pill`, e => e.textContent.trim()).catch(() => '');
+  /** O quadro do consultório ao lado das etapas (computador, primeira etapa): visível, a foto carregada, o selo e o "Continuar" na tela. */
+  const quadro = () => page.evaluate(() => {
+    const q = document.querySelector('.od-agq');
+    const tr = document.querySelector('.od-trilho');
+    const img = q && q.querySelector('img');
+    const cont = document.querySelector('#ag-resumo .ag-continuar');
+    const r = cont && cont.getBoundingClientRect();
+    return {
+      quadro: Boolean(q && getComputedStyle(q).display !== 'none'), trilho: Boolean(tr && getComputedStyle(tr).display !== 'none'),
+      foto: Boolean(img && img.complete && img.naturalWidth > 0), selo: Boolean(q && q.querySelector('.od-aviso-ilus')),
+      resumoNoTrilho: Boolean(tr && tr.contains(document.getElementById('ag-resumo'))), continuarNaTela: Boolean(r && r.width && r.bottom <= innerHeight && r.top >= 0)
+    };
+  });
 
   // ─── Site ───────────────────────────────────────────────────────────────
   await page.goto(url, { waitUntil: 'load' });
@@ -264,6 +279,8 @@ async function consultorio(browser, srv, c) {
   await t.clicar('#ag-confirmar');
   await etapa('confirmado');
   check(`${pre}: confirmação na hora: "Seu agendamento foi confirmado!"`, (await titulo()) === 'Seu agendamento foi confirmado!', await titulo());
+  const qConf = await quadro();
+  check(`${pre}: na confirmação, nem o resumo nem o quadro do consultório ao lado`, !qConf.trilho && !qConf.quadro, JSON.stringify(qConf));
   const codigo = (await t.texto('.ag-codigo-txt')).trim();
   const gravado = (await t.banco()).agendamentos.find(a => M.codigoTexto(a.codigo) === codigo);
   check(`${pre}: gravado no aparelho como confirmado (atendimento, profissional, dia e horário escolhidos)`, gravado && gravado.status === 'confirmado' && gravado.servicos.join() === 's1' &&
@@ -286,8 +303,14 @@ async function consultorio(browser, srv, c) {
   check(`${pre}: o horário agendado some da lista (fica ocupado)`, !horas2.includes(ini) && (await t.existe(`#ag-horas .ag-hora.is-ocupado[aria-label^="${M.hhmm(ini)}"]`)), horas2.slice(0, 5).join());
 
   // ─── Agendamento: atendimento que o consultório confirma ───────────────────
-  await page.evaluate(() => { location.hash = 'servico'; });
+  await page.evaluate(() => { location.hash = 'servico'; window.scrollTo(0, 0); });
   await etapa('servico');
+  const q1 = await quadro();
+  if (movel) check(`${pre}: no celular, nem o resumo ao lado nem o quadro do consultório (a barra de baixo continua)`, !q1.quadro && !q1.trilho, JSON.stringify(q1));
+  else {
+    check(`${pre}: primeira etapa: ao lado, o resumo com o "Continuar" na tela e, embaixo, o quadro com a foto do topo do site e o selo`,
+      q1.quadro && q1.trilho && q1.resumoNoTrilho && q1.foto && q1.selo && q1.continuarNaTela, JSON.stringify(q1));
+  }
   const cartoes = await page.$$eval('.ag-serv', l => l.map(b => ({ id: b.getAttribute('data-id'), consultorio: Boolean(b.querySelector('.ag-conf.is-consultorio')), selo: (b.querySelector('.ag-conf') || {}).textContent || '' })));
   check(`${pre}: cada atendimento mostra se a confirmação é na hora ou pelo consultório`, cartoes.length === db0.servicos.filter(s => s.ativo !== false).length &&
     cartoes.every(x => /Confirmação na hora|O consultório confirma/.test(x.selo) && x.consultorio === (S[x.id].confirmacao === 'consultorio')), JSON.stringify(cartoes));
@@ -296,6 +319,10 @@ async function consultorio(browser, srv, c) {
   // Trocar o atendimento mantém o profissional já escolhido (quando ele também faz o novo): vai direto para a data
   check(`${pre}: trocar o atendimento mantém o profissional escolhido`, (await etapa('data')) && (await page.$eval('#ag-resumo', e => e.textContent)).includes(M.profissional(db0, 'p1').nome),
     await page.evaluate(() => document.body.getAttribute('data-etapa')));
+  if (!movel) {
+    const q2 = await quadro();
+    check(`${pre}: depois da primeira etapa, o resumo fica sozinho ao lado, com o "Continuar" na tela`, !q2.quadro && q2.trilho && q2.continuarNaTela, JSON.stringify(q2));
+  }
   const dia2 = await livreDepois(dia);
   await escolherDia(dia2);
   const ini2 = (await horasLivres())[0];
@@ -315,6 +342,7 @@ async function consultorio(browser, srv, c) {
   check(`${pre}: pedido gravado como aguardando`, pedido && pedido.status === 'pendente' && pedido.historico[0].acao === 'solicitado' && pedido.servicos.join() === 's5' && pedido.profissional === 'p1' && pedido.data === dia2, JSON.stringify(pedido));
   await semRolagem('pedido');
   await meus();
+  check(`${pre}: meus agendamentos sem o quadro do consultório`, !(await quadro()).trilho);
   check(`${pre}: meus agendamentos: "Confirmado" e "Aguardando confirmação"`, (await pilula(gravado.id)) === 'Confirmado' && (await pilula(pedido.id)) === 'Aguardando confirmação',
     `${await pilula(gravado.id)} / ${await pilula(pedido.id)}`);
   await semRolagem('meus agendamentos');

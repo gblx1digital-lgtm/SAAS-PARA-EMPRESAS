@@ -8,7 +8,11 @@
  * - dados da demonstração: tudo fictício e marcado, sem preço, sem telefone e sem dado de saúde, sem conflito,
  *   duas solicitações aguardando, uma dentista só quando o nome é de uma pessoa (e a etapa do profissional some);
  * - páginas do agendamento e do painel: o vocabulário do consultório, os ícones próprios, sem estilo nem script em
- *   linha, e as da barbearia sem nada do consultório.
+ *   linha, e as da barbearia sem nada do consultório;
+ * - acabamento do agendamento da odontologia: o estilo próprio (só dentro de html.od-ag), o monograma no logo e, ao
+ *   lado das etapas, o trilho com o resumo e o quadro do consultório (na demonstração, a foto do topo do site com o
+ *   selo ou o crédito do Google; no oficial, só texto, com o responsável técnico); o painel, a barbearia e as outras
+ *   páginas oficiais sem nada disso.
  * O fluxo no navegador fica na conferência visual (celular, tablet e computador).
  */
 const M = require('../src/agenda/motor');
@@ -262,6 +266,114 @@ const dadosDe = (html) => JSON.parse((html.match(/<script type="application\/jso
   check('barbearia: agendamento e painel sem nada do consultório (sem data-nicho, sem "consultório", sem "paciente")',
     !/data-nicho/.test(agB + pnB) && !/consultório|paciente/i.test(visivel(agB) + visivel(pnB)) && !dadosDe(agB).base.nicho);
   check('barbearia: os ícones continuam os da barbearia', Object.keys(dadosDe(pnB).icones).includes('tesoura') && !Object.keys(dadosDe(pnB).icones).includes('dente'));
+}
+
+// ─── 4. Página de agendamento da odontologia: monograma e quadro do consultório (acabamento) ──
+// O agendar.js, as etapas e os seletores não mudam; o painel e a barbearia ficam iguais.
+{
+  const fs = require('fs');
+  const path = require('path');
+  const od = require('../src/site/odontologia');
+  const il = require('../src/site/ilustrativas');
+  const ofp = require('../src/agenda/oficial-paginas');
+  const quadroDe = (html) => (html.match(/<aside class="od-agq[\s\S]*?<\/aside>/) || [''])[0];
+  const ilusDe = (html) => [...html.matchAll(/data-ilustrativa="([^"]+)"/g)].map(m => m[1]);
+  const CSS_OD = /<link rel="stylesheet" href="\/p\/arquivos\/v2\/odontologia-agenda\.css\?v=[0-9a-f]{10}">/;
+  const ag = paginas.paginaAgendar(clinica, { agora: AGORA_DEMO });
+  const q = quadroDe(ag);
+  const idt = od.identidadeDe(clinica.previa.projeto.direcao, clinica);
+  check('odontologia: o agendamento carrega o estilo próprio depois do tema e leva a identidade do site no html',
+    CSS_OD.test(ag) && ag.indexOf('odontologia-agenda.css') > ag.indexOf('/tema.css') && ag.indexOf('odontologia-agenda.css') < ag.indexOf('agendar.js?v=') &&
+    new RegExp(`<html lang="pt-BR" class="[^"]*pg-agendar od-ag id-${idt}"`).test(ag), idt);
+  const mono = od.monogramaDe(clinica.name);
+  check('odontologia: o monograma da clínica no logo do topo e do rodapé (sem o ícone do nicho)',
+    (ag.match(new RegExp(`<span class="logo-marca od-mono mono-n${mono.length}" aria-hidden="true">${mono}</span><span class="logo-nome">`, 'g')) || []).length === 2 &&
+    !/<span class="logo-marca"><svg/.test(ag), mono);
+  check('odontologia: ao lado das etapas, o trilho com o resumo (o mesmo do agendar.js) em cima e o quadro embaixo',
+    /<div class="od-trilho">\s*<aside class="ag-resumo" id="ag-resumo" aria-label="Resumo do agendamento"><\/aside>\s*<aside class="od-agq com-foto" aria-label="Como agendar">/.test(ag) &&
+    (ag.match(/id="ag-resumo"/g) || []).length === 1);
+  const site = od.pagina(clinica, { modo: 'demo', agora: AGORA_DEMO });
+  const fotoQ = ilusDe(q)[0];
+  check('quadro (sem foto do Google): a mesma foto ilustrativa do topo do site, com o selo, só carregada quando aparece',
+    fotoQ && fotoQ === ilusDe(site)[0] && /class="od-aviso-ilus ?">Imagem ilustrativa</.test(q) && / loading="lazy"/.test(q) && !/<figcaption>/.test(q), `${fotoQ} / ${ilusDe(site)[0]}`);
+  check('quadro: a foto do topo nunca mostra um profissional', il.PAPEIS.topo.includes((il.foto(fotoQ) || {}).pessoas), fotoQ);
+  check('quadro: o nome com o monograma, os três passos e o endereço do site',
+    q.includes(`<span>${clinica.name}</span>`) && /Como agendar/.test(q) && /<li>Escolha o atendimento<\/li><li>Escolha o dia e o horário<\/li><li>Informe seus dados<\/li>/.test(q) &&
+    q.includes(String(clinica.address).split(',')[0]) && !/Responsável técnico/.test(q));
+  check('odontologia: o agendamento continua sem estilo nem script em linha', !problemasDeSeguranca(ag).length, problemasDeSeguranca(ag).join(', '));
+  // A dentista: a foto do topo do site dela, nunca de um profissional
+  const agD = paginas.paginaAgendar(dentista, { agora: AGORA_DEMO });
+  const fotoD = ilusDe(quadroDe(agD))[0];
+  check('quadro da dentista: a foto do topo do site dela, sem profissional (a pessoa da foto não pode parecer ela)',
+    fotoD && fotoD === ilusDe(od.pagina(dentista, { modo: 'demo', agora: AGORA_DEMO }))[0] && !String((il.foto(fotoD) || {}).pessoas).startsWith('profissional'), fotoD);
+  // Clínica com fotos do Google: a capa dela, com o crédito e sem o selo
+  const comFotos = leadDe('Clínica Foto Real', 'od-agenda-fotos-abc123');
+  const pF = copia(fx.PROJETO_CLINICA);
+  Object.assign(pF.direcao, { abertura: 'dividida', topo: 'solido', capa: 1, fotos: [1, 2, 3].map(n => ({ n, uso: n === 2 ? 'sobre' : 'galeria', alt: `Foto ${n} do consultório` })) });
+  comFotos.previa.projeto = pj.conferir(JSON.parse(JSON.stringify(pF).replace(/Clínica Sorriso Leve|Sorriso Leve/g, 'Clínica Foto Real')), comFotos, { totalFotos: 3 }).projeto;
+  comFotos.previa.fotos = [0, 1, 2].map(i => ({ i, name: `places/x/photos/F${i + 1}`, autor: 'Consultório Foto Real', w: 1600, h: 1200, luz: 0.55, dh: ['0f0f0f0f0f0f0f0f', 'f0f0f0f0f0f0f0f0', '00ff00ff00ff00ff'][i] }));
+  const qF = quadroDe(paginas.paginaAgendar(comFotos, { agora: AGORA_DEMO }));
+  const siteF = od.pagina(comFotos, { modo: 'demo', agora: AGORA_DEMO });
+  const srcQ = (qF.match(/<img[^>]* src="([^"]+)"/) || [])[1];
+  check('quadro com foto do Google: a capa do site, com o crédito "Foto: … · Google Maps" e sem o selo',
+    srcQ && siteF.includes(`src="${srcQ}"`) && /\/foto\/0\/800$/.test(srcQ) && /<figcaption>Foto: Consultório Foto Real · Google Maps<\/figcaption>/.test(qF) && !/od-aviso-ilus|data-ilustrativa/.test(qF), srcQ);
+  // O painel e a barbearia não mudam
+  const pn = paginas.paginaPainel(clinica, { agora: AGORA_DEMO });
+  check('painel do consultório: igual (sem o estilo, o trilho e o monograma do agendamento)', !/odontologia-agenda\.css|od-trilho|od-agq|od-mono|od-ag\b/.test(pn));
+  const projetoB = pj.conferir(copia(fx.PROJETO_BARBEARIA), fx.BARBEARIA, { totalFotos: 0 }).projeto;
+  const leadB = { ...copia(fx.BARBEARIA), id: 'od-agenda-barba-2', previa: { versao: 2, slug: 'od-agenda-barba2-abc123', projeto: projetoB, fotos: [], criadaEm: clinica.previa.criadaEm, expiraEm: clinica.previa.expiraEm } };
+  const agB = paginas.paginaAgendar(leadB, { agora: AGORA_DEMO });
+  check('barbearia: o agendamento sem nada disso (o resumo no mesmo lugar, o logo com o ícone)',
+    !/odontologia-agenda\.css|od-trilho|od-agq|od-mono|od-ag\b|id-moderna/.test(agB) && /<\/div>\n    <aside class="ag-resumo" id="ag-resumo" aria-label="Resumo do agendamento"><\/aside>\n  <\/div>\n<\/main>/.test(agB) &&
+    (agB.match(/<span class="logo-marca"><svg/g) || []).length === 2 && /<html lang="pt-BR" class="[^"]*pg-agendar">/.test(agB));
+
+  // Versão oficial: o quadro só com texto, com o responsável técnico
+  const visual = { ...copia(clinica), previa: { ...copia(clinica.previa), slug: 'k7q2m9' } };
+  const publico = exemplo.demonstracao(clinica, { agora: AGORA_DEMO });
+  const RT = { responsavel: 'Dra. Helena Prado Costa', cro: 'CRO-MG 23456' };
+  const conta = { codigo: 'k7q2m9', nicho: 'odontologia', consultorio: RT, empresa: {}, siteUrl: '' };
+  const of = ofp.paginaAgendar(visual, { conta, publico });
+  const qO = quadroDe(of);
+  check('oficial: o mesmo estilo, o monograma e o trilho com o resumo e o quadro',
+    CSS_OD.test(of) && /class="[^"]*pg-agendar od-ag id-/.test(of) && (of.match(/<span class="logo-marca od-mono mono-n\d" aria-hidden="true">[^<]+<\/span><span class="logo-nome">/g) || []).length === 2 &&
+    /<div class="od-trilho">\s*<aside class="ag-resumo" id="ag-resumo"[^>]*><\/aside>\s*<aside class="od-agq" aria-label="Como agendar">/.test(of));
+  check('oficial: o quadro só com texto (nenhuma foto da demonstração), com o responsável técnico e o CRO sem quebrar',
+    qO && !/<img|<figure|od-aviso-ilus/.test(qO) && /<p class="od-agq-rt">Responsável técnico: Dra\. Helena Prado Costa · <span class="of-cro">CRO-MG 23456<\/span><\/p>/.test(qO) &&
+    /<li>Escolha o atendimento<\/li>/.test(qO) && !problemasDeSeguranca(of).length, problemasDeSeguranca(of).join(', '));
+  const semCro = quadroDe(ofp.paginaAgendar(visual, { conta: { ...conta, consultorio: { responsavel: RT.responsavel } }, publico }));
+  check('oficial: sem o CRO, o quadro não mostra o responsável técnico pela metade', semCro && !/Responsável técnico/.test(semCro));
+  const contaB = { codigo: 'b7q2m9', nicho: 'barbearia', empresa: {}, siteUrl: '' };
+  const visualB = { ...copia(leadB), previa: { ...copia(leadB.previa), slug: 'b7q2m9' } };
+  const ofB = ofp.paginaAgendar(visualB, { conta: contaB, publico: exemplo.demonstracao(leadB, { agora: AGORA_DEMO }) });
+  check('oficial da barbearia: sem nada da odontologia', !/odontologia-agenda\.css|od-trilho|od-agq|od-mono|od-ag\b/.test(ofB) &&
+    /<\/div>\n    <aside class="ag-resumo" id="ag-resumo" aria-label="Resumo do agendamento"><\/aside>\n  <\/div>/.test(ofB));
+  check('oficial: as outras páginas do consultório (entrar, painel) não levam o estilo do agendamento',
+    !/odontologia-agenda\.css/.test(ofp.paginaEntrar ? ofp.paginaEntrar(visual, { conta }) : '') && !/odontologia-agenda\.css/.test(ofp.paginaPainel ? ofp.paginaPainel(visual, { conta, db: publico, sessao: { tipo: 'dono' } }) : ''));
+
+  // O estilo: tudo dentro de html.od-ag, servido como pacote com versão, com "reduzir movimento"
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'site', 'odontologia-agenda.css'), 'utf8');
+  const semComentarios = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const seletores = [];
+  const ler = (bloco) => {
+    const re = /([^{}]+)\{((?:[^{}]|\{[^{}]*\})*)\}/g;
+    let m;
+    while ((m = re.exec(bloco))) {
+      const cab = m[1].trim();
+      if (cab.startsWith('@media')) ler(m[2]);
+      else if (!cab.startsWith('@keyframes')) seletores.push(...cab.split(',').map(x => x.trim()));
+    }
+  };
+  ler(semComentarios);
+  const fora = seletores.filter(x => !/^\.od-ag[\s.[]/.test(x));
+  const quadros = [...semComentarios.matchAll(/@keyframes\s+([\w-]+)/g)].map(m => m[1]);
+  check('estilo do agendamento: cada regra vale só dentro de html.od-ag (nada vaza para a barbearia)', seletores.length > 30 && !fora.length, fora.slice(0, 5).join(' | '));
+  check('estilo do agendamento: animação com nome próprio e parada com "reduzir movimento"',
+    quadros.length && quadros.every(n => n.startsWith('od-')) && /@media \(prefers-reduced-motion: reduce\) \{ \.od-ag \.od-agq \{ animation: none; \} \}/.test(css));
+  check('estilo do agendamento: o quadro aparece só a partir de 960 px, na primeira etapa, e o trilho some na confirmação e na consulta',
+    /\.od-ag \.od-trilho, \.od-ag \.od-agq \{ display: none; \}/.test(css) && /@media \(min-width: 960px\)/.test(css) &&
+    /\.od-ag \[data-etapa\]:not\(\[data-etapa="servico"\]\) \.od-agq \{ display: none; \}/.test(css) && /\[data-etapa="confirmado"\] \.od-trilho/.test(css));
+  const pac = paginas.pacote('odontologia-agenda.css');
+  check('estilo do agendamento: servido como pacote do sistema (mesmo conteúdo, versão no endereço)', pac && pac.conteudo === css && /^[0-9a-f]{10}$/.test(pac.versao));
 }
 
 console.log(`\n${ok} ok, ${falhas} falhas`);

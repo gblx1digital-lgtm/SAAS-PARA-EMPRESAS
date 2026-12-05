@@ -11,7 +11,8 @@
  *   da demonstração do mesmo consultório ficam intactas;
  * - o consultório confirma no painel (mensagem pronta e "Avisar pelo WhatsApp", que o próprio consultório envia) e o
  *   paciente vê "Confirmado"; outro paciente (computador) tem o pedido recusado: vê que o consultório não pôde
- *   confirmar, sem o motivo, e o horário fica livre de novo;
+ *   confirmar, sem o motivo, e o horário fica livre de novo; no computador, o quadro do consultório ao lado da primeira
+ *   etapa, só com texto (sem foto), com o responsável técnico e o monograma no logo;
  * - duas abas (390 px) disputando o mesmo horário, nos dois tipos de confirmação: a segunda volta para a data e o
  *   horário com "acabou de ser ocupado" (o pedido que aguarda o consultório também segura o horário);
  * - painel no celular: privacidade, entrar, todas as abas e a resposta a um pedido;
@@ -158,7 +159,7 @@ function ferramentas(page) {
   t.etapa = (id) => t.esperar(x => document.body.getAttribute('data-etapa') === x, id);
   t.titulo = async () => (await t.texto('.ag-ok-tit')).replace(/\s+/g, ' ').trim();
   /** O CRO do rodapé numa linha só (não quebra entre a sigla e o número). */
-  t.croInteiro = () => page.$eval('.of-cro', e => e.getClientRects().length === 1 && e.textContent === 'CRO-MG 23456').catch(() => false);
+  t.croInteiro = () => page.$eval('.of-rt .of-cro', e => e.getClientRects().length === 1 && e.textContent === 'CRO-MG 23456').catch(() => false);
   return t;
 }
 
@@ -494,6 +495,16 @@ async function pacienteComputador(browser, srv, P) {
   await page.goto(`${BASE}/s/${srv.codigo}/agendar`, { waitUntil: 'load' });
   await page.waitForSelector('.ag-serv');
   await semRolagem('atendimento');
+  // Ao lado da primeira etapa: o resumo e o quadro do consultório, só com texto (nenhuma foto), com o responsável técnico
+  const quadro = await page.evaluate(() => {
+    const q = document.querySelector('.od-agq');
+    const cro = q && q.querySelector('.of-cro');
+    return q ? { visivel: getComputedStyle(q).display !== 'none', foto: Boolean(q.querySelector('img, figure')), texto: q.innerText.replace(/\s+/g, ' '),
+      croInteiro: Boolean(cro && cro.getClientRects().length === 1), logo: (document.querySelector('.ag-topo .logo-marca') || {}).className || '' } : null;
+  });
+  check(`${pre}: ao lado da primeira etapa, o quadro do consultório só com texto: nome, passos, endereço e o responsável técnico`,
+    quadro && quadro.visivel && !quadro.foto && quadro.croInteiro && /Como agendar/i.test(quadro.texto) && quadro.texto.includes('Responsável técnico: Helena Prado Costa · CRO-MG 23456') &&
+    /od-mono/.test(quadro.logo), JSON.stringify(quadro));
   await p.ateRevisao({ servico: 'ret', prof: P.pR, data: D2, ini: 540, nome: 'Paciente Computador', whats: WHATS }, semRolagem);
   await t.clicar('#ag-confirmar');
   await t.etapa('confirmado');

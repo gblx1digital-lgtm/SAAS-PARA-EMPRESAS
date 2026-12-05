@@ -19,6 +19,8 @@ const tratamentos = require('../site/odontologia-tratamentos');
 const exemplo = require('./exemplo');
 
 const esc = pagina.esc;
+// O resumo ao lado das etapas (o agendar.js o preenche); na odontologia, dentro do trilho com o quadro do consultório
+const RESUMO = '<aside class="ag-resumo" id="ag-resumo" aria-label="Resumo do agendamento"></aside>';
 const AQUI = __dirname;
 
 // ─── Pacotes (scripts e estilos) ──────────────────────────────────────────────
@@ -35,7 +37,9 @@ const PACOTES = {
   'barbearia.css': { tipo: CSS, partes: ['../site/barbearia.css'] },
   // Estilo e script do site da odontologia (src/site/odontologia.css e odontologia-navegador.js; o site.js dos outros não muda)
   'odontologia.css': { tipo: CSS, partes: ['../site/odontologia.css'] },
-  'odontologia.js': { tipo: JS, partes: ['../site/odontologia-navegador.js'] }
+  'odontologia.js': { tipo: JS, partes: ['../site/odontologia-navegador.js'] },
+  // Acabamento da página de agendamento da odontologia (monograma e quadro ao lado); o agenda.css não muda
+  'odontologia-agenda.css': { tipo: CSS, partes: ['../site/odontologia-agenda.css'] }
 };
 const cache = new Map();
 /** Conteúdo do pacote (lido uma vez por processo) e a versão (pedaço do hash do conteúdo). */
@@ -93,7 +97,7 @@ function dadosDaPagina(lead, { agora = new Date() } = {}) {
 }
 
 // ─── Moldura comum (cabeça, faixa da GBL, topo e rodapé) ─────────────────────
-function cabeca(c, { titulo, script, tema = '' }) {
+function cabeca(c, { titulo, script, tema = '', extra = '' }) {
   const { preload } = temas.fontesDoPar(c.d.fontes, '');
   const cores = temas.cores(c.d.paleta, c.d.corMarca);
   const slug = c.pv.slug;
@@ -107,7 +111,7 @@ function cabeca(c, { titulo, script, tema = '' }) {
 <link rel="icon" href="/p/${esc(slug)}/icone.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/p/arquivos/v2/site.css">
 <link rel="stylesheet" href="${esc(rota('agenda.css'))}">
-<link rel="stylesheet" href="/p/${esc(slug)}/tema.css${tema}">
+<link rel="stylesheet" href="/p/${esc(slug)}/tema.css${tema}">${extra}
 <script src="${esc(rota(script))}" defer></script>
 </head>`;
 }
@@ -115,15 +119,16 @@ function classes(c, extra) {
   const cores = temas.cores(c.d.paleta, c.d.corMarca);
   return [`cantos-${c.d.cantos}`, `base-${cores.base}`, `par-${c.d.fontes}`, extra].join(' ');
 }
-function marca(c, href) {
-  return `<a class="logo${c.n.length > 26 ? ' logo-longo' : ''}" href="${esc(href)}" aria-label="${esc(c.n)}, voltar ao site"><span class="logo-marca">${icone(c.seg.icone)}</span><span class="logo-nome">${esc(c.n)}</span></a>`;
+// logo: o desenho no lugar do ícone do nicho (o monograma do consultório na página de agendamento da odontologia)
+function marca(c, href, logo = '') {
+  return `<a class="logo${c.n.length > 26 ? ' logo-longo' : ''}" href="${esc(href)}" aria-label="${esc(c.n)}, voltar ao site">${logo || `<span class="logo-marca">${icone(c.seg.icone)}</span>`}<span class="logo-nome">${esc(c.n)}</span></a>`;
 }
-function rodape(c) {
+function rodape(c, logo = '') {
   const ano = new Date().getUTCFullYear();
   return `<footer class="rodape ag-rodape">
   <div class="wrap">
     <div class="rodape-in">
-      <div class="rodape-marca">${marca(c, `/p/${c.pv.slug}`)}<p>${esc(c.endereco)}</p></div>
+      <div class="rodape-marca">${marca(c, `/p/${c.pv.slug}`, logo)}<p>${esc(c.endereco)}</p></div>
       <div><h2 class="rodape-tit">Horário</h2>${c.horario.length ? c.horario.map(h => `<p>${esc(h.dia.charAt(0).toUpperCase() + h.dia.slice(1))}: ${esc(h.horas)}</p>`).join('') : '<p>Horário de exemplo nesta demonstração.</p>'}</div>
     </div>
     <div class="rodape-base"><p>© ${ano} ${esc(pj.comPonto(c.n))} Demonstração não oficial criada pela GBL, ainda não publicada pela empresa.</p></div>
@@ -137,15 +142,18 @@ function paginaAgendar(lead, { agora = new Date() } = {}) {
   const slug = c.pv.slug;
   const dados = dadosDaPagina(lead, { agora });
   const od = ehOd(c);
+  // Odontologia: o monograma da clínica no logo e o quadro ao lado das etapas (src/site/odontologia.js e odontologia-agenda.css)
+  const ag = od ? require('../site/odontologia').agendamento(lead, c) : { classes: '', logo: '', quadro: '' };
+  const extra = od ? `\n<link rel="stylesheet" href="${esc(rota('odontologia-agenda.css'))}">` : '';
   return `<!doctype html>
-<html lang="pt-BR" class="${classes(c, 'pg-agendar')}">
-${cabeca(c, { titulo: `${od ? 'Agendar consulta' : 'Agendar horário'} · ${c.n}`, script: 'agendar.js' })}
+<html lang="pt-BR" class="${classes(c, od ? `pg-agendar ${ag.classes}` : 'pg-agendar')}">
+${cabeca(c, { titulo: `${od ? 'Agendar consulta' : 'Agendar horário'} · ${c.n}`, script: 'agendar.js', extra })}
 <body class="ag-corpo" data-modo="demo" data-previa="${esc(slug)}" data-pagina="agendar" data-nome="${esc(c.n)}"${od ? ' data-nicho="odontologia"' : ''}>
 <a class="pular" href="#ag-tela">Pular para o agendamento</a>
 ${pagina.faixaGbl(c)}
 <header class="topo topo-solido ag-topo" id="topo">
   <div class="wrap topo-in">
-    ${marca(c, `/p/${slug}`)}
+    ${marca(c, `/p/${slug}`, ag.logo)}
     <nav class="ag-nav" aria-label="Agendamento">
       <a class="btn btn-linha btn-sm" href="#consultar" id="ag-meus">${icone('calendario')}<span>Meus agendamentos</span></a>
     </nav>
@@ -166,12 +174,12 @@ ${pagina.faixaGbl(c)}
         <noscript><p class="ag-erro-geral">Para agendar, ative o JavaScript do navegador.</p></noscript>
       </div>
     </div>
-    <aside class="ag-resumo" id="ag-resumo" aria-label="Resumo do agendamento"></aside>
+    ${ag.quadro ? `<div class="od-trilho">\n      ${RESUMO}\n      ${ag.quadro}\n    </div>` : RESUMO}
   </div>
 </main>
 <div class="ag-barra" id="ag-barra" hidden></div>
 <p class="sr" id="ag-anuncio" aria-live="polite"></p>
-${rodape(c)}
+${rodape(c, ag.logo)}
 <dialog class="ag-dialogo" id="ag-dialogo" aria-labelledby="ag-dialogo-tit"></dialog>
 <script type="application/json" id="agenda-dados">${jsonSeguro(dados)}</script>
 </body>

@@ -1,0 +1,56 @@
+/* Página de agendamento da odontologia (demonstração /p/<código>/agendar e oficial /s/<código>/agendar). Carrega depois
+   de site.css, agenda.css e do tema, só na odontologia: tudo aqui vale dentro de html.od-ag (a identidade do site vem
+   em html.id-sofisticada, id-moderna...). As etapas, os seletores e o agendar.js não mudam.
+   - O logo com o monograma do consultório, na forma da identidade (o mesmo desenho do site).
+   - A partir de 960 px, a coluna da direita é um trilho fixo: o resumo (com o "Continuar") em cima e, embaixo, o quadro
+     do consultório: a foto do topo do site com o selo ou o crédito (demonstração), o nome, os passos e o endereço
+     (no oficial, também o responsável técnico). O quadro é a recepção da primeira etapa (a escolha do atendimento): nas
+     seguintes, o resumo cresce e fica sozinho, fixo e inteiro na tela, como antes. No celular e nas telas sem resumo
+     (confirmação, consulta), o trilho não aparece. */
+
+/* ── Monograma (o mesmo do site, src/site/odontologia.css) ── */
+.od-ag .od-mono { font-family: var(--f-tit); font-weight: var(--tit-peso); line-height: 1; letter-spacing: .02em; text-transform: uppercase; }
+.od-ag .mono-n1 { font-size: 1.375rem; }
+.od-ag .mono-n2 { font-size: 1.0625rem; }
+.od-ag .mono-n3 { font-size: .875rem; }
+.od-ag .mono-n4 { font-size: .75rem; letter-spacing: 0; }
+.od-ag.id-sofisticada .od-mono { border-radius: 50%; background: transparent; color: var(--cor-texto); border: 1px solid currentColor; font-style: var(--em-estilo); text-transform: none; font-size: 1.25rem; }
+.od-ag.id-sofisticada .od-mono.mono-n3, .od-ag.id-sofisticada .od-mono.mono-n4 { font-size: .9375rem; }
+.od-ag.id-altopadrao .od-mono { border-radius: 0; background: transparent; color: inherit; border: 1px solid currentColor; letter-spacing: .12em; }
+.od-ag.id-familiar .od-mono, .od-ag.id-infantil .od-mono { border-radius: 50%; }
+.od-ag.id-moderna .od-mono, .od-ag.id-multidisciplinar .od-mono { border-radius: 12px; }
+.od-ag.id-especializada .od-mono { border-radius: 8px; }
+.od-ag.id-sofisticada .rodape .od-mono, .od-ag.id-altopadrao .rodape .od-mono { color: var(--sobre-escuro); }
+
+/* ── Trilho ao lado das etapas: resumo em cima, quadro do consultório embaixo ── */
+.od-ag .od-trilho, .od-ag .od-agq { display: none; }
+@media (min-width: 960px) {
+  .od-ag .od-trilho { display: flex; flex-direction: column; gap: 20px; min-width: 0; position: sticky; top: 24px; }
+  /* O trilho inteiro fica fixo; o resumo vai junto com ele */
+  .od-ag .od-trilho .ag-resumo { position: static; }
+  .od-ag .od-agq { display: block; }
+  .od-ag [data-etapa]:not([data-etapa="servico"]) .od-agq { display: none; }
+  .od-ag [data-etapa="confirmado"] .od-trilho, .od-ag [data-etapa="consultar"] .od-trilho, .od-ag [data-etapa="detalhe"] .od-trilho { display: none; }
+}
+.od-ag .od-agq { overflow: hidden; border: 1px solid var(--linha); border-radius: var(--r); background: var(--superficie); box-shadow: 0 30px 60px -48px rgba(0, 0, 0, .55); }
+.od-ag .od-agq-foto { position: relative; margin: 0; aspect-ratio: 16 / 9; overflow: hidden; background: var(--linha); }
+.od-ag .od-agq-foto img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* Selo "Imagem ilustrativa" (o mesmo do site) e o crédito da foto do Google, em pílulas sobre a foto */
+.od-ag .od-aviso-ilus { position: absolute; z-index: 3; top: 12px; right: 12px; display: inline-flex; align-items: center; min-height: 24px; padding: 4px 10px; border-radius: 999px; background: rgba(12, 14, 18, .66); color: #FFFFFF; font: 600 .6875rem/1.2 var(--f-txt); letter-spacing: .02em; text-transform: none; white-space: nowrap; pointer-events: none; }
+.od-ag .od-agq-foto figcaption { position: absolute; z-index: 3; left: 12px; bottom: 12px; max-width: calc(100% - 24px); overflow: hidden; padding: 4px 10px; border-radius: 999px; background: rgba(12, 14, 18, .6); color: #FFFFFF; font: 500 .6875rem/1.3 var(--f-txt); white-space: nowrap; text-overflow: ellipsis; }
+.od-ag .od-agq-corpo { padding: 20px 22px 22px; }
+.od-ag .od-agq-nome { display: flex; align-items: center; gap: 12px; margin: 0 0 18px; max-width: none; font-family: var(--f-tit); font-weight: var(--tit-peso); font-size: calc(1.125rem * var(--tit-escala)); line-height: 1.25; letter-spacing: var(--tit-espaco); color: var(--tinta); }
+.od-ag .od-agq-nome .logo-marca { width: 44px; height: 44px; }
+.od-ag .od-agq-tit { margin: 0 0 10px; max-width: none; font: 700 .75rem/1.3 var(--f-txt); letter-spacing: .12em; text-transform: uppercase; color: var(--suave); }
+.od-ag .od-agq-passos { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; counter-reset: od-passo; }
+.od-ag .od-agq-passos li { counter-increment: od-passo; display: flex; align-items: center; gap: 11px; color: var(--tinta-2); font-size: .9375rem; line-height: 1.35; }
+.od-ag .od-agq-passos li::before { content: counter(od-passo); display: inline-grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--linha); color: var(--cor-texto); font: 700 .75rem/1 var(--f-txt); }
+.od-ag.id-altopadrao .od-agq-passos li::before, .od-ag.id-especializada .od-agq-passos li::before { border-radius: var(--r-sm); }
+.od-ag .od-agq-end { display: flex; gap: 9px; align-items: flex-start; margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--linha); max-width: none; color: var(--tinta-2); font-size: .9063rem; line-height: 1.45; }
+.od-ag .od-agq-end .ico { flex-shrink: 0; width: 18px; height: 18px; margin-top: 2px; color: var(--cor-texto); }
+.od-ag .od-agq-rt { margin: 10px 0 0; max-width: none; color: var(--suave); font-size: .8125rem; line-height: 1.45; }
+
+/* Entrada suave do quadro (parado com "reduzir movimento") */
+@keyframes od-ag-entra { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (min-width: 960px) { .od-ag .od-agq { animation: od-ag-entra .5s cubic-bezier(.2, .7, .2, 1) .12s both; } }
+@media (prefers-reduced-motion: reduce) { .od-ag .od-agq { animation: none; } }
