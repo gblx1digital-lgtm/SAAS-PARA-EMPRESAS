@@ -142,16 +142,27 @@ function tituloPadrao({ chave, nome, bairro, cidade }) {
   return escolha(String(chave || nome || ''), 'titulo-padrao', titulosPadrao({ nome, bairro, cidade }));
 }
 
+// ─── Faixa de agendamento (estrutura própria) ─────────────────────────────────
+// A faixa estreita entre seções que leva ao agendamento online, quando os convites ficariam longe uns dos outros
+const FAIXA = {
+  rotulo: 'Agendamento online',
+  titulos: ['Escolha um horário livre aqui no site', 'Veja os horários livres e agende online', 'Agende online, no horário que for melhor para você'],
+  texto: 'Escolha o atendimento, o dia e um horário livre.'
+};
+/** O título da faixa de agendamento desta clínica (chave: o id do lead). */
+const tituloDaFaixa = (chave) => escolha(String(chave || ''), 'faixa-agenda', FAIXA.titulos);
+
 /** Todas as frases fixas deste repertório (para o teste passar cada uma pelas regras), com os títulos de exemplo. */
 function todasAsFrases() {
   return [
     ...Object.values(CABECAS).flat().flatMap(c => [c.titulo, c.texto]), 'Para cada momento',
     ...Object.values(SITUACOES).flatMap(s => [s.titulo, s.texto]),
     ...Object.values(MINI),
+    FAIXA.rotulo, ...FAIXA.titulos, FAIXA.texto,
     ...[{ nome: 'Dra. Ana Lima', bairro: 'Vila Mariana', cidade: 'São Paulo' }, { nome: 'Dr. Paulo Reis', bairro: 'Centro', cidade: 'Curitiba' },
       { nome: 'Clínica Sorriso Leve', bairro: 'Jardim Europa', cidade: 'Campinas' }, { nome: 'Odonto Bem', bairro: '', cidade: '' }]
       .flatMap(titulosPadrao).map(t => t.replace(/\*/g, ''))
   ];
 }
 
-module.exports = { escolha, cabecaDaExperiencia, situacoes, SITUACOES, MINI, lugarDe, titulosPadrao, tituloPadrao, todasAsFrases };
+module.exports = { escolha, cabecaDaExperiencia, situacoes, SITUACOES, MINI, FAIXA, tituloDaFaixa, lugarDe, titulosPadrao, tituloPadrao, todasAsFrases };

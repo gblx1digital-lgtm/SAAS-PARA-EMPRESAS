@@ -865,3 +865,302 @@
   .js.od .rv .od-par { clip-path: none !important; }
   .js.od .rv > .od-aviso-ilus { opacity: 1; }
 }
+
+/* ══ Estrutura própria (html.od-arte): os módulos do catálogo de src/site/odontologia-estrutura.js ══════════════
+   Só classes novas (od-abas, od-car, od-m-faixa, od-m-manifesto, od-m-mlista, od-m-fdiv, od-m-fcartao, od-m-fagenda):
+   as páginas feitas antes da estrutura própria não têm nenhuma delas e continuam iguais. Cores, fontes, cantos e
+   recortes vêm da identidade; movimento como o do resto da página e parado com "reduzir movimento". */
+
+/* ── Tratamentos em abas por área: as áreas ao lado (no celular e no tablet, em cima, rolando de lado) e o painel da
+   área com a foto e a lista. Sem JavaScript, as áreas aparecem em sequência, cada uma com o seu título ── */
+.od .od-abas { display: grid; gap: 28px; }
+.od .od-abas-lista { display: none; }
+.od .od-abas-paineis { display: grid; gap: clamp(48px, 7vw, 80px); }
+.od .od-abas-painel { display: grid; gap: 24px; align-items: start; }
+.od .od-abas-painel[hidden] { display: none; }
+.od .od-abas-painel.od-aba-in { animation: od-aparecer .45s var(--suave-mov); }
+.od.od-js .od-abas-lista { display: flex; gap: 8px; margin: 0 calc(var(--g) * -1); padding: 4px var(--g) 8px; overflow-x: auto; scroll-padding-inline: var(--g); scrollbar-width: none; }
+.od .od-abas-lista::-webkit-scrollbar { display: none; }
+.od .od-aba { display: inline-flex; flex-shrink: 0; align-items: center; gap: 10px; min-height: 46px; padding: 10px 14px 10px 18px; border: 1.5px solid var(--linha-forte); border-radius: var(--r-btn); background: var(--superficie); color: var(--tinta); font: var(--txt-forte) .9375rem/1.2 var(--f-txt); text-align: left; cursor: pointer; transition: background-color .25s, color .25s, border-color .25s; }
+.od .od-aba small { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; background: var(--cor-suave); color: var(--cor-texto); font-size: .75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.od .od-aba:hover { border-color: var(--cor); }
+.od .od-aba[aria-selected="true"] { border-color: var(--cor); background: var(--cor); color: var(--sobre-cor); }
+.od .od-aba[aria-selected="true"] small { background: rgba(255, 255, 255, .22); color: var(--sobre-cor); }
+@supports (color: color-mix(in srgb, red 50%, blue)) { .od .od-aba[aria-selected="true"] small { background: color-mix(in srgb, var(--sobre-cor) 22%, transparent); } }
+.od.id-sofisticada .od-aba, .od.id-altopadrao .od-aba { border-width: 1px; font-size: .8125rem; letter-spacing: .08em; text-transform: uppercase; }
+.od .od-abas-foto { position: relative; display: block; margin: 0; overflow: hidden; aspect-ratio: 16 / 10; border-radius: var(--r-img); background: var(--alt); }
+.od .od-abas-foto img { width: 100%; height: 100%; object-fit: cover; transition: transform .8s var(--suave-mov); }
+.od .od-abas-painel:hover .od-abas-foto img { transform: scale(1.03); }
+.od .od-abas-foto > .od-aviso-ilus { top: auto; bottom: 12px; }
+.od .od-abas-sem { display: grid; place-items: center; background: var(--cor-suave); color: var(--cor-texto); }
+.od .od-abas-sem .ico { width: 64px; height: 64px; }
+.od.id-altopadrao .od-abas-foto { border-radius: 0; }
+.od .od-abas-tit { display: flex; align-items: baseline; gap: 14px; margin: 0 0 6px; font-family: var(--f-tit); font-weight: var(--tit-peso); font-size: calc(clamp(1.5rem, 1.2rem + 1.1vw, 2.1rem) * var(--tit-escala)); line-height: 1.15; letter-spacing: var(--tit-espaco); text-transform: var(--tit-caixa); }
+.od .od-abas-n { color: var(--acento-texto); font-size: .6em; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+.od .od-t-abas { gap: 0; }
+.od .od-t-abas .od-trat { padding: 20px 0; border-bottom: 1px solid var(--linha); }
+.od .od-t-abas .od-trat:last-child { border-bottom: 0; padding-bottom: 0; }
+.od .od-t-abas .od-trat-ico { width: 46px; height: 46px; }
+.od .od-t-abas .od-trat-ico .ico { width: 22px; height: 22px; }
+.od .od-t-abas h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: 1.125rem; line-height: 1.3; }
+.od .od-t-abas .od-trat-acoes { padding-top: 10px; }
+.od.id-altopadrao .od-t-abas .od-trat-ico, .od.id-sofisticada .od-t-abas .od-trat-ico { background: none; border: 1px solid var(--linha-forte); }
+@media (min-width: 768px) {
+  .od .od-abas-painel { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 4vw, 56px); }
+  .od .od-abas-foto { position: sticky; top: calc(var(--topo-h) + 24px); aspect-ratio: 4 / 5; }
+  .od.od-espelho .od-abas-painel { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  .od.od-espelho .od-abas-painel > .od-abas-foto { order: 1; }
+}
+@media (min-width: 1100px) {
+  .od.od-js .od-abas { grid-template-columns: 264px minmax(0, 1fr); gap: clamp(40px, 4vw, 64px); align-items: start; }
+  .od.od-js .od-abas-lista { position: sticky; top: calc(var(--topo-h) + 24px); flex-direction: column; gap: 2px; margin: 0; padding: 0; overflow: visible; border-left: 1px solid var(--linha-forte); }
+  .od.od-js .od-aba { justify-content: space-between; width: 100%; min-height: 58px; margin-left: -1px; padding: 12px 14px 12px 22px; border: 0; border-left: 2px solid transparent; border-radius: 0; background: none; font-size: 1.0625rem; }
+  .od.od-js .od-aba:hover { border-left-color: var(--linha-forte); background: var(--cor-suave); }
+  .od.od-js .od-aba[aria-selected="true"] { border-left-color: var(--cor); background: var(--cor-suave); color: var(--cor-texto); }
+  .od.od-js .od-aba[aria-selected="true"] small { background: var(--cor); color: var(--sobre-cor); }
+  .od.id-sofisticada.od-js .od-aba, .od.id-altopadrao.od-js .od-aba { font-size: .875rem; }
+}
+
+/* ── Tratamentos em carrossel: cartões altos com foto e rolagem de lado com encaixe (o próximo cartão aparece pela
+   metade); as setas a partir de 768 px. Só a lista rola de lado, nunca a página ── */
+.od .od-car-cab { display: grid; gap: 20px; margin-bottom: 32px; }
+.od .od-car-cab .cab { margin: 0; text-align: left; }
+.od .od-car-cab .cab .cab-texto { margin-inline: 0; }
+.od .od-car-cab .cab .rotulo::after { display: none; }
+.od .od-car-cab .cab h2::after { margin-inline: 0; }
+.od.id-sofisticada .od-car-cab .cab h2::after, .od.id-altopadrao .od-car-cab .cab h2::after { width: 56px; height: 1px; }
+.od .od-car-nav { display: none; }
+@media (min-width: 768px) {
+  .od .od-car-cab { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 32px; margin-bottom: 44px; }
+  .od .od-car-nav:not([hidden]) { display: flex; gap: 10px; }
+}
+.od .od-car-btn { display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 1.5px solid var(--linha-forte); border-radius: 50%; background: var(--superficie); color: var(--tinta); cursor: pointer; transition: background-color .25s, color .25s, border-color .25s, opacity .25s; }
+.od .od-car-btn .ico { width: 22px; height: 22px; }
+.od .od-car-btn:hover:not([aria-disabled="true"]) { border-color: var(--cor); background: var(--cor); color: var(--sobre-cor); }
+.od .od-car-btn[aria-disabled="true"] { opacity: .38; cursor: default; }
+.od.id-altopadrao .od-car-btn, .od.id-especializada .od-car-btn { border-radius: var(--r-sm); }
+.od .od-car-lista { display: flex; gap: 16px; margin: 0 min(calc(var(--g) * -1), calc(50% - 50vw)) 0 calc(var(--g) * -1); padding: 6px max(var(--g), calc(50vw - 50%)) 24px var(--g); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--g); scroll-behavior: smooth; scrollbar-width: thin; scrollbar-color: var(--linha-forte) transparent; }
+.od .od-car-lista::-webkit-scrollbar { height: 6px; }
+.od .od-car-lista::-webkit-scrollbar-thumb { border-radius: 999px; background: var(--linha-forte); }
+.od .od-car-lista:focus-visible { outline-offset: -3px; }
+.od .od-car-item { flex: 0 0 clamp(248px, 76vw, 320px); flex-direction: column; gap: 0; overflow: hidden; border: 1px solid var(--linha); border-radius: var(--r); background: var(--superficie); scroll-snap-align: start; transition: transform .35s var(--suave-mov), box-shadow .35s, border-color .35s; }
+.od .od-car-item:hover { transform: translateY(-4px); border-color: var(--linha-forte); box-shadow: var(--sombra-sm); }
+.od .od-car-item .od-trat-midia { flex-shrink: 0; width: 100%; aspect-ratio: 4 / 5; border-radius: 0; }
+.od .od-car-item .od-trat-sem .ico { width: 64px; height: 64px; }
+.od .od-car-item .od-trat-corpo { padding: 0 22px 16px; }
+.od .od-car-item .od-trat-corpo > .od-trat-ico { position: relative; z-index: 1; margin: -26px 0 14px; background: var(--cor); color: var(--sobre-cor); box-shadow: 0 0 0 5px var(--superficie); }
+.od .od-car-item.sem-foto .od-trat-corpo { padding-top: 22px; }
+.od .od-car-item.sem-foto .od-trat-corpo > .od-trat-ico { display: none; }
+.od .od-car-item h3 { font-family: var(--f-tit); font-weight: var(--tit-peso); font-size: calc(1.375rem * var(--tit-escala)); line-height: 1.2; letter-spacing: var(--tit-espaco); text-transform: var(--tit-caixa); }
+.od .od-car-item .od-aviso-ilus { top: 12px; right: 12px; }
+.od.id-infantil .od-car-item .od-trat-ico { border-radius: 42% 58% 55% 45% / 50% 44% 56% 50%; }
+.od.id-infantil .od-car-item:nth-child(3n+2) .od-trat-ico { background: var(--acento); color: #FFFFFF; }
+.od.id-familiar .od-car-item .od-trat-ico { border-radius: 50%; }
+@media (min-width: 640px) { .od .od-car-lista { gap: 20px; } .od .od-car-item { flex-basis: 300px; } }
+@media (min-width: 1100px) { .od .od-car-item { flex-basis: calc((100% - 60px) / 3.35); } }
+
+/* ── Clínica em faixa: a foto de ponta a ponta (com parallax leve, no recorte da passagem entre as seções) e o
+   cartão do texto sobre a borda dela; no celular, a foto e o cartão logo abaixo ── */
+.od .od-m-faixa { padding-top: 0; }
+.od .od-faixa-foto { position: relative; height: clamp(240px, 64vw, 420px); margin: 0; overflow: hidden; border-radius: inherit; background: var(--alt); }
+.od .od-faixa-foto .od-par { position: absolute; inset: -9% 0; height: auto; margin: 0; }
+.od .od-faixa-foto img { width: 100%; height: 100%; object-fit: cover; }
+.od .od-faixa-foto figcaption, .od .od-faixa-foto > .od-aviso-ilus { position: absolute; z-index: 3; top: 16px; right: auto; bottom: auto; left: 50%; max-width: calc(100% - 32px); transform: translateX(-50%); }
+.od .od-faixa-foto figcaption { padding: 4px 10px; border-radius: 999px; background: rgba(0, 0, 0, .66); color: #FFFFFF; font-size: .75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.od .od-faixa-grade { position: relative; z-index: 2; display: grid; gap: 20px; margin-top: -40px; }
+.od .od-faixa-cartao { padding: 28px 22px 26px; border: 1px solid var(--linha); border-radius: var(--r); background: var(--superficie); box-shadow: var(--sombra); }
+.od .od-faixa-cartao h2 { margin-bottom: 18px; }
+.od .od-faixa-cartao .acoes { margin-top: 26px; }
+.od.id-altopadrao .od-faixa-cartao { border-radius: 0; }
+@media (min-width: 640px) { .od .od-faixa-cartao { padding: 36px 34px 32px; } }
+@media (min-width: 960px) {
+  .od .od-faixa-foto { height: clamp(440px, 46vw, 680px); }
+  .od .od-faixa-grade { grid-template-columns: minmax(0, 660px); margin-top: calc(clamp(150px, 13vw, 230px) * -1); }
+  .od.od-espelho .od-faixa-grade { justify-content: end; }
+  .od .od-faixa-grade.com-prof { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; gap: 28px; }
+  .od.od-espelho .od-faixa-grade.com-prof { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .od.od-espelho .od-faixa-grade.com-prof > .od-prof { order: -1; }
+  .od .od-faixa-cartao { padding: clamp(40px, 4vw, 56px); box-shadow: var(--sombra-lg); }
+}
+/* Numa clínica, os diferenciais ao lado do cartão (no computador), a partir da borda de baixo da foto: o espaço embaixo
+   dela nunca fica vazio. A lista é a do celular (ícone ao lado do texto); a partir de 1400 px, em duas colunas */
+.od .od-faixa-grade > .od-difs { margin-top: 36px; }
+@media (min-width: 960px) {
+  .od .od-faixa-grade.com-difs { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; column-gap: clamp(48px, 5vw, 80px); }
+  .od.od-espelho .od-faixa-grade.com-difs { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .od.od-espelho .od-faixa-grade.com-difs > .od-difs { order: -1; }
+  .od .od-faixa-grade.com-difs > .od-difs { margin-top: calc(clamp(150px, 13vw, 230px) + 44px); }
+  .od .od-faixa-grade .od-difs-lista { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .od .od-faixa-grade .od-difs-lista li { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 16px; align-items: start; align-content: start; padding: 18px 0; }
+  .od .od-faixa-grade .od-dif-ico { grid-row: span 2; width: 44px; height: 44px; margin: 0; }
+  .od.id-sofisticada .od-faixa-grade .od-dif-ico, .od.id-altopadrao .od-faixa-grade .od-dif-ico { width: auto; height: auto; padding-top: 3px; }
+  .od .od-faixa-grade .od-difs-lista h4 { margin: 0 0 4px; }
+  /* sem o dentista e sem diferenciais, o cartão no centro */
+  .od .od-faixa-grade:not(.com-prof):not(.com-difs) { grid-template-columns: minmax(0, 760px); justify-content: center; }
+}
+@media (min-width: 1280px) {
+  .od .od-faixa-grade.com-difs { grid-template-columns: minmax(0, 660px) minmax(0, 1fr); }
+  .od.od-espelho .od-faixa-grade.com-difs { grid-template-columns: minmax(0, 1fr) minmax(0, 660px); }
+}
+@media (min-width: 1400px) { .od .od-faixa-grade .od-difs-lista:not(.n1) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; } }
+
+/* ── Clínica em manifesto: o texto da clínica em letra grande, uma foto menor ao lado (com o nome de um dentista, o
+   bloco dele) e os diferenciais numerados ── */
+.od .od-manif-grade { display: grid; gap: 44px; align-items: center; }
+.od .od-manif-tit { margin-bottom: 22px; font-size: calc(clamp(1.6rem, 1.3rem + 1.2vw, 2.4rem) * var(--tit-escala)); }
+.od .od-manif-texto { margin: 0; max-width: 36ch; color: var(--tinta); font-size: clamp(1.3rem, 1.05rem + 1vw, 1.875rem); line-height: 1.45; letter-spacing: -.01em; }
+.od.par-sofisticado .od-manif-texto, .od.par-classico .od-manif-texto { font-family: var(--f-tit); font-weight: var(--tit-peso); font-size: calc(clamp(1.4rem, 1.1rem + 1.25vw, 2.2rem) * var(--tit-escala)); line-height: 1.32; letter-spacing: var(--tit-espaco); }
+.od .od-manif-txt .acoes { margin-top: 32px; }
+.od .od-manif-so .od-manif-txt { max-width: 920px; }
+.od .od-manif-fig { aspect-ratio: 16 / 11; }
+/* O bloco do dentista (sem foto) no tamanho do conteúdo: ao lado do texto grande, um bloco alto ficaria vazio em cima */
+.od .od-m-manifesto .od-sobre-lado:not(.com-foto) .od-prof { justify-content: flex-start; min-height: 0; }
+.od .od-manif-difs { margin-top: clamp(56px, 7vw, 96px); }
+.od .od-manif-lista { display: grid; margin: 0; padding: 0; list-style: none; }
+.od .od-manif-lista li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; padding: 22px 0; border-top: 1px solid var(--linha-forte); }
+.od .od-manif-lista li > :not(.od-manif-n) { grid-column: 2; }
+.od .od-manif-n { grid-row: span 2; min-width: 2ch; color: var(--acento-texto); font-family: var(--f-tit); font-weight: var(--tit-peso); font-size: calc(2.1rem * var(--tit-escala)); line-height: 1; font-variant-numeric: tabular-nums; }
+.od .od-manif-lista h3, .od .od-manif-lista h4 { margin: 0 0 6px; font-size: 1.125rem; line-height: 1.3; }
+.od .od-manif-lista p { margin: 0; color: var(--tinta-2); font-size: .9688rem; }
+@media (min-width: 768px) {
+  .od .od-manif-lista { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 40px; }
+  .od .od-manif-lista.n2, .od .od-manif-lista.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .od .od-manif-lista li { grid-template-columns: minmax(0, 1fr); align-content: start; padding-top: 26px; }
+  .od .od-manif-lista li > :not(.od-manif-n) { grid-column: 1; }
+  .od .od-manif-n { grid-row: auto; margin-bottom: 18px; font-size: calc(2.75rem * var(--tit-escala)); }
+}
+@media (min-width: 960px) {
+  .od .od-manif-grade { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: clamp(56px, 7vw, 112px); }
+  .od .od-sobre-pessoa .od-manif-grade { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); }
+  .od.od-espelho .od-manif-grade { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); }
+  .od.od-espelho .od-sobre-pessoa .od-manif-grade { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  .od.od-espelho .od-manif-lado { order: -1; }
+  .od .od-manif-so .od-manif-grade { grid-template-columns: minmax(0, 1fr); }
+  .od .od-manif-fig { aspect-ratio: 4 / 5; }
+  /* Com o texto na letra dos títulos, o título fica menor: o texto grande é o destaque */
+  .od.par-sofisticado .od-manif-tit, .od.par-classico .od-manif-tit { font-size: calc(clamp(1.3rem, 1rem + .6vw, 1.625rem) * var(--tit-escala)); }
+}
+@media (min-width: 1100px) { .od .od-manif-lista.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* ── "Para cada momento" em lista: as situações numeradas, só tipografia; no computador, o título e o agendar fixos
+   ao lado; no celular, o agendar depois da lista ── */
+.od .od-ml-grade { display: grid; }
+.od .od-ml { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--linha-forte); }
+.od .od-ml-item { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 14px; padding: 24px 0 16px; border-bottom: 1px solid var(--linha); }
+.od .od-ml-n { color: var(--acento-texto); font-family: var(--f-tit); font-weight: var(--tit-peso); font-size: calc(1.75rem * var(--tit-escala)); line-height: 1.1; font-variant-numeric: tabular-nums; transition: color .3s, transform .45s var(--mola); }
+.od .od-ml-corpo h3 { font-family: var(--f-tit); font-weight: var(--tit-peso); font-size: calc(clamp(1.3rem, 1.15rem + .6vw, 1.65rem) * var(--tit-escala)); line-height: 1.2; letter-spacing: var(--tit-espaco); text-transform: var(--tit-caixa); }
+.od .od-ml-corpo p { margin: 8px 0 0; max-width: 60ch; color: var(--tinta-2); font-size: 1rem; line-height: 1.6; }
+.od .od-ml-item:hover .od-ml-n { color: var(--cor-texto); transform: translateX(4px); }
+.od .od-ml-item:hover .od-sit-link .ico { transform: translateX(4px); }
+@media (max-width: 959px) {
+  .od .od-ml-lado { display: contents; }
+  .od .od-ml-lado > .cab { order: 0; }
+  .od .od-ml { order: 1; }
+  .od .od-ml-lado > .acoes { order: 2; margin-top: 28px; }
+}
+@media (min-width: 960px) {
+  .od .od-ml-grade { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(56px, 7vw, 112px); align-items: start; }
+  .od .od-ml-lado { position: sticky; top: calc(var(--topo-h) + 40px); }
+  .od .od-ml-lado .cab { margin: 0 0 32px; text-align: left; }
+  .od .od-ml-lado .cab .cab-texto { margin-inline: 0; }
+  .od .od-ml-lado .cab .rotulo::after { display: none; }
+  .od .od-ml-lado .cab h2::after { margin-inline: 0; }
+  .od.id-sofisticada .od-ml-lado .cab h2::after, .od.id-altopadrao .od-ml-lado .cab h2::after { width: 56px; height: 1px; }
+  .od .od-ml-item { grid-template-columns: 84px minmax(0, 1fr); gap: 18px; padding: 32px 0 22px; }
+  .od .od-ml-n { font-size: calc(2.5rem * var(--tit-escala)); }
+  .od.od-espelho .od-ml-grade { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  .od.od-espelho .od-ml-lado { order: 1; }
+}
+
+/* ── Final dividido: a foto no recorte da identidade e o convite com os próximos horários, na cor da marca ── */
+.od .od-m-fdiv { text-align: left; }
+.od .od-m-fdiv :focus-visible { outline-color: var(--sobre-cor); }
+.od .od-fd-grade { display: grid; gap: 36px; align-items: center; }
+.od .od-fd-foto { position: relative; margin: 0; overflow: hidden; aspect-ratio: 4 / 3; border-radius: var(--r-img); background: rgba(0, 0, 0, .14); }
+.od .od-fd-in { display: block; width: 100%; height: 100%; }
+.od .od-fd-foto img { width: 100%; height: 100%; object-fit: cover; }
+.od .od-fd-foto > .od-aviso-ilus { top: auto; bottom: 14px; right: 14px; }
+.od .od-m-fdiv h2 { margin-bottom: 16px; }
+.od .od-m-fdiv p { margin-inline: 0; }
+.od .od-m-fdiv .acoes { justify-content: flex-start; margin-top: 28px; }
+.od .od-fd-horas { display: grid; gap: 10px; max-width: 440px; margin-top: 26px; padding: 18px; border-radius: var(--r); background: var(--superficie); color: var(--tinta); box-shadow: var(--sombra-lg); }
+.od .od-fd-horas :focus-visible { outline-color: var(--cor-texto); }
+.od .od-fd-horas .od-mini-horas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.od.id-altopadrao .od-fd-foto, .od.id-altopadrao .od-fd-horas { border-radius: 0; }
+.od.forma-reta .od-fd-foto::after { content: ""; position: absolute; z-index: 2; inset: 12px; border: 1px solid rgba(255, 255, 255, .55); pointer-events: none; }
+@media (min-width: 640px) {
+  .od.forma-arco .od-fd-foto { border-radius: 999px 999px var(--r-img) var(--r-img); }
+  .od.forma-organica .od-fd-foto { border-radius: 42% 58% 54% 46% / 48% 42% 58% 52%; }
+  .od.forma-organica .od-fd-foto > .od-aviso-ilus { right: auto; left: 50%; bottom: 18px; transform: translateX(-50%); }
+  .od.forma-canto .od-fd-foto { border-radius: var(--r-img) 120px var(--r-img) var(--r-img); }
+  .od .od-fd-horas { padding: 22px; }
+}
+@media (min-width: 960px) {
+  .od .od-fd-grade { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(56px, 7vw, 112px); }
+  .od .od-fd-foto { aspect-ratio: 4 / 5; box-shadow: 24px 24px 0 0 rgba(255, 255, 255, .14); }
+  .od.od-espelho .od-fd-grade { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); }
+  .od.od-espelho .od-fd-foto { order: 1; box-shadow: -24px 24px 0 0 rgba(255, 255, 255, .14); }
+  .od .od-m-fdiv h2 { font-size: calc(clamp(2.3rem, 1.4rem + 2.4vw, 3.6rem) * var(--tit-escala)); }
+}
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  @media (min-width: 960px) {
+    .od .od-fd-foto { box-shadow: 24px 24px 0 0 color-mix(in srgb, var(--sobre-cor) 16%, transparent); }
+    .od.od-espelho .od-fd-foto { box-shadow: -24px 24px 0 0 color-mix(in srgb, var(--sobre-cor) 16%, transparent); }
+  }
+}
+
+/* ── Final em cartão: a foto de ponta a ponta (véu mais leve) e um cartão claro no centro ── */
+.od .od-m-fcartao .faixa-midia::after { background: linear-gradient(180deg, rgba(0, 0, 0, .16) 0%, rgba(0, 0, 0, .36) 100%); }
+.od .od-fc-cartao { max-width: 680px; margin-inline: auto; padding: 34px 22px 26px; border-radius: var(--r); background: var(--superficie); color: var(--tinta); box-shadow: 0 40px 80px -30px rgba(0, 0, 0, .55); }
+.od .od-fc-cartao h2 { margin-bottom: 14px; font-size: calc(clamp(2rem, 1.4rem + 2.2vw, 3.1rem) * var(--tit-escala)); text-shadow: none; }
+.od .od-fc-cartao p { max-width: 46ch; color: var(--tinta-2); text-shadow: none; }
+.od .od-fc-cartao .acoes { margin-top: 28px; }
+.od .od-fc-cartao :focus-visible { outline-color: var(--cor-texto); }
+.od.id-altopadrao .od-fc-cartao { border-radius: 0; }
+@media (min-width: 640px) { .od .od-fc-cartao { padding: clamp(40px, 5vw, 60px); } }
+
+/* ── Faixa de agendamento (no máximo uma): entre as seções, na cor da marca, com os próximos horários e o agendar ── */
+.od .od-m-fagenda { padding-block: clamp(20px, 3vw, 36px); }
+.od .od-fa-in { display: grid; gap: 18px; width: min(100% - var(--g) * 2, 1400px); padding: 26px 22px; border-radius: clamp(20px, 3vw, 32px); background: var(--cor); color: var(--sobre-cor); }
+.od .od-m-fagenda :focus-visible { outline-color: var(--sobre-cor); }
+.od .od-fa-rot { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font: var(--txt-forte) .8125rem/1.3 var(--f-txt); letter-spacing: .12em; text-transform: uppercase; max-width: none; }
+.od .od-fa-rot .ico { width: 18px; height: 18px; }
+.od .od-fa-tit { font-size: calc(clamp(1.45rem, 1.15rem + 1.2vw, 2.1rem) * var(--tit-escala)); line-height: 1.15; }
+.od .od-fa-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; font-size: .9375rem; max-width: none; }
+.od .od-fa-convite { margin: 0; font-size: 1.0625rem; }
+.od .od-fa-sub .etq-ex { border-color: currentColor; color: inherit; }
+.od .od-fa-lista { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.od .od-fa-lista a { border-color: rgba(255, 255, 255, .5); color: var(--sobre-cor); }
+@supports (color: color-mix(in srgb, red 50%, blue)) { .od .od-fa-lista a { border-color: color-mix(in srgb, var(--sobre-cor) 50%, transparent); } }
+.od .od-fa-lista a:hover, .od .od-fa-lista a.od-indo { border-color: var(--sobre-cor); background: var(--sobre-cor); color: var(--cor); }
+.od .od-fa-acao .btn-claro, .od .od-fa-acao .btn-claro:hover { background: var(--sobre-cor); color: var(--cor); }
+.od .od-fa-acao .btn-claro:hover { opacity: .92; }
+.od .od-fa-acao .btn { width: 100%; }
+.od.id-altopadrao .od-fa-in { border-radius: 0; }
+@media (min-width: 640px) { .od .od-fa-in { padding: 30px 34px; } .od .od-fa-acao .btn { width: auto; } }
+@media (min-width: 960px) { .od .od-fa-in { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto; align-items: center; gap: clamp(24px, 3vw, 48px); padding: 34px clamp(34px, 4vw, 56px); } }
+
+/* ── Movimento dos módulos: as figuras não se movem nem somem, só a foto dentro delas se revela ── */
+.js.od .od-faixa-foto.rv, .js.od.id-sofisticada .od-faixa-foto.rv, .js.od.id-altopadrao .od-faixa-foto.rv, .js.od.id-moderna .od-faixa-foto.rv, .js.od.id-multidisciplinar .od-faixa-foto.rv, .js.od.id-familiar .od-faixa-foto.rv,
+.js.od .od-fd-foto.rv, .js.od.id-sofisticada .od-fd-foto.rv, .js.od.id-altopadrao .od-fd-foto.rv, .js.od.id-moderna .od-fd-foto.rv, .js.od.id-multidisciplinar .od-fd-foto.rv, .js.od.id-familiar .od-fd-foto.rv { opacity: 1; transform: none; transition: none; }
+.js.od .od-faixa-foto.rv .od-par { clip-path: inset(0 16% 0 16%); transition: clip-path 1.2s var(--suave-mov); }
+.js.od .od-faixa-foto.rv.visivel .od-par { clip-path: inset(0); }
+.js.od .od-faixa-foto.rv > .od-aviso-ilus, .js.od .od-faixa-foto.rv > figcaption { opacity: 0; transition: opacity .5s .6s; }
+.js.od .od-faixa-foto.rv.visivel > .od-aviso-ilus, .js.od .od-faixa-foto.rv.visivel > figcaption { opacity: 1; }
+.js.od .od-fd-foto.rv .od-fd-in { clip-path: inset(100% 0 0 0); transition: clip-path 1.1s var(--suave-mov); }
+.js.od .od-fd-foto.rv.visivel .od-fd-in { clip-path: inset(0); }
+.js.od .od-fd-foto.rv img { transform: scale(1.06); transition: transform 1.4s var(--suave-mov); }
+.js.od .od-fd-foto.rv.visivel img { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .js.od .od-faixa-foto.rv .od-par, .js.od .od-fd-foto.rv .od-fd-in { clip-path: none !important; }
+  .js.od .od-fd-foto.rv img { transform: none; }
+  .js.od .od-faixa-foto.rv > .od-aviso-ilus, .js.od .od-faixa-foto.rv > figcaption { opacity: 1; transition: none; }
+  .od .od-abas-painel.od-aba-in { animation: none; }
+  .od .od-car-lista { scroll-behavior: auto; }
+  .od .od-car-item:hover, .od .od-ml-item:hover .od-ml-n, .od .od-abas-painel:hover .od-abas-foto img { transform: none; }
+}
+@media print {
+  .od .od-car-nav, .od .od-abas-lista { display: none !important; }
+  .od .od-abas-painel[hidden] { display: grid !important; }
+  .js.od .rv .od-fd-in { clip-path: none !important; }
+}

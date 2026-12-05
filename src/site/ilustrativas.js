@@ -149,12 +149,13 @@ function serveNaAbertura(f, comp) {
  * - chave: identifica a clínica (o código do lead); idt: identidade visual; pessoa: a empresa tem o nome de um dentista;
  * - topo: composições da abertura em ordem de preferência (['arco', 'editorial']...), ou vazio quando a abertura já
  *   tem foto real; extrasTopo: fotos a mais da abertura (um número ou, por composição, { mosaico: 2 });
- * - sobre, experiencia, final: true quando o lugar precisa de foto do banco;
+ * - sobre, experiencia, final: true quando o lugar precisa de foto do banco; sobreDeitada (o "Sobre" em faixa larga)
+ *   e finalDeitada (a chamada final de ponta a ponta; false no final dividido, que aceita foto em pé) pedem foto deitada;
  * - tratamentos: [{ id, tema }] na ordem da página (id da biblioteca; tema da foto);
  * - evitar: assinaturas (dh) das fotos reais da página (nada quase igual a elas).
  * Devolve { comp, topo, extras, sobre, experiencia, final, tratamentos: [foto|null], usadas: [foto] }.
  */
-function escolher({ chave, idt, pessoa = false, topo = [], extrasTopo = 0, sobre = false, experiencia = false, final = false, tratamentos = [], evitar = [] } = {}) {
+function escolher({ chave, idt, pessoa = false, topo = [], extrasTopo = 0, sobre = false, sobreDeitada = false, experiencia = false, final = false, finalDeitada = true, tratamentos = [], evitar = [] } = {}) {
   const vazio = { comp: null, topo: null, extras: [], sobre: null, experiencia: null, final: null, tratamentos: tratamentos.map(() => null), usadas: [] };
   const cat = catalogo();
   if (!cat) return vazio;
@@ -195,8 +196,8 @@ function escolher({ chave, idt, pessoa = false, topo = [], extrasTopo = 0, sobre
     if (f) r.extras.push(usar(f));
   }
   if (experiencia) r.experiencia = usar(melhor(candidatas('experiencia', 'experiencia'), 'experiencia'));
-  if (sobre) r.sobre = usar(melhor(candidatas('sobre', 'sobre'), 'sobre'));
-  if (final) r.final = usar(melhor(candidatas('final', 'final', deitada), 'final'));
+  if (sobre) r.sobre = usar(melhor(candidatas('sobre', 'sobre', sobreDeitada ? deitada : undefined), 'sobre'));
+  if (final) r.final = usar(melhor(candidatas('final', 'final', finalDeitada ? deitada : undefined), 'final'));
   for (const t of tratamentos) {
     const id = String((t && t.id) || 'geral');
     const ok = (f) => f.usos.includes('tratamento') && podePessoa(f, 'tratamento') && (!ESTETICOS.includes(id) || f.pessoas === 'nenhuma') && livre(f);
