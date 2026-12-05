@@ -170,7 +170,7 @@
 /* Imersiva: foto em tela cheia, véu em degradê (pelo brilho da foto do banco), o texto embaixo e o cartão ao lado */
 /* "clip" em vez do "hidden" do estilo.css: a foto em parallax deixava sobra rolável dentro do topo, e o foco num botão
    (teclado, âncora) rolava o topo por dentro e deslocava o texto. Quem não entende "clip" fica com o "hidden". */
-.od .od-imersiva { min-height: max(560px, min(90svh, 860px)); overflow: clip; }
+.od .od-imersiva { min-height: max(560px, min(90svh, 980px)); overflow: clip; }
 .od .od-imersiva .hero-in { padding-bottom: 44px; }
 .od .od-mini-imersiva { display: none; }
 .od .od-veu-1 .hero-midia::after { background: linear-gradient(180deg, rgba(0, 0, 0, .62) 0%, rgba(0, 0, 0, .5) 28%, rgba(0, 0, 0, .65) 55%, rgba(0, 0, 0, .88) 100%); }

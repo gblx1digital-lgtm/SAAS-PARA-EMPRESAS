@@ -682,6 +682,8 @@ function mapaIlustrado(c) {
           </svg>`;
 }
 
+/** "Estacionamento pago no local" no lugar de "Estacionamento: Estacionamento pago no local" (o mesmo no "Acessível"). */
+const fatoLinha = (f) => !f.detalhe ? f.texto : semAcento(f.detalhe).includes(semAcento(f.texto)) ? P.maiuscula(f.detalhe) : `${f.texto}: ${f.detalhe}`;
 function localizacao(c, tom) {
   const t = c.t.localizacao;
   const enderecoMapa = c.l.address || [c.n, c.l.bairro, c.l.city, c.l.uf].filter(Boolean).join(', ');
@@ -700,7 +702,7 @@ function localizacao(c, tom) {
         <div class="od-local-info rv">
           <div class="local-linha">${icone('local')}<address>${esc(c.endereco || 'Endereço não informado')}</address></div>
           ${c.telefone ? `<div class="local-linha">${icone('telefone')}<span>${esc(c.telefone)}</span></div>` : ''}
-          ${fatos.map(f => `<div class="local-linha">${icone(f.icone)}<span>${esc(f.texto)}${f.detalhe ? `: ${esc(f.detalhe)}` : ''}</span></div>`).join('')}
+          ${fatos.map(f => `<div class="local-linha">${icone(f.icone)}<span>${esc(fatoLinha(f))}</span></div>`).join('')}
           ${horas}
           <div class="acoes">${c.agenda ? cta(c, c.t.abertura.cta, 'btn btn-cor') : ''}${P.botaoWhats(c, { cls: 'btn btn-wa', texto: c.agenda ? 'Dúvidas no WhatsApp' : 'Conversar no WhatsApp' })}${P.botaoLigar(c)}</div>
           <div class="od-rotas"><span class="od-rotas-tit">${icone('navegar')}Como chegar</span><a class="od-rota" href="${esc(google)}" target="_blank" rel="noopener">Google Maps</a><a class="od-rota" href="${esc(waze)}" target="_blank" rel="noopener">Waze</a></div>
