@@ -3,6 +3,8 @@
      e o foco volta ao botão que abriu.
    - Selo "Aberto agora · até 18h" / "Fechado agora · abre às 14h", pelo horário do site, no fuso da empresa
      (o arquivo pode ser estático, então a conta é feita aqui). Em feriado, não aparece.
+   - Retorno ao tocar em "Agendar": o botão fica marcado enquanto a página do agendamento abre (e volta ao normal
+     se a pessoa voltar pelo navegador).
    Sem este arquivo, os botões "Saiba mais" e o selo ficam escondidos e todo o resto continua funcionando. */
 (function () {
   'use strict';
@@ -68,4 +70,27 @@
       el.hidden = false;
     } catch (e) { /* navegador sem fuso no Intl: o selo continua escondido */ }
   });
+})();
+
+// ── Retorno ao tocar em "Agendar" (bloco à parte e protegido: sem janela ou num navegador antigo, nada muda) ──
+(function () {
+  'use strict';
+  try {
+    if (typeof window === 'undefined' || typeof document.addEventListener !== 'function') return;
+    var ALVO = 'a.btn, .od-mini-horas a, .agende-horas a, .od-ch-lista a';
+    document.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var a = e.target && e.target.closest ? e.target.closest(ALVO) : null;
+      if (!a || a.target === '_blank' || !/agendar/.test(a.getAttribute('href') || '')) return;
+      a.classList.add('od-indo');
+      a.setAttribute('aria-busy', 'true');
+    });
+    // A página voltou da memória do navegador (botão Voltar): o botão volta ao normal
+    window.addEventListener('pageshow', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.od-indo'), function (a) {
+        a.classList.remove('od-indo');
+        a.removeAttribute('aria-busy');
+      });
+    });
+  } catch (e) { /* sem o retorno visual, o link funciona do mesmo jeito */ }
 })();

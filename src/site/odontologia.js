@@ -755,7 +755,7 @@ function final(c) {
   if (c.agenda && pd.finalTexto && /formul|whats|mensagem/i.test(t.texto || '')) t.texto = pd.finalTexto;
   const foto = c.od.fotos.final || (c.od.banco ? c.od.banco.final : null);
   return `<section class="secao final od-final final-${foto ? 'foto' : 'cor'}" id="final" aria-labelledby="final-tit">
-    ${foto ? `<div class="faixa-midia">${imagem(c, foto, { cls: focoDe(c, foto), sizes: '100vw', alt: '' })}</div>${seloDe(foto, 'od-aviso-final')}` : ''}
+    ${foto ? `<div class="faixa-midia"><span class="od-par od-par-faixa" data-parallax="0.08">${imagem(c, foto, { cls: focoDe(c, foto), sizes: '100vw', alt: '' })}</span></div>${seloDe(foto, 'od-aviso-final')}` : ''}
     <div class="wrap estreito">
       <h2 id="final-tit" class="rv">${esc(t.titulo)}</h2>
       ${t.texto ? `<p class="rv">${esc(t.texto)}</p>` : ''}

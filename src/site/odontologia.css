@@ -168,7 +168,9 @@
 }
 
 /* Imersiva: foto em tela cheia, véu em degradê (pelo brilho da foto do banco), o texto embaixo e o cartão ao lado */
-.od .od-imersiva { min-height: max(560px, min(90svh, 860px)); }
+/* "clip" em vez do "hidden" do estilo.css: a foto em parallax deixava sobra rolável dentro do topo, e o foco num botão
+   (teclado, âncora) rolava o topo por dentro e deslocava o texto. Quem não entende "clip" fica com o "hidden". */
+.od .od-imersiva { min-height: max(560px, min(90svh, 860px)); overflow: clip; }
 .od .od-imersiva .hero-in { padding-bottom: 44px; }
 .od .od-mini-imersiva { display: none; }
 .od .od-veu-1 .hero-midia::after { background: linear-gradient(180deg, rgba(0, 0, 0, .62) 0%, rgba(0, 0, 0, .5) 28%, rgba(0, 0, 0, .65) 55%, rgba(0, 0, 0, .88) 100%); }
@@ -311,7 +313,7 @@
 }
 
 /* Painel: sem foto nenhuma (só quando o banco de imagens falta), o cartão do consultório e os próximos horários */
-.od .od-painel-hero { padding-block: 36px 76px; overflow: hidden; isolation: isolate; }
+.od .od-painel-hero { padding-block: 36px 76px; overflow: hidden; overflow: clip; isolation: isolate; }
 .od .od-painel-grade { display: grid; gap: 48px; align-items: center; }
 @media (min-width: 960px) { .od .od-painel-hero { padding-block: 52px 96px; } .od .od-painel-grade { grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: 64px; min-height: min(60svh, 560px); } }
 .od .od-formas { top: 0; right: 0; bottom: 0; left: 0; width: auto; opacity: 1; }
@@ -733,6 +735,9 @@
 }
 .od .od-final.final-foto { padding-block: clamp(112px, 14vw, 184px); }
 .od .od-final .faixa-midia::after { background: linear-gradient(180deg, rgba(0, 0, 0, .6) 0%, rgba(0, 0, 0, .66) 50%, rgba(0, 0, 0, .74) 100%); }
+/* a foto da chamada final se move devagar ao rolar (o site.js aplica só a partir de 768 px e sem movimento reduzido) */
+.od .od-final, .od .od-final .faixa-midia { overflow: hidden; overflow: clip; }
+.od .od-final .od-par-faixa { position: absolute; inset: -9% 0; height: auto; margin: 0; }
 .od .od-ilus-creditos { color: var(--sobre-escuro-2); opacity: .9; }
 .od.id-sofisticada .cab, .od.id-altopadrao .cab { margin-inline: auto; text-align: center; }
 .od.id-sofisticada .cab .cab-texto, .od.id-altopadrao .cab .cab-texto { margin-inline: auto; }
@@ -768,6 +773,12 @@
 @keyframes od-aparecer { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes od-folha { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
 @keyframes od-pulso { 0% { opacity: .6; transform: scale(.8); } 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes od-indo { from { transform: translateX(0); } to { transform: translateX(5px); } }
+/* ao tocar em agendar: o botão fica marcado e a seta avança enquanto a página do agendamento abre (odontologia-navegador.js) */
+.od .od-indo { cursor: progress; }
+.od .btn.od-indo { box-shadow: 0 0 0 4px var(--cor-suave); }
+.od .btn.od-indo svg { animation: od-indo .5s var(--suave-mov) infinite alternate; }
+.od .od-mini-horas a.od-indo, .od .agende-horas a.od-indo, .od .od-ch-lista a.od-indo { border-color: var(--cor); background: var(--cor); color: var(--sobre-cor); }
 /* fotos da clínica e de "Para cada momento": a foto entra com uma cortina que se abre de cima para baixo.
    A cortina fica na foto, não na figura: a figura é o que o site.js observa, e ela precisa ter área visível. */
 .js.od .od-sobre-fig.rv .od-par, .js.od .od-exp-fig.rv .od-par { clip-path: inset(0 0 100% 0); transition: clip-path 1.1s var(--suave-mov); }

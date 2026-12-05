@@ -12,6 +12,9 @@
  * - painel: as solicitações do início, confirmar e recusar (o aviso ao paciente é só simulado, sem WhatsApp), novo
  *   agendamento pelo consultório (já confirmado), o tipo de confirmação de um atendimento (o paciente vê o selo novo)
  *   e a resposta do consultório em "Meus agendamentos";
+ * - fotos e movimento: a foto do topo com o selo "Imagem ilustrativa", o botão principal sem rolar (360×780), horários
+ *   do cartão, categorias, nada escondido depois de rolar, a foto final com parallax (computador) e o retorno ao tocar
+ *   em "Agendar";
  * - em tudo: sem rolagem lateral, sem erro no console, sem bloqueio da política de segurança e nenhuma requisição com os
  *   dados digitados (na demonstração, nada sai do aparelho); com "reduzir movimento", nada se mexe.
  */
@@ -465,6 +468,84 @@ async function consultorio(browser, srv, c) {
   await ctx.close();
 }
 
+// ─── Fotos, primeira dobra e movimento do site ───────────────────────────────
+// A foto do topo carrega com o selo "Imagem ilustrativa"; o botão principal aparece sem rolar (360×780); os horários do
+// cartão e as categorias funcionam; depois de rolar, nada fica escondido (cortina das fotos aberta); a foto da chamada
+// final se move devagar (computador); tocar em "Agendar" marca o botão enquanto a página do agendamento abre.
+async function fotosEMovimento(browser, srv) {
+  for (const c of CASOS) {
+    const movel = c.tela.largura < 600;
+    const pre = `fotos e movimento (${c.rotulo}, ${c.tela.nome})`;
+    const ctx = await browser.createBrowserContext();
+    const page = await ctx.newPage();
+    await page.setViewport({ width: c.tela.largura, height: movel ? 780 : 800, isMobile: movel, hasTouch: movel, deviceScaleFactor: 1 });
+    const v = await vigiar(page, pre);
+    await mapaFalso(page);
+    const t = ferramentas(page, c.slug);
+    await page.goto(srv.url(c.slug), { waitUntil: 'load' });
+    await pausa(1300);
+    const topo = await page.evaluate(() => {
+      const imgs = [...document.querySelectorAll('.hero img')];
+      const selo = document.querySelector('.hero .od-aviso-ilus');
+      const r = selo && selo.getBoundingClientRect();
+      const cta = document.querySelector('.hero .acoes .btn');
+      return { imgs: imgs.length, carregadas: imgs.filter(i => i.complete && i.naturalWidth > 0).length, ilustrativas: imgs.filter(i => i.hasAttribute('data-ilustrativa')).length,
+        selo: Boolean(r && r.width > 40 && r.height > 12 && r.top >= 0 && getComputedStyle(selo).visibility !== 'hidden'), ctaFim: cta ? Math.round(cta.getBoundingClientRect().bottom) : 9999, altura: innerHeight };
+    });
+    check(`${pre}: topo com a foto carregada e o selo "Imagem ilustrativa" à vista`, topo.imgs >= 1 && topo.carregadas === topo.imgs && topo.ilustrativas >= 1 && topo.selo, JSON.stringify(topo));
+    check(`${pre}: "Agendar avaliação" na primeira dobra, sem rolar`, topo.ctaFim <= topo.altura, `${topo.ctaFim} de ${topo.altura}`);
+    const horas = await page.$$eval('.od-mini-horas a', l => l.map(a => a.getAttribute('href')));
+    check(`${pre}: cartão de horários: cada horário abre o agendamento`, horas.length >= 1 && horas.every(h => /\/agendar\?/.test(h)), horas.join(' '));
+    const cats = await page.$$eval('#catalogo .filtro-btn', l => l.map(b => b.getAttribute('data-cat')));
+    const cartoes = () => page.$$eval('#catalogo [data-cat]:not(.filtro-btn)', l => l.map(e => ({ cat: e.getAttribute('data-cat'), vis: getComputedStyle(e).display !== 'none' })));
+    let filtro = { cats: cats.length };
+    if (cats.length >= 3) {
+      await t.clicar(`#catalogo .filtro-btn[data-cat="${cats[1]}"]`);
+      await pausa(150);
+      const so = await cartoes();
+      await t.clicar('#catalogo .filtro-btn[data-cat="*"]');
+      await pausa(150);
+      const todos = await cartoes();
+      filtro = { cats: cats.length, total: so.length, grupo: so.filter(x => x.vis).length, certos: so.filter(x => x.vis).every(x => x.cat === cats[1]), todos: todos.filter(x => x.vis).length };
+    }
+    check(`${pre}: categorias mostram só os tratamentos do grupo, e "Todos" volta a lista inteira`,
+      filtro.cats >= 3 && filtro.grupo >= 1 && filtro.grupo < filtro.total && filtro.certos && filtro.todos === filtro.total, JSON.stringify(filtro));
+    const alt = await page.evaluate(() => document.documentElement.scrollHeight);
+    for (let y = 0; y < alt; y += 450) { await page.evaluate(yy => window.scrollTo({ top: yy, behavior: 'instant' }), y); await pausa(80); }
+    await pausa(1500);
+    const depois = await page.evaluate(() => ({
+      escondidos: [...document.querySelectorAll('.rv')].filter(e => getComputedStyle(e).opacity !== '1').length,
+      cortinas: [...document.querySelectorAll('.od-par')].filter(e => /100%/.test(getComputedStyle(e).clipPath)).length,
+      selosApagados: [...document.querySelectorAll('.od-aviso-ilus')].filter(e => getComputedStyle(e).opacity !== '1').length,
+      fotosQuebradas: [...document.querySelectorAll('img')].filter(i => i.complete && !i.naturalWidth).length
+    }));
+    check(`${pre}: depois de rolar, tudo à vista (sem cortina fechada, selo apagado nem foto quebrada)`, !depois.escondidos && !depois.cortinas && !depois.selosApagados && !depois.fotosQuebradas, JSON.stringify(depois));
+    if (!movel) {
+      const posicao = async (dy) => {
+        await page.evaluate(d => { document.getElementById('final').scrollIntoView({ block: 'center', behavior: 'instant' }); window.scrollBy({ top: d, behavior: 'instant' }); }, dy);
+        await pausa(250);
+        return page.$eval('.od-final .od-par-faixa', e => e.style.transform).catch(() => '');
+      };
+      const a = await posicao(-160);
+      const b = await posicao(160);
+      check(`${pre}: a foto da chamada final se move devagar ao rolar`, Boolean(a) && Boolean(b) && a !== b, `${a} → ${b}`);
+    }
+    // O topo não rola por dentro: com a foto deslocada pelo parallax (a página está lá embaixo), trazer o botão ao meio
+    // da tela (como o foco pelo teclado ou uma âncora) rola só a página, e o texto do topo não sai do lugar.
+    const dentro = await page.$eval('.hero .acoes .btn', b => { b.scrollIntoView({ block: 'center', behavior: 'instant' }); return b.closest('.hero').scrollTop; });
+    check(`${pre}: o topo não rola por dentro ao trazer o botão para a tela`, dentro === 0, dentro);
+    // Sem navegar: o clique é cancelado depois de chegar ao site (a janela ouve por último)
+    await page.evaluate(() => window.addEventListener('click', e => e.preventDefault()));
+    await t.clicar('.hero .acoes .btn');
+    const indo = await page.$eval('.hero .acoes .btn', e => ({ ok: e.classList.contains('od-indo') && e.getAttribute('aria-busy') === 'true', href: e.getAttribute('href'),
+      marcados: [...document.querySelectorAll('.od-indo')].map(x => x.className) }));
+    check(`${pre}: tocar em "Agendar avaliação" marca o botão enquanto o agendamento abre`, indo.ok, JSON.stringify(indo));
+    check(`${pre}: sem rolagem lateral`, await t.semRolagem());
+    check(`${pre}: sem erros no console`, !v.erros.length, v.erros.join('\n'));
+    await ctx.close();
+  }
+}
+
 // ─── Movimento reduzido: nada se mexe (site, agendamento e painel) ───────────
 async function movimentoReduzido(browser, srv) {
   const pre = 'movimento reduzido';
@@ -483,6 +564,8 @@ async function movimentoReduzido(browser, srv) {
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
   await pausa(300);
   check(`${pre}: site parado também depois de rolar`, await parado());
+  const fotos = await page.evaluate(() => [...document.querySelectorAll('.od-par')].filter(e => getComputedStyle(e).clipPath !== 'none' || getComputedStyle(e).transform !== 'none').length);
+  check(`${pre}: fotos sem cortina e sem parallax`, fotos === 0, fotos);
   for (const pg of ['agendar', 'painel']) {
     await page.goto(`${url}/${pg}`, { waitUntil: 'load' });
     await pausa(300);
@@ -522,6 +605,7 @@ async function conferenciaDoSistema(browser, srv) {
   });
   try {
     for (const c of CASOS) await consultorio(browser, srv, c);
+    await fotosEMovimento(browser, srv);
     await movimentoReduzido(browser, srv);
     await conferenciaDoSistema(browser, srv);
   } catch (e) {
