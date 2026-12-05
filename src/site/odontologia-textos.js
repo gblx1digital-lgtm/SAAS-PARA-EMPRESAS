@@ -5,6 +5,9 @@
  *
  * São orientações, não afirmações sobre o consultório: nada de promessa, prazo, "sem dor", título ou especialidade,
  * e nenhuma frase atribuída ao dentista. Um teste passa cada frase pelas regras da odontologia (src/site/projeto.js).
+ *
+ * Aqui também fica o título da abertura do projeto padrão (sem a IA): um por clínica, com o bairro ou a cidade e,
+ * quando o nome da empresa é o de um dentista, o nome dele.
  */
 const { pontuacao } = require('./ilustrativas');
 
@@ -26,11 +29,13 @@ const CABECAS = {
   ],
   infantil: [
     { titulo: 'Para a primeira visita ser tranquila', texto: 'Ir ao dentista pode ser um passeio sem susto. Veja como preparar a visita das crianças.' },
-    { titulo: 'Pensado para as crianças e para os pais', texto: 'Dúvidas, receio ou a primeira consulta: veja como começar com calma.' }
+    { titulo: 'Pensado para as crianças e para os pais', texto: 'Dúvidas, receio ou a primeira consulta: veja como começar com calma.' },
+    { titulo: 'Cuidar dos dentes desde cedo', texto: 'Dúvidas dos pais, a primeira consulta ou um dente incomodando: veja por onde começar.' }
   ],
   refinada: [
     { titulo: 'Do seu jeito, no seu tempo', texto: 'Algumas situações comuns e como dar o primeiro passo em cada uma delas.' },
-    { titulo: 'Cada pessoa chega por um motivo', texto: 'Dor, receio, dúvidas ou pouco tempo: o primeiro passo pode ser só uma conversa.' }
+    { titulo: 'Cada pessoa chega por um motivo', texto: 'Dor, receio, dúvidas ou pouco tempo: o primeiro passo pode ser só uma conversa.' },
+    { titulo: 'Antes de qualquer tratamento, uma conversa', texto: 'Para quem sente receio, tem dúvidas ou pouco tempo: veja como dar o primeiro passo.' }
   ]
 };
 function cabecaDaExperiencia(chave, idt) {
@@ -85,13 +90,68 @@ const MINI = {
   conviteBotao: 'Ver horários livres'
 };
 
-/** Todas as frases fixas deste repertório (para o teste passar cada uma pelas regras). */
+// ─── Título da abertura sem a IA (projeto padrão) ─────────────────────────────
+const semAcento = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// "na Vila Mariana", "no Jardim Europa", "nos Jardins": o artigo pela primeira palavra do bairro. Bairro de artigo
+// desconhecido ("Funcionários" pede "no", "Moema" pede "em") dá lugar à cidade: "em", menos as que pedem artigo.
+const BAIRRO_A = new Set(('vila praia barra ilha cidade lagoa serra chacara fazenda granja colonia estancia freguesia ponta varzea aldeia ' +
+  'quinta asa mooca lapa penha liberdade aclimacao consolacao saude tijuca gavea urca gloria pampulha savassi').split(' '));
+const BAIRRO_O = new Set(('jardim parque centro conjunto residencial recreio alto morro porto setor distrito condominio loteamento sitio ' +
+  'campo bosque horto nucleo polo largo engenho bairro itaim brooklin ipiranga tatuape butanta cambuci belenzinho cambui leblon ' +
+  'flamengo catete humaita meier batel bigorrilho cabral portao lago sudoeste noroeste guara cruzeiro plano grajau sumare ' +
+  'pacaembu paraiso morumbi limao jabaquara tucuruvi mandaqui imirim').split(' '));
+const CIDADE_O = /^(rio de janeiro|recife|crato)$/;
+function noBairro(bairro) {
+  const b = String(bairro || '').trim();
+  const p = semAcento(b.split(/\s+/)[0]);
+  const art = p === 'jardins' ? 'nos' : BAIRRO_A.has(p) ? 'na' : BAIRRO_O.has(p) ? 'no' : '';
+  return b && art ? `${art} ${b}` : '';
+}
+/** Onde fica: "na Vila Mariana", "no Centro de Curitiba", "em Campinas" (vazio sem bairro nem cidade). */
+function lugarDe(bairro, cidade) {
+  const b = String(bairro || '').trim();
+  const c = String(cidade || '').trim();
+  if (/^centro$/i.test(b) && c) return `no Centro ${CIDADE_O.test(semAcento(c)) ? 'do' : 'de'} ${c}`;
+  if (noBairro(b)) return noBairro(b);
+  if (c) return `${CIDADE_O.test(semAcento(c)) ? 'no' : 'em'} ${c}`;
+  return b ? `em ${b}` : '';
+}
+const TITULO_MAX = 50; // o mesmo teto da conferência do título (src/site/projeto.js)
+/**
+ * Os títulos possíveis da abertura para esta clínica, com os dados da ficha: nome do dentista (quando o nome da empresa
+ * é o de um), bairro e cidade. Sem dado nenhum, dois convites gerais. Até 50 letras, com o destaque entre asteriscos.
+ */
+function titulosPadrao({ nome, bairro, cidade }) {
+  const { pessoaDe } = require('./odontologia-tratamentos');
+  const pessoa = pessoaDe(nome);
+  const lugar = lugarDe(bairro, cidade);
+  const lista = [];
+  if (pessoa) {
+    const art = pessoa.titulo === 'Dra.' ? 'a' : 'o';
+    const curto = `${pessoa.titulo} ${pessoa.nome.split(' ')[0]}`;
+    lista.push(`Sua avaliação com ${art} *${pessoa.completo}*`);
+    if (lugar) lista.push(`Consulta com ${art} *${curto}*, ${lugar}`, `${pessoa.titulo === 'Dra.' ? 'Sua dentista' : 'Seu dentista'} *${lugar}*`);
+  } else if (lugar) {
+    lista.push(`Seu dentista *${lugar}*`, `Odontologia ${lugar}, *com hora marcada*`, `Saúde bucal *${lugar}*`);
+  }
+  const cabem = lista.filter(t => t.replace(/\*/g, '').length <= TITULO_MAX);
+  return cabem.length >= 2 ? cabem : [...cabem, 'Tudo começa com *uma conversa*', 'Escolha o horário e *venha conversar*'];
+}
+/** O título da abertura do projeto padrão: um dos possíveis, pela clínica (chave: o id do lead). */
+function tituloPadrao({ chave, nome, bairro, cidade }) {
+  return escolha(String(chave || nome || ''), 'titulo-padrao', titulosPadrao({ nome, bairro, cidade }));
+}
+
+/** Todas as frases fixas deste repertório (para o teste passar cada uma pelas regras), com os títulos de exemplo. */
 function todasAsFrases() {
   return [
     ...Object.values(CABECAS).flat().flatMap(c => [c.titulo, c.texto]), 'Para cada momento',
     ...Object.values(SITUACOES).flatMap(s => [s.titulo, s.texto]),
-    ...Object.values(MINI)
+    ...Object.values(MINI),
+    ...[{ nome: 'Dra. Ana Lima', bairro: 'Vila Mariana', cidade: 'São Paulo' }, { nome: 'Dr. Paulo Reis', bairro: 'Centro', cidade: 'Curitiba' },
+      { nome: 'Clínica Sorriso Leve', bairro: 'Jardim Europa', cidade: 'Campinas' }, { nome: 'Odonto Bem', bairro: '', cidade: '' }]
+      .flatMap(titulosPadrao).map(t => t.replace(/\*/g, ''))
   ];
 }
 
-module.exports = { escolha, cabecaDaExperiencia, situacoes, SITUACOES, MINI, todasAsFrases };
+module.exports = { escolha, cabecaDaExperiencia, situacoes, SITUACOES, MINI, lugarDe, titulosPadrao, tituloPadrao, todasAsFrases };

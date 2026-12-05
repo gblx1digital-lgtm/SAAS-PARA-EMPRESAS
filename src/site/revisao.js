@@ -98,6 +98,9 @@ function capturasParaIA(pasta) {
   return lista;
 }
 
+// Odontologia: as imagens do banco (com o selo) são de propósito; o que conta é onde aparecem (só neste nicho)
+const NOTA_ODONTO = 'Odontologia: as imagens com o selo "Imagem ilustrativa" vêm de um banco de imagens licenciado e são de propósito (sem foto boa do consultório, o site usa uma imagem marcada). Não desconte por serem ilustrativas. Desconte em personalização e em textos se uma delas aparecer no lugar do dentista, da equipe ou da estrutura do consultório, como resultado de tratamento, ou sem o selo. Sem retrato autorizado, o dentista aparece num bloco tipográfico e a equipe em placas numeradas, sem rosto: também é de propósito.';
+
 /** Conteúdo do pedido de revisão: as capturas (com legenda) e o texto. */
 function pedido(lead, projeto, qa, capturas) {
   const blocos = [];
@@ -112,6 +115,7 @@ function pedido(lead, projeto, qa, capturas) {
       `<ficha>\n${regras.ficha(lead)}\n</ficha>`,
       `<projeto>\n${JSON.stringify(proj)}\n</projeto>`,
       `<medicoes>\n${resumoDaConferencia(qa)}\n</medicoes>`,
+      ...(lead && lead.segment === 'odontologia' ? [NOTA_ODONTO] : []),
       capturas.length ? 'Revise o site e dê as notas.' : 'Não há capturas: avalie pelo projeto e pelas medições, com mais cautela nas notas visuais.'
     ].join('\n\n')
   });

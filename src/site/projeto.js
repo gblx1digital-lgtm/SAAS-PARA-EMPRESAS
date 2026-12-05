@@ -102,7 +102,8 @@ const SEGMENTOS = {
       ['Implantes', 'Reposição de dentes perdidos.', 'Tratamentos', 'implante']],
     // Textos do projeto padrão (quando a IA falha): sem promessa e sem dizer por onde se agenda
     padrao: {
-      titulo: 'Cuidado sem pressa, *perto de você*',
+      // Um título por clínica, com o bairro ou a cidade e o nome do dentista (src/site/odontologia-textos.js)
+      titulo: (l) => require('./odontologia-textos').tituloPadrao({ chave: l.id || l.name, nome: l.name, bairro: l.bairro, cidade: l.city }),
       dor: 'Insegurança na primeira consulta e não saber como marcar um horário.',
       passosTitulo: 'Sua primeira consulta',
       passos: [{ titulo: 'Escolha o horário', texto: 'Escolha o tipo de atendimento, o dia e o horário que ficam melhor para você.' },
@@ -333,7 +334,7 @@ function guiaOdontologia(lead) {
   const paletas = Object.entries(temas.PALETAS).filter(([, p]) => p.nichos && p.nichos.includes(lead.segment));
   const pares = Object.entries(temas.PARES).filter(([, p]) => p.nichos && p.nichos.includes(lead.segment));
   return `Guia deste nicho (odontologia, com agendamento de consultas):
-- O site de demonstração tem agendamento próprio: o paciente escolhe o tipo de atendimento, o dia e um horário livre. Alguns atendimentos são confirmados na hora e outros ficam aguardando a confirmação do consultório, que acompanha tudo num painel separado. O sistema monta sozinho os botões de agendar, os próximos horários livres, a seção "Sua primeira consulta", a seção de quem atende, o texto educativo de cada tratamento e o mapa.
+- O site de demonstração tem agendamento próprio: o paciente escolhe o tipo de atendimento, o dia e um horário livre. Alguns atendimentos são confirmados na hora e outros ficam aguardando a confirmação do consultório, que acompanha tudo num painel separado. O sistema monta sozinho os botões de agendar, os próximos horários livres, a seção "Sua primeira consulta", a seção "Para cada momento" (dor, receio, dúvidas e pouco tempo), a seção de quem atende, o texto educativo de cada tratamento, as imagens ilustrativas e o mapa.
 - Nos seus textos, fale em agendar a avaliação ou a consulta sem dizer por onde: não escreva "pelo WhatsApp", "online" nem "pelo site" junto de agendar, e não escreva que o horário é confirmado pelo WhatsApp. O WhatsApp pode aparecer só para dúvidas.
 - cta: "Agendar avaliação" (é o botão que abre o agendamento).
 
@@ -341,14 +342,23 @@ Antes de escrever, analise o consultório pela ficha e pelas fotos: se é uma pe
 
 Textos (saúde pede cuidado; o CFO tem regras para a publicidade):
 - Tom humano, calmo e claro, sem jargão. Explique, não prometa.
+- Escreva para quem adia o dentista: por receio, por dúvidas sobre um tratamento, por falta de tempo ou por não saber por onde começar. Acolha sem dramatizar: na avaliação dá para conversar e tirar dúvidas, cada etapa é explicada antes de começar e o horário é escolhido na hora. Fale de saúde bucal como cuidado de rotina, sem assustar.
 - Proibido: promessa de resultado ("resultado garantido", "sorriso perfeito", "sem dor", "indolor"), "o melhor dentista", "número 1", diagnóstico antecipado, prazo de tratamento ("em uma sessão"), preço, desconto, porcentagem, "grátis" ou "avaliação gratuita", "antes e depois", anos de experiência, títulos (especialista, especialização, mestrado, doutorado, pós-graduação), certificados, prêmios e convênios que a ficha não traz. Especialidade só com registro no CRO, que a demonstração não tem: não use "especialista" nem "especializado".
 - Não explore inseguranças (vergonha do sorriso, dentes feios, medo de sorrir).
 - Não escreva frases entre aspas nem frases atribuídas ao dentista. sobre.destaque é um fato do consultório, não uma citação.
 - Quando o nome da empresa é o de um dentista (ex.: "Dra. Ana Lima"), escreva sobre o consultório sem inventar formação, carreira ou especialidade.
+- Títulos com a cara deste consultório: cada título usa algo dele (o bairro, a cidade, o nome do dentista, o público ou um tratamento que a ficha mostra). Título que serviria para qualquer clínica volta para reescrever.
+- Frases prontas proibidas nos títulos: ${CHAVOES_ODONTO.map(([, nome]) => nome).join(', ')}.
 
 Tamanhos:
 - abertura.rotulo: a odontologia e o lugar (ex.: "Odontologia no Centro de Campinas"), até ${LIM.rotulo} letras.
-- abertura.titulo: até ${TITULO_ODONTO.pedido} letras (de 3 a 6 palavras), humano e específico. Ex.: "Cuidado sem pressa, *perto de você*".
+- abertura.titulo: até ${TITULO_ODONTO.pedido} letras (de 3 a 6 palavras), humano e só deste consultório, com 1 a 3 palavras em *destaque*. Não há modelo para copiar: escolha um destes caminhos e escreva com os dados da ficha:
+  - o lugar: o tipo de cuidado e o bairro ou a cidade;
+  - a pessoa (quando o nome da empresa é o de um dentista): o nome e algo concreto da consulta, como a hora marcada ou a conversa antes de começar;
+  - o público: para quem é o cuidado (famílias, crianças, adultos) e onde;
+  - o primeiro passo: um convite calmo para a avaliação, sem prometer resultado;
+  - o tratamento em foco: o principal tratamento que a ficha mostra, com o lugar ou o nome;
+  - a facilidade: escolher o dia e o horário, sem dizer por onde.
 - abertura.subtitulo: até 140 letras.
 - catalogo.itens: de 4 a 8 tratamentos com nomes simples (ex.: "Avaliação", "Limpeza", "Clareamento", "Implantes", "Aparelho e alinhadores", "Restauração", "Tratamento de canal", "Odontopediatria") e descrição de uma frase, sem promessa. Origem "citado" só para o que a ficha mostra; os outros são "exemplo". Categorias: uma só ("Tratamentos") ou, com muitas áreas, até 3 curtas (ex.: "Prevenção", "Estética", "Reabilitação").
 - beneficios.itens: exatamente 3 (aparecem como diferenciais), só com fatos da ficha ou do que as fotos mostram (localização, estrutura, acessibilidade, estacionamento, hora marcada). Formas de pagamento não entram como argumento.
@@ -368,7 +378,7 @@ Identidade visual (vale para o site inteiro):
 ${pares.map(([id, p]) => `  - ${id}: ${p.resumo}`).join('\n')}
 - Paletas extras, só para este nicho:
 ${paletas.map(([id, p]) => `  - ${id} (${p.base}): ${p.clima}`).join('\n')}
-- Abertura: "dividida" com uma boa foto do consultório; "imersiva" só com uma foto forte e bonita; "editorial" com uma foto larga; "mosaico" com 3 fotos boas; "tipografica" sem foto boa (o sistema monta uma composição com a agenda e o nome do consultório, sem foto de pessoa).
+- Abertura: "dividida" com uma boa foto do consultório; "imersiva" só com uma foto forte e bonita; "editorial" com uma foto larga; "mosaico" com 3 fotos boas; "tipografica" sem foto boa do consultório (o sistema abre com uma imagem ilustrativa de um banco licenciado, sempre com o selo "Imagem ilustrativa" e nunca no lugar do dentista, da equipe ou do consultório).
 
 Fotos (direcao.fotos):
 - Nesta clínica, o uso de cada foto é um destes: "ambiente" (recepção, sala de espera, consultório, cadeira, equipamentos, fachada, detalhes), "sobre" (uma foto do consultório para a seção Sobre) ou "nao_usar".
@@ -428,6 +438,31 @@ const REGRAS_ODONTO = [
   [/\bvergonha\b|\bconstrang|\besconder o sorriso\b|\bmedo de sorrir\b|\bdentes feios\b|\bsorriso feio\b/, 'exploração de inseguranças'],
   [/\b(dra?|doutora?)\.? [a-z]+( [a-z]+)? (diz|afirma|garante|conta|explica|ressalta|destaca|acredita|costuma dizer)\b/, 'frases atribuídas ao dentista']
 ];
+// Frases prontas da odontologia: nos títulos, um título assim volta para a IA escrever um só deste consultório
+const CHAVOES_ODONTO = [
+  [/\btransform\w* (o |a )?(seu |sua )?sorriso\b/, '"transforme seu sorriso"'],
+  [/\bsorria com (mais )?confianca\b/, '"sorria com confiança"'],
+  [/\batendimento humanizado\b/, '"atendimento humanizado"'],
+  [/\btecnologia de ponta\b/, '"tecnologia de ponta"'],
+  [/\bequipe (altamente |super |muito )?qualificada\b/, '"equipe qualificada"'],
+  [/\bsorriso que (voce )?(merece|sempre quis|sempre sonhou)\b/, '"o sorriso que você merece"'],
+  [/\bsorriso em boas maos\b/, '"seu sorriso em boas mãos"'],
+  [/\bcuidado sem pressa\b/, '"cuidado sem pressa"'],
+  [/\b(seu|um) novo sorriso\b/, '"um novo sorriso"'],
+  [/\bcuidando (do seu sorriso|de sorrisos)\b|\bcuidado com o seu sorriso\b/, '"cuidando do seu sorriso"'],
+  [/\b(voce|seu sorriso) (e|eh) (a )?nossa prioridade\b/, '"você é nossa prioridade"'],
+  [/\bsorrisos? (mais )?(lindos?|radiantes?|encantadores?|felizes|saudaveis)\b/, '"sorrisos saudáveis"']
+];
+/** Frases prontas da odontologia num texto (nomes; vazio = nenhuma). */
+function chavoesOdonto(texto) {
+  const s = regras.semAcento(String(texto || '')).toLowerCase().replace(/\s+/g, ' ');
+  return CHAVOES_ODONTO.filter(([re]) => re.test(s)).map(([, nome]) => nome);
+}
+/** Os títulos dos textos (e o subtítulo da abertura): onde as frases prontas da odontologia não entram. */
+const titulosDe = (t) => [t.abertura.titulo, t.abertura.subtitulo, t.catalogo.titulo, t.beneficios.titulo, ...t.beneficios.itens.map(b => b.titulo),
+  t.passos.titulo, t.sobre.titulo, t.galeria.titulo, t.perguntas.titulo, t.formulario.titulo, t.localizacao.titulo, t.final.titulo, t.seo.titulo]
+  .filter(Boolean).map(x => String(x).replace(/\*/g, '')).join('\n');
+
 /**
  * Regras da odontologia que um texto quebra (nomes das regras; vazio = tudo certo). Para os dados que a GBL preenche
  * na versão oficial do consultório. titulos: false deixa passar títulos e especialidades (campos próprios para isso).
@@ -768,6 +803,8 @@ function conferir(json, lead = {}, { totalFotos = 0 } = {}) {
   if (seg.site === 'odontologia') {
     const od = [...new Set(REGRAS_ODONTO.filter(([re]) => re.test(s)).map(([, nome]) => nome))];
     if (od.length) p.push(`Odontologia (regras do CFO): tire ${od.join(', ')}. Escreva fatos do consultório, sem promessa e sem títulos.`);
+    const prontas = chavoesOdonto(titulosDe(textos));
+    if (prontas.length) p.push(`Títulos com frase pronta (${prontas.join(', ')}): escreva títulos só deste consultório, com algo dele (o bairro, a cidade, o nome do dentista, o público ou um tratamento da ficha).`);
   }
   // Vai ter reescrita e a limpeza tirou alguma coisa: o motivo vai junto (para a IA não escrever de novo)
   if (p.length && limpeza.removidos.length) {
@@ -890,7 +927,7 @@ function projetoPadrao(lead, { totalFotos = 0 } = {}) {
     textos: {
       abertura: {
         rotulo: [l.category || seg.catalogo, cidade].filter(Boolean).join(' · ').slice(0, LIM.rotulo),
-        titulo: pd.titulo || (comida ? (l.segment === 'pizzaria' ? 'Pizza quentinha, do *seu jeito*' : 'Seu lanche *do seu jeito*') : acao === 'agendamento' ? 'Cuidado com o seu *sorriso*' : `Fale direto com a *${n}*`.slice(0, LIM.titulo + 2)),
+        titulo: (typeof pd.titulo === 'function' ? pd.titulo(l) : pd.titulo) || (comida ? (l.segment === 'pizzaria' ? 'Pizza quentinha, do *seu jeito*' : 'Seu lanche *do seu jeito*') : acao === 'agendamento' ? 'Cuidado com o seu *sorriso*' : `Fale direto com a *${n}*`.slice(0, LIM.titulo + 2)),
         subtitulo: pd.subtitulo || `${at.verbo} direto pelo WhatsApp, de um jeito simples e rápido.`,
         cta: pd.cta || at.cta
       },
@@ -975,6 +1012,6 @@ function combinacao(projeto, lead) {
 
 module.exports = {
   SISTEMA, SCHEMA, pedido, conferir, projetoPadrao, projetoDeTextos, recursos, combinacao, provasDe, segmentoDe, visualPadrao, guiaDoNicho, todosOsTextos,
-  limparTextos, regraQuebrada, regrasOdontoQuebradas, semPontoFinal, comPonto,
-  SEGMENTOS, ACOES, ACAO_TXT, SECOES, ABERTURAS, ORIGENS, LIM, USOS, USOS_AGENDA, TITULO_AGENDA, sim, servico, origemConferida
+  limparTextos, regraQuebrada, regrasOdontoQuebradas, chavoesOdonto, semPontoFinal, comPonto,
+  SEGMENTOS, ACOES, ACAO_TXT, SECOES, ABERTURAS, ORIGENS, LIM, USOS, USOS_AGENDA, TITULO_AGENDA, TITULO_ODONTO, sim, servico, origemConferida
 };

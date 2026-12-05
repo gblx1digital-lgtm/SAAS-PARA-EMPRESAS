@@ -353,6 +353,66 @@ const slug = clinica.previa.slug;
     htmlAntigo.includes(padrao.finalTexto) && !/mande a mensagem pelo WhatsApp/.test(htmlAntigo) && /mande a mensagem pelo WhatsApp/.test(pagina.pagina(antigo, OFICIAL)));
 }
 
+// ─── 5b. Títulos por clínica, frases prontas, guia da IA e revisão ───────────
+{
+  const TX = require('../src/site/odontologia-textos');
+  const rv = require('../src/site/revisao');
+  // Cada frase fixa do repertório (e os títulos de exemplo) passa pelas regras: avaliação, horário, CFO e frases prontas
+  const ruins = TX.todasAsFrases().filter(f => pj.regraQuebrada(f) || pj.regrasOdontoQuebradas(f).length || pj.chavoesOdonto(f).length || /garant|bem-vind|excelen/.test(semAcento(f)));
+  check('repertório: toda frase fixa (seções, cartão de horários e títulos padrão) passa pelas regras, sem frase pronta', !ruins.length, ruins.join(' | '));
+
+  // Título padrão (sem a IA): um por clínica, com o lugar e o nome do dentista; nada de frase pronta
+  const LUGARES = [['Vila Mariana', 'São Paulo'], ['Centro', 'Curitiba'], ['Jardim Europa', 'Campinas'], ['Moema', 'São Paulo'], ['', 'Recife'], ['Savassi', 'Belo Horizonte'], ['', '']];
+  const NOMES = ['Clínica Sorriso Leve', 'Odonto Bem Estar', 'Dra. Ana Lima', 'Dr. Paulo Reis', 'Consultório Dente de Leite', 'Doutora Carla Mendes | Implantes'];
+  const titulos = LUGARES.flatMap(([bairro, cidade], i) => NOMES.map((nome, j) => ({ nome, bairro, cidade, t: TX.tituloPadrao({ chave: `lead-${i}-${j}`, nome, bairro, cidade }) })));
+  const limpo = (t) => String(t || '').replace(/\*/g, '');
+  const errados = titulos.filter(x => !x.t || limpo(x.t).length > pj.TITULO_ODONTO.maximo || !/\*[^*]+\*/.test(x.t) || pj.chavoesOdonto(x.t).length ||
+    pj.regrasOdontoQuebradas(x.t).length || pj.regraQuebrada(limpo(x.t)));
+  check(`título padrão: até ${pj.TITULO_ODONTO.maximo} letras, com destaque, sem frase pronta e sem quebrar as regras (${titulos.length} clínicas)`, !errados.length,
+    errados.slice(0, 3).map(x => x.t).join(' | '));
+  const semDado = titulos.filter(x => (x.bairro || x.cidade) && !/\b(na|no|nos|em) \p{Lu}/u.test(limpo(x.t)) && !(T.pessoaDe(x.nome) && x.t.includes(T.pessoaDe(x.nome).titulo)));
+  check('título padrão: com bairro ou cidade, fala do lugar ou do dentista do nome da empresa', !semDado.length, semDado.slice(0, 3).map(x => `${x.nome}: ${x.t}`).join(' | '));
+  const vizinhas = new Set(Array.from({ length: 12 }, (_, i) => TX.tituloPadrao({ chave: `vizinha-${i}`, nome: `Clínica ${i}`, bairro: 'Vila Mariana', cidade: 'São Paulo' })));
+  const umaDra = { chave: 'a', nome: 'Dra. Ana Lima', bairro: 'Vila Mariana', cidade: 'São Paulo' };
+  check('título padrão: varia entre clínicas do mesmo bairro e é sempre o mesmo para a mesma clínica', vizinhas.size >= 3 && TX.tituloPadrao(umaDra) === TX.tituloPadrao({ ...umaDra }),
+    [...vizinhas].join(' | '));
+  check('título padrão: o artigo do bairro ("na Vila", "no Jardim", "nos Jardins") e, sem artigo conhecido, a cidade',
+    TX.lugarDe('Vila Mariana', 'São Paulo') === 'na Vila Mariana' && TX.lugarDe('Jardim Europa', 'Campinas') === 'no Jardim Europa' && TX.lugarDe('Jardins', 'São Paulo') === 'nos Jardins' &&
+    TX.lugarDe('Centro', 'Curitiba') === 'no Centro de Curitiba' && TX.lugarDe('Funcionários', 'Belo Horizonte') === 'em Belo Horizonte' &&
+    TX.lugarDe('', 'Rio de Janeiro') === 'no Rio de Janeiro' && TX.lugarDe('', '') === '');
+  const pad = pj.projetoPadrao(fx.CLINICA, { totalFotos: 0 });
+  check('projeto padrão da clínica: o título é o desta clínica (não mais o mesmo para todas) e passa na conferência',
+    pad.textos.abertura.titulo === TX.tituloPadrao({ chave: fx.CLINICA.id, nome: fx.CLINICA.name, bairro: fx.CLINICA.bairro, cidade: fx.CLINICA.city }) &&
+    !/sem pressa/.test(pad.textos.abertura.titulo) && !pj.conferir(pad, fx.CLINICA, { totalFotos: 0 }).problemas.length, pad.textos.abertura.titulo);
+
+  // Frases prontas nos títulos: voltam para a IA (só na odontologia)
+  const comChavao = copia(fx.PROJETO_CLINICA);
+  comChavao.textos.abertura.titulo = 'Transforme seu *sorriso*';
+  comChavao.textos.final.titulo = 'Seu sorriso em boas mãos';
+  const pr1 = pj.conferir(comChavao, fx.CLINICA, { totalFotos: 0 }).problemas.join(' ');
+  const pr0 = pj.conferir(copia(fx.PROJETO_CLINICA), fx.CLINICA, { totalFotos: 0 }).problemas.join(' ');
+  check('conferência: título com frase pronta ("transforme seu sorriso", "em boas mãos") volta para a IA; o projeto de teste, não',
+    /frase pronta/.test(pr1) && /transforme seu sorriso/.test(pr1) && /em boas mãos/.test(pr1) && !/frase pronta/.test(pr0), pr1.slice(0, 240));
+  check('frases prontas: sem falso positivo em títulos com o lugar, o dentista ou o tratamento',
+    ['Seu dentista na Vila Mariana', 'Consulta com a Dra. Ana, no Centro', 'Tudo começa com uma conversa', 'Implantes no Jardim Europa', 'Odontologia de família em Campinas',
+      'Saúde bucal no Centro de Curitiba'].every(t => !pj.chavoesOdonto(t).length));
+  const barb = copia(fx.PROJETO_BARBEARIA);
+  barb.textos.abertura.titulo = 'Atendimento humanizado';
+  check('frases prontas: só na odontologia (a conferência da barbearia não muda)', !/frase pronta/.test(pj.conferir(barb, fx.BARBEARIA, { totalFotos: 0 }).problemas.join(' ')));
+
+  // Guia da IA: sem o exemplo que a IA copiava, com caminhos para um título próprio e as frases prontas proibidas
+  const guia = pj.guiaDoNicho(fx.CLINICA);
+  check('guia da IA: sem o título de exemplo, com 6 caminhos para um título próprio, as frases prontas proibidas e a imagem ilustrativa',
+    !/Cuidado sem pressa, \*perto de você\*/.test(guia) && (guia.match(/^ {2}- (o lugar|a pessoa|o público|o primeiro passo|o tratamento em foco|a facilidade)\b/gm) || []).length === 6 &&
+    /Frases prontas proibidas nos títulos: "transforme seu sorriso"/.test(guia) && /"cuidado sem pressa"/.test(guia) && /Escreva para quem adia o dentista/.test(guia) &&
+    /imagem ilustrativa de um banco licenciado, sempre com o selo "Imagem ilustrativa"/.test(guia) && !/composição com a agenda e o nome do consultório/.test(guia));
+
+  // Revisão da IA: o aviso das imagens ilustrativas, só na odontologia
+  const pedidoRev = (lead) => rv.pedido(lead, pad, null, []).map(b => b.text || '').join('\n');
+  check('revisão da IA: só na odontologia, o aviso de que a imagem ilustrativa é de propósito e conta contra no lugar do dentista, da equipe ou como resultado',
+    /selo "Imagem ilustrativa"[^]*no lugar do dentista, da equipe ou da estrutura[^]*resultado de tratamento/.test(pedidoRev(fx.CLINICA)) && !/Imagem ilustrativa/.test(pedidoRev(fx.BARBEARIA)));
+}
+
 // ─── 6. Agendamento, localização e mapa ──────────────────────────────────────
 {
   const agende = (htmlClinica.match(/<section class="secao od-agende[\s\S]*?<\/section>/) || [''])[0];
