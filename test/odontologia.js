@@ -688,6 +688,45 @@ const slug = clinica.previa.slug;
   check('demonstração: os dados do consultório nunca aparecem (nem passados por engano)',
     !/od-rt|Responsável técnico/.test(pagina.pagina(dra, { ...DEMO, consultorio: rt })));
 
+  // ─── Fotos autorizadas pelo consultório (só no site oficial) ───────────────
+  const aut = (id, extra) => ({ aut: true, id, w: 1600, h: 1200, luz: 0.4, dh: '', alt: 'Foto do consultório', autorizadoEm: AGORA.toISOString(), ...extra });
+  const retratoRt = aut('a1a1a1a1a1a1', { tipo: 'retrato', quem: 'rt', nome: 'Helena Prado Costa', w: 900, h: 1200, alt: 'Retrato de Helena Prado Costa' });
+  const doConsultorio = [aut('b1b1b1b1b1b1', { tipo: 'consultorio', local: 'sala', alt: 'Sala de atendimento do consultório' }),
+    aut('b2b2b2b2b2b2', { tipo: 'consultorio', local: 'recepcao', alt: 'Recepção do consultório' }),
+    aut('b3b3b3b3b3b3', { tipo: 'consultorio', local: 'ambiente', w: 900, h: 1200 }),
+    aut('b4b4b4b4b4b4', { tipo: 'consultorio', local: 'equipamentos', w: 700, h: 700 }),
+    aut('b5b5b5b5b5b5', { tipo: 'consultorio', local: 'fachada' })];
+  const fotosAutorizadas = { rt: retratoRt, profs: [], consultorio: doConsultorio };
+  const rtDra = { ...rt, cro: 'CRO-MG 23456', especialidades: '', formacao: '' };
+  const hAut = pagina.pagina(dra, { ...OFICIAL, consultorio: rtDra, fotosAutorizadas });
+  const clsAut = classesDe(hAut);
+  check('fotos autorizadas: a dentista do nome com retrato abre o site (composição com retrato, a foto pré-carregada)',
+    clsAut.includes('capa-autorizada') && ['comp-arco', 'comp-organica', 'comp-dividida'].some(k => clsAut.includes(k)) &&
+    /<link rel="preload" as="image" href="fotos\/consultorio-a1a1a1a1a1a1-800\.jpg"/.test(hAut) && /<img[^>]*data-autorizada="a1a1a1a1a1a1"[^>]*fetchpriority="high"/.test(hAut), clsAut.join(' '));
+  const fatias = hAut.split('data-autorizada="').slice(1);
+  check('fotos autorizadas: cada uma uma vez só, nunca com o selo "Imagem ilustrativa"',
+    fatias.length >= 4 && new Set(fatias.map(f => f.slice(0, 12))).size === fatias.length &&
+    fatias.every(f => !/od-aviso-ilus/.test(f.slice(0, Math.max(0, f.search(/<\/figure>|<\/li>|<\/div>/)) || 300))), fatias.map(f => f.slice(0, 12)).join(','));
+  check('fotos autorizadas: o "Sobre" com uma foto do consultório e a estrutura com as que sobram (a recepção antes)',
+    /id="estrutura"/.test(hAut) && /data-full="fotos\/consultorio-b[1-5]{1}b[1-5]b[1-5]b[1-5]b[1-5]b[1-5]-1200\.jpg"/.test(hAut) && !/class="od-rt-retrato"/.test(hAut));
+  check('fotos autorizadas: o srcset diz a largura real (foto de 900 px: o arquivo de 1200 vale 900w; de 700 px: sem o de 1200)',
+    hAut.includes('fotos/consultorio-b3b3b3b3b3b3-1200.jpg 900w') && !/b4b4b4b4b4b4-1200\.jpg/.test(hAut.replace(/data-full="[^"]*"/g, '')) &&
+    hAut.includes('fotos/consultorio-b4b4b4b4b4b4-800.jpg 700w') && !/(\d+)w, [^"]*\b\1w"/.test(hAut));
+  check('fotos autorizadas: nenhuma do banco no lugar da dentista, e as do Google não aparecem com crédito trocado', !problemas(hAut, dra, 'oficial').length,
+    problemas(hAut, dra, 'oficial').join(', '));
+  // Outro responsável técnico (não é a dentista do nome): o retrato dele vai para o bloco do responsável
+  const hOutroRt = pagina.pagina(dra, { ...OFICIAL, consultorio: { responsavel: 'Rafael Nunes Lima', cro: 'CRO-MG 34567' },
+    fotosAutorizadas: { rt: { ...retratoRt, nome: 'Rafael Nunes Lima', alt: 'Retrato de Rafael Nunes Lima' }, profs: [], consultorio: doConsultorio.slice(0, 2) } });
+  check('fotos autorizadas: outro responsável técnico → o retrato no bloco do responsável, e a abertura com a recepção',
+    /<figure class="od-rt-retrato"><img[^>]*data-autorizada="a1a1a1a1a1a1"/.test(hOutroRt) && /class="od-rt[^"]*\bcom-retrato"/.test(hOutroRt) &&
+    /<link rel="preload" as="image" href="fotos\/consultorio-b2b2b2b2b2b2-800\.jpg"/.test(hOutroRt), classesDe(hOutroRt).join(' '));
+  check('fotos autorizadas: retrato no topo ganha a moldura em pé no celular (od-capa-retrato); foto do consultório no topo, não',
+    /<section class="hero od-dividida[^"]*\bod-capa-retrato\b/.test(hAut) && !/od-capa-retrato/.test(hOutroRt));
+  const hDemoAut = pagina.pagina(dra, { ...DEMO, consultorio: rtDra, fotosAutorizadas });
+  check('fotos autorizadas: a demonstração nunca usa (nem passadas por engano)', !/data-autorizada|fotos\/consultorio-/.test(hDemoAut) && !classesDe(hDemoAut).includes('capa-autorizada'));
+  const hSemAut = pagina.pagina(dra, { ...OFICIAL, consultorio: rtDra, fotosAutorizadas: { rt: null, profs: [], consultorio: [] } });
+  check('fotos autorizadas: sem nenhuma, o site oficial é o mesmo de antes', hSemAut === pagina.pagina(dra, { ...OFICIAL, consultorio: rtDra }));
+
   console.log(`\n${ok} ok, ${falhas} falhas`);
   process.exit(falhas ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

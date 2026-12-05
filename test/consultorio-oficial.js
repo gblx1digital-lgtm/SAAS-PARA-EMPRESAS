@@ -11,12 +11,18 @@
  * - sessão de um consultório não abre outro nem uma barbearia (e o contrário); códigos únicos nas duas pastas;
  * - páginas com os textos do consultório, privacidade sem informação de saúde, quadro da GBL (dados do consultório);
  * - .zip exige o CRO; com a agenda aberta, os botões levam ao agendamento de verdade, só nos atendimentos ativos;
- * - a demonstração não grava nada no servidor; nenhum dado de paciente nos registros.
+ * - a demonstração não grava nada no servidor; nenhum dado de paciente nos registros;
+ * - fotos autorizadas pelo consultório (só o site oficial): só com login e com a autorização marcada; HEIC, tipo que
+ *   não bate, mais de 12 MB, foto pequena, PNG com partes transparentes e a 10ª foto do consultório são recusados sem
+ *   gravar nada; a foto sai girada e sem EXIF/GPS; retrato novo substitui o anterior; o .zip leva só as fotos usadas
+ *   (sem o selo de ilustrativa) e o LEIA-ME registra a autorização; a demonstração nunca as usa; "Remover" apaga os
+ *   arquivos. As fotos dos testes são geradas aqui (jimp), nunca do banco nem de outra empresa.
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
+const { Jimp } = require('jimp');
 const M = require('../src/agenda/motor');
 const pj = require('../src/site/projeto');
 const fx = require('./fixtures/sites');
@@ -82,7 +88,7 @@ async function pedir(metodo, url, o = {}) {
   if (o.ap && o.ap.cookies.size) h.Cookie = [...o.ap.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
   let body;
   if (o.form) { body = new URLSearchParams(o.form).toString(); h['Content-Type'] = 'application/x-www-form-urlencoded'; }
-  else if (o.corpo !== undefined) { body = typeof o.corpo === 'string' ? o.corpo : JSON.stringify(o.corpo); h['Content-Type'] = o.tipo || 'application/json'; }
+  else if (o.corpo !== undefined) { body = typeof o.corpo === 'string' || Buffer.isBuffer(o.corpo) ? o.corpo : JSON.stringify(o.corpo); h['Content-Type'] = o.tipo || 'application/json'; }
   const r = await fetch(BASE + url, { method: metodo, headers: h, body, redirect: 'manual' });
   const setCookie = r.headers.getSetCookie();
   if (o.ap) guardarCookies(o.ap, setCookie);
@@ -100,8 +106,8 @@ let seqRep = 0;
 const novaRepeticao = () => `rep-${Date.now().toString(36)}-${(++seqRep).toString(36)}-abcdefgh`.slice(0, 40);
 const whats = (n) => `(31) 99${String(100 + Math.floor(n / 10000)).slice(-3)}-${String(n % 10000).padStart(4, '0')}`;
 
-/** Lê os arquivos de um .zip sem compressão (como o kit.makeZip grava). */
-function lerZip(buf) {
+/** Lê os arquivos de um .zip sem compressão (como o kit.makeZip grava); com bin, os bytes de cada arquivo. */
+function lerZip(buf, { bin = false } = {}) {
   const arquivos = {};
   let i = 0;
   while (i + 30 <= buf.length && buf.readUInt32LE(i) === 0x04034b50) {
@@ -110,7 +116,7 @@ function lerZip(buf) {
     const x = buf.readUInt16LE(i + 28);
     const nome = buf.slice(i + 30, i + 30 + n).toString('utf8');
     const ini = i + 30 + n + x;
-    arquivos[nome] = buf.slice(ini, ini + tam).toString('utf8');
+    arquivos[nome] = bin ? buf.slice(ini, ini + tam) : buf.slice(ini, ini + tam).toString('utf8');
     i = ini + tam;
   }
   return arquivos;
@@ -128,6 +134,55 @@ function subir(env) {
   });
   return { app, pronto, saida: () => saida };
 }
+// ─── Fotos de teste (geradas aqui: gradiente com um canto vermelho em cima, à esquerda) ──
+async function fotoDeTeste(w, h, semente, tipo = 'image/jpeg') {
+  const img = new Jimp({ width: w, height: h, color: 0xffffffff });
+  const d = img.bitmap.data;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const canto = x < Math.round(w * 0.1) && y < Math.round(h * 0.05);
+      d[i] = canto ? 255 : (Math.round(x * 200 / w) + semente * 37) % 200;
+      d[i + 1] = canto ? 0 : (Math.round(y * 200 / h) + semente * 71) % 200 + 30;
+      d[i + 2] = canto ? 0 : (Math.round((x + y) * 120 / (w + h)) + semente * 53) % 200 + 40;
+      d[i + 3] = 255;
+    }
+  }
+  return img.getBuffer(tipo, tipo === 'image/jpeg' ? { quality: 85 } : undefined);
+}
+/** Bloco APP1 (EXIF) com a orientação da câmera, um texto marcador e a latitude no bloco do GPS. */
+function exifCom({ orientacao = 1, marcador = 'GPS-SECRETO-123' } = {}) {
+  const u16 = (v) => { const b = Buffer.alloc(2); b.writeUInt16LE(v); return b; };
+  const u32 = (v) => { const b = Buffer.alloc(4); b.writeUInt32LE(v); return b; };
+  const desc = Buffer.from(`${marcador}\0`);
+  const ifd0 = 8; const descOff = ifd0 + 42; const gpsOff = descOff + desc.length; const latOff = gpsOff + 30;
+  const ent = (tag, tipo, n, val) => Buffer.concat([u16(tag), u16(tipo), u32(n), val]);
+  const tiff = Buffer.concat([
+    Buffer.from('II*\0'), u32(ifd0),
+    u16(3), ent(0x010e, 2, desc.length, u32(descOff)), ent(0x0112, 3, 1, Buffer.concat([u16(orientacao), u16(0)])), ent(0x8825, 4, 1, u32(gpsOff)), u32(0),
+    desc,
+    u16(2), ent(0x0001, 2, 2, Buffer.from('S\0\0\0')), ent(0x0002, 5, 3, u32(latOff)), u32(0),
+    u32(19), u32(1), u32(55), u32(1), u32(1234), u32(100)
+  ]);
+  const dados = Buffer.concat([Buffer.from('Exif\0\0'), tiff]);
+  const seg = Buffer.alloc(4);
+  seg.writeUInt16BE(0xffe1, 0);
+  seg.writeUInt16BE(dados.length + 2, 2);
+  return Buffer.concat([seg, dados]);
+}
+/** Os marcadores do JPEG até o começo da imagem (para conferir que não sobrou bloco EXIF). */
+function marcadoresJpeg(buf) {
+  const lista = [];
+  let i = 2;
+  while (i + 4 <= buf.length && buf[i] === 0xff) {
+    const m = buf[i + 1];
+    lista.push(m);
+    if (m === 0xda || m === 0xd9) break;
+    i += 2 + buf.readUInt16BE(i + 2);
+  }
+  return lista;
+}
+
 async function parar(app) { if (app.exitCode === null) await new Promise(r => { app.once('exit', r); app.kill(); }); }
 function ambiente(extra) {
   const env = { ...process.env };
@@ -496,6 +551,176 @@ async function principal() {
     check('a demonstração não grava nada: em consultorios/ só as duas contas ativadas e o segredo', JSON.stringify(fs.readdirSync(PASTA).sort()) === JSON.stringify(['.segredo', KA, KB].sort()) &&
       !fs.readdirSync(dataDir).some(f => /agenda/i.test(f)), fs.readdirSync(PASTA).join(','));
     check('o servidor não registrou dados dos pacientes', !/Paciente|99\d{3}-\d{4}|siso|Estou com dor/.test(srv.saida()), srv.saida().slice(-300));
+
+    // ─── 12. Fotos autorizadas pelo consultório (só no site oficial) ───────────
+    const PASTA_FOTOS = path.join(PASTA, KA, 'fotos');
+    const arquivosDeFotos = () => (fs.existsSync(PASTA_FOTOS) ? fs.readdirSync(PASTA_FOTOS).sort() : []);
+    const fotosDaConta = () => lerJson(path.join(PASTA, KA, 'conta.json')).fotos || [];
+    const enviar = (buf, q, o = {}) => pedir('POST', `/api/leads/${o.lead || 'cons-a'}/oficial/fotos?${new URLSearchParams({ autorizado: '1', ...q })}`,
+      { corpo: buf, tipo: o.tipo || 'image/jpeg', ap: o.ap === undefined ? gbl : o.ap, origem: o.origem });
+    const jpgRecepcao = await fotoDeTeste(1200, 1600, 1);
+    // Guardada em pé (1200 × 1600) com a orientação 6 da câmera: aparece deitada (1600 × 1200), com o canto vermelho em cima, à direita
+    const jpgExif = Buffer.concat([jpgRecepcao.subarray(0, 2), exifCom({ orientacao: 6 }), jpgRecepcao.subarray(2)]);
+    r = await get('/api/leads/cons-a', { ap: gbl });
+    const possiveis = (r.dados && r.dados.oficial && r.dados.oficial.retratosPossiveis) || [];
+    check('ficha: nenhuma foto ainda, até 9 do consultório, e os retratos possíveis (responsável técnico e os 2 profissionais ativos)',
+      r.status === 200 && Array.isArray(r.dados.oficial.fotos) && !r.dados.oficial.fotos.length && r.dados.oficial.fotosLimite === 9 && possiveis.length === 3 &&
+      possiveis[0].quem === 'rt' && possiveis[0].nome === 'Helena Prado Costa' && possiveis.some(p => p.quem === `p:${pR}` && p.nome === 'Dr. Rafael Nunes'), JSON.stringify(possiveis));
+
+    // Recusas: nada gravado
+    const heic = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypheic'), Buffer.alloc(4000, 1)]);
+    const pngPequeno = await fotoDeTeste(700, 500, 2, 'image/png');
+    const transp = new Jimp({ width: 800, height: 800, color: 0x336699ff });
+    for (let y = 0; y < 60; y++) for (let x = 0; x < 60; x++) transp.setPixelColor(0x00000000, x, y);
+    const pngTransp = await transp.getBuffer('image/png');
+    const recusas = {
+      semLogin: await enviar(jpgExif, { tipo: 'consultorio', local: 'recepcao' }, { ap: null, origem: false }),
+      semAutorizacao: await pedir('POST', '/api/leads/cons-a/oficial/fotos?tipo=consultorio&local=recepcao', { corpo: jpgExif, tipo: 'image/jpeg', ap: gbl }),
+      semTipo: await enviar(jpgExif, {}),
+      quemInvalido: await enviar(jpgExif, { tipo: 'retrato', quem: 'p:naoexiste1' }),
+      localInvalido: await enviar(jpgExif, { tipo: 'consultorio', local: 'cozinha' }),
+      heic: await enviar(heic, { tipo: 'consultorio', local: 'recepcao' }, { tipo: 'image/heic' }),
+      heicComoJpeg: await enviar(heic, { tipo: 'consultorio', local: 'recepcao' }),
+      pngComoJpeg: await enviar(pngTransp, { tipo: 'consultorio', local: 'recepcao' }),
+      texto: await enviar(Buffer.from('não é foto'), { tipo: 'consultorio', local: 'recepcao' }, { tipo: 'text/plain' }),
+      grande: await enviar(Buffer.concat([jpgExif, Buffer.alloc(12 * 1024 * 1024 + 1 - jpgExif.length)]), { tipo: 'consultorio', local: 'recepcao' }),
+      pequena: await enviar(pngPequeno, { tipo: 'consultorio', local: 'sala' }, { tipo: 'image/png' }),
+      transparente: await enviar(pngTransp, { tipo: 'consultorio', local: 'sala' }, { tipo: 'image/png' }),
+      barbearia: await enviar(jpgExif, { tipo: 'consultorio', local: 'recepcao' }, { lead: 'barb-a' }),
+      semVersaoOficial: await enviar(jpgExif, { tipo: 'consultorio', local: 'recepcao' }, { lead: 'cons-c' })
+    };
+    const st = Object.fromEntries(Object.entries(recusas).map(([k, v]) => [k, v.status]));
+    const erroDe = (k) => (recusas[k].dados && recusas[k].dados.error) || '';
+    check('envio de foto sem entrar no sistema da GBL: 401', st.semLogin === 401, JSON.stringify(st));
+    check('sem a autorização marcada, sem o tipo, retrato de quem não está na agenda, local que não existe: 400 com o que fazer',
+      st.semAutorizacao === 400 && /autorização/.test(erroDe('semAutorizacao')) && st.semTipo === 400 && /tipo da foto/.test(erroDe('semTipo')) &&
+      st.quemInvalido === 400 && /responsável técnico ou um profissional ativo/.test(erroDe('quemInvalido')) && st.localInvalido === 400 && /onde a foto foi tirada/.test(erroDe('localInvalido')),
+      JSON.stringify(st));
+    check('HEIC (pelo tipo ou pelos bytes): 415 com a dica do iPhone ("Mais compatível")', st.heic === 415 && st.heicComoJpeg === 415 &&
+      /HEIC/.test(erroDe('heic')) && /Mais compatível/.test(erroDe('heicComoJpeg')), JSON.stringify(st));
+    check('tipo que não bate com os bytes e arquivo que não é foto: 415', st.pngComoJpeg === 415 && /não é de uma foto JPEG ou PNG/.test(erroDe('pngComoJpeg')) &&
+      st.texto === 415 && /JPEG ou PNG/.test(erroDe('texto')), JSON.stringify(st));
+    check('mais de 12 MB: 413', st.grande === 413 && /12 MB/.test(erroDe('grande')), JSON.stringify(st));
+    check('foto pequena (lado menor < 600 px) e PNG com partes transparentes: 422 com o motivo', st.pequena === 422 && /700 × 500 px/.test(erroDe('pequena')) &&
+      st.transparente === 422 && /transparentes/.test(erroDe('transparente')), JSON.stringify(st));
+    check('barbearia: 400 (só consultório tem fotos autorizadas); consultório sem a versão oficial: 404', st.barbearia === 400 && /Só consultórios/.test(erroDe('barbearia')) &&
+      st.semVersaoOficial === 404, JSON.stringify(st));
+    check('as recusas não gravam nada (nenhum arquivo, nenhuma foto na conta)', !arquivosDeFotos().length && !fotosDaConta().length, arquivosDeFotos().join(','));
+
+    // Foto do consultório com EXIF (orientação e GPS)
+    r = await enviar(jpgExif, { tipo: 'consultorio', local: 'recepcao' });
+    const idRecepcao = r.dados && r.dados.foto && r.dados.foto.id;
+    const fRec = r.dados && r.dados.ficha && (r.dados.ficha.oficial.fotos || []).find(f => f.id === idRecepcao);
+    check('foto da recepção salva: a ficha mostra (girada: 1600 × 1200, texto alternativo padrão, autorização com data)', r.status === 200 && /^[a-f0-9]{12}$/.test(idRecepcao || '') && fRec &&
+      fRec.tipo === 'consultorio' && fRec.local === 'recepcao' && fRec.w === 1600 && fRec.h === 1200 && fRec.alt === 'Recepção do consultório' && fRec.valeNoSite === true &&
+      !Number.isNaN(Date.parse(fRec.autorizadoEm)), r.texto.slice(0, 300));
+    check('3 larguras gravadas (480, 800, 1200), arquivos 600 na pasta 700, sem sobra do arquivo enviado',
+      JSON.stringify(arquivosDeFotos()) === JSON.stringify([`${idRecepcao}-1200.jpg`, `${idRecepcao}-480.jpg`, `${idRecepcao}-800.jpg`]) &&
+      arquivosDeFotos().every(f => (fs.statSync(path.join(PASTA_FOTOS, f)).mode & 0o777) === 0o600) && (fs.statSync(PASTA_FOTOS).mode & 0o777) === 0o700, arquivosDeFotos().join(','));
+    const saidas = [480, 800, 1200].map(w => fs.readFileSync(path.join(PASTA_FOTOS, `${idRecepcao}-${w}.jpg`)));
+    check('a foto preparada não tem EXIF nem GPS (sem bloco APP1, sem o texto marcador)', saidas.every(b => !marcadoresJpeg(b).includes(0xe1) && !b.includes(Buffer.from('Exif')) &&
+      !b.includes(Buffer.from('GPS-SECRETO'))), saidas.map(b => marcadoresJpeg(b).map(m => m.toString(16)).join(' ')).join(' | '));
+    const img1200 = await Jimp.read(saidas[2]);
+    const vermelho = (x, y) => { const c = img1200.getPixelColor(x, y) >>> 8; return (c >> 16) > 200 && ((c >> 8) & 255) < 60 && (c & 255) < 60; };
+    check('a foto saiu girada pela orientação da câmera (1200 × 900, canto vermelho em cima, à direita)', img1200.bitmap.width === 1200 && img1200.bitmap.height === 900 &&
+      vermelho(1195, 4) && !vermelho(4, 4), `${img1200.bitmap.width}x${img1200.bitmap.height}`);
+    const evFoto = (r.dados.ficha.oficial.eventos || []).find(e => e.tipo === 'foto');
+    check('o histórico registra a foto autorizada', evFoto && /Foto autorizada: recepção/.test(evFoto.texto), JSON.stringify(evFoto));
+
+    // Miniatura da ficha: só com login, nunca em cache compartilhado
+    const mini = await fetch(`${BASE}/api/leads/cons-a/oficial/fotos/${idRecepcao}/480`, { headers: { Cookie: `sites_sessao=${gbl.cookies.get('sites_sessao')}` } });
+    const miniBuf = Buffer.from(await mini.arrayBuffer());
+    const [miniSem, miniOutra, miniLarg] = await Promise.all([get(`/api/leads/cons-a/oficial/fotos/${idRecepcao}/480`, { origem: false }),
+      get('/api/leads/cons-a/oficial/fotos/abcdefabcdef/480', { ap: gbl }), get(`/api/leads/cons-a/oficial/fotos/${idRecepcao}/999`, { ap: gbl })]);
+    check('miniatura na ficha: JPEG com login (private, no-store); sem login 401; foto que não existe ou largura fora da lista: não abre',
+      mini.status === 200 && /image\/jpeg/.test(mini.headers.get('content-type')) && /private/.test(mini.headers.get('cache-control')) && /no-store/.test(mini.headers.get('cache-control')) &&
+      miniBuf[0] === 0xff && miniBuf[1] === 0xd8 && miniSem.status === 401 && miniOutra.status === 404 && miniLarg.status !== 200,
+      `${mini.status} ${mini.headers.get('cache-control')} ${miniSem.status} ${miniOutra.status} ${miniLarg.status}`);
+
+    // Retratos: do responsável técnico e de um profissional; um retrato novo substitui o anterior
+    r = await enviar(await fotoDeTeste(900, 1200, 3), { tipo: 'retrato', quem: 'rt' });
+    const idRt1 = r.dados && r.dados.foto && r.dados.foto.id;
+    check('retrato do responsável técnico salvo (texto alternativo com o nome)', r.status === 200 && r.dados.ficha.oficial.fotos.some(f => f.id === idRt1 && f.tipo === 'retrato' &&
+      f.quem === 'rt' && f.nome === 'Helena Prado Costa' && f.alt === 'Retrato de Helena Prado Costa'), r.texto.slice(0, 200));
+    r = await enviar(await fotoDeTeste(800, 1000, 4), { tipo: 'retrato', quem: `p:${pR}`, alt: 'Dr. Rafael Nunes no consultório' });
+    const idRafael = r.dados && r.dados.foto && r.dados.foto.id;
+    check('retrato de um profissional da agenda salvo (com o texto alternativo informado)', r.status === 200 && r.dados.ficha.oficial.fotos.some(f => f.id === idRafael &&
+      f.nome === 'Dr. Rafael Nunes' && f.alt === 'Dr. Rafael Nunes no consultório'), r.texto.slice(0, 200));
+    r = await enviar(await fotoDeTeste(900, 1100, 5), { tipo: 'retrato', quem: 'rt' });
+    const idRt2 = r.dados && r.dados.foto && r.dados.foto.id;
+    const retratosRt = r.dados && r.dados.ficha.oficial.fotos.filter(f => f.tipo === 'retrato' && f.quem === 'rt');
+    check('retrato novo do responsável técnico substitui o anterior (os arquivos do antigo são apagados)', r.status === 200 && retratosRt.length === 1 && retratosRt[0].id === idRt2 &&
+      !arquivosDeFotos().some(f => f.startsWith(idRt1)) && arquivosDeFotos().filter(f => f.startsWith(idRt2)).length === 3 &&
+      r.dados.ficha.oficial.eventos.some(e => /no lugar do anterior/.test(e.texto)), arquivosDeFotos().join(','));
+    // PNG opaco (com canal alfa, sem ponto transparente) passa
+    r = await enviar(await fotoDeTeste(1000, 700, 6, 'image/png'), { tipo: 'consultorio', local: 'sala' }, { tipo: 'image/png' });
+    const idSala = r.dados && r.dados.foto && r.dados.foto.id;
+    check('PNG sem partes transparentes (mesmo com canal alfa) é aceito', r.status === 200 && idSala && arquivosDeFotos().filter(f => f.startsWith(idSala)).length === 3, r.texto.slice(0, 200));
+
+    // Limite: até 9 fotos do consultório (a 10ª é recusada antes de receber a imagem)
+    const locais = ['ambiente', 'equipamentos', 'fachada', 'sala', 'ambiente', 'equipamentos', 'ambiente'];
+    const idsMais = [];
+    for (let i = 0; i < locais.length; i++) {
+      r = await enviar(await fotoDeTeste(i % 2 ? 1000 : 1200, i % 2 ? 1000 : 800, 10 + i), { tipo: 'consultorio', local: locais[i] });
+      if (r.status === 200) idsMais.push(r.dados.foto.id);
+    }
+    const antesDaDecima = arquivosDeFotos().length;
+    r = await enviar(await fotoDeTeste(1200, 800, 30), { tipo: 'consultorio', local: 'recepcao' });
+    check('9 fotos do consultório: a 10ª dá 409 (remova uma antes) e nada é gravado', idsMais.length === 7 && r.status === 409 && /até 9 fotos/.test(r.dados.error) &&
+      arquivosDeFotos().length === antesDaDecima && fotosDaConta().filter(f => f.tipo === 'consultorio').length === 9, `${idsMais.length} ${r.status} ${r.texto.slice(0, 120)}`);
+    check('os retratos não contam no limite do consultório', fotosDaConta().filter(f => f.tipo === 'retrato').length === 2);
+
+    // Site oficial (.zip): as fotos autorizadas no topo, no "Sobre", no responsável técnico, na equipe e na estrutura
+    const baixarBin = async (id) => {
+      const resp = await fetch(`${BASE}/api/leads/${id}/previa/exportar.zip`, { headers: { Cookie: `sites_sessao=${gbl.cookies.get('sites_sessao')}` } });
+      return { status: resp.status, zip: resp.status === 200 ? lerZip(Buffer.from(await resp.arrayBuffer()), { bin: true }) : {} };
+    };
+    let zb = await baixarBin('cons-a');
+    let htmlF = zb.zip['index.html'] ? zb.zip['index.html'].toString('utf8') : '';
+    const leiaF = zb.zip['LEIA-ME.txt'] ? zb.zip['LEIA-ME.txt'].toString('utf8') : '';
+    const usadas = [...new Set((htmlF.match(/fotos\/consultorio-[a-f0-9]{12}-(?:480|800|1200)\.jpg/g) || []))];
+    const noZip = Object.keys(zb.zip).filter(n => n.startsWith('fotos/consultorio-'));
+    check('.zip: a abertura com a foto da recepção (deitada), sem selo de ilustrativa', zb.status === 200 && htmlF.includes(`href="fotos/consultorio-${idRecepcao}-800.jpg"`) &&
+      new RegExp(`<img[^>]*data-autorizada="${idRecepcao}"`).test(htmlF), usadas.join(' '));
+    check('.zip: o retrato do responsável técnico (o novo) e o do profissional na equipe; o antigo não aparece',
+      new RegExp(`class="od-rt-retrato"><img[^>]*data-autorizada="${idRt2}"`).test(htmlF) && new RegExp(`class="od-placa-retrato"><img[^>]*data-autorizada="${idRafael}"`).test(htmlF) &&
+      !htmlF.includes(idRt1) && /od-placa com-retrato/.test(htmlF), (htmlF.match(/class="od-(?:rt|placa)-retrato">[^>]*>/g) || []).join(' | ').slice(0, 400));
+    check('.zip: na equipe com retratos, quem ainda não tem foto ganha o painel com as iniciais (sem caixa vazia)',
+      /<div class="od-placa-retrato od-placa-mono" aria-hidden="true"><span class="od-placa-ini">HC<\/span>/.test(htmlF), (htmlF.match(/od-placa-mono.{0,120}/) || [''])[0]);
+    check('.zip: fotos do consultório na estrutura (galeria), com a foto inteira para ampliar', /id="estrutura"/.test(htmlF) && idsMais.some(id => htmlF.includes(`data-full="fotos/consultorio-${id}-1200.jpg"`)));
+    const semSelo = htmlF.split('data-autorizada="').slice(1).every(parte => !/Imagem ilustrativa/.test(parte.slice(0, Math.max(0, parte.search(/<\/figure>|<\/div>|<\/li>/)) || 400)));
+    check('.zip: nenhuma foto autorizada com o selo "Imagem ilustrativa"', semSelo && (htmlF.match(/data-autorizada="/g) || []).length >= 5, (htmlF.match(/data-autorizada="/g) || []).length);
+    check('.zip: leva exatamente as fotos usadas, iguais às preparadas', usadas.length > 0 && JSON.stringify(noZip.sort()) === JSON.stringify(usadas.sort()) &&
+      noZip.every(n => { const [, id, w] = /consultorio-([a-f0-9]{12})-(\d+)\.jpg$/.exec(n); return Buffer.compare(zb.zip[n], fs.readFileSync(path.join(PASTA_FOTOS, `${id}-${w}.jpg`))) === 0; }) &&
+      !Object.keys(zb.zip).some(n => /\.envio-|consultorios\//.test(n)), `${usadas.length} ${noZip.length}`);
+    check('.zip: o LEIA-ME registra as fotos autorizadas (quantidade e data) e como remover', /FOTOS AUTORIZADAS PELO CONSULTÓRIO/.test(leiaF) && /autoriza/i.test(leiaF) &&
+      new RegExp(new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }).replace(/\//g, '\\/')).test(leiaF) && /Remover/.test(leiaF), leiaF.slice(leiaF.indexOf('FOTOS AUTORIZADAS'), leiaF.indexOf('FOTOS AUTORIZADAS') + 400));
+    const demoF = await Promise.all([get('/p/clinica-sorriso-leve-a1b2c3'), get('/p/clinica-sorriso-leve-a1b2c3/agendar')]);
+    check('a demonstração nunca usa as fotos autorizadas', demoF.every(x => x.status === 200 && !/data-autorizada|consultorio-[a-f0-9]{12}|\/oficial\/fotos\//.test(x.texto)) &&
+      ![idRecepcao, idRt2, idRafael, idSala, ...idsMais].some(id => demoF.some(x => x.texto.includes(id))));
+
+    // O retrato só vale com o mesmo nome: o responsável técnico mudou → fora do site
+    r = await put('/api/leads/cons-a/oficial/consultorio', { consultorio: { ...RT_A, responsavel: 'Helena Prado Souza' } }, { ap: gbl });
+    const rtFora = r.dados && r.dados.ficha.oficial.fotos.find(f => f.id === idRt2);
+    zb = await baixarBin('cons-a');
+    htmlF = zb.zip['index.html'] ? zb.zip['index.html'].toString('utf8') : '';
+    check('responsável técnico com outro nome: o retrato antigo sai do site (a ficha avisa)', r.status === 200 && rtFora && rtFora.valeNoSite === false && !htmlF.includes(idRt2) &&
+      !Object.keys(zb.zip).some(n => n.includes(idRt2)), JSON.stringify(rtFora));
+    await put('/api/leads/cons-a/oficial/consultorio', { consultorio: RT_A }, { ap: gbl });
+
+    // Remover: apaga os arquivos e tira do site
+    r = await pedir('DELETE', `/api/leads/cons-a/oficial/fotos/${idRecepcao}`, { origem: false });
+    check('remover sem entrar no sistema da GBL: 401 (nada apagado)', r.status === 401 && arquivosDeFotos().filter(f => f.startsWith(idRecepcao)).length === 3, r.status);
+    r = await pedir('DELETE', `/api/leads/cons-a/oficial/fotos/${idRecepcao}`, { ap: gbl });
+    check('remover: a foto sai da ficha e os arquivos são apagados (o histórico registra)', r.status === 200 && !r.dados.ficha.oficial.fotos.some(f => f.id === idRecepcao) &&
+      !arquivosDeFotos().some(f => f.startsWith(idRecepcao)) && r.dados.ficha.oficial.eventos.some(e => /Foto removida: recepção/.test(e.texto)), r.texto.slice(0, 200));
+    r = await pedir('DELETE', `/api/leads/cons-a/oficial/fotos/${idRecepcao}`, { ap: gbl });
+    const rBar = await pedir('DELETE', `/api/leads/barb-a/oficial/fotos/${idSala}`, { ap: gbl });
+    check('remover de novo: 404; pela barbearia: 400', r.status === 404 && rBar.status === 400 && arquivosDeFotos().filter(f => f.startsWith(idSala)).length === 3, `${r.status} ${rBar.status}`);
+    zb = await baixarBin('cons-a');
+    htmlF = zb.zip['index.html'] ? zb.zip['index.html'].toString('utf8') : '';
+    check('.zip depois de remover: nada da foto removida', zb.status === 200 && !htmlF.includes(idRecepcao) && !Object.keys(zb.zip).some(n => n.includes(idRecepcao)));
+    check('o servidor não registrou nada das fotos (EXIF, GPS ou nomes de arquivo)', !/GPS-SECRETO|Exif|\.envio-|consultorio-[a-f0-9]{12}/.test(srv.saida()), srv.saida().slice(-300));
   } finally {
     await parar(srv.app);
     fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
