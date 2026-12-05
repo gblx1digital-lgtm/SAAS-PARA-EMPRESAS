@@ -42,6 +42,7 @@ const E = require('./site/odontologia-estrutura');
 const VALIDADE_MS = 30 * 86400000;
 const MAX_FOTOS = 8;
 const MAX_RODADAS = 2;
+const QA_TEMPO_ODONTO = 210000; // a conferência da odontologia mede e captura mais (src/site/qa-odontologia.js)
 const SITES_POR_DIA_PADRAO = 20;
 const SITES_POR_DIA_MAX = 200;
 const SLUG = /^[a-z0-9-]{3,90}$/;
@@ -414,7 +415,7 @@ async function montar(lead, { motivo }) {
     etapa(lead, 'conferindo', n);
     const pasta = path.join(fotos.pastaDaPrevia(slug), `rodada-${n}`);
     fs.rmSync(pasta, { recursive: true, force: true });
-    const conf = await qa.conferir(urlLocal(slug), { pasta });
+    const conf = await qa.conferir(urlLocal(slug), { pasta, ...(ehOdonto(lead) ? { odonto: true, tempoMax: QA_TEMPO_ODONTO } : {}) });
     let rev = null;
     let revErro = '';
     if (conf.disponivel) {
@@ -461,6 +462,10 @@ async function montar(lead, { motivo }) {
   fs.rmSync(dirCapturas, { recursive: true, force: true });
   if (fs.existsSync(escolhida.pasta)) fs.renameSync(escolhida.pasta, dirCapturas);
   for (const r of rodadas) fs.rmSync(r.pasta, { recursive: true, force: true });
+  // Odontologia: a página inteira legível foi só para a revisão (o celular em folhas e o computador em partes)
+  if (escolhida.qa && escolhida.qa.odonto && fs.existsSync(dirCapturas)) {
+    for (const f of fs.readdirSync(dirCapturas)) if (/^(celular-folha|computador-parte)-\d+\.jpg$/.test(f)) fs.rmSync(path.join(dirCapturas, f), { force: true });
+  }
   const c = escolhida.qa;
   Object.assign(lead.previa, {
     projeto: escolhida.projeto,
@@ -470,6 +475,7 @@ async function montar(lead, { motivo }) {
     conferencia: {
       disponivel: c.disponivel, ok: c.ok, erros: c.erros, avisos: c.avisos, interacoes: c.interacoes, duracaoMs: c.duracaoMs || 0,
       medidas: Object.fromEntries(Object.entries(c.medidas || {}).map(([w, m]) => [w, { pesoKb: m.pesoKb, pesoInicialKb: m.pesoInicialKb, lcpMs: m.lcpMs, cls: m.cls, altura: m.altura }])),
+      ...(c.odonto ? { odonto: require('./site/qa-odontologia').compacto(c.odonto) } : {}),
       em: new Date().toISOString()
     },
     capturas: c.capturas || [],

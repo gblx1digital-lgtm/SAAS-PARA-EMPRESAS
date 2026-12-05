@@ -79,6 +79,8 @@ function resumoDaConferencia(qa) {
   for (const [largura, m] of Object.entries(qa.medidas || {})) {
     linhas.push(`${largura} px: rolagem lateral ${sim(m.rolagemLateral)}; saindo da tela ${m.fora.length}; textos cortados ${m.cortados.length}; sobrepostos na abertura ${m.sobrepostos.length}; alvos de toque pequenos ${m.pequenos.length}; blocos invisíveis ${m.invisiveis}; imagens quebradas ${m.quebradas.length}; altura ${m.altura} px; peso ${m.pesoKb} KB${m.pesoInicialKb ? ` (${m.pesoInicialKb} KB na abertura)` : ''}; LCP ${m.lcpMs} ms; CLS ${m.cls}.`);
   }
+  // Odontologia: espaço vazio, laterais, fotos, convites para agendar e fotos esticadas (src/site/qa-odontologia.js)
+  if (qa.odonto && qa.odonto.medidas && Object.keys(qa.odonto.medidas).length) linhas.push(require('./qa-odontologia').resumo(qa.odonto.medidas));
   const it = Object.entries(qa.interacoes || {}).map(([k, v]) => `${k}: ${v}`).join('; ');
   if (it) linhas.push(`Cliques testados: ${it}.`);
   if ((qa.erros || []).length) linhas.push(`Erros técnicos: ${qa.erros.join(' | ')}`);
@@ -88,12 +90,29 @@ function resumoDaConferencia(qa) {
   return linhas.join('\n');
 }
 
-/** Capturas da rodada (as 4 da revisão, as que existirem), em base64. */
+/**
+ * Capturas da rodada (as 4 da revisão, as que existirem), em base64. Odontologia: quando a conferência fez a página
+ * inteira legível (o celular em folhas e o computador em partes), ela entra no lugar das 2 folhas reduzidas.
+ */
 function capturasParaIA(pasta) {
   const lista = [];
+  const ler = (arquivo, legenda) => {
+    const f = path.join(pasta, arquivo);
+    if (fs.existsSync(f)) lista.push({ arquivo, legenda, base64: fs.readFileSync(f).toString('base64') });
+  };
+  const serie = (prefixo) => {
+    const l = [];
+    for (let i = 1; fs.existsSync(path.join(pasta, `${prefixo}-${i}.jpg`)); i++) l.push(`${prefixo}-${i}.jpg`);
+    return l;
+  };
+  const folhas = serie('celular-folha');
+  const partes = serie('computador-parte');
   for (const c of CAPTURAS) {
-    const f = path.join(pasta, c.arquivo);
-    if (fs.existsSync(f)) lista.push({ ...c, base64: fs.readFileSync(f).toString('base64') });
+    if (c.arquivo === 'celular-pagina.jpg' && folhas.length) {
+      folhas.forEach((a, i) => ler(a, `Celular (360 px), página inteira em colunas, folha ${i + 1} de ${folhas.length} (leia de cima para baixo, da coluna da esquerda para a da direita)`));
+    } else if (c.arquivo === 'computador-pagina.jpg' && partes.length) {
+      partes.forEach((a, i) => ler(a, `Computador (1440 px), página inteira, parte ${i + 1} de ${partes.length} (de cima para baixo)`));
+    } else ler(c.arquivo, c.legenda);
   }
   return lista;
 }

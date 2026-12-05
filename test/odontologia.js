@@ -604,6 +604,92 @@ const slug = clinica.previa.slug;
     temEstrutura && /galeria de fotos/.test(pj.recursos(comArte, lead)) && !/galeria de fotos/.test(pj.recursos({ ...comArte, arte: semEstrutura }, lead)), String(temEstrutura));
 }
 
+// ─── 5e. Medições da odontologia no navegador: o cálculo (src/site/qa-odontologia.js) e a revisão ───
+{
+  const QO = require('../src/site/qa-odontologia');
+  const revisao = require('../src/site/revisao');
+  const tela = { largura: 1440, altura: 900, movel: false };
+  const sec = (rotulo, t, b, fundo) => ({ rotulo, t, b, fundo });
+  const linhas = (t, b, l = 300, r = 1140, passo = 40) => { const x = []; for (let y = t; y + 24 <= b; y += passo) x.push({ t: y, b: y + 24, l, r, tipo: 'texto' }); return x; };
+  const base = (extra = {}) => ({
+    vw: 1440, altura: 900, alturaPagina: 5000, main: { t: 0, b: 5000 },
+    secoes: [sec('topo:dividida', 0, 900, 'a'), sec('tratamentos:lista', 900, 2000, 'b'), sec('clinica:manifesto', 2000, 3200, 'a'), sec('momentos:lista', 3200, 4200, 'b'), sec('final:cartao', 4200, 5000, 'c')],
+    itens: [...linhas(80, 900), ...linhas(980, 1960), ...linhas(2060, 2100), ...linhas(2600, 3160), ...linhas(3240, 4160), ...linhas(4240, 4960)],
+    fotos: [{ t: 0, b: 900, l: 720, r: 1440, secao: 'topo:dividida' }, { t: 4200, b: 5000, l: 0, r: 1440, secao: 'final:cartao' }],
+    convites: [{ t: 700, b: 760, l: 300, r: 500, btn: true, secao: 'topo:dividida' }, { t: 4600, b: 4660, l: 300, r: 500, btn: true, secao: 'final:cartao' }],
+    esticadas: [{ res: 0.5, secao: 'final:cartao', topo: false }],
+    textos: [{ fs: 17, chars: 300, linhas: 5, secao: 'clinica:manifesto', cls: 'od-texto' }],
+    a11y: { semAlt: ['x.jpg'], nSemAlt: 1, semNome: [], nSemNome: 0, repetidos: [], nRepetidos: 0, h1: 1, pulos: [] },
+    ...extra
+  });
+  const m = QO.analisar(base(), tela);
+  check('medições: o espaço vazio sai com a seção onde está (a clínica, 516 px)', m.vazios[0] && m.vazios[0].altura === 516 && m.vazios[0].secoes[0] === 'clinica:manifesto', JSON.stringify(m.vazios[0]));
+  check('medições: o maior trecho sem foto (900 → 4200 px = 3,67 telas) com as seções dele',
+    m.semFoto.maior && m.semFoto.maior.telas === 3.67 && ['tratamentos:lista', 'clinica:manifesto', 'momentos:lista'].every(s => m.semFoto.maior.secoes.includes(s)) && m.semFoto.seguidas === 3,
+    JSON.stringify(m.semFoto));
+  check('medições: a distância entre os convites para agendar (760 → 4600 px) e o botão na primeira dobra',
+    m.convites.maior && m.convites.maior.telas === 4.27 && m.convites.dobra === true, JSON.stringify(m.convites));
+  const a = QO.avaliar({ 1440: m });
+  const tipos = a.problemas.map(p => p.tipo);
+  const teto = (c) => Math.min(...a.tetos.filter(t => t.criterio === c).map(t => t.nota));
+  check('avaliação: vazio, trecho sem foto, convites longe, foto esticada e imagem sem texto alternativo viram problemas',
+    ['vazio', 'sem_foto', 'convites', 'esticada', 'acessibilidade'].every(t => tipos.includes(t)) && a.problemas.find(p => p.tipo === 'esticada').secao === 'final:cartao', tipos.join(','));
+  check('avaliação: os tetos (fluidez 7, impacto e identidade 8, potencial comercial 8, funcionalidades 8)',
+    teto('fluidez') === 7 && teto('impacto') === 8 && teto('identidade') === 8 && teto('comercial') === 8 && teto('funcionalidades') === 8, JSON.stringify(a.tetos));
+  check('avaliação: cada problema com o texto e a seção', a.problemas.every(p => p.texto && 'secao' in p && Array.isArray(p.secoes)) && /Espaço vazio de 516 px no computador \(clinica:manifesto/.test(a.problemas.find(p => p.tipo === 'vazio').texto));
+  // Seções seguidas com o mesmo fundo contam como um trecho só; com fundos diferentes, o espaço se divide
+  const junto = base({ secoes: [sec('a', 0, 1000, 'x'), sec('b', 1000, 2000, 'x')], main: { t: 0, b: 2000 }, itens: [...linhas(0, 800), ...linhas(1150, 2000)] });
+  const separado = base({ secoes: [sec('a', 0, 1000, 'x'), sec('b', 1000, 2000, 'y')], main: { t: 0, b: 2000 }, itens: [...linhas(0, 800), ...linhas(1150, 2000)] });
+  const vj = QO.analisar(junto, tela).vazios[0];
+  const vs = QO.analisar(separado, tela).vazios[0];
+  const vs2 = QO.analisar(separado, tela).vazios[1];
+  check('medições: mesmo fundo junta o espaço entre seções (366 px, nas duas); fundos diferentes dividem (216 e 150 px)',
+    vj && vj.altura === 366 && vj.secoes.includes('a') && vj.secoes.includes('b') && vs && vs.altura === 216 && vs2 && vs2.altura === 150, `${JSON.stringify(vj)} ${JSON.stringify(vs)}`);
+  // Laterais vazias (computador): conteúdo em 35% da largura por 600 px; com 49%, não
+  const estreito = base({ secoes: [sec('clinica:manifesto', 0, 1000, 'x')], main: { t: 0, b: 1000 }, itens: [...linhas(0, 300), ...linhas(300, 900, 470, 970), ...linhas(900, 1000)] });
+  const largo = base({ secoes: [sec('clinica:manifesto', 0, 1000, 'x')], main: { t: 0, b: 1000 }, itens: [...linhas(0, 300), ...linhas(300, 900, 370, 1076), ...linhas(900, 1000)] });
+  const le = QO.analisar(estreito, tela).laterais[0];
+  check('medições: laterais vazias no computador (o conteúdo em 35% da largura por 600 px), com a seção; com 49%, não',
+    le && le.altura >= 550 && le.secoes[0] === 'clinica:manifesto' && !QO.analisar(largo, tela).laterais.length && !QO.analisar(estreito, { largura: 360, altura: 780, movel: true }).laterais.length,
+    JSON.stringify(le));
+  // Sem convites, sem conta de distância; sem botão na primeira dobra, aviso de potencial comercial
+  const semDobra = QO.avaliar({ 360: QO.analisar(base({ vw: 360, convites: [{ t: 1500, b: 1560, l: 0, r: 300, btn: true, secao: 'tratamentos:lista' }] }), { largura: 360, altura: 780, movel: true }) });
+  check('avaliação: sem botão de agendar na primeira dobra do celular → potencial comercial até 8',
+    semDobra.problemas.some(p => p.tipo === 'dobra' && p.largura === 360) && semDobra.tetos.some(t => t.criterio === 'comercial' && t.nota === 8));
+  // Só aviso: texto pequeno, linha longa, títulos e foco
+  const av = QO.avaliar({ 1440: { ...QO.analisar(base({ esticadas: [], a11y: { nSemAlt: 0, nSemNome: 0, nRepetidos: 0, h1: 2, pulos: ['h2 → h4'] }, textos: [{ fs: 13, chars: 600, linhas: 4, secao: 'momentos:lista', cls: 'od-nota' }] }), tela), foco: { testados: 4, comFoco: 3, sem: ['a.logo'] } } });
+  check('avaliação: texto pequeno, linha longa (150 letras), dois h1, nível pulado e foco pouco visível são só avisos',
+    av.avisos.length === 5 && !av.problemas.some(p => ['acessibilidade', 'esticada'].includes(p.tipo)) && !av.tetos.some(t => t.criterio === 'funcionalidades'), JSON.stringify(av.avisos));
+  // Os limites nunca são mais exigentes que o padrão de qualidade
+  const L = QO.ajustar({ 1440: m });
+  check('padrão de qualidade: o que o padrão não cumpre vira o limite (com folga), e ele passa sem problema',
+    L.vazio.computador === 542 && L.semFoto.computador === 3.86 && L.convites.computador === 4.49 && L.esticada < 0.5 &&
+    !QO.avaliar({ 1440: m }, L).problemas.filter(p => p.tipo !== 'acessibilidade').length, JSON.stringify(L));
+  check('padrão de qualidade: um padrão melhor que os limites não deixa os limites mais exigentes',
+    JSON.stringify(QO.ajustar({ 1440: QO.analisar(base({ itens: linhas(0, 5000), fotos: [{ t: 0, b: 5000, l: 0, r: 1440 }], convites: [], esticadas: [] }), tela) })) === JSON.stringify(QO.LIMITES) &&
+    JSON.stringify(QO.ajustar(null)) === JSON.stringify(QO.LIMITES));
+  const comp = QO.compacto({ medidas: { 360: QO.analisar(base({ vw: 360 }), { largura: 360, altura: 780, movel: true }), 1440: m }, problemas: a.problemas, erro: '' });
+  check('o que fica guardado na prévia: os problemas e os números principais por largura',
+    comp.problemas.length === a.problemas.length && comp.medidas[1440].vazio === 516 && comp.medidas[1440].lateral === 0 && !('lateral' in comp.medidas[360]) && comp.medidas[1440].esticadas === 1 && !('erro' in comp),
+    JSON.stringify(comp.medidas));
+  // Revisão: a linha das medições e a página inteira legível (o celular em folhas e o computador em partes)
+  const qaBase = { disponivel: true, ok: true, erros: [], avisos: [], tetos: {}, medidas: {}, interacoes: {} };
+  check('revisão: as medições da odontologia entram nas medições (sem elas, o texto de sempre)',
+    revisao.resumoDaConferencia({ ...qaBase, odonto: { medidas: { 1440: m } } }).includes('1440 px (odontologia): maior espaço vazio 516 px') &&
+    revisao.resumoDaConferencia({ ...qaBase, odonto: { medidas: {} } }) === revisao.resumoDaConferencia(qaBase));
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'capturas-'));
+  for (const n of ['celular-topo', 'celular-pagina', 'computador-topo', 'computador-pagina']) fs.writeFileSync(path.join(pasta, `${n}.jpg`), n);
+  const antes = revisao.capturasParaIA(pasta).map(c => c.arquivo);
+  for (const n of ['celular-folha-1', 'celular-folha-2', 'computador-parte-1', 'computador-parte-2', 'computador-parte-3']) fs.writeFileSync(path.join(pasta, `${n}.jpg`), n);
+  const depois = revisao.capturasParaIA(pasta);
+  check('revisão: sem a página inteira legível, as 4 capturas de sempre; com ela, as folhas e as partes no lugar das reduzidas',
+    antes.join() === 'celular-topo.jpg,celular-pagina.jpg,computador-topo.jpg,computador-pagina.jpg' &&
+    depois.map(c => c.arquivo).join() === 'celular-topo.jpg,celular-folha-1.jpg,celular-folha-2.jpg,computador-topo.jpg,computador-parte-1.jpg,computador-parte-2.jpg,computador-parte-3.jpg' &&
+    /folha 2 de 2/.test(depois[2].legenda) && /parte 3 de 3/.test(depois[6].legenda) && depois[1].base64 === Buffer.from('celular-folha-1').toString('base64'),
+    depois.map(c => c.legenda).join(' | '));
+  fs.rmSync(pasta, { recursive: true, force: true });
+}
+
 // ─── 6. Agendamento, localização e mapa ──────────────────────────────────────
 {
   const agende = (htmlClinica.match(/<section class="secao od-agende[\s\S]*?<\/section>/) || [''])[0];

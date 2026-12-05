@@ -138,6 +138,10 @@ const TAMANHOS = {
   editorial: '(min-width: 1600px) 1400px, (min-width: 1280px) 1280px, 100vw',
   mosaico: '(min-width: 960px) 32vw, 62vw'
 };
+// Estrutura própria: a imersiva no celular e no tablet em pé recorta a foto deitada pela altura (90% da tela), e o
+// navegador precisa saber disso para escolher um arquivo que não fique esticado (as prévias antigas seguem com 100vw)
+const TAMANHO_IMERSIVA_ARTE = '(min-aspect-ratio: 4/3) 100vw, 135vh';
+const tamanhoDaCapa = (c, comp) => (c.od.arte && comp === 'imersiva' ? TAMANHO_IMERSIVA_ARTE : TAMANHOS[comp]);
 
 // ─── Peças ────────────────────────────────────────────────────────────────────
 // Sem agendamento online (site exportado sem a versão oficial ativa), o botão leva ao contato
@@ -318,7 +322,7 @@ function abertura(c) {
   if (comp === 'imersiva') {
     const veu = banco ? ` od-veu-${capa.veu}` : ehAut(capa) ? ` od-veu-${veuDe(capa.luz)}` : '';
     return `<section class="hero hero-imersiva od-imersiva${veu}" id="inicio" aria-labelledby="hero-tit">
-    <div class="hero-midia">${imagem(c, capa, { cls: `hero-img ${foco}`, eager: true, sizes: TAMANHOS.imersiva })}</div>
+    <div class="hero-midia">${imagem(c, capa, { cls: `hero-img ${foco}`, eager: true, sizes: tamanhoDaCapa(c, 'imersiva') })}</div>
     ${banco ? il.selo('od-aviso-topo') : ''}
     <div class="wrap hero-in">${textoDaAbertura(c, { claro: true })}${miniAgenda(c, 'imersiva')}</div>
   </section>`;
@@ -483,9 +487,11 @@ function abasDosTratamentos(c, itens) {
  * lado com encaixe e as setas no computador; no celular, o próximo cartão aparece pela metade. A lista rola sozinha
  * (sem JavaScript, com o dedo, o mouse ou o teclado), sem rolagem lateral da página.
  */
+// A foto deitada (3:2) no cartão em pé (4:5) aparece recortada pela altura: 1,875 vez a largura do cartão
+const TAMANHO_CARROSSEL = '(min-width: 1100px) 700px, (min-width: 422px) 600px, 143vw';
 function carrosselDosTratamentos(c, itens) {
   const cartoes = itens.map((x) => `<li class="od-trat od-car-item ${x.foto ? 'com-foto' : 'sem-foto'}">
-          ${x.foto ? `<figure class="od-trat-midia od-ilus">${il.img(c.r, x.foto, { sizes: '(min-width: 1100px) 330px, (min-width: 640px) 42vw, 76vw', max: 800, alt: '' })}${il.selo()}</figure>` : `<span class="od-trat-midia od-trat-sem" aria-hidden="true">${iconeDo(x)}</span>`}
+          ${x.foto ? `<figure class="od-trat-midia od-ilus">${il.img(c.r, x.foto, { sizes: TAMANHO_CARROSSEL, max: 1200, alt: '' })}${il.selo()}</figure>` : `<span class="od-trat-midia od-trat-sem" aria-hidden="true">${iconeDo(x)}</span>`}
           <div class="od-trat-corpo">
             <span class="od-trat-ico" aria-hidden="true">${iconeDo(x)}</span>
             <h3>${esc(x.i.nome)}${comEtiqueta(c, x)}</h3>
@@ -1422,10 +1428,10 @@ function pagina(lead, opts = {}) {
   let capaPreload = '';
   if (capa && comp !== 'painel') {
     capaPreload = ehBanco(capa)
-      ? il.preload(c.r, capa, TAMANHOS[comp])
+      ? il.preload(c.r, capa, tamanhoDaCapa(c, comp))
       : ehAut(capa)
-        ? `<link rel="preload" as="image" href="${esc(c.r.odFoto(capa.id, 800))}" imagesrcset="${srcsetAut(c, capa)}" imagesizes="${TAMANHOS[comp]}" fetchpriority="high">`
-        : `<link rel="preload" as="image" href="${esc(c.r.foto(capa.k, 800))}" imagesrcset="${LARGURAS.map(w => `${esc(c.r.foto(capa.k, w))} ${w}w`).join(', ')}" imagesizes="${TAMANHOS[comp]}" fetchpriority="high">`;
+        ? `<link rel="preload" as="image" href="${esc(c.r.odFoto(capa.id, 800))}" imagesrcset="${srcsetAut(c, capa)}" imagesizes="${tamanhoDaCapa(c, comp)}" fetchpriority="high">`
+        : `<link rel="preload" as="image" href="${esc(c.r.foto(capa.k, 800))}" imagesrcset="${LARGURAS.map(w => `${esc(c.r.foto(capa.k, w))} ${w}w`).join(', ')}" imagesizes="${tamanhoDaCapa(c, comp)}" fetchpriority="high">`;
   }
   const url = c.base && !c.oficial ? `${c.base}/p/${c.pv.slug}` : '';
   let ogImg = '';

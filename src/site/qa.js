@@ -96,16 +96,23 @@ async function percorrerAgendamento(pg, { naPrimeiraTela } = {}) {
 }
 
 // Nos testes do robô (QA_FALSO=1): só confere que a página abre, sem navegador (rápido)
-async function falsa(url) {
+async function falsa(url, { odonto = false } = {}) {
   const inicio = Date.now();
   const r = await fetch(url, { headers: cabecalhos() });
   const html = await r.text();
   const ok = r.status === 200 && html.includes('data-previa');
-  return { disponivel: true, falsa: true, ok, erros: ok ? [] : [`A página respondeu ${r.status}.`], avisos: [], tetos: { mobile: 10, funcionalidades: 10, animacoes: 10, desempenho: 10, fluidez: 10 }, medidas: {}, interacoes: {}, capturas: [], duracaoMs: Date.now() - inicio };
+  return { disponivel: true, falsa: true, ok, erros: ok ? [] : [`A página respondeu ${r.status}.`], avisos: [], tetos: { mobile: 10, funcionalidades: 10, animacoes: 10, desempenho: 10, fluidez: 10 }, medidas: {}, interacoes: {}, capturas: [], ...(odonto ? { odonto: { medidas: {}, problemas: [], avisos: [], erro: '' } } : {}), duracaoMs: Date.now() - inicio };
 }
 
-async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
-  if (process.env.NODE_ENV === 'test' && process.env.QA_FALSO === '1') return falsa(url);
+/**
+ * Odontologia (opção odonto, só a montagem da odontologia pede): as medições de src/site/qa-odontologia.js em 360 e
+ * 1440 px (espaço vazio, laterais vazias, trechos sem foto, convites para agendar, fotos esticadas, textos e
+ * acessibilidade), que viram avisos e tetos de nota, e a página inteira legível para a revisão: o computador em até 4
+ * partes e o celular em até 2 folhas de colunas (fora do painel). limitesOdonto: os limites ajustados ao padrão de
+ * qualidade (sem eles, os de sempre). Devolve também odonto: { medidas, problemas, avisos, erro }.
+ */
+async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdonto = null } = {}) {
+  if (process.env.NODE_ENV === 'test' && process.env.QA_FALSO === '1') return falsa(url, { odonto });
   const executavel = caminhoChromium();
   if (!executavel) return { disponivel: false, ok: true, erros: [], avisos: ['Sem conferência visual: o Chromium não está instalado no servidor.'], tetos: {}, medidas: {}, interacoes: {}, capturas: [] };
   const puppeteer = require('puppeteer-core');
@@ -116,7 +123,7 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
   const tetos = { mobile: 10, funcionalidades: 10, animacoes: 10, desempenho: 10, fluidez: 10 };
   const motivosTeto = {}; // por que cada teto baixou (vai para o motivo da nota)
   const limitar = (criterio, nota, motivo, lista = avisos) => {
-    tetos[criterio] = Math.min(tetos[criterio], nota);
+    tetos[criterio] = Math.min(tetos[criterio] ?? 10, nota); // critério sem teto ainda vale 10
     lista.add(motivo);
     const m = motivosTeto[criterio] || (motivosTeto[criterio] = []);
     if (!m.includes(motivo) && m.length < 4) m.push(motivo);
@@ -125,6 +132,9 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
   const interacoes = {};
   const capturas = [];
   if (pasta) fs.mkdirSync(pasta, { recursive: true });
+  const QO = odonto ? require('./qa-odontologia') : null;
+  const medOd = {};
+  const errosOd = [];
 
   const browser = await puppeteer.launch({
     executablePath: executavel, headless: true,
@@ -205,6 +215,61 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
       fs.writeFileSync(path.join(pasta, nome), Buffer.from(await p2.screenshot({ type: 'jpeg', quality: 70 })));
       capturas.push(nome);
       await p2.close();
+    }
+    // Odontologia: as medições de src/site/qa-odontologia.js (uma falha fica registrada e a conferência segue)
+    async function medirOdonto(page, tela) {
+      if (!QO) return;
+      try { medOd[tela.largura] = await QO.medir(page, tela, { foco: !tela.movel }); } catch (e) { errosOd.push(`medições em ${tela.largura} px: ${String(e && e.message || e).slice(0, 100)}`); }
+    }
+    // Odontologia: a página inteira legível para a revisão (fora da lista do painel), por recortes: uma captura só de
+    // página muito longa sai deformada. Cada imagem com até 1,15 megapixel e 1.568 px no lado maior (o que a IA lê
+    // sem reduzir).
+    async function recorte(page, y, largura, altura, escala) {
+      return Buffer.from(await page.screenshot({ type: 'jpeg', quality: 74, clip: { x: 0, y, width: largura, height: altura, scale: escala }, captureBeyondViewport: true }));
+    }
+    // Computador: até 4 partes, de cima para baixo
+    async function paginaEmPartes(page) {
+      const { largura, altura } = await page.evaluate(() => ({ largura: document.documentElement.clientWidth, altura: document.documentElement.scrollHeight }));
+      const n = Math.min(4, Math.max(1, Math.ceil(altura / 2200)));
+      const parte = Math.ceil(altura / n);
+      let escala = Math.min(1, 1568 / parte, Math.sqrt(1150000 / (largura * parte)));
+      // o recorte arredonda para cima: reduz um pouco até caber de fato
+      while (escala > 0.2 && Math.ceil(largura * escala) * Math.ceil(parte * escala) > 1150000) escala *= 0.99;
+      for (let i = 0; i < n; i++) {
+        const y = i * parte;
+        fs.writeFileSync(path.join(pasta, `computador-parte-${i + 1}.jpg`), await recorte(page, y, largura, Math.min(parte, altura - y), escala));
+      }
+    }
+    // Celular: até 2 folhas, cada uma com a página em colunas lado a lado
+    async function paginaEmFolhas(page) {
+      const { largura, altura } = await page.evaluate(() => ({ largura: document.documentElement.clientWidth, altura: document.documentElement.scrollHeight }));
+      const nFolhas = altura > 6000 ? 2 : 1;
+      const porFolha = Math.ceil(altura / nFolhas);
+      const cols = Math.max(1, Math.round(Math.sqrt(porFolha / largura)));
+      const coluna = Math.ceil(porFolha / cols);
+      const vao = 12;
+      let escala = Math.min(1, 1568 / coluna, (1568 - (cols - 1) * vao) / (cols * largura));
+      while (escala > 0.2 && (cols * largura * escala + (cols - 1) * vao) * coluna * escala > 1150000) escala *= 0.97;
+      const w = Math.round(largura * escala);
+      for (let f = 0; f < nFolhas; f++) {
+        const partes = [];
+        for (let c = 0; c < cols; c++) {
+          const y = f * porFolha + c * coluna;
+          const alt = Math.min(coluna, altura - y, (f + 1) * porFolha - y);
+          if (alt <= 0) break;
+          partes.push({ src: `data:image/jpeg;base64,${(await recorte(page, y, largura, alt, escala)).toString('base64')}`, h: Math.round(alt * escala) });
+        }
+        if (!partes.length) break;
+        const p2 = await browser.newPage();
+        await p2.setViewport({ width: partes.length * w + (partes.length - 1) * vao, height: Math.max(...partes.map(p => p.h)), deviceScaleFactor: 1 });
+        await p2.setContent(`<body style="margin:0;background:#555;display:flex;gap:${vao}px;align-items:flex-start">${partes.map(p => `<img src="${p.src}" style="display:block;flex:none;width:${w}px;height:${p.h}px">`).join('')}</body>`, { waitUntil: 'load' });
+        fs.writeFileSync(path.join(pasta, `celular-folha-${f + 1}.jpg`), Buffer.from(await p2.screenshot({ type: 'jpeg', quality: 74 })));
+        await p2.close();
+      }
+    }
+    async function capturasOdonto(page, fn) {
+      if (!QO || !pasta) return;
+      try { await fn(page); } catch (e) { errosOd.push(`capturas completas: ${String(e && e.message || e).slice(0, 100)}`); }
     }
     // Contraste do título sobre a foto da abertura (o texto some e mede-se o fundo atrás dele)
     async function contrasteDaAbertura(page) {
@@ -367,6 +432,7 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
         confirmar(/\/agendar$/.test(r.href), 'o botão da barra não leva para o agendamento');
       });
       registrar(tela, await medirLayout(page), log);
+      await medirOdonto(page, tela);
       await tentar('filtro do catálogo', async () => {
         if (!(await tem('.filtro-btn[data-cat]:not([data-cat="*"])'))) return 'não se aplica';
         const r = await page.evaluate(async () => {
@@ -456,6 +522,7 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
       await page.evaluate(() => window.scrollTo(0, 0));
       await espera(600);
       await folha(page, 'celular-pagina.jpg', { escala: 1, coluna: 2000 });
+      await capturasOdonto(page, paginaEmFolhas);
       await page.close();
 
       // ── Agendamento online (até a confirmação) e painel, no celular ──
@@ -510,6 +577,7 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
       m.pesoInicialKb = Math.round(inicial / 1024);
       if (m.pesoInicialKb > 2500) limitar('desempenho', 7, `Página pesada na abertura (${m.pesoInicialKb} KB).`);
       else if (m.pesoInicialKb > 1500) limitar('desempenho', 8, `Página um pouco pesada na abertura (${m.pesoInicialKb} KB).`);
+      await medirOdonto(page, tela);
       await tentar('carrossel', async () => {
         if (!(await page.$('#carrossel'))) return 'não se aplica';
         const r = await page.evaluate(async () => {
@@ -525,6 +593,7 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
       await page.evaluate(() => window.scrollTo(0, 0));
       await espera(600);
       await folha(page, 'computador-pagina.jpg', { escala: 0.5, coluna: 1900 });
+      await capturasOdonto(page, paginaEmPartes);
       await page.close();
     }
 
@@ -545,7 +614,15 @@ async function rodar(url, { pasta, tempoMax = 150000 } = {}) {
     clearTimeout(tempo);
     await browser.close().catch(() => {});
   }
-  return { disponivel: true, ok: erros.size === 0, erros: [...erros], avisos: [...avisos], tetos, motivosTeto, medidas, interacoes, capturas, duracaoMs: Date.now() - inicio };
+  // Odontologia: os problemas medidos viram tetos de nota e avisos (com a seção onde acontecem)
+  let od = null;
+  if (QO) {
+    const a = QO.avaliar(medOd, limitesOdonto || QO.LIMITES);
+    for (const t of a.tetos) limitar(t.criterio, t.nota, t.motivo);
+    for (const x of a.avisos) avisos.add(x);
+    od = { medidas: medOd, problemas: a.problemas, avisos: a.avisos, erro: errosOd.join(' | ') };
+  }
+  return { disponivel: true, ok: erros.size === 0, erros: [...erros], avisos: [...avisos], tetos, motivosTeto, medidas, interacoes, capturas, ...(od ? { odonto: od } : {}), duracaoMs: Date.now() - inicio };
 }
 
 module.exports = { conferir, disponivel, ehConferencia, cabecalhos, caminhoChromium, percorrerAgendamento, CABECALHO };
