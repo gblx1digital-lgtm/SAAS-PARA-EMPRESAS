@@ -13,8 +13,13 @@
  *   paciente vê "Confirmado"; outro paciente (computador) tem o pedido recusado: vê que o consultório não pôde
  *   confirmar, sem o motivo, e o horário fica livre de novo; no computador, o quadro do consultório ao lado da primeira
  *   etapa, só com texto (sem foto), com o responsável técnico e o monograma no logo;
+ * - a tela de confirmação segue a situação de agora: depois da recusa, quem volta a ela vê "O consultório não pôde
+ *   confirmar este horário" (sem a agenda do celular) e "Escolher outro horário" abre a data com o mesmo atendimento, o
+ *   mesmo profissional e o nome já preenchido;
  * - duas abas (390 px) disputando o mesmo horário, nos dois tipos de confirmação: a segunda volta para a data e o
  *   horário com "acabou de ser ocupado" (o pedido que aguarda o consultório também segura o horário);
+ * - internet que cai depois de o servidor gravar: nada de confirmação; "Tentar de novo" devolve o mesmo código; depois,
+ *   o consultório cancela a consulta e a tela de confirmação mostra "Este agendamento foi cancelado";
  * - painel no celular: privacidade, entrar, todas as abas e a resposta a um pedido;
  * - em tudo: sem rolagem lateral, sem erro no console, sem bloqueio da política de segurança, sem texto de
  *   demonstração, sem preço e sem "barbearia"; o CRO do rodapé não quebra no meio.
@@ -112,18 +117,19 @@ async function subirServidor() {
  * páginas, estilos, scripts e fontes com erro entram.
  */
 async function vigiar(page, nome) {
-  const v = { erros: [] };
+  const v = { erros: [], ignorarFalha: null };
   await page.evaluateOnNewDocument(() => {
     document.addEventListener('securitypolicyviolation', e => console.error(`CSP ${e.violatedDirective} ${e.blockedURI}`));
   });
   page.on('pageerror', e => v.erros.push(`${nome}: erro na página: ${e.message || e}`));
   page.on('console', m => {
     if (!/^(error|warn|warning)$/.test(m.type()) || /Failed to load resource: the server responded with a status of/.test(m.text())) return;
+    if (v.ignorarFalha && /net::ERR_INTERNET_DISCONNECTED/.test(m.text())) return;
     v.erros.push(`${nome}: ${m.type()}: ${m.text()}`);
   });
   page.on('response', r => { if (r.status() >= 400 && !/\/api\//.test(r.url()) && !/[?&]erro=/.test(r.url())) v.erros.push(`${nome}: ${r.status()} ${r.url()}`); });
   page.on('requestfailed', r => {
-    if (/^(blob|data|about):/.test(r.url())) return;
+    if (/^(blob|data|about):/.test(r.url()) || (v.ignorarFalha && v.ignorarFalha.test(r.url()))) return;
     v.erros.push(`${nome}: falhou ${r.url()} ${(r.failure() || {}).errorText || ''}`);
   });
   try { await (await page.createCDPSession()).send('Page.setDownloadBehavior', { behavior: 'deny' }); } catch (e) { /* sem download de verdade */ }
@@ -523,16 +529,31 @@ async function pacienteComputador(browser, srv, P) {
   check(`${pre}: o detalhe explica que o consultório não pôde confirmar, sem mostrar o motivo interno`, /O consultório não pôde confirmar este horário/.test(await t.texto('#ag-tela')) &&
     !(await page.content()).includes('Agenda cheia'));
   await semRolagem('detalhe');
-  // O horário recusado volta a ficar livre
+  // Quem volta à tela de confirmação vê a situação de agora (não "confirmado" nem "aguardando")
   await page.goto('about:blank');
-  await page.goto(`${BASE}/s/${srv.codigo}/agendar#servico`, { waitUntil: 'load' });
-  await t.etapa('servico');
-  await t.clicar('.ag-serv[data-id="ret"]');
-  await t.etapa('profissional');
-  await t.clicar(`.ag-prof[data-id="${P.pR}"]`);
+  await page.goto(`${BASE}/s/${srv.codigo}/agendar#confirmado`, { waitUntil: 'load' });
+  await t.etapa('confirmado');
+  const telaRec = await t.texto('#ag-tela');
+  check(`${pre}: ao voltar, a tela de confirmação diz que o consultório não pôde confirmar, sem a agenda do celular e sem o motivo interno`,
+    (await t.titulo()) === 'O consultório não pôde confirmar este horário' && !/foi confirmado|Aguardando confirmação do consultório/.test(telaRec) &&
+    !(await t.existe('[data-acao="ics"]')) && telaRec.includes(codigo) && /Cancelado/.test(await t.texto('.ag-ok-aguarda')) && !(await page.content()).includes('Agenda cheia'),
+    telaRec.replace(/\n/g, ' | ').slice(0, 300));
+  await semRolagem('confirmação depois da recusa');
+  // "Escolher outro horário": o mesmo atendimento e o mesmo profissional, direto na data; o horário recusado está livre de novo
+  await t.clicar('[data-acao="outro-horario"]');
   await t.etapa('data');
+  const escolha = await page.evaluate(() => {
+    const k = Object.keys(sessionStorage).find(x => /-passo:/.test(x));
+    const e = k ? JSON.parse(sessionStorage.getItem(k)) : {};
+    return { servicos: (e.servicos || []).join(), profissional: e.profissional, nome: (e.cliente || {}).nome };
+  });
   await p.escolherDia(D2);
-  check(`${pre}: o horário recusado volta a ficar livre`, (await p.horasLivres()).includes(540));
+  check(`${pre}: "Escolher outro horário" abre a data com o mesmo atendimento e o mesmo profissional, e o horário recusado está livre de novo`,
+    escolha.servicos === 'ret' && escolha.profissional === P.pR && (await p.horasLivres()).includes(540), JSON.stringify(escolha));
+  await t.clicar('#ag-horas .ag-hora[data-ini="540"]');
+  await t.etapa('dados');
+  check(`${pre}: o nome e o WhatsApp já vêm preenchidos`, (await page.$eval('#ag-nome', e => e.value)) === 'Paciente Computador' &&
+    (await page.$eval('#ag-whats', e => e.value)).replace(/\D/g, '') === WHATS);
   check(`${pre}: sem rolagem lateral em nenhuma tela`, !rolagem.length, rolagem.join(', '));
   check(`${pre}: sem erros no console nem bloqueios da política de segurança`, !v.erros.length, v.erros.join('\n'));
   await ctx.close();
@@ -577,7 +598,68 @@ async function duasAbas(browser, srv, caso) {
   for (const x of abas) await x.ctx.close();
 }
 
-// ─── 5. Painel no celular: privacidade, entrar, todas as abas e responder ────
+// ─── 5. A internet cai depois de o servidor gravar; depois, o consultório cancela ───
+async function internetCaiu(browser, srv, P) {
+  const pre = 'paciente (internet caiu)';
+  const ctx = await browser.createBrowserContext();
+  const page = await ctx.newPage();
+  await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  const v = await vigiar(page, pre);
+  v.ignorarFalha = /\/api\/agendamentos$/;
+  const t = ferramentas(page);
+  const p = passos(page, t, true);
+  await page.goto(`${BASE}/s/${srv.codigo}/agendar`, { waitUntil: 'load' });
+  await page.waitForSelector('.ag-serv');
+  await p.ateRevisao({ servico: 's1', prof: P.pH, data: D2, ini: 840, nome: 'Paciente Rede', whats: '31994440001' });
+  // O pedido chega ao servidor (que grava), mas a resposta se perde no caminho
+  await page.setRequestInterception(true);
+  let perdido = null;
+  page.on('request', (req) => {
+    if (!perdido && req.method() === 'POST' && /\/api\/agendamentos$/.test(req.url())) {
+      perdido = (async () => {
+        const r = await fetch(req.url(), { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: BASE }, body: req.postData() });
+        const j = await r.json();
+        await req.abort('internetdisconnected');
+        return { status: r.status, codigo: j.agendamento ? M.codigoTexto(j.agendamento.codigo) : '' };
+      })();
+      return;
+    }
+    req.continue().catch(() => {});
+  });
+  await t.clicar('#ag-confirmar');
+  const avisou = await t.esperar(() => /sem conexão/i.test((document.querySelector('#ag-tela .ag-alerta') || {}).innerText || ''));
+  const servidor = await perdido;
+  check(`${pre}: o servidor gravou, mas a tela não confirma (avisa e oferece "Tentar de novo")`, avisou && servidor.status === 201 && (await page.$eval('body', b => b.getAttribute('data-etapa'))) === 'revisao' &&
+    /Tentar de novo/.test(await t.texto('#ag-confirmar')) && !(await t.existe('.ag-codigo-txt')), JSON.stringify(servidor));
+  await page.setRequestInterception(false);
+  await t.clicar('#ag-confirmar');
+  await t.etapa('confirmado');
+  const codigo = (await t.texto('.ag-codigo-txt')).trim();
+  check(`${pre}: "Tentar de novo" devolve o mesmo agendamento (mesmo código), sem marcar duas vezes`, codigo === servidor.codigo && (await t.titulo()) === CONFIRMADO &&
+    lerAgenda().db.agendamentos.filter(x => x.cliente.nome === 'Paciente Rede').length === 1, `${codigo} × ${servidor.codigo}`);
+
+  // O consultório cancela a consulta (pelo painel, com a sessão dele); quem volta à confirmação vê o cancelamento
+  const ag = doDisco(codigo) || {};
+  const cancelou = await P.page.evaluate(async (url, id) => {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'cancelar', dados: { id, motivo: 'Imprevisto na agenda' } }) });
+    return r.status;
+  }, `${BASE}/s/${srv.codigo}/api/painel/acoes`, ag.id);
+  const noDisco = doDisco(codigo) || {};
+  check(`${pre}: no servidor: cancelado pelo consultório`, cancelou === 200 && noDisco.status === 'cancelado' && (noDisco.historico || []).some(h => h.acao === 'cancelado' && h.por === 'dono'),
+    `${cancelou} ${noDisco.status}`);
+  await page.goto('about:blank');
+  await page.goto(`${BASE}/s/${srv.codigo}/agendar#confirmado`, { waitUntil: 'load' });
+  await t.etapa('confirmado');
+  const tela = await t.texto('#ag-tela');
+  check(`${pre}: ao voltar, a tela de confirmação mostra o cancelamento pelo consultório, sem "confirmado" e sem a agenda do celular`,
+    (await t.titulo()) === 'Este agendamento foi cancelado' && /Cancelado pelo consultório/.test(tela) && !/foi confirmado/.test(tela) &&
+    !(await t.existe('[data-acao="ics"]')) && (await t.existe('[data-acao="outro-horario"]')) && tela.includes(codigo), tela.replace(/\n/g, ' | ').slice(0, 300));
+  check(`${pre}: sem rolagem lateral (390 px)`, await t.semRolagem());
+  check(`${pre}: sem erros no console (fora a falha de rede simulada)`, !v.erros.length, v.erros.join('\n'));
+  await ctx.close();
+}
+
+// ─── 6. Painel no celular: privacidade, entrar, todas as abas e responder ────
 async function painelCelular(browser, srv) {
   const pre = 'painel do consultório (celular, 360 px)';
   const ctx = await browser.createBrowserContext();
@@ -644,6 +726,7 @@ async function painelCelular(browser, srv) {
       pacientes: [['Paciente Aba Um', '31993330001'], ['Paciente Aba Dois', '31993330002']] });
     await duasAbas(browser, srv, { rotulo: 'confirmação na hora', servico: 's1', prof: P.pR, titulo: CONFIRMADO, status: 'confirmado',
       pacientes: [['Paciente Aba Tres', '31993330003'], ['Paciente Aba Quatro', '31993330004']] });
+    await internetCaiu(browser, srv, P);
     await painelCelular(browser, srv);
     check(`${P.pre}: sem erros no console nem bloqueios da política de segurança`, !P.v.erros.length, P.v.erros.join('\n'));
     await P.ctx.close();

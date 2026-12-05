@@ -724,10 +724,14 @@
   /**
    * Consultório: "Seu agendamento foi confirmado!" só com o horário gravado; o atendimento que o consultório confirma
    * mostra "Solicitação recebida. Aguardando confirmação do consultório." (nunca como consulta confirmada).
+   * A tela segue a situação de agora, com a mesma regra de "Meus agendamentos": quem volta a ela depois de o consultório
+   * recusar ou cancelar, de ninguém confirmar a tempo ou de o horário passar vê isso, e não "confirmado".
    */
   function confirmadoOd(ag) {
     var p = M.profissional(db, ag.profissional);
     var agora = UI.agora(db);
+    var s = situacaoCliente(ag, agora);
+    if (s.st !== 'pendente' && s.st !== 'confirmado' && s.st !== 'andamento') return encerradoOd(ag, s, p, agora);
     var aguarda = ag.status === 'pendente';
     var remarcou = estado.feitoTipo === 'remarcado';
     var titulo = aguarda ? (remarcou ? 'Remarcação recebida.' : 'Solicitação recebida.') + ' <span>Aguardando confirmação do consultório.</span>'
@@ -749,6 +753,37 @@
       '<button type="button" class="btn btn-linha" data-acao="novo">' + ico('mais') + '<span>Fazer outro agendamento</span></button>' +
       '<a class="btn btn-linha" href="' + esc(rotas.site || '/') + '">' + ico('casa') + '<span>Voltar ao início</span></a></div>' +
       (loja.oficial ? '' : '<p class="ag-nota ag-nota-demo">' + ico('cadeado') + '<span>Demonstração: este horário ficou reservado só neste aparelho. O consultório não recebeu nada e nenhuma mensagem foi enviada.</span></p>') +
+      '</div>';
+  }
+  /**
+   * Consultório: o pedido que não vale mais (recusado, cancelado ou não confirmado antes do horário) ou o horário que já
+   * passou. Sem os botões da agenda do celular; "Escolher outro horário" agenda de novo o mesmo atendimento.
+   */
+  function encerradoOd(ag, s, p, agora) {
+    var cancel = (ag.historico || []).filter(function (h) { return h && (h.acao === 'cancelado' || h.acao === 'recusado'); }).pop();
+    var recusado = ag.status === 'cancelado' && (ag.recusado === true || Boolean(cancel && cancel.acao === 'recusado'));
+    var passou = ag.status !== 'cancelado' && s.st !== 'nao_confirmado';
+    var titulo = recusado ? 'O consultório não pôde confirmar este horário'
+      : ag.status === 'cancelado' ? 'Este agendamento foi cancelado'
+        : s.st === 'nao_confirmado' ? 'O consultório não confirmou esta solicitação' : 'Este horário já passou';
+    // O motivo da recusa fica só no painel; o do cancelamento pelo consultório aparece, como em "Meus agendamentos"
+    var nota = recusado ? 'O horário ficou livre para outra pessoa. Se ainda precisar, escolha outro horário.'
+      : ag.status === 'cancelado' ? (cancel && cancel.por === 'dono' ? 'Cancelado pelo consultório' + (cancel.motivo ? ' · motivo: ' + esc(cancel.motivo) : '') + '. ' : '') +
+        'O horário ficou livre para outra pessoa.'
+        : s.st === 'nao_confirmado' ? 'O consultório não confirmou esta solicitação antes do horário. Se ainda precisar, escolha outro horário.'
+          : 'Para voltar ao consultório, agende um novo horário.';
+    return '<div class="ag-ok is-encerrado">' +
+      '<div class="ag-ok-cab"><span class="ag-ok-ico">' + ico('info') + '</span>' +
+      '<h2 class="ag-h2 ag-ok-tit" tabindex="-1">' + titulo + '</h2>' +
+      '<p class="ag-ok-sub">' + esc(UI.maiuscula(UI.dataAmigavel(ag.data, agora.data))) + ', às ' + M.hhmm(ag.ini) + (p ? ', com ' + esc(p.nome) : '') + '.</p>' +
+      '<p class="ag-ok-aguarda">' + UI.pill(s.st, s.txt) + '<span>' + nota + '</span></p></div>' +
+      avisos() +
+      '<p class="ag-ok-guarde">' + ico('info') + '<span>Código do agendamento: <strong>' + esc(M.codigoTexto(ag.codigo)) + '</strong></span></p>' +
+      linhasOd(ag) +
+      '<div class="ag-acoes-ag"><button type="button" class="btn btn-cor" data-acao="outro-horario" data-id="' + esc(ag.id) + '">' + ico('calendario') +
+      '<span>' + (passou ? 'Agendar de novo' : 'Escolher outro horário') + '</span></button></div>' +
+      '<div class="ag-fim"><a class="btn btn-linha" href="#consultar">' + ico('lista') + '<span>Meus agendamentos</span></a>' +
+      '<a class="btn btn-linha" href="' + esc(rotas.site || '/') + '">' + ico('casa') + '<span>Voltar ao início</span></a></div>' +
       '</div>';
   }
   TELAS.confirmado = function () {
@@ -906,6 +941,27 @@
     estado.profissional = ag.escolhaAutomatica ? 'qualquer' : ag.profissional;
     estado.cliente = { nome: ag.cliente.nome, whats: M.formatarWhats(ag.cliente.whats), obs: ag.cliente.obs || '' };
     ir('data');
+  }
+  /**
+   * Consultório: agenda de novo o atendimento que não vale mais (recusado, cancelado, não confirmado ou que já passou):
+   * o mesmo atendimento e o mesmo profissional, se ainda estão disponíveis, e o nome e o WhatsApp já preenchidos.
+   */
+  function outroHorario(id) {
+    var ag = M.agendamento(db, id);
+    recomecar();
+    if (ag) {
+      estado.liberados[id] = true;
+      var ids = (ag.servicos || []).slice();
+      var ativos = M.servicosDe(db, ids).filter(function (x) { return x.ativo !== false; });
+      var aptos = ids.length && ativos.length === ids.length ? M.profissionaisAptos(db, ids) : [];
+      if (aptos.length) {
+        estado.servicos = ids;
+        estado.profissional = ag.escolhaAutomatica ? 'qualquer' : aptos.some(function (x) { return x.id === ag.profissional; }) ? ag.profissional : null;
+      }
+      var c = ag.cliente || {};
+      if (c.nome) estado.cliente = { nome: String(c.nome), whats: c.whats ? M.formatarWhats(c.whats) : '', obs: '' };
+    }
+    ir(limite());
   }
   function desistir() {
     var id = estado.remarcar;
@@ -1080,6 +1136,7 @@
     if (acao === 'cancelar-sim') return cancelarDeVez(id);
     if (acao === 'desistir') return desistir();
     if (acao === 'novo') { recomecar(); return ir('servico'); }
+    if (OD && acao === 'outro-horario') return outroHorario(id);
     if (acao === 'copiar') {
       return UI.copiar(b.getAttribute('data-texto') || '').then(function (ok) {
         var s = b.querySelector('span');

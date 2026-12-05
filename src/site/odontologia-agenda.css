@@ -54,3 +54,8 @@
 @keyframes od-ag-entra { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (min-width: 960px) { .od-ag .od-agq { animation: od-ag-entra .5s cubic-bezier(.2, .7, .2, 1) .12s both; } }
 @media (prefers-reduced-motion: reduce) { .od-ag .od-agq { animation: none; } }
+
+/* ── Confirmação de um pedido que não vale mais (o consultório recusou ou cancelou, ninguém confirmou a tempo ou o
+   horário passou): o ícone neutro, sem o pulo da confirmação ── */
+.od-ag .ag-ok.is-encerrado .ag-ok-ico { background: var(--superficie); color: var(--tinta-2); border: 2px solid var(--linha-forte); box-shadow: none; animation: none; }
+.od-ag .ag-ok.is-encerrado .ag-ok-aguarda { max-width: 52ch; }
