@@ -93,6 +93,7 @@ const RECENTES = 8;
 const TELA = 900;
 const SEM_FOTO_MAX = 1.65 * TELA; // trecho seguido de seções sem foto
 const SEM_CONVITE_MAX = 1.8 * TELA; // trecho seguido de seções sem botão de agendar
+const APERTO = 0.7; // a correção automática: o trecho que a conferência mediu longo pede um limite menor na estimativa
 function alturaDe(s, f) {
   const n = f.nTrat || 0;
   switch (s.tipo) {
@@ -110,10 +111,12 @@ function alturaDe(s, f) {
     default: return 900;
   }
 }
-/** A seção mostra foto (ou o mapa ilustrado, na localização)? */
+/** A seção mostra foto (ou o mapa ilustrado, na localização)? O que a conferência mediu sem foto conta sem foto. */
 function temFoto(s, f) {
+  if (f.medidoSemFoto && f.medidoSemFoto.has(`${s.tipo}:${s.modulo}`)) return false;
   switch (s.tipo) {
-    case 'tratamentos': return f.banco.tratamentos > 0;
+    // A lista mostra miniaturas: no celular, pequenas demais para quebrar um trecho sem foto
+    case 'tratamentos': return f.banco.tratamentos > 0 && s.modulo !== 'lista';
     case 'clinica':
       if (s.modulo === 'faixa') return true;
       return Boolean(f.google.sobre) || (!f.pessoa && f.banco.sobre);
@@ -254,17 +257,19 @@ function melhorOrdem(secoes, pedida, f, { topoComFoto, finalSec }) {
   let melhorCusto = Infinity;
   let avaliadas = 0;
   // custo do trecho: corridas sem foto e sem convite, incluindo a abertura (antes) e o final (depois)
+  const LIM_FOTO = f.semFotoMax || SEM_FOTO_MAX;
+  const LIM_CONV = f.semConviteMax || SEM_CONVITE_MAX;
   function custoTrechos(seq) {
     let custo = 0;
     let semFoto = topoComFoto ? 0 : 500;
     let semConv = 0;
     const fechar = () => {
-      if (semFoto > SEM_FOTO_MAX) custo += 40 + Math.round((semFoto - SEM_FOTO_MAX) / 50);
-      if (semConv > SEM_CONVITE_MAX) custo += 30 + Math.round((semConv - SEM_CONVITE_MAX) / 50);
+      if (semFoto > LIM_FOTO) custo += 40 + Math.round((semFoto - LIM_FOTO) / 50);
+      if (semConv > LIM_CONV) custo += 30 + Math.round((semConv - LIM_CONV) / 50);
     };
     for (const i of seq) {
-      if (foto[i]) { if (semFoto > SEM_FOTO_MAX) custo += 40 + Math.round((semFoto - SEM_FOTO_MAX) / 50); semFoto = 0; } else semFoto += alt[i];
-      if (conv[i]) { if (semConv > SEM_CONVITE_MAX) custo += 30 + Math.round((semConv - SEM_CONVITE_MAX) / 50); semConv = 0; } else semConv += alt[i];
+      if (foto[i]) { if (semFoto > LIM_FOTO) custo += 40 + Math.round((semFoto - LIM_FOTO) / 50); semFoto = 0; } else semFoto += alt[i];
+      if (conv[i]) { if (semConv > LIM_CONV) custo += 30 + Math.round((semConv - LIM_CONV) / 50); semConv = 0; } else semConv += alt[i];
     }
     const finalFoto = finalSec && temFoto(finalSec, f);
     if (!finalFoto) semFoto += alturaDe(finalSec, f);
@@ -320,17 +325,19 @@ function melhorOrdem(secoes, pedida, f, { topoComFoto, finalSec }) {
 
 /** Os trechos que continuam sem foto ou sem convite (para o registro): [{ tipo: 'foto'|'convite', de, ate }]. */
 function trechosLongos(seq, f, { topoComFoto }) {
+  const LIM_FOTO = f.semFotoMax || SEM_FOTO_MAX;
+  const LIM_CONV = f.semConviteMax || SEM_CONVITE_MAX;
   const falhas = [];
   let semFoto = topoComFoto ? 0 : 500;
   let iniFoto = 0;
   let semConv = 0;
   let iniConv = 0;
   seq.forEach((s, k) => {
-    if (temFoto(s, f)) { if (semFoto > SEM_FOTO_MAX) falhas.push({ tipo: 'foto', de: iniFoto, ate: k - 1 }); semFoto = 0; iniFoto = k + 1; } else semFoto += alturaDe(s, f);
-    if (temConvite(s, f)) { if (semConv > SEM_CONVITE_MAX) falhas.push({ tipo: 'convite', de: iniConv, ate: k - 1 }); semConv = 0; iniConv = k + 1; } else semConv += alturaDe(s, f);
+    if (temFoto(s, f)) { if (semFoto > LIM_FOTO) falhas.push({ tipo: 'foto', de: iniFoto, ate: k - 1 }); semFoto = 0; iniFoto = k + 1; } else semFoto += alturaDe(s, f);
+    if (temConvite(s, f)) { if (semConv > LIM_CONV) falhas.push({ tipo: 'convite', de: iniConv, ate: k - 1 }); semConv = 0; iniConv = k + 1; } else semConv += alturaDe(s, f);
   });
-  if (semFoto > SEM_FOTO_MAX) falhas.push({ tipo: 'foto', de: iniFoto, ate: seq.length - 1 });
-  if (semConv > SEM_CONVITE_MAX) falhas.push({ tipo: 'convite', de: iniConv, ate: seq.length - 1 });
+  if (semFoto > LIM_FOTO) falhas.push({ tipo: 'foto', de: iniFoto, ate: seq.length - 1 });
+  if (semConv > LIM_CONV) falhas.push({ tipo: 'convite', de: iniConv, ate: seq.length - 1 });
   return falhas;
 }
 
@@ -358,6 +365,15 @@ const iguais = (a, b) => PONTOS.filter(p => a[p] && a[p] === b[p]).length;
 function montar(projeto, f, { recentes = [], restricoes = {} } = {}) {
   const trocas = [];
   const evitar = new Set(restricoes.evitar || []);
+  // A correção automática: as seções que a conferência mediu sem foto e o padrão mínimo mais exigente
+  if ((restricoes.semFoto || []).length || restricoes.apertar) {
+    f = {
+      ...f,
+      ...((restricoes.semFoto || []).length ? { medidoSemFoto: new Set(restricoes.semFoto) } : {}),
+      ...(restricoes.apertar && restricoes.apertar.foto ? { semFotoMax: Math.round(SEM_FOTO_MAX * APERTO) } : {}),
+      ...(restricoes.apertar && restricoes.apertar.convite ? { semConviteMax: Math.round(SEM_CONVITE_MAX * APERTO) } : {})
+    };
+  }
   const pedido = pedidoDe(projeto && projeto.secoes);
   const pediu = new Map(pedido.map(s => [s.tipo, s.modulo]));
   const doPedido = new Set();
@@ -406,12 +422,29 @@ function montar(projeto, f, { recentes = [], restricoes = {} } = {}) {
     return melhorOrdem(secoes, lista, f, { topoComFoto, finalSec });
   };
   let { ordem, custo } = arrumar(partida);
+  let lista = partida;
   // A faixa de agendamento: entra se os convites ficaram longe (e melhora a página)
   if (f.agenda && !presentes.has('faixa_agenda') && trechosLongos(ordem, f, { topoComFoto }).some(x => x.tipo === 'convite')) {
     const comFaixa = [...partida];
     comFaixa.splice(Math.max(1, Math.ceil(comFaixa.length / 2)), 0, 'faixa_agenda');
     const r = arrumar(comFaixa);
-    if (r.custo + 10 < custo) { ({ ordem, custo } = r); trocas.push('faixa de agendamento: entrou (os convites para agendar ficavam longe)'); }
+    if (r.custo + 10 < custo) { ({ ordem, custo } = r); lista = comFaixa; trocas.push('faixa de agendamento: entrou (os convites para agendar ficavam longe)'); }
+  }
+  // Padrão mínimo das fotos: o trecho longo sem foto que a ordem não resolveu troca um desenho só de texto (lista,
+  // manifesto) pelo melhor com foto que a clínica comporta, se isso melhora a página
+  for (const t of ['momentos', 'clinica', 'tratamentos']) {
+    if (!trechosLongos(ordem, f, { topoComFoto }).some(x => x.tipo === 'foto')) break;
+    const atual = escolha[t];
+    if (!atual || !SO_TEXTO.has(`${t}:${atual}`) || !lista.includes(t)) continue;
+    const alt = melhorModulo(t, f, { evitar: new Set([...evitar, `${t}:${atual}`]) });
+    if (!alt || !temFoto({ tipo: t, modulo: alt }, f)) continue;
+    escolha[t] = alt;
+    const r = arrumar(lista);
+    if (r.custo + 10 < custo) {
+      ({ ordem, custo } = r);
+      doPedido.delete(t);
+      trocas.push(`${NOMES[t]}: ${nomeModulo(atual)} → ${nomeModulo(alt)} (um trecho longo ficava sem foto)`);
+    } else escolha[t] = atual;
   }
   const pedidaTxt = partida.join('>');
   const ficouTxt = ordem.map(s => s.tipo).join('>');
@@ -421,6 +454,8 @@ function montar(projeto, f, { recentes = [], restricoes = {} } = {}) {
   // Sem repetir: comparo com os últimos sites; parecido demais com algum, troco o ponto que a IA não pediu
   const anteriores = (recentes || []).slice(0, RECENTES).map(assinatura).filter(Boolean);
   const pior = (a) => anteriores.reduce((m, b) => Math.max(m, iguais(assinatura(a), b)), 0);
+  // A troca para não repetir não pode criar um trecho longo sem foto (o padrão mínimo vale mais que a variação)
+  const semFotoLongos = (a) => trechosLongos(a.secoes.filter(s => s.tipo !== 'final'), f, { topoComFoto: a.topo !== 'painel' }).filter(x => x.tipo === 'foto').length;
   if (anteriores.length && pior(arte) >= LIMITE_IGUAIS) {
     const antes = pior(arte);
     const pontos = ['final', 'momentos', 'topo', 'clinica', 'tratamentos'].sort((a, b) => Number(doPedido.has(a)) - Number(doPedido.has(b)));
@@ -442,7 +477,7 @@ function montar(projeto, f, { recentes = [], restricoes = {} } = {}) {
           cand.secoes = [...r.ordem, fin];
         }
         const v = pior(cand);
-        if (v < melhorPior) {
+        if (v < melhorPior && semFotoLongos(cand) <= semFotoLongos(melhorArte)) {
           melhorPior = v;
           melhorArte = cand;
           trocas.push(`sem repetir: ${NOMES[p]} ${nomeModulo(atual)} → ${nomeModulo(m)} (parecida com um site recente em ${antes} pontos)`);
@@ -464,7 +499,7 @@ function montar(projeto, f, { recentes = [], restricoes = {} } = {}) {
         const r = melhorOrdem(meio, pedida, f, { topoComFoto, finalSec: fin });
         const cand = { ...melhorArte, secoes: [...r.ordem, fin] };
         const v = pior(cand);
-        if (v < melhorPior) {
+        if (v < melhorPior && semFotoLongos(cand) <= semFotoLongos(melhorArte)) {
           melhorPior = v;
           melhorArte = cand;
           trocas.push(`sem repetir: ordem com ${NOMES[a]} e ${NOMES[b]} trocadas (parecida com um site recente)`);
@@ -492,6 +527,82 @@ function ordemPadrao(f) {
   return opcoes.reduce((a, o) => (il.pontuacao(f.chave, 'arte-ordem', o) > il.pontuacao(f.chave, 'arte-ordem', a) ? o : a), opcoes[0]);
 }
 
+// ─── Correção automática (pelas medições da conferência) ──────────────────────
+// Módulos só de texto (ou com foto pequena no celular): num trecho longo sem foto, são eles que saem
+const SO_TEXTO = new Set(['tratamentos:lista', 'clinica:manifesto', 'momentos:lista']);
+/**
+ * A correção automática da estrutura, sem IA (src/previa.js: depois da primeira conferência e antes da revisão). Os
+ * problemas medidos no navegador (src/site/qa-odontologia.js), com as seções no formato da página ('clinica:manifesto'),
+ * viram restrições para o montador:
+ * - espaço vazio ou laterais vazias → o módulo da seção onde acontece sai (entra o próximo que o conteúdo comporta);
+ * - trecho sem foto → os módulos só de texto do trecho saem, as seções dele contam como sem foto e o padrão mínimo
+ *   fica mais exigente (uma seção com foto passa para o meio do trecho);
+ * - convites para agendar longe → a faixa de agendamento entra (se já está, o padrão mínimo dos convites aperta);
+ * - foto esticada → o módulo da seção (na abertura, a composição) sai.
+ * O que não é de estrutura (acessibilidade, botão fora da primeira dobra) fica para a revisão.
+ * anteriores: as restrições já em uso (somam). Devolve { restricoes: { evitar, faixa, semFoto, apertar }, motivos }
+ * ou null (nada novo a tentar).
+ */
+function correcoes(arte, problemas, anteriores = {}) {
+  if (!arte || !Array.isArray(arte.secoes)) return null;
+  const evitar = new Set(anteriores.evitar || []);
+  const semFoto = new Set(anteriores.semFoto || []);
+  const apertar = { ...(anteriores.apertar || {}) };
+  let faixa = Boolean(anteriores.faixa);
+  const antes = JSON.stringify({ e: [...evitar].sort(), s: [...semFoto].sort(), a: apertar, faixa });
+  const motivos = [];
+  const atual = new Map([['topo', arte.topo], ...arte.secoes.map(s => [s.tipo, s.modulo])]);
+  // A seção da página que a estrutura pode trocar (o rótulo 'tipo:modulo' de uma seção com outro desenho possível)
+  const trocavel = (rotulo) => {
+    const [tipo, modulo] = String(rotulo || '').split(':');
+    if (!tipo || !modulo || !CATALOGO[tipo] || CATALOGO[tipo].length < 2 || atual.get(tipo) !== modulo) return null;
+    return { tipo, modulo, chave: `${tipo}:${modulo}` };
+  };
+  const tirar = (s, motivo) => {
+    if (!s || evitar.has(s.chave)) return;
+    evitar.add(s.chave);
+    motivos.push(`${NOMES[s.tipo]} ${nomeModulo(s.modulo)} sai (${motivo})`);
+  };
+  for (const p of problemas || []) {
+    const onde = p.largura < 700 ? 'no celular' : 'no computador';
+    const secoes = (p.secoes && p.secoes.length ? p.secoes : [p.secao]).filter(Boolean);
+    if (p.tipo === 'vazio' || p.tipo === 'lateral') {
+      tirar(secoes.map(trocavel).find(Boolean), `${p.tipo === 'vazio' ? 'espaço vazio' : 'laterais vazias'} de ${p.valor} px ${onde}`);
+    } else if (p.tipo === 'sem_foto') {
+      // as seções que ficam todas no trecho contam como sem foto na estimativa; as só de texto saem
+      for (const r of p.inteiras || []) if (CATALOGO[String(r).split(':')[0]] && !String(r).startsWith('topo:')) semFoto.add(r);
+      for (const r of secoes) if (SO_TEXTO.has(r)) tirar(trocavel(r), `trecho sem foto ${onde}`);
+      if (!apertar.foto) { apertar.foto = true; motivos.push(`trecho sem foto de ${String(p.valor).replace('.', ',')} telas ${onde}: uma seção com foto no meio`); }
+    } else if (p.tipo === 'convites') {
+      if (!faixa && !atual.has('faixa_agenda')) { faixa = true; motivos.push(`faixa de agendamento entra (convites para agendar longe ${onde})`); }
+      else if (!apertar.convite) { apertar.convite = true; motivos.push(`convites para agendar longe ${onde}: um convite no meio`); }
+    } else if (p.tipo === 'esticada') {
+      tirar(trocavel(secoes[0]), `foto esticada ${onde}`);
+    }
+  }
+  const depois = JSON.stringify({ e: [...evitar].sort(), s: [...semFoto].sort(), a: apertar, faixa });
+  if (depois === antes) return null;
+  return { restricoes: { evitar: [...evitar], faixa, semFoto: [...semFoto], apertar }, motivos };
+}
+
+/** O que mudou de uma estrutura para a outra (o histórico da correção automática). */
+function diferencas(a, b) {
+  if (!a || !b) return [];
+  const mod = (arte, t) => (t === 'topo' ? arte.topo : (arte.secoes.find(s => s.tipo === t) || {}).modulo || '');
+  const lista = [];
+  for (const t of ['topo', 'tratamentos', 'clinica', 'momentos', 'final']) {
+    const x = mod(a, t);
+    const y = mod(b, t);
+    if (x && y && x !== y) lista.push(`${NOMES[t]}: ${nomeModulo(x)} → ${nomeModulo(y)}`);
+  }
+  const temFaixa = (arte) => arte.secoes.some(s => s.tipo === 'faixa_agenda');
+  if (!temFaixa(a) && temFaixa(b)) lista.push('faixa de agendamento entrou');
+  if (temFaixa(a) && !temFaixa(b)) lista.push('faixa de agendamento saiu');
+  const ordem = (arte) => arte.secoes.map(s => s.tipo).filter(t => t !== 'faixa_agenda');
+  if (ordem(a).join('>') !== ordem(b).join('>')) lista.push(`ordem: ${b.secoes.map(s => NOMES[s.tipo].replace(/"/g, '')).join(' > ')}`);
+  return lista;
+}
+
 /** A estrutura em uma linha (histórico e combinação): "abertura arco · tratamentos abas · ... · ordem a > b". */
 function resumo(arte) {
   if (!arte || !Array.isArray(arte.secoes)) return '';
@@ -509,5 +620,6 @@ function catalogoParaIA() {
 
 module.exports = {
   CATALOGO, CANONICA, OBRIGATORIAS, PREFERENCIAS, PONTOS, LIMITE_IGUAIS, RECENTES, SEM_FOTO_MAX, SEM_CONVITE_MAX,
-  montar, pedidoDe, motivoNaoCabe, cabe, melhorModulo, assinatura, iguais, resumo, temFoto, temConvite, alturaDe, trechosLongos, catalogoParaIA, nomeModulo
+  montar, pedidoDe, motivoNaoCabe, cabe, melhorModulo, assinatura, iguais, resumo, temFoto, temConvite, alturaDe, trechosLongos, catalogoParaIA, nomeModulo,
+  correcoes, diferencas
 };

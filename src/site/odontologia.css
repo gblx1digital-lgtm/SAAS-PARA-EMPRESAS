@@ -1042,8 +1042,9 @@
 }
 @media (min-width: 1100px) { .od .od-manif-lista.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
-/* ── "Para cada momento" em lista: as situações numeradas, só tipografia; no computador, o título e o agendar fixos
-   ao lado; no celular, o agendar depois da lista ── */
+/* ── "Para cada momento" em lista: as situações numeradas, só tipografia; no computador, o título de um lado e o agendar
+   do outro, com a lista inteira embaixo, em colunas (sem a coluna vazia ao lado de uma lista comprida); no celular, o
+   agendar depois da lista ── */
 .od .od-ml-grade { display: grid; }
 .od .od-ml { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--linha-forte); }
 .od .od-ml-item { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 14px; padding: 24px 0 16px; border-bottom: 1px solid var(--linha); }
@@ -1059,17 +1060,22 @@
   .od .od-ml-lado > .acoes { order: 2; margin-top: 28px; }
 }
 @media (min-width: 960px) {
-  .od .od-ml-grade { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(56px, 7vw, 112px); align-items: start; }
-  .od .od-ml-lado { position: sticky; top: calc(var(--topo-h) + 40px); }
-  .od .od-ml-lado .cab { margin: 0 0 32px; text-align: left; }
+  .od .od-ml-grade { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(40px, 5vw, 88px); align-items: end; }
+  .od .od-ml-lado { display: contents; }
+  .od .od-ml-lado > .cab { grid-column: 1; grid-row: 1; margin: 0; text-align: left; }
+  .od .od-ml-lado > .acoes { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; }
   .od .od-ml-lado .cab .cab-texto { margin-inline: 0; }
   .od .od-ml-lado .cab .rotulo::after { display: none; }
   .od .od-ml-lado .cab h2::after { margin-inline: 0; }
   .od.id-sofisticada .od-ml-lado .cab h2::after, .od.id-altopadrao .od-ml-lado .cab h2::after { width: 56px; height: 1px; }
+  .od .od-ml { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(40px, 5vw, 88px); margin-top: clamp(36px, 4vw, 56px); }
+  .od .od-ml.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .od .od-ml-item { grid-template-columns: 84px minmax(0, 1fr); gap: 18px; padding: 32px 0 22px; }
+  .od .od-ml.n3 .od-ml-item { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .od .od-ml-n { font-size: calc(2.5rem * var(--tit-escala)); }
-  .od.od-espelho .od-ml-grade { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
-  .od.od-espelho .od-ml-lado { order: 1; }
+  .od.od-espelho .od-ml-grade { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .od.od-espelho .od-ml-lado > .cab { grid-column: 2; }
+  .od.od-espelho .od-ml-lado > .acoes { grid-column: 1; justify-self: start; }
 }
 
 /* ── Final dividido: a foto no recorte da identidade e o convite com os próximos horários, na cor da marca ── */

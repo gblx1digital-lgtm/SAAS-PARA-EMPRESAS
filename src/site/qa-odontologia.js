@@ -342,7 +342,11 @@ function analisar(bruto, tela) {
     let y = main.t;
     for (const [a, b] of u) { if (a > y) lista.push({ t: y, b: a }); y = Math.max(y, b); }
     if (main.b > y) lista.push({ t: y, b: main.b });
-    return lista.map(x => ({ ...x, altura: x.b - x.t, telas: Math.round((x.b - x.t) / alturaTela * 100) / 100, secoes: secoesDoTrecho(secoes, x.t, x.b) })).sort((a, b) => b.altura - a.altura);
+    // secoes: as que o trecho pega (da que ele pega mais para a que pega menos); inteiras: as que ficam todas nele
+    return lista.map(x => ({
+      ...x, altura: x.b - x.t, telas: Math.round((x.b - x.t) / alturaTela * 100) / 100, secoes: secoesDoTrecho(secoes, x.t, x.b),
+      inteiras: secoes.filter(s => s.t >= x.t - 24 && s.b <= x.b + 24).map(s => s.rotulo)
+    })).sort((a, b) => b.altura - a.altura);
   };
   const tFoto = trechos(bruto.fotos);
   const comFoto = (s) => bruto.fotos.some(f => Math.min(f.b, s.b) - Math.max(f.t, s.t) >= Math.min(120, (f.b - f.t) * 0.4));
@@ -430,7 +434,7 @@ function avaliar(medidas, limites = LIMITES) {
     const movel = Number(largura) < 700;
     const chave = movel ? 'celular' : 'computador';
     const onde = ondeTxt(movel);
-    const prob = (tipo, secoes, valor, limite, texto) => { problemas.push({ tipo, largura: Number(largura), secao: (secoes && secoes[0]) || '', secoes: secoes || [], valor, limite, texto }); return texto; };
+    const prob = (tipo, secoes, valor, limite, texto, extra = {}) => { problemas.push({ tipo, largura: Number(largura), secao: (secoes && secoes[0]) || '', secoes: secoes || [], valor, limite, texto, ...extra }); return texto; };
     const v = (m.vazios || []).find(x => x.altura >= L.vazio[chave]);
     if (v) teto('fluidez', 7, prob('vazio', v.secoes, v.altura, L.vazio[chave], `Espaço vazio de ${v.altura} px ${onde}${lista(v.secoes)}.`));
     if (!movel) {
@@ -439,7 +443,7 @@ function avaliar(medidas, limites = LIMITES) {
     }
     const sf = m.semFoto && m.semFoto.maior;
     if (sf && sf.telas > L.semFoto[chave]) {
-      const txt = prob('sem_foto', sf.secoes, sf.telas, L.semFoto[chave], `Trecho sem foto de ${fmt(sf.telas)} telas ${onde}${lista(sf.secoes)}.`);
+      const txt = prob('sem_foto', sf.secoes, sf.telas, L.semFoto[chave], `Trecho sem foto de ${fmt(sf.telas)} telas ${onde}${lista(sf.secoes)}.`, { inteiras: sf.inteiras || [] });
       teto('impacto', 8, txt);
       teto('identidade', 8, txt);
     }
@@ -510,4 +514,35 @@ function compacto(od) {
   };
 }
 
-module.exports = { LIMITES, coletarNaPagina, focoVisivel, medir, analisar, avaliar, ajustar, resumo, compacto, uniao };
+// ─── Correção automática da estrutura (src/previa.js) ─────────────────────────
+// Peso de cada problema de estrutura (o que a montagem corrige sozinha trocando módulos, a ordem ou a faixa)
+const PESO_ESTRUTURA = { vazio: 3, lateral: 3, sem_foto: 2, convites: 2, dobra: 2, esticada: 1 };
+const deEstrutura = (p) => Boolean(PESO_ESTRUTURA[p.tipo]);
+/**
+ * O peso dos problemas de estrutura de uma conferência (odonto: o resultado de avaliar; 0 = nenhum): cada problema
+ * pelo tipo e por quanto passou do limite (até 3 vezes). A correção automática fica com a versão de menor peso.
+ */
+function gravidade(odonto) {
+  let peso = 0;
+  for (const p of (odonto && odonto.problemas) || []) {
+    if (!deEstrutura(p)) continue;
+    const excesso = p.tipo === 'esticada' ? p.limite / Math.max(p.valor, 0.05) : p.tipo === 'dobra' || !p.limite ? 1 : p.valor / p.limite;
+    peso += PESO_ESTRUTURA[p.tipo] * Math.min(3, Math.max(1, excesso));
+  }
+  return Math.round(peso * 100) / 100;
+}
+/** O problema em poucas palavras, sem as seções (para o histórico). */
+function curto(p) {
+  const onde = ondeTxt(p.largura < 700);
+  switch (p.tipo) {
+    case 'vazio': return `espaço vazio de ${p.valor} px ${onde}`;
+    case 'lateral': return `laterais vazias (${p.valor} px) ${onde}`;
+    case 'sem_foto': return `trecho sem foto de ${fmt(p.valor)} telas ${onde}`;
+    case 'convites': return `convites para agendar longe (${fmt(p.valor)} telas) ${onde}`;
+    case 'dobra': return `sem botão de agendar na primeira dobra ${onde}`;
+    case 'esticada': return `foto esticada ${onde}`;
+    default: return String(p.texto || '').replace(/\.$/, '');
+  }
+}
+
+module.exports = { LIMITES, coletarNaPagina, focoVisivel, medir, analisar, avaliar, ajustar, resumo, compacto, uniao, gravidade, deEstrutura, curto };

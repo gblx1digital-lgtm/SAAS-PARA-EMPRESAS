@@ -54,6 +54,7 @@ const ETAPAS = {
   fotos: 'Preparando as fotos',
   projeto: 'A IA está analisando a empresa e criando o projeto do site',
   conferindo: 'Conferindo o site no navegador (celular, tablet e computador)',
+  ajustando: 'Ajustando a estrutura do site pelas medições e conferindo de novo',
   revisando: 'A IA está revisando as capturas e dando a nota',
   melhorando: 'A IA está melhorando o projeto com o que a revisão apontou',
   publicando: 'Publicando e validando o link',
@@ -218,6 +219,49 @@ function estruturar(lead, projeto, { restricoes } = {}) {
   } catch (e) {
     return { projeto: semArte, evento: ['erro', `A estrutura própria do site não foi montada (${String(e.message || e).slice(0, 160)}). O site saiu com a estrutura de sempre.`] };
   }
+}
+
+/**
+ * Odontologia: a correção automática da estrutura, depois da primeira conferência e antes da revisão, sem IA. Os
+ * problemas de estrutura medidos (espaço vazio, laterais vazias, trecho sem foto, convites longe e foto esticada) viram
+ * restrições para o montador (E.correcoes); com uma estrutura diferente, o site é conferido de novo, numa pasta à
+ * parte, e fica a versão que mediu melhor (menos problemas de estrutura e nenhum erro técnico a mais). Uma vez por
+ * site. Devolve { projeto, conf, restricoes } quando a versão ajustada ficou (a conferência dela passa para a pasta
+ * da rodada); null quando nada mudou (a página e a conferência continuam as de antes).
+ */
+async function ajustarEstrutura(lead, projeto, conf, { slug, pasta, restricoes = {} }) {
+  const QO = require('./site/qa-odontologia');
+  const antes = QO.gravidade(conf.odonto);
+  if (!antes || !projeto || !projeto.arte) return null;
+  const problemas = conf.odonto.problemas.filter(QO.deEstrutura);
+  const porque = problemas.map(QO.curto).join('; ');
+  const cor = E.correcoes(projeto.arte, problemas, restricoes);
+  if (!cor) return null;
+  const est = estruturar(lead, projeto, { restricoes: cor.restricoes });
+  const difs = est.projeto.arte ? E.diferencas(projeto.arte, est.projeto.arte) : [];
+  if (!difs.length) {
+    evento(lead, 'estrutura', `Medições: ${porque}. Não há outra estrutura possível com o conteúdo desta clínica; a revisão da IA decide.`);
+    return null;
+  }
+  etapa(lead, 'ajustando', 1);
+  lead.previa.projeto = est.projeto;
+  storage.save('leads');
+  const pasta2 = `${pasta}-ajuste`;
+  fs.rmSync(pasta2, { recursive: true, force: true });
+  const conf2 = await qa.conferir(urlLocal(slug), { pasta: pasta2, odonto: true, tempoMax: QA_TEMPO_ODONTO });
+  const depois = conf2.disponivel && conf2.odonto && !conf2.odonto.erro ? QO.gravidade(conf2.odonto) : Infinity;
+  if (!(depois < antes) || (conf2.erros || []).length > (conf.erros || []).length) {
+    lead.previa.projeto = projeto;
+    storage.save('leads');
+    fs.rmSync(pasta2, { recursive: true, force: true });
+    evento(lead, 'estrutura', `Medições: ${porque}. A estrutura ajustada (${difs.join('; ')}) não mediu melhor; ficou a anterior.`);
+    return null;
+  }
+  fs.rmSync(pasta, { recursive: true, force: true });
+  fs.renameSync(pasta2, pasta);
+  const restam = conf2.odonto.problemas.filter(QO.deEstrutura).map(QO.curto);
+  evento(lead, 'estrutura', `Estrutura ajustada pelas medições (${porque}): ${difs.join('; ')}.${restam.length ? ` Depois do ajuste: ${restam.join('; ')}.` : ' Depois do ajuste, as medições de estrutura passaram.'}`);
+  return { projeto: est.projeto, conf: conf2, restricoes: cor.restricoes };
 }
 
 // ─── Validação do link público ────────────────────────────────────────────────
@@ -409,13 +453,20 @@ async function montar(lead, { motivo }) {
   const rodadas = [];
   let fatal = null;
   let atual = projeto;
+  let restricoes = {}; // odontologia: o que a correção automática da estrutura pediu (vale também na melhoria)
   for (let n = 1; n <= MAX_RODADAS; n++) {
     lead.previa.projeto = atual;
     storage.save('leads');
     etapa(lead, 'conferindo', n);
     const pasta = path.join(fotos.pastaDaPrevia(slug), `rodada-${n}`);
     fs.rmSync(pasta, { recursive: true, force: true });
-    const conf = await qa.conferir(urlLocal(slug), { pasta, ...(ehOdonto(lead) ? { odonto: true, tempoMax: QA_TEMPO_ODONTO } : {}) });
+    let conf = await qa.conferir(urlLocal(slug), { pasta, ...(ehOdonto(lead) ? { odonto: true, tempoMax: QA_TEMPO_ODONTO } : {}) });
+    // Odontologia, na primeira rodada: os problemas de estrutura medidos são corrigidos sem IA e o site é conferido
+    // de novo (fica a versão que mediu melhor); só depois vem a revisão
+    if (n === 1 && conf.disponivel && ehOdonto(lead) && atual.arte && leads.find(lead.id) === lead) {
+      const aj = await ajustarEstrutura(lead, atual, conf, { slug, pasta, restricoes });
+      if (aj) ({ projeto: atual, conf, restricoes } = aj);
+    }
     let rev = null;
     let revErro = '';
     if (conf.disponivel) {
@@ -431,7 +482,7 @@ async function montar(lead, { motivo }) {
     }
     const qualidade = revisao.combinar(rev, conf);
     const situacao = revisao.situacao(conf, qualidade);
-    rodadas.push({ n, projeto: atual, qa: conf, qualidade, situacao, pasta, revErro });
+    rodadas.push({ n, projeto: atual, origem, qa: conf, qualidade, situacao, pasta, revErro });
     evento(lead, 'conferido', `Rodada ${n}: ${conf.disponivel ? (conf.ok ? 'sem erros técnicos' : `${conf.erros.length} erro(s) técnico(s)`) : 'sem navegador no servidor'}${conf.avisos.length ? `, ${conf.avisos.length} aviso(s)` : ''}.`);
     if (qualidade.media !== null) evento(lead, 'nota', `Rodada ${n}: média ${String(qualidade.media).replace('.', ',')}, menor ${qualidade.minima}${qualidade.abaixo.length ? ` (abaixo de 9: ${qualidade.abaixo.map(id => revisao.NOMES[id]).join(', ')})` : ''}.`);
     else if (revErro) evento(lead, 'erro', `Revisão da IA: ${revErro}`);
@@ -443,7 +494,7 @@ async function montar(lead, { motivo }) {
       // Odontologia: a IA vê de novo as estruturas dos últimos sites, e o montador confere a estrutura nova
       const r = await ia.projetarSite(lead, { fotos: prontas, imagens, anterior: atual, problemas, revisao: rev ? rev.resumo : '', motivo: 'melhoria', ...(ehOdonto(lead) ? { recentes: recentes(lead) } : {}) });
       custo += r.custo;
-      const estM = estruturar(lead, r.projeto);
+      const estM = estruturar(lead, r.projeto, { restricoes });
       atual = estM.projeto;
       origem = 'ia';
       evento(lead, 'melhorado', `${problemas.length} ponto(s) para corrigir: ${problemas.slice(0, 3).join(' | ').slice(0, 240)}`);
@@ -469,7 +520,7 @@ async function montar(lead, { motivo }) {
   const c = escolhida.qa;
   Object.assign(lead.previa, {
     projeto: escolhida.projeto,
-    origem: escolhida.projeto === projeto ? lead.previa.origem : 'ia',
+    origem: escolhida.origem, // por rodada: a estrutura ajustada continua com a origem do projeto (IA ou padrão)
     situacao: escolhida.situacao,
     qualidade: { ...escolhida.qualidade, rodadas: rodadas.length, rodada: escolhida.n, semConferencia: !c.disponivel, revisaoErro: escolhida.revErro },
     conferencia: {

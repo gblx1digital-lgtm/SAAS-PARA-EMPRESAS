@@ -292,7 +292,9 @@ function acoesSiteHtml(l, p, { abrir = true, attr = 'data-site' } = {}) {
 
 /** O site desta empresa, na ficha. */
 /** Nome curto da etapa em que a montagem parou. */
-const nomeEtapa = (id) => (ETAPAS_ORDEM.find(([k]) => k === (id === 'melhorando' ? 'projeto' : id)) || [])[1] || '';
+// A melhoria é a IA refazendo o projeto; o ajuste da estrutura (odontologia) é parte da conferência
+const passoDaEtapa = (id) => (id === 'melhorando' ? 'projeto' : id === 'ajustando' ? 'conferindo' : id);
+const nomeEtapa = (id) => (ETAPAS_ORDEM.find(([k]) => k === passoDaEtapa(id)) || [])[1] || '';
 
 /** Não deu para montar o site (sem site para mostrar). */
 function falhaSemSiteHtml(f) {
@@ -1534,7 +1536,7 @@ function setAprovarBadge(a) {
 }
 
 function passosHtml(p) {
-  const atual = p.etapa ? (p.etapa.id === 'melhorando' ? 'projeto' : p.etapa.id) : 'fila';
+  const atual = p.etapa ? passoDaEtapa(p.etapa.id) : 'fila';
   const i = ETAPAS_ORDEM.findIndex(([id]) => id === atual);
   return `<ol class="passos" aria-label="Etapas da montagem">${ETAPAS_ORDEM.map(([id, nome], k) => `<li class="${k < i ? 'feito' : k === i ? 'agora' : ''}"${k === i ? ' aria-current="step"' : ''}>${esc(nome)}</li>`).join('')}</ol>`;
 }
