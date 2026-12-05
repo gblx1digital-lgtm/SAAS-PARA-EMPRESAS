@@ -108,7 +108,7 @@ check('lugares permitidos passam', ['topo', 'sobre', 'experiencia', 'final', 'tr
 check('o selo diz "Imagem ilustrativa"', il.selo() === '<span class="od-aviso-ilus">Imagem ilustrativa</span>');
 const imgHtml = il.img({ odBanco: (a) => `/p/arquivos/od/${a}` }, cat.fotos[0], { sizes: '50vw' });
 check('<img> do banco: srcset com as larguras, medidas, texto alternativo e a marca data-ilustrativa', /src="\/p\/arquivos\/od\/[^"]+-800\.webp"/.test(imgHtml) && /480w/.test(imgHtml) && /width="800" height="\d+"/.test(imgHtml) && imgHtml.includes(`data-ilustrativa="${cat.fotos[0].id}"`) && imgHtml.includes('loading="lazy"'));
-check('disponível só com a rota do banco (prévia e .zip; o agendamento não usa)', il.disponivel({ odBanco: () => '' }) && !il.disponivel({ foto: () => '' }) && !il.disponivel(null));
+check('disponível só com a rota do banco (prévia, .zip e agendamento da demonstração; as páginas oficiais /s não usam)', il.disponivel({ odBanco: () => '' }) && !il.disponivel({ foto: () => '' }) && !il.disponivel(null));
 
 // ─── 4. Escolha ───────────────────────────────────────────────────────────────
 const IDTS = { sofisticada: ['arco', 'editorial'], moderna: ['dividida', 'imersiva'], familiar: ['organica', 'dividida'], especializada: ['editorial', 'dividida'], multidisciplinar: ['mosaico', 'editorial'], altopadrao: ['imersiva', 'arco'], infantil: ['organica', 'dividida'] };

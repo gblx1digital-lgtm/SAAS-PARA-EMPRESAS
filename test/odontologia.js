@@ -6,7 +6,12 @@
  * - vitrine: cada "Saiba mais" abre a sua janela (o que é, quando procurar, como começa e o aviso) e cada "Agendar"
  *   leva ao atendimento certo da agenda de exemplo;
  * - profissional sem nada inventado, equipe de exemplo marcada, nada de avaliação nem as palavras proibidas pelo CFO;
- * - mapa só no clique, selo "Aberto agora" (o script do navegador roda aqui com o relógio parado) e o .zip;
+ * - imagens ilustrativas: cada uma com o selo na mesma moldura, nunca na equipe, na estrutura, no profissional ou no
+ *   responsável técnico, só objetos na estética e nenhum profissional quando o nome da empresa é o de um dentista;
+ * - categorias da vitrine, dúvidas numa lista só, o título palavra por palavra (com o destaque), o texto visível inteiro
+ *   pelas regras e o mesmo HTML para o mesmo consultório;
+ * - mapa só no clique, selo "Aberto agora" (o script do navegador roda aqui com o relógio parado) e o .zip (com as
+ *   imagens ilustrativas que a página usa e os créditos no LEIA-ME);
  * - o CSS só vale dentro do site da odontologia (.od), para não mexer em nenhum outro nicho.
  * A conferência no navegador (celular, tablet e computador) é a de src/site/qa.js.
  */
@@ -413,6 +418,133 @@ const slug = clinica.previa.slug;
     /selo "Imagem ilustrativa"[^]*no lugar do dentista, da equipe ou da estrutura[^]*resultado de tratamento/.test(pedidoRev(fx.CLINICA)) && !/Imagem ilustrativa/.test(pedidoRev(fx.BARBEARIA)));
 }
 
+// ─── 5c. Imagens ilustrativas na página, categorias, dúvidas, título e o mesmo HTML ───
+{
+  const il = require('../src/site/ilustrativas');
+  // Árvore mínima do HTML (só para o teste): cada elemento com a tag, as classes, o id, onde começa e termina e o pai
+  const VAZIOS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+  const arvore = (html) => {
+    const els = [];
+    const pilha = [];
+    const corpo = html.replace(/<script[\s\S]*?<\/script>|<!--[\s\S]*?-->/g, (m) => ' '.repeat(m.length));
+    const re = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+    let m;
+    while ((m = re.exec(corpo))) {
+      const [tudo, fecha, bruta, attrs] = m;
+      const tag = bruta.toLowerCase();
+      if (fecha) {
+        for (let i = pilha.length - 1; i >= 0; i--) if (pilha[i].tag === tag) { pilha[i].fim = m.index + tudo.length; pilha.length = i; break; }
+        continue;
+      }
+      const attr = (n) => { const a = new RegExp(`\\s${n}="([^"]*)"`).exec(attrs); return a ? a[1] : null; };
+      const el = { tag, cls: (attr('class') || '').split(/\s+/).filter(Boolean), id: attr('id'), attrs, ini: m.index, fim: m.index + tudo.length, pai: pilha[pilha.length - 1] || null };
+      els.push(el);
+      if (!VAZIOS.has(tag) && !/\/\s*$/.test(attrs)) pilha.push(el);
+    }
+    return { els, aberto: pilha.map(e => e.tag) };
+  };
+  const ancestrais = (el) => { const l = []; for (let p = el.pai; p; p = p.pai) l.push(p); return l; };
+  const secao = (h, id) => (new RegExp(`<section[^>]*\\sid="${id}"[\\s\\S]*?</section>`).exec(h) || [''])[0];
+  const nomeDe = (e) => (e.id ? `#${e.id}` : `${e.tag}.${e.cls.join('.')}`);
+
+  const casos = [];
+  for (const idt of Object.keys(IDT)) {
+    casos.push([`${idt}/sem fotos`, leadDe(idt, 'tipografica', 0, { itens: idt === 'multidisciplinar' ? ITENS_MULTI : null }), DEMO, false]);
+    casos.push([`${idt}/5 fotos`, leadDe(idt, 'dividida', 5), DEMO, false]);
+    casos.push([`${idt}/oficial`, leadDe(idt, 'tipografica', 0), OFICIAL, false]);
+    casos.push([`${idt}/dentista`, leadDe(idt, 'tipografica', 0, { nome: 'Dra. Marina Lopes' }), DEMO, true]);
+  }
+  const malFormado = [], contagem = [], semSelo = [], lugar = [], estetica = [], dentista = [], semDoBanco = [];
+  let total = 0;
+  for (const [rot, lead, opts, pessoa] of casos) {
+    const h = pagina.pagina(lead, opts);
+    const { els, aberto } = arvore(h);
+    if (aberto.length) malFormado.push(`${rot}: ${aberto.join(' > ')}`);
+    const imgs = els.filter(e => e.tag === 'img' && /\sdata-ilustrativa="/.test(e.attrs));
+    const selos = els.filter(e => e.cls.includes('od-aviso-ilus'));
+    total += imgs.length;
+    if (!imgs.length) semDoBanco.push(rot);
+    // Cada selo cobre as imagens da sua moldura: "Imagem ilustrativa" uma só; "Imagens ilustrativas" (a colagem), duas ou mais
+    for (const x of selos) {
+      const txt = h.slice(x.ini, x.fim).replace(/<[^>]+>/g, '').trim();
+      const dentro = imgs.filter(i => x.pai && i.ini > x.pai.ini && i.fim <= x.pai.fim).length;
+      if (!(txt === 'Imagem ilustrativa' ? dentro === 1 : txt === 'Imagens ilustrativas' && dentro >= 2)) contagem.push(`${rot}: "${txt}" com ${dentro} imagens em ${nomeDe(x.pai || {})}`);
+    }
+    for (const img of imgs) {
+      const id = /data-ilustrativa="([^"]+)"/.exec(img.attrs)[1];
+      const anc = ancestrais(img);
+      // O selo fica na mesma moldura (num dos 3 elementos em volta da imagem)
+      if (!anc.slice(0, 3).some(a => selos.some(x => x.ini > a.ini && x.fim <= a.fim))) semSelo.push(`${rot}: ${id}`);
+      const proibido = anc.find(a => ['equipe', 'estrutura'].includes(a.id) || a.cls.some(k => ['od-prof', 'od-rt', 'od-membro', 'foto', 'galeria'].includes(k)) || (pessoa && a.id === 'sobre'));
+      if (proibido) lugar.push(`${rot}: ${id} em ${nomeDe(proibido)}`);
+      const grupo = anc.find(a => /\sdata-cat="/.test(a.attrs));
+      if (grupo && /\sdata-cat="Estética"/.test(grupo.attrs) && (il.foto(id) || {}).pessoas !== 'nenhuma') estetica.push(`${rot}: ${id} (${(il.foto(id) || {}).pessoas})`);
+      if (pessoa && String((il.foto(id) || {}).pessoas).startsWith('profissional')) dentista.push(`${rot}: ${id}`);
+    }
+  }
+  check('páginas da conferência: o HTML fecha todos os elementos (28 páginas)', !malFormado.length, malFormado.slice(0, 3).join(' | '));
+  check(`imagens ilustrativas: toda página sem foto boa as usa, e cada selo cobre a sua moldura ("Imagem ilustrativa" uma imagem, "Imagens ilustrativas" a colagem) (${total} imagens)`,
+    !semDoBanco.filter(r => !/5 fotos/.test(r)).length && !contagem.length && total > 100, [...semDoBanco, ...contagem].slice(0, 3).join(' | '));
+  check('imagens ilustrativas: o selo fica na mesma moldura da imagem', !semSelo.length, semSelo.slice(0, 3).join(' | '));
+  check('imagens ilustrativas: nunca na equipe, na estrutura, no bloco do profissional ou do responsável técnico, na galeria nem no "Sobre" da dentista',
+    !lugar.length, lugar.slice(0, 3).join(' | '));
+  check('imagens ilustrativas: nos tratamentos de estética, só objetos (nada que pareça resultado)', !estetica.length, estetica.slice(0, 3).join(' | '));
+  check('imagens ilustrativas: com o nome de uma dentista na empresa, nenhuma mostra um profissional', !dentista.length, dentista.slice(0, 3).join(' | '));
+
+  // Categorias da vitrine: com 5 tratamentos ou mais, em 2 grupos ou mais (2 deles com 2 ou mais), "Todos" e um botão por grupo
+  const catDe = (lead) => secao(pagina.pagina(lead, DEMO), 'catalogo');
+  const cat = catDe(leadDe('multidisciplinar', 'tipografica', 0, { itens: ITENS_MULTI }));
+  const botoes = [...cat.matchAll(/<button type="button" class="filtro-btn" aria-pressed="(true|false)" data-cat="([^"]*)">/g)].map(m => m[2]);
+  const dosItens = [...cat.matchAll(/<(?:li|article) class="od-trat[^"]*"[^>]*\sdata-cat="([^"]*)"/g)].map(m => m[1]);
+  check('categorias: "Todos" (já marcado) e um botão por grupo; cada tratamento no grupo dele',
+    botoes[0] === '*' && /aria-pressed="true" data-cat="\*">Todos</.test(cat) && dosItens.length === ITENS_MULTI.length &&
+    botoes.length === new Set(dosItens).size + 1 && dosItens.every(g => botoes.includes(g)) && botoes.slice(1).every(g => dosItens.includes(g)), `${botoes.join(',')} / ${dosItens.join(',')}`);
+  const poucos = catDe(leadDe('moderna', 'tipografica', 0, { itens: ITENS_MULTI.slice(0, 3) }));
+  check('categorias: com poucos tratamentos, sem os botões (a vitrine mostra tudo)', /class="od-trat/.test(poucos) && !/filtro-btn/.test(poucos));
+  const idts = Object.keys(IDT).filter(idt => /filtro-btn/.test(catDe(leadDe(idt, 'tipografica', 0, { itens: ITENS_MULTI }))));
+  check('categorias: em todas as 7 identidades', idts.length === 7, idts.join(','));
+
+  // Dúvidas: uma lista só, com as perguntas do site e a primeira aberta
+  const hClin = pagina.pagina(leadDe('moderna', 'tipografica', 0), DEMO);
+  const duv = secao(hClin, 'duvidas');
+  check('dúvidas: uma lista só (.faq), cada pergunta com a resposta, a primeira aberta e "Ficou com outra dúvida?" ao lado',
+    (duv.match(/class="faq"/g) || []).length === 1 && (duv.match(/<details/g) || []).length === (duv.match(/class="faq-resp"/g) || []).length &&
+    (duv.match(/<details/g) || []).length >= 2 && /<details class="rv" open>/.test(duv) && /Ficou com outra dúvida\?/.test(duv) && (hClin.match(/class="faq"/g) || []).length === 1);
+
+  // Título da abertura: palavra por palavra (para a entrada suave), com o destaque em <em> e o texto inteiro igual ao do projeto
+  const ruinsTit = [];
+  for (const [rot, lead, opts] of casos) {
+    const h = pagina.pagina(lead, opts);
+    const h1 = (/<h1 id="hero-tit" class="([^"]*)">([\s\S]*?)<\/h1>/.exec(h) || []);
+    const projeto = lead.previa.projeto.textos.abertura.titulo;
+    const palavras = [...String(h1[2] || '').matchAll(/<span class="od-p od-w(\d+)">([^<]*)<\/span>/g)];
+    const texto = String(h1[2] || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+    const destaque = ((/\*([^*]+)\*/.exec(projeto) || [])[1] || '').trim();
+    const em = String(h1[2] || '').match(/<em>([\s\S]*?)<\/em>/);
+    const ok = /\bod-palavras\b/.test(h1[1] || '') && palavras.length === texto.split(' ').length && palavras.every((p, i) => Number(p[1]) === i + 1) &&
+      texto === projeto.replace(/\*/g, '').replace(/\s+/g, ' ').trim() && (!destaque || (em && em[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim() === destaque));
+    if (!ok) ruinsTit.push(`${rot}: ${texto} | ${projeto}`);
+  }
+  check('título da abertura: uma palavra por vez (od-w1, od-w2…), o destaque em <em> e o mesmo texto do projeto', !ruinsTit.length, ruinsTit.slice(0, 2).join(' || '));
+
+  // O texto visível inteiro (sem as tags, com as palavras do título juntas) passa pelas regras
+  const ruinsTexto = [];
+  for (const [rot, lead, opts] of casos) {
+    const h = pagina.pagina(lead, opts).replace(/<p class="od-nota[\s\S]*?<\/p>/g, '');
+    const texto = h.replace(/<script[\s\S]*?<\/script>|<svg[\s\S]*?<\/svg>|<head>[\s\S]*?<\/head>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ');
+    const regra = pj.regraQuebrada(texto, { horario: false });
+    if (regra) ruinsTexto.push(`${rot}: ${regra}`);
+    const t = semAcento(texto);
+    const cfo = [/\bgarantid/, /\bsem dor\b|\bindolor/, /\bespecialista/, /\bantes e depois\b/, /\bgratis\b/, /r\$\s?\d/, /\d\s?%/, /\banos de experiencia\b/].filter(re => re.test(t));
+    if (cfo.length) ruinsTexto.push(`${rot}: ${cfo.join(' ')}`);
+  }
+  check('textos: o texto visível inteiro, com as palavras do título juntas, também passa pelas regras', !ruinsTexto.length, ruinsTexto.slice(0, 3).join(' | '));
+
+  // O mesmo consultório monta sempre a mesma página (demonstração e oficial)
+  const iguais = casos.filter((x, i) => i % 3 === 0).every(([, lead, opts]) => pagina.pagina(lead, opts) === pagina.pagina(copia(lead), opts));
+  check('o mesmo consultório monta sempre o mesmo HTML (fotos, composição, título e ordem das seções)', iguais);
+}
+
 // ─── 6. Agendamento, localização e mapa ──────────────────────────────────────
 {
   const agende = (htmlClinica.match(/<section class="secao od-agende[\s\S]*?<\/section>/) || [''])[0];
@@ -521,6 +653,11 @@ const slug = clinica.previa.slug;
   const indexZip = zs.slice(zs.indexOf('<!doctype html>'), zs.indexOf('</html>') + 7);
   check('.zip: leva o odontologia.css e o odontologia.js (além do site.js e do site.css de todos)',
     ['index.html', 'assets/site.css', 'assets/site.js', 'assets/odontologia.css', 'assets/odontologia.js', 'assets/tema.css', 'LEIA-ME.txt'].every(n => arquivos.includes(n)), arquivos.join(', '));
+  const doBanco = arquivos.filter(n => n.startsWith('assets/ilustrativas/'));
+  const usadasZip = require('../src/site/ilustrativas').usadas(indexZip);
+  check('.zip: leva só as imagens ilustrativas que a página usa (assets/ilustrativas), e o LEIA-ME traz a licença e a página de cada uma',
+    usadasZip.length > 0 && doBanco.length === usadasZip.length && usadasZip.every(n => doBanco.includes(`assets/ilustrativas/${n}`)) &&
+    /src="assets\/ilustrativas\/[^"]+\.webp"/.test(indexZip) && /IMAGENS ILUSTRATIVAS/.test(zs) && /pexels\.com\/photo\//.test(zs), `${doBanco.length} × ${usadasZip.length}`);
   const html = pagina.pagina(lead, { modo: 'oficial', rotas: pagina.ROTAS_EXPORTACAO, agora: AGORA });
   check('.zip: a página aponta para os arquivos da pasta assets, sem nada do sistema da GBL',
     /href="assets\/odontologia\.css"/.test(html) && /src="assets\/odontologia\.js" defer/.test(html) && !/\/p\/arquivos|\/p\//.test(html) && !problemas(html, lead, 'oficial').length,
