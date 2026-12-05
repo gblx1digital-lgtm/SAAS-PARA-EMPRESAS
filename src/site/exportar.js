@@ -71,7 +71,21 @@ function consultorioDe(lead) {
   return { responsavel: k.responsavel, cro: k.cro, especialidades: k.especialidades || '', formacao: k.formacao || '', texto: k.texto || '' };
 }
 
-function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem' }, agora = new Date(), consultorio = null, ilustrativas: banco = [] } = {}) {
+const dataBr = (iso) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '');
+/** Odontologia: as linhas das fotos autorizadas pelo consultório que o site usa (vazio se nenhuma). */
+function linhasAutorizadas(autorizadas) {
+  if (!autorizadas.length) return [];
+  const { LOCAIS } = require('../agenda/fotos-consultorio');
+  return [
+    '', 'FOTOS AUTORIZADAS PELO CONSULTÓRIO',
+    `- O site usa ${autorizadas.length === 1 ? '1 foto enviada' : `${autorizadas.length} fotos enviadas`} pela GBL com a autorização do consultório e das pessoas que aparecem ${autorizadas.length === 1 ? 'nela' : 'nelas'}:`,
+    ...autorizadas.map(f => `  · ${f.tipo === 'retrato' ? `Retrato de ${f.nome}` : LOCAIS[f.local] || 'Consultório'} (autorização registrada em ${dataBr(f.autorizadoEm)})`),
+    '- Estão na pasta fotos/ (consultorio-...-480.jpg, -800.jpg e -1200.jpg), sem os dados da câmera e de localização (GPS).',
+    '- Se o consultório pedir para tirar alguma, clique em "Remover" na ficha (quadro "Versão oficial") e exporte o .zip de novo.'
+  ];
+}
+
+function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem' }, agora = new Date(), consultorio = null, ilustrativas: banco = [], autorizadas = [], comGoogle = true } = {}) {
   const n = regras.nomeCurto(lead.name);
   const odonto = lead.segment === 'odontologia';
   const digitos = String(lead.phone || '').replace(/\D/g, '');
@@ -88,11 +102,16 @@ function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem'
     '4. Abra o domínio no navegador e confira no celular e no computador.',
     '5. Ative o SSL (HTTPS) do domínio no hPanel, se ainda não estiver ativo.',
     '',
-    'ANTES DE PUBLICAR, TROQUE OU CONFIRME COM A EMPRESA',
-    '- Fotos: as fotos vieram do Google Maps (algumas publicadas por clientes). Troque pelas fotos oficiais',
-    '  da empresa, com os mesmos nomes de arquivo, na pasta fotos/ (foto-1-480.jpg, foto-1-800.jpg, foto-1-1200.jpg...).',
-    '  Os créditos dos autores aparecem no rodapé: tire a linha quando as fotos forem da empresa.'
+    'ANTES DE PUBLICAR, TROQUE OU CONFIRME COM A EMPRESA'
   ];
+  // Consultório com fotos autorizadas e sem nenhuma do Google no site: a linha das fotos do Google não vale
+  if (!autorizadas.length || comGoogle) {
+    linhas.push(
+      '- Fotos: as fotos vieram do Google Maps (algumas publicadas por clientes). Troque pelas fotos oficiais',
+      '  da empresa, com os mesmos nomes de arquivo, na pasta fotos/ (foto-1-480.jpg, foto-1-800.jpg, foto-1-1200.jpg...).',
+      '  Os créditos dos autores aparecem no rodapé: tire a linha quando as fotos forem da empresa.'
+    );
+  }
   if (exemplos.length) {
     linhas.push(`- Itens marcados como "exemplo" (${exemplos.slice(0, 8).join(', ')}${exemplos.length > 8 ? '...' : ''}): troque pelo cardápio ou`);
     linhas.push('  pelos serviços reais, com os preços, se a empresa quiser mostrar. Procure por "etq-ex" no index.html.');
@@ -134,7 +153,8 @@ function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem'
       linhas.push('  Com a versão oficial ativada e a agenda aberta, exporte de novo para levar ao agendamento de verdade.');
     }
   }
-  // Odontologia: imagens ilustrativas do banco do sistema (licença e a página de cada uma)
+  // Odontologia: fotos autorizadas pelo consultório (só no site oficial) e imagens ilustrativas do banco do sistema
+  linhas.push(...linhasAutorizadas(autorizadas));
   if (banco.length) linhas.push('', 'IMAGENS ILUSTRATIVAS', ...ilustrativas.creditos(banco));
   linhas.push('', 'ARQUIVOS', '- index.html: a página.', `- assets/: estilo (site.css${barbearia ? ', barbearia.css' : site === 'odontologia' ? ', odontologia.css' : ''} e tema.css), script (site.js${site === 'odontologia' ? ' e odontologia.js' : ''}), fontes e ícone.`, '- fotos/: as fotos em três tamanhos (o navegador escolhe a certa para cada tela).');
   if (banco.length) linhas.push('- assets/ilustrativas/: as imagens ilustrativas (WebP), nos tamanhos que a página usa.');
@@ -155,9 +175,22 @@ async function exportar(lead, { agora = new Date(), baixar, base = '' } = {}) {
   const site = pj.segmentoDe(lead).site;
   // Consultório: sem o responsável técnico e o CRO da versão oficial, nada é montado (erro 409)
   const consultorio = site === 'odontologia' ? consultorioDe(lead) : null;
+  // Consultório: as fotos autorizadas na ficha (retratos e fotos do consultório), só as que ainda valem
+  const autorizadas = consultorio ? require('../agenda/contas').consultorios.fotosDoSite(lead.oficial.codigo) : null;
   const agenda = agendaOficialDe(lead, base);
-  const html = pagina.pagina(lead, { modo: 'oficial', rotas, agora, agendaOficial: agenda.situacao === 'ligada' ? agenda : null, ...(consultorio ? { consultorio } : {}) });
+  const html = pagina.pagina(lead, {
+    modo: 'oficial', rotas, agora, agendaOficial: agenda.situacao === 'ligada' ? agenda : null, ...(consultorio ? { consultorio } : {}),
+    ...(autorizadas ? { fotosAutorizadas: autorizadas } : {})
+  });
   add('index.html', html);
+  // Só as fotos autorizadas que a página usa (cada uma nos três tamanhos)
+  const usadasAut = autorizadas ? [...new Set((html.match(/fotos\/consultorio-[a-f0-9]{12}-(?:480|800|1200)\.jpg/g) || []).map(a => a.slice(18, 30)))] : [];
+  const listaAut = autorizadas ? [autorizadas.rt, ...autorizadas.profs.map(p => p.foto), ...autorizadas.consultorio].filter(Boolean) : [];
+  const fc = require('../agenda/fotos-consultorio');
+  for (const id of usadasAut) {
+    for (const w of fc.LARGURAS) { const a = fc.arquivo(lead.oficial.codigo, id, w); if (a) add(rotas.odFoto(id, w), fs.readFileSync(a)); }
+  }
+  const autUsadas = usadasAut.map(id => listaAut.find(f => f.id === id)).filter(Boolean);
   add('assets/site.css', fs.readFileSync(path.join(PASTA, 'estilo.css')));
   add('assets/site.js', fs.readFileSync(path.join(PASTA, 'site.js')));
   // Barbearia e odontologia: o estilo próprio do site (src/site/barbearia.css, src/site/odontologia.css)
@@ -177,8 +210,11 @@ async function exportar(lead, { agora = new Date(), baixar, base = '' } = {}) {
   // Fotos que o site usa (as marcadas "não usar" ficam de fora; a capa sempre entra)
   const d = pv.projeto.direcao;
   const semFotos = [];
+  // Com fotos autorizadas no site, do Google entram só as que a página ainda usa
+  const googleUsadas = autUsadas.length ? new Set((html.match(/fotos\/foto-\d+-(?:480|800|1200)\.jpg/g) || []).map(a => Number(a.split('-')[1]) - 1)) : null;
   for (let k = 0; k < (pv.fotos || []).length; k++) {
     const uso = (d.fotos.find(x => x.n === k + 1) || {}).uso;
+    if (googleUsadas && !googleUsadas.has(k)) continue;
     if (uso === 'nao_usar' && d.capa !== k + 1) continue;
     for (const w of pagina.LARGURAS) {
       const bytes = await bytesDaFoto(lead, k, w, { baixar });
@@ -189,7 +225,10 @@ async function exportar(lead, { agora = new Date(), baixar, base = '' } = {}) {
   // Com a agenda de verdade, os serviços do site são os da barbearia (sem itens de exemplo); o consultório nunca tem
   const exemplos = agenda.situacao === 'ligada' || consultorio ? [] : pv.projeto.textos.catalogo.itens.filter(i => i.origem === 'exemplo').map(i => i.nome);
   const banco = ilustrativas.fotosDosArquivos(nomesBanco);
-  add('LEIA-ME.txt', leiaMe(lead, { semFotos, exemplos, agenda, agora, ...(consultorio ? { consultorio } : {}), ...(banco.length ? { ilustrativas: banco } : {}) }));
+  add('LEIA-ME.txt', leiaMe(lead, {
+    semFotos, exemplos, agenda, agora, ...(consultorio ? { consultorio } : {}), ...(banco.length ? { ilustrativas: banco } : {}),
+    ...(autUsadas.length ? { autorizadas: autUsadas, comGoogle: googleUsadas.size > 0 } : {})
+  }));
   const nome = `site-${kit.slug(regras.nomeCurto(lead.name))}.zip`;
   return { zip: kit.makeZip(arquivos, agora), nome, arquivos: arquivos.map(a => a.name) };
 }

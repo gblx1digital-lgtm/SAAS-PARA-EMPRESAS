@@ -143,9 +143,31 @@ const FOCO = { centro: 'foco-centro', topo: 'foco-topo', baixo: 'foco-baixo', es
 
 /** Foto do banco de imagens ilustrativas? (as do Google não têm a lista de arquivos) */
 const ehBanco = (f) => Boolean(f && f.arquivos);
-/** <img> de uma foto da página: do Google (P.img) ou do banco (il.img, sempre dentro de uma moldura com o selo). */
-const imagem = (c, f, opts = {}) => (ehBanco(f) ? il.img(c.r, f, opts) : P.img(c, f, opts));
-const focoDe = (c, f) => (ehBanco(f) ? FOCO[f.foco] : FOCO[c.d.foco]) || 'foco-centro';
+/**
+ * Foto autorizada pelo consultório (retrato ou consultório, enviada na ficha da GBL: src/agenda/fotos-consultorio.js)?
+ * Só existe no site oficial (.zip) e não leva selo: é do próprio consultório.
+ */
+const ehAut = (f) => Boolean(f && f.aut);
+const LARGURAS_AUT = [480, 800, 1200];
+/**
+ * srcset de uma foto autorizada: o preparo nunca aumenta a foto, então o arquivo de uma largura maior que a foto tem a
+ * largura dela (e os seguintes seriam iguais: ficam de fora).
+ */
+function srcsetAut(c, f) {
+  const lista = [];
+  for (const w of LARGURAS_AUT) {
+    const real = Math.min(w, f.w);
+    lista.push(`${esc(c.r.odFoto(f.id, w))} ${real}w`);
+    if (real < w) break;
+  }
+  return lista.join(', ');
+}
+function imgAut(c, f, { sizes = '100vw', cls = '', eager = false, alt } = {}) {
+  return `<img${cls ? ` class="${cls}"` : ''} src="${esc(c.r.odFoto(f.id, 800))}" srcset="${srcsetAut(c, f)}" sizes="${esc(sizes)}" width="800" height="${Math.round(800 * f.h / f.w)}" alt="${esc(alt == null ? f.alt : alt)}" data-autorizada="${esc(f.id)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="${eager ? 'sync' : 'async'}">`;
+}
+/** <img> de uma foto da página: do Google (P.img), do banco (il.img, sempre dentro de uma moldura com o selo) ou autorizada. */
+const imagem = (c, f, opts = {}) => (ehBanco(f) ? il.img(c.r, f, opts) : ehAut(f) ? imgAut(c, f, opts) : P.img(c, f, opts));
+const focoDe = (c, f) => (ehBanco(f) ? FOCO[f.foco] : ehAut(f) ? (f.tipo === 'retrato' ? 'foco-topo' : 'foco-centro') : FOCO[c.d.foco]) || 'foco-centro';
 const imgDentro = (c, f, opts) => `<span class="od-foto-in">${imagem(c, f, opts)}</span>`;
 /** Selo "Imagem ilustrativa" de uma foto do banco (nada nas fotos reais). */
 const seloDe = (f, cls = '') => (ehBanco(f) ? il.selo(cls) : '');
@@ -286,7 +308,8 @@ function abertura(c) {
   const foco = focoDe(c, capa);
   const extras = c.od.extrasTopo;
   if (comp === 'imersiva') {
-    return `<section class="hero hero-imersiva od-imersiva${banco ? ` od-veu-${capa.veu}` : ''}" id="inicio" aria-labelledby="hero-tit">
+    const veu = banco ? ` od-veu-${capa.veu}` : ehAut(capa) ? ` od-veu-${veuDe(capa.luz)}` : '';
+    return `<section class="hero hero-imersiva od-imersiva${veu}" id="inicio" aria-labelledby="hero-tit">
     <div class="hero-midia">${imagem(c, capa, { cls: `hero-img ${foco}`, eager: true, sizes: TAMANHOS.imersiva })}</div>
     ${banco ? il.selo('od-aviso-topo') : ''}
     <div class="wrap hero-in">${textoDaAbertura(c, { claro: true })}${miniAgenda(c, 'imersiva')}</div>
@@ -297,7 +320,9 @@ function abertura(c) {
     const recorte = comp !== 'dividida' ? comp : ['arco', 'organica'].includes(c.od.idt.forma) ? c.od.idt.forma : 'reto';
     const bolhas = recorte === 'organica' ? '<div class="hero-deco od-bolhas" aria-hidden="true"><span class="b1"></span><span class="b2"></span><span class="b3"></span></div>' : '';
     const mini = miniAgenda(c, 'capa');
-    return `<section class="hero od-dividida od-recorte-${recorte}${mini ? ' com-mini' : ''}" id="inicio" aria-labelledby="hero-tit">
+    // Retrato autorizado na abertura (só no site oficial): no celular, a moldura fica em pé para o rosto não ser cortado
+    const retrato = ehAut(capa) && capa.tipo === 'retrato' ? ' od-capa-retrato' : '';
+    return `<section class="hero od-dividida od-recorte-${recorte}${retrato}${mini ? ' com-mini' : ''}" id="inicio" aria-labelledby="hero-tit">
     ${bolhas}<div class="od-dividida-grade">
       <figure class="hero-foto od-capa${banco ? ' od-ilus' : ''}">${imgDentro(c, capa, { cls: foco, eager: true, sizes: TAMANHOS[comp] })}${seloDe(capa)}${mini}</figure>
       <div class="od-dividida-txt">${textoDaAbertura(c)}</div>
@@ -503,7 +528,10 @@ function blocoRt(c) {
   const nome = rtEhAPessoa(r, c.od.pessoa) ? '' : `<p class="od-rt-tit">Responsável técnico</p><p class="od-rt-nome"><strong>${esc(r.responsavel)}</strong><span class="od-cro">${esc(r.cro)}</span></p>`;
   const texto = r.texto ? `<p class="od-sobre-p od-rt-texto rv">${esc(r.texto)}</p>` : '';
   if (!nome && !linhas.length) return texto;
-  return `${texto}<div class="od-rt rv">${nome}${linhas.length ? `<dl class="od-rt-dl">${linhas.map(([tit, v]) => `<div><dt>${esc(tit)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}</div>`;
+  // Retrato autorizado do responsável técnico (quando ele não é o dentista do nome da empresa, que tem o bloco próprio)
+  const retrato = nome && c.od.aut ? c.od.aut.rt : null;
+  const fig = retrato ? `<figure class="od-rt-retrato">${imgAut(c, retrato, { cls: 'foco-topo', sizes: '(min-width: 960px) 128px, 104px' })}</figure>` : '';
+  return `${texto}<div class="od-rt rv${fig ? ' com-retrato' : ''}">${fig}${nome}${linhas.length ? `<dl class="od-rt-dl">${linhas.map(([tit, v]) => `<div><dt>${esc(tit)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}</div>`;
 }
 /**
  * Sobre: com foto real (Google), a foto grande e o texto ao lado; numa clínica sem foto real, uma imagem ilustrativa de
@@ -573,19 +601,46 @@ function experiencia(c, tom) {
 }
 
 /** Equipe da clínica em placas (sem foto inventada nem círculo de iniciais): na demonstração, os de exemplo; no oficial, os cadastrados. */
+/** Iniciais de um nome, sem o título (Dra. Ana Beatriz Rocha → AR). */
+function iniciaisDe(nome) {
+  const partes = String(nome || '').replace(/^dra?\.?\s+/i, '').trim().split(/\s+/).filter(Boolean);
+  return `${(partes[0] || '').charAt(0)}${partes.length > 1 ? partes[partes.length - 1].charAt(0) : ''}`.toUpperCase();
+}
 function equipe(c, tom) {
   const profs = c.demo().profissionais.filter(p => p.ativo !== false);
   if (!profs.length) return '';
+  // Site oficial: o retrato autorizado de cada profissional (só de quem continua na agenda com o mesmo nome)
+  const retratoDe = (p) => (c.od.aut && c.od.aut.equipe[p.id]) || null;
+  const comRetratos = profs.some(retratoDe);
+  const corpo = (p) => `<h3>${esc(p.nome)}${p.exemplo ? ' <span class="etq etq-ex">exemplo</span>' : ''}</h3>
+          <p class="od-membro-cargo">Dentista${p.cro ? ` · <span class="od-cro">${esc(p.cro)}</span>` : ''}</p>
+          ${p.descricao ? `<p>${esc(p.descricao)}</p>` : ''}
+          <a class="btn btn-linha btn-sm od-membro-btn" href="${esc(agendarDe(c, `?profissional=${p.id}`))}"><span>${esc(`Agendar com ${p.nome}`)}</span>${icone('seta')}</a>`;
+  const item = (p, i) => {
+    const f = retratoDe(p);
+    if (f) {
+      return `<li class="od-membro od-placa com-retrato rv rv-d${(i % 3) + 1}">
+          <figure class="od-placa-retrato">${imgAut(c, f, { cls: 'foco-topo', sizes: '(min-width: 1100px) 320px, (min-width: 768px) 45vw, 100vw' })}</figure>
+          <div class="od-placa-corpo">${corpo(p)}</div>
+        </li>`;
+    }
+    // Equipe com retratos e alguém sem: um painel tipográfico do mesmo tamanho (as iniciais grandes e o ornamento,
+    // sem círculo e sem foto), para a placa não ficar vazia ao lado dos retratos
+    if (comRetratos) {
+      return `<li class="od-membro od-placa com-retrato rv rv-d${(i % 3) + 1}">
+          <div class="od-placa-retrato od-placa-mono" aria-hidden="true"><span class="od-placa-ini">${esc(iniciaisDe(p.nome))}</span>${ORNAMENTO}</div>
+          <div class="od-placa-corpo">${corpo(p)}</div>
+        </li>`;
+    }
+    return `<li class="od-membro od-placa rv rv-d${(i % 3) + 1}">
+          <span class="od-placa-n" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>
+          ${corpo(p)}
+        </li>`;
+  };
   return `<section class="secao od-equipe${comTom(c, tom)}" id="equipe" aria-labelledby="equipe-tit">
     <div class="wrap">
       ${P.cabeca(c, { rotulo: 'Equipe', titulo: 'Quem atende' }, { id: 'equipe-tit', texto: 'Agende com o profissional da sua preferência ou com o primeiro horário livre.' })}
-      <ul class="od-equipe-lista n${Math.min(profs.length, 4)}">${profs.map((p, i) => `<li class="od-membro od-placa rv rv-d${(i % 3) + 1}">
-          <span class="od-placa-n" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>
-          <h3>${esc(p.nome)}${p.exemplo ? ' <span class="etq etq-ex">exemplo</span>' : ''}</h3>
-          <p class="od-membro-cargo">Dentista${p.cro ? ` · <span class="od-cro">${esc(p.cro)}</span>` : ''}</p>
-          ${p.descricao ? `<p>${esc(p.descricao)}</p>` : ''}
-          <a class="btn btn-linha btn-sm od-membro-btn" href="${esc(agendarDe(c, `?profissional=${p.id}`))}"><span>${esc(`Agendar com ${p.nome}`)}</span>${icone('seta')}</a>
-        </li>`).join('')}</ul>
+      <ul class="od-equipe-lista n${Math.min(profs.length, 4)}${comRetratos ? ' com-retratos' : ''}">${profs.map(item).join('')}</ul>
       ${profs.some(p => p.exemplo) ? nota('Profissionais de exemplo, só para a demonstração. No site oficial entram os dentistas do consultório, com o CRO, e os horários de cada um.', 'rv') : ''}
     </div>
   </section>`;
@@ -596,7 +651,10 @@ function estrutura(c, tom) {
   const fotos = c.od.fotos.galeria;
   if (fotos.length < 3) return '';
   const t = { rotulo: c.t.galeria.rotulo || 'Estrutura', titulo: c.t.galeria.titulo || 'Conheça o consultório' };
-  const itens = fotos.map((f, i) => `<li class="g-item rv rv-d${(i % 3) + 1}"><button class="foto" type="button" data-k="${f.k}" data-full="${esc(c.r.foto(f.k, 1200))}" data-leg="${esc(f.autor ? `Foto: ${f.autor} · Google Maps` : '')}" aria-label="Ampliar: ${esc(f.alt)}">${P.img(c, f, { sizes: '(min-width: 960px) 33vw, 50vw' })}<span class="foto-lupa" aria-hidden="true">${icone('ampliar')}</span></button></li>`).join('');
+  // As fotos autorizadas pelo consultório (site oficial) vêm antes das do Google, com o texto alternativo como legenda
+  const itens = fotos.map((f, i) => (ehAut(f)
+    ? `<li class="g-item rv rv-d${(i % 3) + 1}"><button class="foto" type="button" data-k="${esc(f.id)}" data-full="${esc(c.r.odFoto(f.id, 1200))}" data-leg="${esc(f.alt)}" aria-label="Ampliar: ${esc(f.alt)}">${imgAut(c, f, { sizes: '(min-width: 960px) 33vw, 50vw' })}<span class="foto-lupa" aria-hidden="true">${icone('ampliar')}</span></button></li>`
+    : `<li class="g-item rv rv-d${(i % 3) + 1}"><button class="foto" type="button" data-k="${f.k}" data-full="${esc(c.r.foto(f.k, 1200))}" data-leg="${esc(f.autor ? `Foto: ${f.autor} · Google Maps` : '')}" aria-label="Ampliar: ${esc(f.alt)}">${P.img(c, f, { sizes: '(min-width: 960px) 33vw, 50vw' })}<span class="foto-lupa" aria-hidden="true">${icone('ampliar')}</span></button></li>`)).join('');
   return `<section class="secao secao-galeria od-estrutura${comTom(c, tom)}" id="estrutura" aria-labelledby="fotos-tit">
     <div class="wrap">
       ${P.cabeca(c, t, { id: 'fotos-tit' })}
@@ -824,12 +882,96 @@ function blocosDe(c) {
  * abertura (sem foto boa do Google), a imagem do "Sobre" (clínica sem foto real), a de "Para cada momento", a da chamada
  * final e a de cada tratamento. Nada do banco quase igual a uma foto do Google da página.
  */
+// ─── Fotos autorizadas pelo consultório (só no site oficial) ──────────────────
+const ORDEM_LOCAL = ['recepcao', 'ambiente', 'sala', 'fachada', 'equipamentos'];
+const deitada = (f) => f.w >= f.h * 1.15;
+const COM_RETRATO = ['arco', 'organica', 'dividida'];
+/** Véu da abertura imersiva pela claridade da parte de baixo da foto (1 a 3, como nas imagens do banco). */
+function veuDe(luz) {
+  const l = Number.isFinite(Number(luz)) ? Number(luz) : 0.5;
+  return Math.max(1, Math.ceil(3 * Math.max(0, Math.min(1, (l - 0.3) / 0.5))));
+}
+/** As fotos autorizadas que o site oficial recebeu (src/agenda/contas.js fotosDoSite), conferidas; null sem nenhuma. */
+function autorizadasDe(x) {
+  const ok = (f) => Boolean(f && f.aut && /^[a-f0-9]{12}$/.test(String(f.id)) && f.w > 0 && f.h > 0);
+  const a = {
+    rt: x && ok(x.rt) ? x.rt : null,
+    profs: (x && Array.isArray(x.profs) ? x.profs : []).filter(p => p && p.id && p.nome && ok(p.foto)),
+    consultorio: (x && Array.isArray(x.consultorio) ? x.consultorio : []).filter(ok)
+  };
+  return a.rt || a.profs.length || a.consultorio.length ? a : null;
+}
+/**
+ * Onde entra cada foto autorizada (cada uma uma vez só na página):
+ * - abertura: o retrato do dentista do nome da empresa (nas composições arco, orgânica ou dividida da identidade) ou uma
+ *   foto do consultório deitada (a recepção primeiro); o mosaico só com três fotos do consultório (senão, dividida);
+ * - Sobre: o retrato do dentista do nome da empresa (se não abriu a página) ou uma foto do consultório;
+ * - responsável técnico e equipe: o retrato de cada um;
+ * - o que sobra do consultório vai para a Estrutura e a chamada final (fotosDaPagina).
+ */
+function autorizadasDaPagina(c, aut, { pessoa, vr, comp }) {
+  const usadas = new Set();
+  const tirar = (f) => { if (f) usadas.add(f.id); return f || null; };
+  const livres = () => aut.consultorio.filter(f => !usadas.has(f.id)).sort((a, b) => ORDEM_LOCAL.indexOf(a.local) - ORDEM_LOCAL.indexOf(b.local));
+  const retratoDe = (nome) => (aut.profs.find(p => rtEhAPessoa({ responsavel: p.nome }, { nome })) || {}).foto || null;
+  // O retrato do dentista do nome da empresa: o do responsável técnico (quando é ele) ou o do profissional com esse nome
+  const daPessoa = pessoa ? ((aut.rt && c.rt && rtEhAPessoa(c.rt, pessoa) ? aut.rt : null) || retratoDe(pessoa.nome)) : null;
+  const base = comp === 'painel' ? vr.comps[0] : comp;
+  let topo = null;
+  let compTopo = comp;
+  let extras = [];
+  if (daPessoa) {
+    const cp = [base, ...vr.comps].find(x => COM_RETRATO.includes(x));
+    if (cp) { topo = tirar(daPessoa); compTopo = cp; }
+  }
+  if (!topo) {
+    const lista = livres();
+    const f = lista.find(deitada) || (COM_RETRATO.includes(base) ? lista[0] : null);
+    if (f) {
+      compTopo = base;
+      if (base === 'mosaico') {
+        const outras = lista.filter(x => x !== f);
+        if (outras.length >= 2) extras = outras.slice(0, 2);
+        else compTopo = 'dividida';
+      }
+      topo = tirar(f);
+      extras.forEach(tirar);
+    }
+  }
+  const sobre = (daPessoa && !usadas.has(daPessoa.id) ? tirar(daPessoa) : null)
+    || tirar(livres().find(f => ['sala', 'recepcao', 'ambiente'].includes(f.local)) || livres()[0] || null);
+  // Responsável técnico que não é o dentista do nome da empresa: o retrato dele (o enviado como RT ou o de profissional)
+  const rt = c.rt && !rtEhAPessoa(c.rt, pessoa) ? tirar(aut.rt || retratoDe(c.rt.responsavel)) : null;
+  const equipe = {};
+  for (const p of aut.profs) if (!usadas.has(p.foto.id)) equipe[p.id] = tirar(p.foto);
+  return { topo, compTopo, extras, sobre, rt, equipe, resto: livres() };
+}
+
 function fotosDaPagina(c, { chave, id, pessoa, vr }) {
   let comp = composicaoDe(c);
   let fotos = bb.fotosDoSite(c, comp);
   if (comp === 'mosaico' && fotos.hero.length < 2) { comp = 'dividida'; fotos = bb.fotosDoSite(c, comp); }
   const dh = (f) => ((c.pv.fotos || [])[f.k] || {}).dh;
-  const evitar = [c.capa, ...fotos.hero, fotos.sobre, ...fotos.galeria, fotos.final].filter(Boolean).map(dh).filter(Boolean);
+  // Site oficial com fotos autorizadas pelo consultório: elas vêm antes das do Google (que vão para a Estrutura)
+  const aut = c.aut ? autorizadasDaPagina(c, c.aut, { pessoa, vr, comp }) : null;
+  if (aut) {
+    const deslocadas = [];
+    if (aut.topo) {
+      if (comp !== 'painel' && c.capa) deslocadas.push(c.capa, ...fotos.hero);
+      comp = aut.compTopo;
+      fotos = { ...fotos, hero: aut.extras };
+    }
+    if (aut.sobre && fotos.sobre) deslocadas.push(fotos.sobre);
+    // Estrutura: as do consultório que sobram, depois as do Google (múltiplo de 3, até 9); a final: uma que sobrar
+    const todas = [...aut.resto, ...deslocadas, ...fotos.galeria];
+    const n = todas.length >= 3 ? Math.min(9, todas.length - (todas.length % 3)) : 0;
+    const sobra = todas.slice(n);
+    const final = sobra.filter(ehAut).find(deitada) || sobra.find(ehAut) || fotos.final || sobra.find(f => !ehAut(f)) || null;
+    fotos = { ...fotos, sobre: aut.sobre || fotos.sobre, galeria: todas.slice(0, n), final };
+  }
+  const dhDe = (f) => (ehAut(f) ? f.dh : dh(f));
+  const evitar = (aut ? [aut.topo || (comp === 'painel' ? null : c.capa), ...fotos.hero, fotos.sobre, ...fotos.galeria, fotos.final]
+    : [c.capa, ...fotos.hero, fotos.sobre, ...fotos.galeria, fotos.final]).filter(Boolean).map(dhDe).filter(Boolean);
   const banco = il.disponivel(c.r) ? il.escolher({
     chave, idt: id, pessoa: Boolean(pessoa),
     topo: comp === 'painel' ? [...new Set([...vr.comps, 'dividida'])] : [],
@@ -840,7 +982,7 @@ function fotosDaPagina(c, { chave, id, pessoa, vr }) {
     tratamentos: c.vitrine.map(x => ({ id: x.info.id, tema: x.info.foto })),
     evitar
   }) : null;
-  let capa = comp === 'painel' ? null : c.capa;
+  let capa = aut && aut.topo ? aut.topo : comp === 'painel' ? null : c.capa;
   let extrasTopo = fotos.hero;
   if (comp === 'painel' && banco && banco.topo) {
     comp = banco.comp;
@@ -849,7 +991,7 @@ function fotosDaPagina(c, { chave, id, pessoa, vr }) {
     if (comp === 'mosaico' && extrasTopo.length < 2) comp = 'dividida';
   }
   if (banco) c.vitrine.forEach((x, n) => { x.foto = banco.tratamentos[n] || null; });
-  return { comp, capa, extrasTopo, fotos, banco, capaTipo: !capa ? 'nenhuma' : ehBanco(capa) ? 'banco' : 'google' };
+  return { comp, capa, extrasTopo, fotos, banco, aut, capaTipo: !capa ? 'nenhuma' : ehBanco(capa) ? 'banco' : ehAut(capa) ? 'autorizada' : 'google' };
 }
 
 function pagina(lead, opts = {}) {
@@ -863,14 +1005,21 @@ function pagina(lead, opts = {}) {
   // Site oficial: o responsável técnico e o CRO da versão oficial (a exportação só sai com os dois)
   const k = opts.consultorio;
   c.rt = c.oficial && k && k.responsavel && k.cro ? k : null;
+  // Site oficial: as fotos autorizadas pelo consultório na ficha (a demonstração nunca as recebe nem tem a rota delas)
+  c.aut = c.oficial && c.r.odFoto ? autorizadasDe(opts.fotosAutorizadas) : null;
   c.vitrine = vitrineDe(c);
   const f = fotosDaPagina(c, { chave, id, pessoa, vr });
   const comp = f.comp;
   c.od = {
     id, idt: IDENTIDADES[id], pessoa, chave, vr, comp, capa: f.capa, extrasTopo: f.extrasTopo, capaTipo: f.capaTipo,
-    fotos: f.fotos, banco: f.banco, invBase: cores.base === 'escuro' ? 'claro' : 'escuro',
+    fotos: f.fotos, banco: f.banco, aut: f.aut, invBase: cores.base === 'escuro' ? 'claro' : 'escuro',
     mono: monogramaDe(c.n)
   };
+  // Com fotos autorizadas, algumas do Google podem sair da página: os créditos ficam só com as que aparecem
+  if (f.aut) {
+    const google = [f.capa, ...f.extrasTopo, f.fotos.sobre, ...f.fotos.galeria, f.fotos.final].filter(x => x && !ehAut(x) && !ehBanco(x));
+    c.creditos = [...new Set(google.map(x => x.autor).filter(Boolean))];
+  }
   const t = c.t;
   const blocos = blocosDe(c);
   const RENDER = {
@@ -904,7 +1053,9 @@ function pagina(lead, opts = {}) {
   if (capa && comp !== 'painel') {
     capaPreload = ehBanco(capa)
       ? il.preload(c.r, capa, TAMANHOS[comp])
-      : `<link rel="preload" as="image" href="${esc(c.r.foto(capa.k, 800))}" imagesrcset="${LARGURAS.map(w => `${esc(c.r.foto(capa.k, w))} ${w}w`).join(', ')}" imagesizes="${TAMANHOS[comp]}" fetchpriority="high">`;
+      : ehAut(capa)
+        ? `<link rel="preload" as="image" href="${esc(c.r.odFoto(capa.id, 800))}" imagesrcset="${srcsetAut(c, capa)}" imagesizes="${TAMANHOS[comp]}" fetchpriority="high">`
+        : `<link rel="preload" as="image" href="${esc(c.r.foto(capa.k, 800))}" imagesrcset="${LARGURAS.map(w => `${esc(c.r.foto(capa.k, w))} ${w}w`).join(', ')}" imagesizes="${TAMANHOS[comp]}" fetchpriority="high">`;
   }
   const url = c.base && !c.oficial ? `${c.base}/p/${c.pv.slug}` : '';
   let ogImg = '';

@@ -649,6 +649,58 @@
 .od .od-membro p:not(.od-membro-cargo) { margin: 12px 0 0; color: var(--tinta-2); font-size: .9375rem; }
 .od .od-membro > p:last-of-type { margin-bottom: 22px; }
 .od .od-membro-btn { margin-top: auto; }
+/* Retrato autorizado na abertura (site oficial): no celular e no tablet, a moldura fica em pé (o arco e a forma
+   orgânica, centralizados), para o rosto e o queixo não serem cortados por uma moldura deitada */
+@media (max-width: 959px) {
+  .od .od-capa-retrato .od-capa { height: clamp(240px, 36svh, 330px); }
+  .od .od-capa-retrato.od-recorte-arco .od-capa, .od .od-capa-retrato.od-recorte-organica .od-capa { width: min(100% - 2 * var(--g), 290px); margin-inline: auto; }
+}
+@media (min-width: 640px) and (max-width: 959px) {
+  .od .od-capa-retrato .od-capa { height: clamp(340px, 44svh, 460px); }
+  .od .od-capa-retrato.od-recorte-arco .od-capa, .od .od-capa-retrato.od-recorte-organica .od-capa { width: min(100% - 2 * var(--g), 380px); }
+}
+
+/* ── Retratos autorizados pelo consultório (só no site oficial; na demonstração, as placas tipográficas) ── */
+/* Equipe: o retrato no alto da placa; com um ou dois profissionais, no computador, o retrato ao lado */
+.od .od-placa.com-retrato { padding: 0; overflow: hidden; }
+.od .od-placa.com-retrato::before { display: none; }
+.od .od-placa-retrato { position: relative; align-self: stretch; margin: 0; aspect-ratio: 4 / 5; overflow: hidden; background: var(--alt); }
+.od .od-placa-retrato img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .7s var(--suave-mov); }
+.od .od-placa.com-retrato:hover .od-placa-retrato img { transform: scale(1.03); }
+.od .od-placa-corpo { display: flex; flex: 1; flex-direction: column; align-items: flex-start; align-self: stretch; padding: 22px 26px 26px; }
+.od .od-placa-corpo > p:last-of-type { margin-bottom: 22px; }
+.od.forma-arco .od-placa-retrato { margin: 14px 14px 0; border-radius: 999px 999px var(--r-sm) var(--r-sm); }
+.od.forma-organica .od-placa-retrato { margin: 14px 14px 0; border-radius: 46% 54% 42% 58% / 40% 42% 58% 60%; }
+.od.forma-reta .od-placa-retrato::after { content: ""; position: absolute; inset: 10px; border: 1px solid rgba(255, 255, 255, .55); pointer-events: none; }
+/* Quem não tem retrato numa equipe com retratos: painel tipográfico do mesmo tamanho (iniciais e ornamento) */
+.od .od-placa-mono { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: var(--cor-suave); color: var(--acento-texto); }
+.od .od-placa-ini { font-family: var(--f-tit); font-weight: var(--tit-peso); font-size: calc(clamp(4rem, 3.2rem + 3vw, 6rem) * var(--tit-escala)); line-height: 1; letter-spacing: .04em; text-transform: uppercase; }
+.od.id-sofisticada .od-placa-ini { font-style: var(--em-estilo); }
+.od .od-placa-mono .od-orn { width: 84px; }
+.od.forma-reta .od-placa-mono::after { border-color: currentColor; opacity: .22; }
+/* celular: o retrato quadrado (a seção não fica longa) e o painel tipográfico mais baixo */
+@media (max-width: 767px) {
+  .od .od-placa-retrato { aspect-ratio: 1 / 1; }
+  .od .od-placa-mono { aspect-ratio: auto; min-height: 148px; padding: 26px 0; }
+}
+@media (min-width: 768px) { .od .od-equipe-lista.com-retratos { align-items: stretch; } }
+@media (min-width: 1100px) {
+  .od .od-equipe-lista.n1 .od-placa.com-retrato, .od .od-equipe-lista.n2 .od-placa.com-retrato { grid-template-columns: minmax(0, 40%) minmax(0, 1fr); column-gap: 0; padding: 0; }
+  .od .od-equipe-lista.n1 .od-placa-retrato, .od .od-equipe-lista.n2 .od-placa-retrato { grid-column: 1; grid-row: 1; aspect-ratio: auto; min-height: 340px; height: 100%; }
+  .od .od-equipe-lista.n1 .od-placa-corpo, .od .od-equipe-lista.n2 .od-placa-corpo { grid-column: 2; grid-row: 1; justify-content: center; padding: 36px 36px 34px; }
+  .od.forma-arco .od-equipe-lista.n1 .od-placa-retrato, .od.forma-arco .od-equipe-lista.n2 .od-placa-retrato,
+  .od.forma-organica .od-equipe-lista.n1 .od-placa-retrato, .od.forma-organica .od-equipe-lista.n2 .od-placa-retrato { margin: 14px 0 14px 14px; height: calc(100% - 28px); }
+}
+/* Responsável técnico: o retrato ao lado do nome */
+.od .od-rt.com-retrato { display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: 18px; align-items: start; }
+.od .od-rt.com-retrato > :not(.od-rt-retrato) { grid-column: 2; }
+.od .od-rt-retrato { grid-column: 1; grid-row: 1 / span 4; margin: 0; aspect-ratio: 4 / 5; overflow: hidden; border-radius: var(--r-sm); background: var(--alt); }
+.od .od-rt-retrato img { display: block; width: 100%; height: 100%; object-fit: cover; }
+@media (min-width: 960px) { .od .od-rt.com-retrato { grid-template-columns: 120px minmax(0, 1fr); column-gap: 22px; } }
+.od.forma-arco .od-rt-retrato { border-radius: 999px 999px var(--r-sm) var(--r-sm); }
+.od.forma-organica .od-rt-retrato { border-radius: 46% 54% 50% 50% / 42% 44% 56% 58%; }
+.od.forma-reta .od-rt-retrato { border-radius: 0; }
+@media (prefers-reduced-motion: reduce) { .od .od-placa.com-retrato:hover .od-placa-retrato img { transform: none; } }
 
 /* ── Estrutura do consultório (fotos reais) ── */
 .od .od-galeria { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

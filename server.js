@@ -650,6 +650,82 @@ app.put('/api/leads/:id/oficial/consultorio', async (req, res) => {
   }
 });
 
+// Consultório: fotos autorizadas pelo consultório (retratos e fotos do consultório), só para o site oficial (.zip).
+// A imagem vem pura no corpo (Content-Type image/jpeg ou image/png, até 12 MB); os dados, no endereço:
+// tipo=retrato&quem=rt|p:<id> ou tipo=consultorio&local=recepcao|sala|equipamentos|fachada|ambiente, alt (opcional)
+// e autorizado=1 (a GBL confirma a autorização do consultório e das pessoas da foto). Arquivos: src/agenda/fotos-consultorio.js.
+const fotosConsultorio = require('./src/agenda/fotos-consultorio');
+const corpoDaFoto = express.raw({ type: () => true, limit: fotosConsultorio.MAX_BYTES });
+const SO_CONSULTORIO = 'Só consultórios de odontologia têm fotos autorizadas.';
+/** Antes de receber a imagem: a conta, o nicho, a autorização e os dados da foto (nada é lido se algo faltar). */
+function conferirEnvioDeFoto(req, res, next) {
+  const achou = contaDoLead(req, res);
+  if (!achou) return;
+  if (achou.k.NICHO !== 'odontologia') return res.status(400).json({ error: SO_CONSULTORIO });
+  if (String(req.query.autorizado || '') !== '1') {
+    return res.status(400).json({ error: 'Marque a autorização: o consultório autorizou o uso da foto no site oficial, e as pessoas que aparecem nela também.' });
+  }
+  const q = (k) => String(req.query[k] || '');
+  const dados = { tipo: q('tipo'), quem: q('quem'), local: q('local'), alt: q('alt') };
+  const x = achou.k.dadosDaFoto(achou.lead.oficial.codigo, dados);
+  if (!x.ok) return res.status(x.status || 400).json({ error: x.erro });
+  res.locals.envio = { ...achou, dados };
+  next();
+}
+function receberFoto(req, res, next) {
+  corpoDaFoto(req, res, (e) => {
+    if (e && e.type === 'entity.too.large') return res.status(413).json({ error: 'A foto passa de 12 MB. Envie uma versão menor.' });
+    if (e) return res.status(400).json({ error: 'A foto não chegou inteira. Tente de novo.' });
+    next();
+  });
+}
+app.post('/api/leads/:id/oficial/fotos', conferirEnvioDeFoto, receberFoto, async (req, res) => {
+  const { lead, k, dados } = res.locals.envio;
+  const codigo = lead.oficial.codigo;
+  let preparada = null;
+  try {
+    preparada = await fotosConsultorio.preparar(codigo, Buffer.isBuffer(req.body) ? req.body : null, req.get('content-type'));
+    const r = await k.adicionarFoto(codigo, dados, preparada);
+    if (!r.ok) {
+      await fotosConsultorio.apagar(codigo, preparada.id);
+      return res.status(r.status || 400).json({ error: r.erro, ficha: fichaCompleta(lead.id) });
+    }
+    for (const antiga of r.apagar) await fotosConsultorio.apagar(codigo, antiga);
+    res.json({ ficha: fichaCompleta(lead.id), foto: { id: r.foto.id } });
+  } catch (e) {
+    if (preparada) await fotosConsultorio.apagar(codigo, preparada.id).catch(() => {});
+    if (!e.status) console.error('[consultorios] foto não registrada:', e.code || e.message);
+    res.status(e.status || 500).json({ error: e.status ? e.message : 'Não foi possível salvar a foto agora. Nada foi alterado: tente de novo.' });
+  }
+});
+// Miniatura para a ficha (só com login; nunca em cache compartilhado)
+app.get('/api/leads/:id/oficial/fotos/:foto/:w(480|800|1200)', (req, res) => {
+  const achou = contaDoLead(req, res);
+  if (!achou) return;
+  const codigo = achou.lead.oficial.codigo;
+  const c = achou.k.NICHO === 'odontologia' ? achou.k.conta(codigo) : null;
+  const arq = c && (c.fotos || []).some(f => f.id === req.params.foto) ? fotosConsultorio.arquivo(codigo, req.params.foto, Number(req.params.w)) : '';
+  if (!arq) return res.status(404).json({ error: 'Foto não encontrada.' });
+  res.set('Cache-Control', 'private, no-store');
+  res.type('image/jpeg').sendFile(arq);
+});
+// Remover: tira do site oficial e apaga os arquivos
+app.delete('/api/leads/:id/oficial/fotos/:foto', async (req, res) => {
+  const achou = contaDoLead(req, res);
+  if (!achou) return;
+  const { lead, k } = achou;
+  if (k.NICHO !== 'odontologia') return res.status(400).json({ error: SO_CONSULTORIO });
+  try {
+    const r = await k.removerFoto(lead.oficial.codigo, String(req.params.foto));
+    if (!r.ok) return res.status(r.status || 400).json({ error: r.erro, ficha: fichaCompleta(lead.id) });
+    await fotosConsultorio.apagar(lead.oficial.codigo, r.foto.id);
+    res.json({ ficha: fichaCompleta(lead.id) });
+  } catch (e) {
+    if (!e.status) console.error('[consultorios] foto não removida:', e.code || e.message);
+    res.status(e.status || 500).json({ error: e.status ? e.message : 'Não foi possível remover agora. Nada foi alterado: tente de novo.' });
+  }
+});
+
 app.post('/api/leads/:id/refresh', async (req, res) => {
   try {
     await google.refresh(req.params.id);

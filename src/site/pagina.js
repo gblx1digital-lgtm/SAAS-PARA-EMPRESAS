@@ -49,7 +49,9 @@ const ROTAS_EXPORTACAO = {
   css: 'assets/site.css', js: 'assets/site.js', tema: 'assets/tema.css', icone: 'assets/icone.svg', bb: 'assets/barbearia.css', od: 'assets/odontologia.css', odJs: 'assets/odontologia.js',
   fonteHtml: (a) => `assets/${a}`, fonteCss: (a) => a,
   foto: (k, w) => `fotos/foto-${k + 1}-${w}.jpg`,
-  odBanco: (a) => `assets/ilustrativas/${a}`
+  odBanco: (a) => `assets/ilustrativas/${a}`,
+  // Odontologia, só no site oficial: fotos autorizadas pelo consultório (src/agenda/fotos-consultorio.js)
+  odFoto: (id, w) => `fotos/consultorio-${id}-${w}.jpg`
 };
 
 /** Tudo o que as seções precisam, calculado uma vez. */

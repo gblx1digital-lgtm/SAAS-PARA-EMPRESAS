@@ -467,3 +467,22 @@ dl.estrategia ul { margin: 0; padding-left: 16px; }
 .of-opcionais[open] > summary { margin-bottom: 8px; }
 .of-opcionais summary { cursor: pointer; font-weight: 600; }
 .of-opcionais .of-campo + .of-campo { margin-top: 10px; }
+/* Consultório: fotos autorizadas (retratos e fotos do consultório, só no site oficial) */
+.of-fotos { max-width: 640px; }
+.of-fotos > p { margin: 0 0 6px; }
+.of-fotos-lista { margin: 10px 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.of-foto { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.of-foto img { width: 88px; height: 66px; object-fit: cover; border-radius: 6px; background: #f3f4f6; }
+.of-foto-fora { border-color: #fcd34d; background: #fffbeb; }
+.of-foto-aviso { color: #92400e; }
+.of-foto-form { display: grid; gap: 10px; margin: 10px 0; padding: 12px; border: 1px dashed var(--line); border-radius: 10px; }
+.of-campo select { width: 100%; }
+.of-site .of-autorizo { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-weight: 600; }
+.of-autorizo input { flex: none; width: 18px; height: 18px; margin-top: 2px; padding: 0; }
+.of-foto-previa { display: block; max-width: 220px; max-height: 180px; border-radius: 8px; border: 1px solid var(--line); object-fit: contain; background: #f9fafb; }
+.of-foto-previa[hidden] { display: none; }
+@media (max-width: 520px) {
+  .of-foto { grid-template-columns: 72px minmax(0, 1fr); }
+  .of-foto img { width: 72px; height: 54px; }
+  .of-foto .btn { grid-column: 1 / -1; justify-self: start; }
+}

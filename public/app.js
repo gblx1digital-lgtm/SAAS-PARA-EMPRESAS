@@ -449,6 +449,110 @@ const consultorioDoForm = () => ({
   especialidades: ($('#d-od-esp') || {}).value || '', formacao: ($('#d-od-form') || {}).value || '', texto: ($('#d-od-texto') || {}).value || ''
 });
 
+/**
+ * Consultório: fotos autorizadas pelo consultório (retrato de cada profissional e fotos reais do consultório). Entram só
+ * no site oficial (.zip), nunca na demonstração. Cada envio exige a caixa da autorização; "Remover" apaga os arquivos.
+ */
+const LOCAIS_FOTO = { recepcao: 'Recepção', sala: 'Sala de atendimento', equipamentos: 'Equipamentos', fachada: 'Fachada', ambiente: 'Ambiente' };
+function fotosOficialHtml(l, o) {
+  const fotos = o.fotos || [];
+  const id = encodeURIComponent(l.id);
+  const lim = o.fotosLimite || 9;
+  const nCons = fotos.filter(f => f.tipo === 'consultorio').length;
+  const pessoas = o.retratosPossiveis || [];
+  const item = (f) => `<li class="of-foto${f.valeNoSite ? '' : ' of-foto-fora'}">
+        <img src="/api/leads/${id}/oficial/fotos/${encodeURIComponent(f.id)}/480" alt="${esc(f.alt)}" loading="lazy" width="88" height="${Math.round(88 * (f.h || 1) / (f.w || 1))}">
+        <span class="small"><strong>${esc(f.tipo === 'retrato' ? `Retrato: ${f.nome}` : LOCAIS_FOTO[f.local] || 'Consultório')}</strong><br><span class="muted">autorização registrada em ${esc(dataCurta(f.autorizadoEm))}</span>${!f.valeNoSite
+    ? `<br><span class="of-foto-aviso">Fora do site: ${esc(f.nome)} não está mais ${f.quem === 'rt' ? 'como responsável técnico' : 'na agenda'} com esse nome.</span>`
+    : f.tipo === 'retrato' && f.quem !== 'rt' && !o.agendaAberta ? '<br><span class="muted">Na equipe do site, aparece quando a agenda estiver aberta.</span>' : ''}</span>
+        <button class="btn btn-ghost btn-sm" type="button" data-oficial="foto-remover" data-foto="${esc(f.id)}">Remover</button>
+      </li>`;
+  return `<div class="of-site of-fotos"><p class="small"><strong>Fotos autorizadas pelo consultório</strong> <span class="muted">(só no site oficial, nunca na demonstração)</span></p>
+      <p class="muted small">Retratos dos dentistas e fotos reais do consultório enviadas por ele. No site oficial (.zip), os retratos entram na seção do profissional e da equipe, e as fotos do consultório no topo, em "Sobre" e em "Estrutura", sem o selo de imagem ilustrativa.</p>
+      ${fotos.length ? `<ul class="of-fotos-lista">${fotos.map(item).join('')}</ul>` : ''}
+      <div class="of-foto-form">
+        <div class="of-campos2">
+          <div class="of-campo"><label class="small" for="d-foto-tipo">Tipo</label><select id="d-foto-tipo"><option value="consultorio">Foto do consultório (${nCons} de ${lim})</option>${pessoas.length ? '<option value="retrato">Retrato de um profissional</option>' : ''}</select></div>
+          <div class="of-campo" id="d-foto-local-campo"><label class="small" for="d-foto-local">Onde foi tirada</label><select id="d-foto-local">${Object.entries(LOCAIS_FOTO).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></div>
+          <div class="of-campo" id="d-foto-quem-campo" hidden><label class="small" for="d-foto-quem">De quem é o retrato</label><select id="d-foto-quem">${pessoas.map(p => `<option value="${esc(p.quem)}">${esc(p.nome)}${p.rt ? ' (responsável técnico)' : ''}</option>`).join('')}</select></div>
+        </div>
+        <div class="of-campo"><label class="small" for="d-foto-alt">Descrição da foto (opcional)</label><input id="d-foto-alt" maxlength="140" autocomplete="off" placeholder="Ex.: Recepção com poltronas e balcão"></div>
+        <div class="of-campo"><label class="small" for="d-foto-arq">Arquivo (JPEG ou PNG, até 12 MB)</label><input id="d-foto-arq" type="file" accept="image/jpeg,image/png"></div>
+        <img id="d-foto-previa" class="of-foto-previa" alt="Prévia da foto escolhida" hidden>
+        <label class="of-autorizo small"><input type="checkbox" id="d-foto-autorizo"> O consultório autorizou o uso desta foto no site oficial, e as pessoas que aparecem nela também autorizaram.</label>
+        <div class="actions"><button class="btn btn-ghost btn-sm" type="button" data-oficial="foto-enviar">Enviar foto</button><span class="muted small" id="d-foto-msg" aria-live="polite"></span></div>
+      </div>
+    </div>`;
+}
+
+/** Envia a foto escolhida: a imagem pura no corpo (a api() manda JSON) e os dados no endereço. */
+async function enviarFotoOficial(t) {
+  const l = CURRENT;
+  const out = (s) => { const m = $('#d-foto-msg'); if (m) m.textContent = s; };
+  const arq = ($('#d-foto-arq') || {}).files ? $('#d-foto-arq').files[0] : null;
+  if (!arq) return out('Escolha o arquivo da foto.');
+  if (!$('#d-foto-autorizo').checked) return out('Marque a autorização do consultório (e das pessoas da foto) antes de enviar.');
+  if (arq.size > 12 * 1024 * 1024) return out('A foto passa de 12 MB. Peça uma versão menor ao consultório.');
+  const tipo = $('#d-foto-tipo').value;
+  const q = new URLSearchParams({ tipo, autorizado: '1', alt: ($('#d-foto-alt') || {}).value || '' });
+  if (tipo === 'retrato') q.set('quem', $('#d-foto-quem').value); else q.set('local', $('#d-foto-local').value);
+  t.disabled = true;
+  out('Enviando e preparando a foto...');
+  try {
+    const res = await fetch(`/api/leads/${encodeURIComponent(l.id)}/oficial/fotos?${q}`, { method: 'POST', headers: { 'Content-Type': arq.type || 'application/octet-stream' }, body: arq });
+    if (res.status === 401) { window.location.href = '/login'; return; }
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(json.error || `Erro ${res.status}`), { data: json });
+    atualizarFicha(json.ficha, { oficial: true });
+    out('Foto salva ✓ Exporte o .zip de novo para o site mostrar.');
+  } catch (err) {
+    t.disabled = false;
+    if (err.data && err.data.ficha) atualizarFicha(err.data.ficha, { oficial: true });
+    out(err.message);
+  }
+}
+
+/** "Remover": apaga os arquivos da foto; ela sai do site oficial na próxima exportação do .zip. */
+async function removerFotoOficial(t) {
+  const out = (s) => { const m = $('#d-foto-msg'); if (m) m.textContent = s; };
+  if (!confirm('Remover esta foto? Os arquivos são apagados, e ela sai do site oficial quando você exportar o .zip de novo.')) return;
+  t.disabled = true;
+  try {
+    const r = await api(`/api/leads/${encodeURIComponent(CURRENT.id)}/oficial/fotos/${encodeURIComponent(t.dataset.foto)}`, { method: 'DELETE' });
+    atualizarFicha(r.ficha, { oficial: true });
+    out('Foto removida. Exporte o .zip de novo para o site oficial ficar sem ela.');
+  } catch (err) {
+    t.disabled = false;
+    out(err.message);
+  }
+}
+
+// Fotos autorizadas: o tipo escolhe o campo (onde foi tirada / de quem é), e a foto escolhida aparece em prévia
+$('#d-body').addEventListener('change', (e) => {
+  const form = e.target.closest && e.target.closest('.of-foto-form');
+  if (!form) return;
+  form.dataset.dirty = '1';
+  if (e.target.id === 'd-foto-tipo') {
+    const retrato = e.target.value === 'retrato';
+    $('#d-foto-local-campo').hidden = retrato;
+    $('#d-foto-quem-campo').hidden = !retrato;
+  }
+  if (e.target.id === 'd-foto-arq') {
+    const img = $('#d-foto-previa');
+    const arq = e.target.files && e.target.files[0];
+    img.hidden = true;
+    img.removeAttribute('src');
+    $('#d-foto-msg').textContent = '';
+    if (!arq) return;
+    if (!/^image\/(jpeg|png)$/.test(arq.type)) { $('#d-foto-msg').textContent = /hei[cf]/i.test(arq.type + arq.name) ? 'Foto em HEIC não é aceita. No iPhone, peça a foto em JPEG (Ajustes › Câmera › Formatos › "Mais compatível").' : 'Escolha uma foto em JPEG ou PNG.'; return; }
+    if (arq.size > 12 * 1024 * 1024) { $('#d-foto-msg').textContent = 'A foto passa de 12 MB. Peça uma versão menor ao consultório.'; return; }
+    // Prévia por data URL (a política de segurança da tela não aceita blob:)
+    const leitor = new FileReader();
+    leitor.onload = () => { if (e.target.files[0] === arq) { img.src = leitor.result; img.hidden = false; } };
+    leitor.readAsDataURL(arq);
+  }
+});
+
 function oficialHtml(l) {
   const o = l.oficial;
   if (!o) return '';
@@ -495,7 +599,8 @@ function oficialHtml(l) {
     ${!o.agendaAberta && o.situacao !== 'suspensa' ? `<p class="small"><strong>Para abrir a agenda:</strong></p><ul class="of-pend small">${pend.map(p => `<li class="${p.ok ? 'ok' : 'falta'}">${p.ok ? '✓' : '✕'} ${esc(p.ok ? ((od ? PEND_OK_OD : PEND_OK)[p.id] || 'Pronto') : p.texto)}</li>`).join('')}</ul>
       <p class="muted small">${tx('Quem completa isso é o dono, no painel.', 'Quem completa isso é o consultório, no painel.')} Você também pode entrar no painel daqui (logado no sistema), com o aviso "Acesso da GBL".</p>` : ''}
     ${od ? `<div class="of-site"><p class="small"><strong>Responsável técnico e textos do site oficial</strong></p>${consultorioForm(o.consultorio || {})}
-      <div class="actions">${botao('consultorio', 'Salvar dados do consultório')}</div></div>` : ''}
+      <div class="actions">${botao('consultorio', 'Salvar dados do consultório')}</div></div>
+    ${fotosOficialHtml(l, o)}` : ''}
     <div class="of-site"><label class="small" for="d-oficial-site">Endereço do site do cliente (opcional)</label>
       <div class="insta-edit"><input id="d-oficial-site" type="url" inputmode="url" placeholder="${tx('https://www.barbearia.com.br', 'https://www.consultorio.com.br')}" value="${esc(o.siteUrl || '')}">${botao('site', 'Salvar')}</div></div>
     <div class="actions">
@@ -516,6 +621,8 @@ async function acaoOficial(t, acao) {
   const id = encodeURIComponent(l.id);
   const o = l.oficial || {};
   const out = (s) => { const m = $('#d-oficial-msg'); if (m) m.textContent = s; };
+  if (acao === 'foto-enviar') return enviarFotoOficial(t);
+  if (acao === 'foto-remover') return removerFotoOficial(t);
   if (acao.startsWith('copiar-')) {
     const v = acao === 'copiar-senha' ? (SENHA_MOSTRADA && SENHA_MOSTRADA.senha) : (o.urls || {})[acao.slice(7)];
     try { await navigator.clipboard.writeText(v || ''); out('Copiado ✓'); } catch (err) { out('Não deu para copiar: selecione e copie.'); }
@@ -696,7 +803,7 @@ document.addEventListener('click', (e) => {
 // O link "Abrir no WhatsApp com a mensagem" acompanha o que você está editando
 $('#d-body').addEventListener('input', (e) => {
   // Consultório: o que você digita no responsável técnico e no CRO não some quando a ficha se atualiza sozinha
-  const k = e.target.closest && e.target.closest('.of-consultorio');
+  const k = e.target.closest && e.target.closest('.of-consultorio, .of-foto-form');
   if (k) k.dataset.dirty = '1';
   if (e.target.id !== 'd-ia-texto' || !CURRENT) return;
   e.target.dataset.dirty = '1';
@@ -713,7 +820,7 @@ function atualizarFicha(l, { forcar = false, oficial = false } = {}) {
   CURRENT = l;
   if ($('#d-previa')) $('#d-previa').innerHTML = previaHtml(l);
   const of = $('#d-oficial');
-  if (of && (forcar || oficial || !of.querySelector('.of-consultorio[data-dirty]'))) of.innerHTML = oficialHtml(l);
+  if (of && (forcar || oficial || !of.querySelector('.of-consultorio[data-dirty], .of-foto-form[data-dirty]'))) of.innerHTML = oficialHtml(l);
   const ta = $('#d-ia-texto');
   if (forcar || !ta || !ta.dataset.dirty) { if ($('#d-ia')) $('#d-ia').innerHTML = iaHtml(l); }
   acompanharFicha();

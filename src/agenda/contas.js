@@ -559,6 +559,103 @@ function criar(nicho) {
     await mudarConta(codigo, (x) => { evento(x, 'acesso-gbl', T.acessoGbl); }).catch(() => {});
   }
 
+  // ─── Fotos autorizadas (só consultório; os arquivos: src/agenda/fotos-consultorio.js) ───
+  // conta.fotos: [{ id, tipo: 'retrato' | 'consultorio', quem: 'rt' | 'p:<id>', nome, local, alt, w, h, luz, dh,
+  // autorizadoEm, por }]. O retrato guarda o nome de quem aparece nele: só vale enquanto essa pessoa continua na conta
+  // com o mesmo nome (o responsável técnico ou um profissional ativo da agenda).
+  const FC = () => require('./fotos-consultorio');
+  /** Profissionais ativos da agenda (para os retratos); agenda com problema: nenhum. */
+  function profissionaisAtivos(codigo) {
+    try { return agenda(codigo).db.profissionais.filter(p => p.ativo !== false); } catch (e) { return []; }
+  }
+  function retratoVale(c, f, profs) {
+    if (f.quem === 'rt') return Boolean(c.consultorio && c.consultorio.responsavel === f.nome);
+    return profs.some(p => `p:${p.id}` === f.quem && p.nome === f.nome);
+  }
+  const nomeDoLocal = (local) => (FC().LOCAIS[local] || 'Consultório').toLowerCase();
+  /** Confere os dados de uma foto na conta c: { ok, status, erro } ou { ok: true, dados: { tipo, quem, nome, local, alt } }. */
+  function dadosDaFotoEm(c, codigo, entrada) {
+    if (!OD) return { ok: false, status: 400, erro: 'Só consultórios de odontologia têm fotos autorizadas.' };
+    if (!c) return { ok: false, status: 404, erro: T.naoEncontrada };
+    const e = entrada || {};
+    const alt = linha(e.alt, 140);
+    if (e.tipo === 'retrato') {
+      const quem = String(e.quem || '');
+      let nome = '';
+      if (quem === 'rt') nome = (c.consultorio && c.consultorio.responsavel) || '';
+      else if (/^p:[a-z0-9]{2,40}$/i.test(quem)) nome = (profissionaisAtivos(codigo).find(p => `p:${p.id}` === quem) || {}).nome || '';
+      if (!nome) return { ok: false, status: 400, erro: 'Escolha de quem é o retrato: o responsável técnico ou um profissional ativo da agenda.' };
+      return { ok: true, dados: { tipo: 'retrato', quem, nome, alt: alt || `Retrato de ${nome}` } };
+    }
+    if (e.tipo === 'consultorio') {
+      const local = String(e.local || '');
+      if (!FC().LOCAIS[local]) return { ok: false, status: 400, erro: 'Escolha onde a foto foi tirada: recepção, sala de atendimento, equipamentos, fachada ou ambiente.' };
+      if ((c.fotos || []).filter(f => f.tipo === 'consultorio').length >= FC().MAX_CONSULTORIO) {
+        return { ok: false, status: 409, erro: `O site usa até ${FC().MAX_CONSULTORIO} fotos do consultório. Remova uma antes de enviar outra.` };
+      }
+      return { ok: true, dados: { tipo: 'consultorio', local, alt: alt || `${FC().LOCAIS[local]} do consultório` } };
+    }
+    return { ok: false, status: 400, erro: 'Escolha o tipo da foto: retrato de um profissional ou foto do consultório.' };
+  }
+  /** Os dados de uma foto antes de preparar a imagem (a conta como está agora). */
+  const dadosDaFoto = (codigo, entrada) => dadosDaFotoEm(conta(codigo), codigo, entrada);
+  /**
+   * Registra a foto já preparada (fotos-consultorio.preparar: { id, w, h, luz, dh }) com a autorização. Confere os dados
+   * de novo, dentro da trava (a conta pode ter mudado durante o preparo). Um retrato novo da mesma pessoa substitui o
+   * antigo. Devolve { ok, status, erro } ou { ok: true, conta, foto, apagar: [ids das fotos substituídas] }.
+   */
+  async function adicionarFoto(codigo, entrada, preparada) {
+    let r = null;
+    const nova = await mudarConta(codigo, (k) => {
+      const x = dadosDaFotoEm(k, codigo, entrada);
+      if (!x.ok) { r = x; return false; }
+      const lista = Array.isArray(k.fotos) ? k.fotos : [];
+      const antigas = x.dados.tipo === 'retrato' ? lista.filter(f => f.tipo === 'retrato' && f.quem === x.dados.quem) : [];
+      const foto = {
+        id: preparada.id, ...x.dados, w: preparada.w, h: preparada.h, luz: preparada.luz, ...(preparada.dh ? { dh: preparada.dh } : {}),
+        autorizadoEm: agoraIso(), por: 'gbl'
+      };
+      k.fotos = [...lista.filter(f => !antigas.includes(f)), foto];
+      evento(k, 'foto', x.dados.tipo === 'retrato'
+        ? `Foto autorizada: retrato de ${x.dados.nome}${antigas.length ? ' (no lugar do anterior)' : ''}.`
+        : `Foto autorizada: ${nomeDoLocal(x.dados.local)}.`);
+      r = { ok: true, foto, apagar: antigas.map(f => f.id) };
+    });
+    return r && r.ok ? { ...r, conta: nova } : r || { ok: false, status: 500, erro: 'A foto não foi registrada.' };
+  }
+  /** Tira a foto da conta (os arquivos são apagados pela rota, depois de gravar). { ok, status, erro, conta, foto } */
+  async function removerFoto(codigo, id) {
+    if (!OD) return { ok: false, status: 400, erro: 'Só consultórios de odontologia têm fotos autorizadas.' };
+    let achou = null;
+    const nova = await mudarConta(codigo, (k) => {
+      achou = (k.fotos || []).find(f => f.id === id) || null;
+      if (!achou) return false;
+      k.fotos = k.fotos.filter(f => f !== achou);
+      evento(k, 'foto', achou.tipo === 'retrato' ? `Foto removida: retrato de ${achou.nome}.` : `Foto removida: ${nomeDoLocal(achou.local)}.`);
+    });
+    return achou ? { ok: true, conta: nova, foto: achou } : { ok: false, status: 404, erro: 'Foto não encontrada.' };
+  }
+  /**
+   * As fotos que o site oficial pode usar agora (os arquivos existem; retratos só de quem continua na conta com o mesmo
+   * nome), no formato do site: { rt, profs: [{ id, nome, foto }], consultorio: [foto] } ou null (nenhuma).
+   * foto: { aut: true, id, tipo, local, nome, w, h, luz, dh, alt, autorizadoEm }.
+   */
+  function fotosDoSite(codigo) {
+    const c = OD ? conta(codigo) : null;
+    if (!c || !(c.fotos || []).length) return null;
+    const profs = profissionaisAtivos(codigo);
+    const fc = FC();
+    const validas = c.fotos.filter(f => (f.tipo !== 'retrato' || retratoVale(c, f, profs)) && fc.LARGURAS.every(w => fc.arquivo(codigo, f.id, w)));
+    if (!validas.length) return null;
+    const site = (f) => ({ aut: true, id: f.id, tipo: f.tipo, local: f.local || '', nome: f.nome || '', w: f.w, h: f.h, luz: f.luz, dh: f.dh || '', alt: f.alt || '', autorizadoEm: f.autorizadoEm });
+    const rt = validas.find(f => f.tipo === 'retrato' && f.quem === 'rt');
+    return {
+      rt: rt ? site(rt) : null,
+      profs: validas.filter(f => f.tipo === 'retrato' && f.quem !== 'rt').map(f => ({ id: f.quem.slice(2), nome: f.nome, foto: site(f) })),
+      consultorio: validas.filter(f => f.tipo === 'consultorio').map(site)
+    };
+  }
+
   // ─── Cópias de segurança ────────────────────────────────────────────────────
   async function listarCopias(codigo) {
     try {
@@ -670,6 +767,14 @@ function criar(nicho) {
       r.nicho = 'odontologia';
       const k = c.consultorio || {};
       r.consultorio = { responsavel: k.responsavel || '', cro: k.cro || '', especialidades: k.especialidades || '', formacao: k.formacao || '', texto: k.texto || '' };
+      // Fotos autorizadas: a lista (com o aviso do retrato de quem saiu da conta) e de quem pode haver retrato
+      const profs = profissionaisAtivos(codigo);
+      r.fotos = (c.fotos || []).map(f => ({
+        id: f.id, tipo: f.tipo, quem: f.quem || '', nome: f.nome || '', local: f.local || '', alt: f.alt || '', w: f.w, h: f.h,
+        autorizadoEm: f.autorizadoEm, valeNoSite: f.tipo !== 'retrato' || retratoVale(c, f, profs)
+      }));
+      r.retratosPossiveis = [...(k.responsavel ? [{ quem: 'rt', nome: k.responsavel, rt: true }] : []), ...profs.map(p => ({ quem: `p:${p.id}`, nome: p.nome }))];
+      r.fotosLimite = FC().MAX_CONSULTORIO;
     }
     try {
       const a = agenda(codigo);
@@ -697,6 +802,7 @@ function criar(nicho) {
     NICHO: nicho, PASTA, LIMITE_CLIENTE, SENHA_MIN, codigoValido, conta, agenda, temPasta, danificada, mutar, ativar, novaSenha, trocarSenha, entrar,
     definirSituacao, abrirAgenda, definirSite, definirConsultorio, urlDoSiteValida, atualizarVisual, registrarAcessoGbl, restaurar, listarCopias,
     visaoPublica, visaoDoCliente, resumo, refDe, chaveDoCliente, confereChave, chaveRepeticao, assinar, iguais, aleatorio,
+    dadosDaFoto, adicionarFoto, removerFoto, fotosDoSite,
     bancoInicial: OD ? bancoInicialConsultorio : bancoInicial, problemaDaSenha, senhaAleatoria, falharGravacoes, esquecer, segredo
   };
 }
