@@ -1190,7 +1190,11 @@ async function testesDaPrevia() {
     check('exemplo: começa o site da próxima da fila, sem esperar (a tela manda para Aprovar)', r.s === 200 && r.json.montando === true && r.json.empresa.id === 'emp-603' && r.json.etapa && r.json.etapa.texto, JSON.stringify(r.json));
     f = await esperarSite('emp-603');
     const url3 = f.previa.url;
-    check('exemplo: site pronto, com as 3 fotos, e a mensagem com o link', f.previa.situacao === 'publicada' && f.previa.fotos === 3 && (f.mensagemIA.texto || '').includes(url3) && /abertura dividida/.test(f.previa.combinacao), JSON.stringify({ s: f.previa.situacao, c: f.previa.combinacao }));
+    check('exemplo: site pronto, com as 3 fotos, e a mensagem com o link', f.previa.situacao === 'publicada' && f.previa.fotos === 3 && (f.mensagemIA.texto || '').includes(url3) && /abertura [a-z]+, seções /.test(f.previa.combinacao), JSON.stringify({ s: f.previa.situacao, c: f.previa.combinacao }));
+    // Barbearia (motor de direção criativa): a ficha mostra a direção da IA, com os serviços e a equipe na ordem das seções
+    check('barbearia (motor novo): a ficha mostra a direção criativa da IA (a primeira da lista curta, o conceito, as fontes, a primeira dobra e a ordem das seções, com os serviços e a equipe)',
+      f.previa.criativo && f.previa.criativo.origem === 'ia' && f.previa.criativo.conceito === 'Cuidado perto de casa' && f.previa.criativo.direcao && f.previa.criativo.fontes && f.previa.criativo.primeiraDobra &&
+      f.previa.criativo.ordem.length >= 6 && f.previa.criativo.ordem.some(o => /^serviços /.test(o)) && f.previa.criativo.ordem.some(o => /^equipe /.test(o)), JSON.stringify(f.previa.criativo));
     {
       const linhas = String(f.mensagemIA.texto || '').split('\n').map(x => x.trim());
       check('barbearia: a mensagem leva os 2 links (site e painel), cada um sozinho na linha, o do site primeiro', f.previa.urlPainel === `${url3}/painel` &&
