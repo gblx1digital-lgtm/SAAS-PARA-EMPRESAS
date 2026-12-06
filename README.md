@@ -182,10 +182,10 @@ Para cada empresa da fila, a IA monta um **site de demonstração completo, com 
 1. **Fotos:** o sistema baixa até 8 fotos dela no Google (uma vez só) e prepara os tamanhos para celular e computador.
 2. **Projeto:** a IA dos sites olha a ficha e as fotos e define:
    - a **estratégia**: público, dor principal, ação principal (pedido, agendamento, orçamento, reserva) e oportunidades;
-   - a **direção de arte**: par de fontes, paleta (com a cor da marca, quando aparece nas fotos), tipo de abertura, foto de capa, ordem e variante de cada seção;
+   - a **direção criativa** daquela empresa: o conceito, a paleta (com a cor da marca, quando aparece nas fotos), as fontes, a primeira dobra, o cabeçalho, a ordem e o desenho de cada seção e um estilo exclusivo (veja [Direção criativa de cada site](#direção-criativa-de-cada-site));
    - os **textos**.
 
-   A IA não escreve código: o sistema monta o site com uma biblioteca de componentes testados (5 tipos de abertura, 16 paletas, 8 pares de fontes e variantes de cada seção). Para empresas parecidas não ficarem iguais, a IA recebe as combinações usadas nos últimos sites do mesmo nicho.
+   A IA não escreve a página: o sistema monta o site com um acervo de peças testadas e confere cada escolha. Para empresas parecidas não ficarem iguais, a IA recebe as direções dos últimos sites, e o site pronto é comparado com os anteriores.
 3. **Conferência do projeto:** o sistema arruma o que dá sozinho (sem fotos boas, abertura sem foto; galeria só com 3 fotos boas ou mais; tira a frase que fala de avaliação ou repete o horário) e devolve para a IA reescrever o que sair das regras: preço, telefone, link, emoji, chavão ("Bem-vindo", "qualidade e excelência"...) e texto que ficou faltando depois da limpeza. Se a API recusar o formato do pedido (o "molde" do JSON), o sistema repete sem ele, pedindo o JSON pelo texto, e a conferência é a mesma.
 4. **Conferência no navegador:** o Chromium abre o site no celular (360 px), no tablet (768 px) e no computador (1440 px), tira as capturas e mede:
    - rolagem lateral, texto cortado, contraste, imagens quebradas e erros;
@@ -283,7 +283,8 @@ Para cada empresa da fila, a IA monta um **site de demonstração completo, com 
 | Opus 5.5 | US$ 0,20 a 0,30 |
 | Sonnet 5.5 | US$ 0,10 a 0,15 |
 
-- Com 20 empresas por dia em dias úteis, o Opus 5.5 fica em uns US$ 90 a 140 por mês. Suba o **limite de gasto por mês** (em Mensagens e IA) para **US$ 150**.
+- A direção criativa soma cerca de US$ 0,10 a 0,15 por site no Opus 5.5 (a resposta da IA é maior e a revisão recebe as primeiras dobras de 2 sites anteriores). A comparação com os sites anteriores não usa IA.
+- Com 20 empresas por dia em dias úteis, o Opus 5.5 fica em uns US$ 130 a 200 por mês. Ajuste o **limite de gasto por mês** (em Mensagens e IA) ao que você quer gastar.
 - As fotos contam na cota de fotos do Google Places: até 8 por site, baixadas uma vez só.
 
 **Servidor:**
@@ -303,6 +304,63 @@ Para cada empresa da fila, a IA monta um **site de demonstração completo, com 
 3. No Railway, em **Variables**, crie `PREVIA_URL` com `https://previa.seudominio.com.br`.
 
 > ⚠️ Mensagem com link para quem não tem o seu número aumenta a chance de denúncia e de bloqueio do chip. Mantenha poucas por dia (como 20), o chip só de prospecção e as proteções do envio. O site de demonstração não substitui o site definitivo, feito com o material da empresa para quem se interessar (veja [Sites dos clientes](#sites-dos-clientes)).
+
+### Direção criativa de cada site
+
+Nos 3 nichos (odontologia, barbearia e pizzaria), cada site novo sai com uma **direção criativa própria**, como numa agência: o sistema analisa a empresa, a IA define a direção, o sistema monta, confere e compara com os sites anteriores antes de o site chegar em **Aprovar**. O nicho só define o conteúdo (tratamentos, serviços ou cardápio); o visual sai da empresa.
+
+**Como funciona:**
+1. **Lista curta, sem sorteio:** o sistema compara os dados da empresa com 14 direções (de luxo a institucional, passando por artesanal, urbana, editorial e outras) e fica com 3 ou 4 que combinam com ela. Entram a categoria, os serviços, o público, os horários, o bairro, o nome e as cores e a luz das fotos. As direções dos sites recentes perdem pontos. A mesma empresa dá sempre a mesma lista.
+2. **Direção criativa (IA):** a IA escolhe uma direção da lista e explica por que combina, com fatos da empresa. Ela define:
+   - o conceito, a paleta (o sistema confere o contraste e ajusta) e as fontes;
+   - a primeira dobra (12 composições), o cabeçalho (6), a barra do celular (4) e os títulos das seções (6);
+   - os botões, o ritmo e o espaçamento das seções e as animações;
+   - o plano da página: a ordem e o desenho de cada seção;
+   - os textos.
+3. **Estilo exclusivo:** a IA escreve detalhes de estilo só daquele site, como bordas, sombras e filtros de foto (até cerca de 3 KB). O sistema confere linha a linha e tira o que não pode:
+   - endereço ou imagem de fora;
+   - texto escrito pelo estilo;
+   - elemento preso na tela e animação sem fim;
+   - qualquer coisa que esconda ou cubra os selos, os avisos, os dados legais ou os botões.
+4. **Montagem:** o sistema monta com um acervo de peças testadas. Cada uma tem desenho próprio no celular:
+   - cardápio, serviços ou tratamentos: 8 desenhos;
+   - Sobre: 6;
+   - convite e final: 5 cada;
+   - equipe, "como funciona", dúvidas, localização, galeria e rodapé: 4 cada.
+5. **Conferência no navegador:** as medições de sempre e as do padrão premium (espaço vazio, laterais vazias, trecho longo sem foto, convites longe, foto esticada). O que dá para corrigir sem IA é corrigido sozinho, por exemplo trocar o desenho de uma seção ou pôr uma seção com foto no meio do trecho.
+6. **Comparação com os sites anteriores:** o sistema compara a "assinatura" do site com a dos últimos 20 sites e dos últimos 10 do mesmo nicho. A assinatura junta o desenho das duas primeiras telas, a sequência da página, a direção, a imagem da primeira dobra e os títulos.
+   - **Parecido demais:** o sistema troca sozinho o que mais pesa, dentro da direção.
+   - Se não bastar, a IA refaz sabendo com qual site ficou parecido e em quê.
+7. **Revisão:** a mesma nota de 0 a 10 nos 10 critérios. A IA também recebe o resumo da direção e as primeiras dobras dos 2 sites anteriores mais parecidos.
+
+**Na ficha da empresa**, em **Direção criativa**: o conceito, por que combina, a paleta, as fontes, a primeira dobra, a ordem das seções e **Mais parecido com: X (N%)**.
+
+**Parecido demais mesmo assim:** o site aparece em **Aprovar** com o aviso e **nunca sai sozinho** pelo envio automático, só com a sua aprovação.
+
+**Quando a resposta da IA não serve** (pedido recusado, resposta fora do formato ou cortada): o site sai com a primeira direção da lista curta e os textos padrão, sem gastar outra chamada. Sem crédito, sem chave ou no limite de gasto, nada é montado, como antes.
+
+**Continua valendo:**
+- nada inventado: serviços, tratamentos, preços, credenciais, resultados ou depoimentos;
+- nada de avaliação;
+- nenhuma foto de outra empresa;
+- na odontologia, as imagens do banco sempre com o selo "Imagem ilustrativa".
+
+**Em cada nicho:**
+- **Odontologia:** o agendamento ao longo da página com os próximos horários (só na demonstração), os tratamentos com **Conhecer**, a equipe com o CRO e a versão oficial.
+- **Barbearia:** o agendamento, o painel do dono, a equipe e a mensagem com os 2 links.
+- **Pizzaria:**
+  - o cardápio: sabores da ficha ou marcados como "exemplo", sem preço;
+  - o pedido pelo WhatsApp, com o formulário. Se a ficha diz que a pizzaria não entrega, o site não fala em entrega (nem em retirada, quando ela também não faz);
+  - os horários e a localização;
+  - sem fotos boas, a primeira dobra é tipográfica (não há banco de imagens de pizzaria).
+
+**Sites já feitos:** continuam iguais, com o mesmo link e a mesma página. Com o robô ligado, ele refaz com a direção criativa os sites feitos antes que estão em **Aprovar**:
+- só os não aprovados, não enviados e sem mensagem editada por você;
+- um por vez, **no máximo 5 por dia** (e no máximo metade do limite de sites do dia);
+- com cópia de segurança, que volta se der errado;
+- o link continua o mesmo.
+
+A aba **Aprovar** mostra quantos esperam. Cada site refeito custa um site inteiro.
 
 ## Barbearias: agendamento online e painel do dono
 
@@ -589,6 +647,15 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
 - O `test/odontologia-padrao.js` confere o padrão de qualidade: a régua e as capturas do padrão antes das do site na revisão (com cache), o pedido igual ao de sempre sem padrão e nos outros nichos, marcar e tirar com login, a cópia que sobrevive ao vencimento e a marcação automática (com um nome fictício).
 - O `test/odontologia-refazer.js` confere o robô refazendo os sites do modelo anterior: quem é refeito e quem não é, um por vez, o limite do dia, a cópia que volta (falha, projeto padrão, site com erro e reinício no meio) e o modo automático.
 - O `test/regressao.js` confere que o HTML dos outros nichos e o das prévias de odontologia do modelo anterior continuam idênticos.
+- O `test/criativo-motor.js`, o `test/criativo-barbearia.js` e o `test/criativo-pizzaria.js` conferem a direção criativa nos 3 nichos:
+  - a lista curta pelos dados da empresa, sem sorteio;
+  - o plano, a correção automática e as fotos;
+  - o estilo exclusivo e o que o conferidor tira;
+  - a demonstração, a versão oficial e o .zip;
+  - a IA simulada: resposta normal, recusada, fora do formato e cortada.
+- O `test/criativo-semelhanca.js` confere a comparação com os sites anteriores e a correção do site parecido demais.
+- O `test/criativo-refazer.js` confere o robô refazendo os sites feitos antes, nos 3 nichos.
+- O `test/regressao-criativo.js` trava as páginas dos sites da direção criativa (clínicas, barbearias e pizzarias): a mesma empresa dá sempre a mesma página.
 - O `test/consultorio-oficial.js` confere a versão oficial do consultório, também com um servidor de verdade:
   - ativação só com o responsável técnico e o CRO;
   - 20 pedidos ao mesmo tempo para o mesmo horário: só 1, nos dois tipos de confirmação;
@@ -602,6 +669,7 @@ Para testar o agendamento e o painel num navegador de verdade, no celular e no c
 - barbearia: a demonstração (`test/agenda-navegador.js`) e a versão oficial (`test/oficial-navegador.js`: duas abas disputando o mesmo horário, internet caindo, login e painel do dono);
 - odontologia: a demonstração (`test/odontologia-navegador.js`), os módulos da estrutura própria (`test/odontologia-modulos-navegador.js`: abas e carrossel com clique e teclado, fotos e selos, botão na primeira dobra, movimento reduzido, de 360 a 1440 px) e a versão oficial (`test/consultorio-navegador.js`: o paciente nos dois tipos de confirmação, o consultório confirma e recusa no painel e o paciente vê a resposta, a resposta que se perde no caminho, duas abas disputando o mesmo horário);
 - a conferência completa dos sites (`test/qa-navegador.js`), com as medições da odontologia;
+- a direção criativa (`test/criativo-navegador.js`): cada cabeçalho e cada primeira dobra de 360 a 1920 px, a página inteira, o teclado, o movimento reduzido e o estilo exclusivo, nas clínicas, nas barbearias e nas pizzarias (o pedido pelo formulário, com entrega ou retirada);
 - nos dois nichos, a mesma rotina com que a conferência dos sites percorre o agendamento.
 
 ```bash

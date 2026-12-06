@@ -1,10 +1,14 @@
 #!/usr/bin/env node
 /**
  * Calibração da comparação entre sites (src/site/criativo/semelhanca.js): mede a semelhança entre os sites de hoje
- * de cada nicho e entre os sites do motor novo, e mostra onde ficam os limites.
+ * de cada nicho e entre os sites do motor novo (as clínicas, as barbearias e as pizzarias do acervo dos testes), e
+ * mostra onde ficam os limites.
  * - Os pares de hoje do mesmo nicho (o que você acha parecido) precisam passar do limite;
- * - os pares do motor novo (uma direção por clínica) precisam ficar abaixo dele;
- * - os pares de nichos diferentes mostram o que é "diferente o bastante" com a base visual de hoje.
+ * - os pares do motor novo do mesmo nicho (uma direção por empresa) precisam ficar abaixo dele;
+ * - os pares de nichos diferentes mostram o que é "diferente o bastante" com a base visual de hoje. No motor novo, os
+ *   acervos repetem de propósito algumas direções com a mesma primeira dobra nos 3 nichos (para cada peça aparecer em
+ *   cada nicho): esses pares passam do limite, e é o certo (no sistema, a comparação olha os últimos 20 sites de todos
+ *   os nichos e corrige o site novo).
  * O sistema é montado aqui (com fotos de mentira, tiradas do banco de imagens ilustrativas), numa pasta temporária,
  * e cada site é medido em 360 e 1440 px, como na conferência.
  *
@@ -89,12 +93,14 @@ function sitesDeTeste() {
     lead.previa.expiraEm = futuro();
     sites.push({ grupo: 'hoje', nicho: 'odontologia', sub: 'antiga', lead });
   }
-  // O motor novo: uma clínica por direção
-  const casos = require('../test/fixtures/criativo-casos');
-  for (const c of casos.CASOS) {
-    const { lead } = casos.leadDe(c);
-    lead.previa.expiraEm = futuro();
-    sites.push({ grupo: 'novo', nicho: 'odontologia', lead });
+  // O motor novo: uma clínica, uma barbearia e uma pizzaria por direção (os acervos dos testes)
+  for (const [nicho, arquivo] of [['odontologia', 'criativo-casos'], ['barbearia', 'criativo-casos-barbearia'], ['pizzaria', 'criativo-casos-pizzaria']]) {
+    const casos = require(`../test/fixtures/${arquivo}`);
+    for (const c of casos.CASOS) {
+      const { lead } = casos.leadDe(c);
+      lead.previa.expiraEm = futuro();
+      sites.push({ grupo: 'novo', nicho, lead });
+    }
   }
   return sites;
 }
@@ -222,12 +228,14 @@ function linha(nome, pares) {
     const hojeMesmo = pares.filter(p => p.a.grupo === 'hoje' && p.b.grupo === 'hoje' && p.a.nicho === p.b.nicho).sort((x, y) => x.r.total - y.r.total);
     console.log('\nHoje (mesmo nicho), os 8 pares menos parecidos:');
     for (const p of hojeMesmo.slice(0, 8)) console.log(`  ${f2(p.r.total)} (dobra ${f2(p.r.dobra)}) ${p.a.lead.previa.slug}${sub(p.a)} × ${p.b.lead.previa.slug}${sub(p.b)}`);
-    // Sugestão: o limite que separa os dois grupos (o maior do motor novo e 90% dos de hoje do mesmo nicho)
-    const maxNovo = novos.length ? novos[0].r.total : 0;
+    // Sugestão: o limite que separa os dois grupos (o maior do motor novo no mesmo nicho e 90% dos de hoje do mesmo
+    // nicho)
+    const novosMesmo = novos.filter(p => p.a.nicho === p.b.nicho);
+    const maxNovo = novosMesmo.length ? novosMesmo[0].r.total : 0;
     const p10Hoje = quantil(hojeMesmo.map(p => p.r.total), 0.1);
-    const maxDobraNovo = Math.max(0, ...novos.map(p => p.r.dobra));
+    const maxDobraNovo = Math.max(0, ...novosMesmo.map(p => p.r.dobra));
     const p10DobraHoje = quantil(hojeMesmo.map(p => p.r.dobra), 0.1);
-    console.log(`\nSugestão: total entre ${f2(maxNovo)} (o maior do motor novo) e ${f2(p10Hoje)} (90% dos de hoje do mesmo nicho acima); dobra entre ${f2(maxDobraNovo)} e ${f2(p10DobraHoje)}.`);
+    console.log(`\nSugestão: total entre ${f2(maxNovo)} (o maior do motor novo no mesmo nicho) e ${f2(p10Hoje)} (90% dos de hoje do mesmo nicho acima); dobra entre ${f2(maxDobraNovo)} e ${f2(p10DobraHoje)}.`);
     if (JSON_SAIDA) {
       fs.writeFileSync(JSON_SAIDA, JSON.stringify({ sites: ok.map(s => ({ slug: s.lead.previa.slug, grupo: s.grupo, nicho: s.nicho, sub: s.sub || '', assinatura: s.assinatura })), pares: pares.map(p => ({ a: p.a.lead.previa.slug, b: p.b.lead.previa.slug, ...p.r })) }, null, 1));
       console.log(`Gravado em ${JSON_SAIDA}.`);
