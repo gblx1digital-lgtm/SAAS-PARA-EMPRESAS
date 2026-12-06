@@ -372,7 +372,18 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
         const comRolagem = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (/(auto|scroll)/.test(getComputedStyle(p).overflowX)) return true; return false; };
         // Odontologia (estrutura própria): o que está dentro do carrossel e da lista de abas, que rolam de lado de propósito
         const rolaDeLado = (el) => Boolean(el.parentElement && el.parentElement.closest('.od-car-lista, .od-abas-lista'));
-        const ignorar = (el) => el.closest('.galeria-carrossel, .filtro, dialog, .hero-deco, .sr, .nav, .pular, .hero-midia, .faixa-midia') || (extra && (fechado(el) || comRolagem(el))) || rolaDeLado(el);
+        // Motor novo (html.v3): a foto maior que a moldura (o enquadramento fechado amplia a foto) fica cortada por ela;
+        // com a moldura dentro da tela, nada sai da tela
+        const fotoRecortada = (el) => {
+          if (!document.documentElement.classList.contains('v3') || !/^(IMG|VIDEO|PICTURE)$/.test(el.tagName)) return false;
+          for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+            if (!/(hidden|clip)/.test(getComputedStyle(p).overflowX)) continue;
+            const r = p.getBoundingClientRect();
+            return r.left >= -1 && r.right <= vw + 1;
+          }
+          return false;
+        };
+        const ignorar = (el) => el.closest('.galeria-carrossel, .filtro, dialog, .hero-deco, .sr, .nav, .pular, .hero-midia, .faixa-midia') || (extra && (fechado(el) || comRolagem(el))) || rolaDeLado(el) || fotoRecortada(el);
         const visivel = (el) => { const cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && !el.closest('[hidden], .escondido, dialog:not([open])'); };
         const fora = new Set();
         const cortados = new Set();

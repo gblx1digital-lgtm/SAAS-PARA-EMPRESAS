@@ -186,6 +186,7 @@ Plano de navegação (campo criativo.plano):
   - rodape: "escuro", "claro", "gigante" (com o nome em letra gigante) ou "colunas".
 - Primeira dobra: "ponta", "cartao", "revista", "panoramica" e "editorial" pedem uma capa deitada forte; "colagem" pede a capa e mais 2 fotos boas. Sem foto boa, escolha "tipografica".
 - Monte a ordem pela jornada deste cliente: o que ele precisa ver para escolher esta barbearia e agendar. A ordem da lista acima não é a ordem do site: parta da jornada da direção escolhida (no catálogo de direções) e ajuste aos dados desta barbearia. Em geral, os serviços ficam entre as 2 primeiras seções, as dúvidas depois dos serviços e a localização perto do fim. faixa_agenda ajuda quando o agende fica longe do começo.
+- Ritmo: alterne as seções com foto (sobre com foto, galeria, final com foto e o mapa da localização) com as sem foto; com fotos para isso, não deixe mais de 2 seções sem foto seguidas. A galeria e as dúvidas não têm botão de agendar: com as duas seguidas, ponha uma seção que convida (agende, faixa_agenda, equipe ou final) logo antes ou logo depois.
 - O sistema confere: troca o desenho que não cabe no conteúdo e completa as seções que você não citar.
 - Os textos continuam nos mesmos campos: catalogo (servicos), sobre e beneficios (sobre), galeria, perguntas (duvidas), localizacao e final. passos e formulario não aparecem neste site: deixe os textos deles vazios.`;
 

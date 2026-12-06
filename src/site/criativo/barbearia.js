@@ -201,6 +201,19 @@ const plano = PL.criar({
   presentes, opcionais: { faixa_agenda: (f) => Boolean(f.agenda) }, motivoNaoCabe, temFoto, convida
 });
 
+/**
+ * Quantas partes da página podem mostrar foto da própria barbearia (a primeira dobra com a capa, o Sobre, a galeria e
+ * o final), pelas fotos que ela tem e pela primeira dobra do DNA; o mapa não conta (toda página tem). Sem banco de
+ * imagens, a barbearia com poucas fotos não tem como encurtar o trecho sem foto: a conferência solta o limite dele
+ * (src/previa.js), para um teto de nota que não se corrige não tirar o site do envio automático.
+ */
+function partesComFoto(lead) {
+  const dna = D.criativoDe(lead && lead.previa && lead.previa.projeto);
+  if (!dna) return 0;
+  const f = fatosDaDobra(fatos(lead), dna.primeira_dobra);
+  return (dna.primeira_dobra !== 'tipografica' && f.capaGoogle ? 1 : 0) + (f.sobre ? 1 : 0) + ((f.nGaleria || 0) >= 3 ? 1 : 0) + (f.final ? 1 : 0);
+}
+
 /** O plano conferido (plano.js), com as fotos da primeira dobra que o DNA escolheu. */
 const normalizarPlano = (bruto, dna, ctx = {}) => plano.normalizarPlano(bruto, dna, { ...ctx, fatos: fatosDaDobra(ctx.fatos, dna.primeira_dobra) });
 /** Troca o desenho das seções iguais às do site parecido (dentro do que a barbearia comporta). */
@@ -266,6 +279,28 @@ function filtroDe(itens) {
   if (itens.length <= 6 || cats.length < 2) return '';
   return `<div class="filtro rv" role="group" aria-label="Filtrar por categoria"><button type="button" class="filtro-btn" aria-pressed="true" data-cat="*">Todos</button>${cats.map(cat => `<button type="button" class="filtro-btn" aria-pressed="false" data-cat="${esc(cat)}">${esc(cat)}</button>`).join('')}</div>`;
 }
+/**
+ * O "sizes" de uma foto da galeria: a largura da moldura dela em cada tela (criativo.css e criativo-barbearia.css), maior
+ * quando a foto é mais deitada que a moldura (ela cobre a moldura pela altura e aparece mais larga que ela). Assim o
+ * navegador escolhe um arquivo que não fica esticado. desenho: o da galeria; i: a posição; n: quantas fotos.
+ */
+function sizesDaGaleria(desenho, i, n, f) {
+  const prop = f && f.w > 0 && f.h > 0 ? f.w / f.h : 1.5;
+  const vw = (largura, moldura) => `${Math.min(300, Math.ceil(largura * Math.max(1, prop / moldura)))}vw`;
+  if (desenho === 'tira') return `(min-width: 960px) ${vw(n === 3 ? 34 : 24, 3 / 4)}, ${vw(72, 3 / 4)}`;
+  if (desenho === 'carrossel') return `(min-width: 960px) ${vw(46, 4 / 3)}, ${vw(86, 4 / 3)}`;
+  if (desenho === 'mosaico') {
+    // Computador: 4 colunas de 210 px de altura; a 1ª de cada 6 ocupa 2 × 2 (2 × 1 entre as 3 últimas), a 4ª, a 5ª e
+    // a 6ª ocupam 2 colunas. Celular: 2 colunas de 150 px; a primeira ocupa 2 × 2 e a última, quando sobra sozinha, 2.
+    const k = i % 6;
+    const dupla = k === 0 || k >= 3;
+    const pc = k === 0 ? (n - i <= 3 ? vw(46, 3) : vw(46, 1.45)) : dupla ? vw(46, 3) : vw(23, 1.45);
+    const cel = i === 0 ? vw(100, 1) : (i === n - 1 && i % 2 === 1) ? vw(100, 2) : vw(50, 1);
+    return `(min-width: 960px) ${pc}, ${cel}`;
+  }
+  return `(min-width: 960px) ${vw(33, 4 / 3)}, ${vw(50, 4 / 3)}`;
+}
+
 const setasDoCarrossel = (oque) => `<div class="od-car-nav c-car-nav" role="group" aria-label="Ver mais ${oque}" data-car-nav hidden><button type="button" class="od-car-btn" data-car-ir="-1" aria-label="${oque === 'fotos' ? 'Fotos anteriores' : 'Serviços anteriores'}">${icone('anterior')}</button><button type="button" class="od-car-btn" data-car-ir="1" aria-label="${oque === 'fotos' ? 'Próximas fotos' : 'Próximos serviços'}">${icone('proxima')}</button></div>`;
 
 /** As peças de cada seção, com o conteúdo da barbearia. x: { fotos, servicos } da página. */
@@ -327,12 +362,13 @@ const SECOES = {
   galeria(c, m, it, dna, x) {
     const fotos = x.fotos.galeria;
     if (fotos.length < 3) return '';
-    const botao = (f) => (sizes) => `<button class="foto c-gal-foto" type="button" data-k="${f.k}" data-full="${esc(c.r.foto(f.k, 1200))}" data-leg="${esc(f.autor ? `Foto: ${f.autor} · Google Maps` : '')}" aria-label="Ampliar: ${esc(f.alt)}">${P.img(c, f, { sizes })}<span class="foto-lupa" aria-hidden="true">${icone('ampliar')}</span></button>`;
+    // O tamanho de cada foto pela moldura dela (sizesDaGaleria), no lugar do tamanho comum da peça
+    const botao = (f, i) => () => `<button class="foto c-gal-foto" type="button" data-k="${f.k}" data-full="${esc(c.r.foto(f.k, 1200))}" data-leg="${esc(f.autor ? `Foto: ${f.autor} · Google Maps` : '')}" aria-label="Ampliar: ${esc(f.alt)}">${P.img(c, f, { sizes: sizesDaGaleria(it.desenho, i, fotos.length, f) })}<span class="foto-lupa" aria-hidden="true">${icone('ampliar')}</span></button>`;
     const autores = [...new Set(fotos.map(f => f.autor).filter(Boolean))];
     return C.galeria(m, {
       id: 'fotos', titId: 'fotos-tit', arte: it.arte, tom: it.tom, n: it.n,
       cab: { rotulo: c.t.galeria.rotulo || 'Galeria', titulo: c.t.galeria.titulo || 'Fotos da barbearia' },
-      fotos: fotos.map(f => ({ botao: botao(f) })),
+      fotos: fotos.map((f, i) => ({ botao: botao(f, i) })),
       creditos: autores.length ? `<p class="creditos c-creditos">Fotos do Google Maps, publicadas por: ${esc(autores.join(', '))}.</p>` : '',
       setas: setasDoCarrossel('fotos')
     }, it.desenho);
@@ -565,5 +601,5 @@ module.exports = {
   FAMILIA, NOME, APELIDOS, SEM_FOTO_FINAL, desenhosDe: plano.desenhosDe, jornada: plano.jornada, cabeDesenho: plano.cabeDesenho,
   reservaDesenho: plano.reservaDesenho, correcoes: plano.correcoes, diferencas: plano.diferencas,
   fatos, fatosDe, fatosDaDobra, fotosPara, servicosDaPagina, dobraCabe, presentes, motivoNaoCabe, temFoto, convida,
-  normalizarPlano, variarPlano, estrutura, pagina
+  partesComFoto, sizesDaGaleria, normalizarPlano, variarPlano, estrutura, pagina
 };

@@ -9,7 +9,10 @@
  * - refeito: mesmo link, a direção criativa, a mensagem reescrita e o histórico (a cópia some);
  * - a cópia volta quando a montagem falha, quando a IA não monta o projeto, quando o site novo sai com erro e depois de
  *   um reinício no meio; depois de uma dessas, não tenta de novo; falta de crédito: volta e tenta depois;
- * - no modo automático, o site feito antes espera ser refeito antes de sair sozinho.
+ * - no modo automático, o site feito antes espera ser refeito antes de sair sozinho;
+ * - a barbearia: com o motor desligado nela, nada muda; ligado, o mesmo robô, as mesmas regras e a mesma cota do dia
+ *   (uma só para os nichos); refeita com a direção da barbearia, o mesmo link, o agendamento e o painel da
+ *   demonstração no ar; a cópia volta quando dá errado; parecida demais com um site anterior, não sai sozinha.
  */
 const fs = require('fs');
 const os = require('os');
@@ -64,7 +67,11 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
   ia.projetarSiteV3 = async (lead, opts = {}) => {
     IA.v3++;
     if (IA.erro) throw IA.erro;
-    const base = JSON.parse(JSON.stringify(fx.PROJETO_CLINICA).replace(/Clínica Sorriso Leve|Sorriso Leve/g, lead.name));
+    const bb = lead.segment === 'barbearia';
+    const base = bb ? JSON.parse(JSON.stringify(fx.PROJETO_BARBEARIA).split('Barbearia Seu Zeca').join(lead.name))
+      : JSON.parse(JSON.stringify(fx.PROJETO_CLINICA).replace(/Clínica Sorriso Leve|Sorriso Leve/g, lead.name));
+    const PLANO_BB = [['servicos', 'tabela'], ['equipe', 'lista'], ['agende', 'destaque'], ['duvidas', 'acordeao'], ['localizacao', 'cartao'], ['final', 'tipografico'], ['rodape', 'colunas']];
+    const PLANO_OD = [['tratamentos', 'cartoes'], ['clinica', 'lado'], ['momentos', 'linha_tempo'], ['agende', 'destaque'], ['duvidas', 'acordeao'], ['localizacao', 'cartao'], ['final', 'dividido'], ['rodape', 'colunas']];
     const j = {
       analise: base.analise,
       criativo: {
@@ -73,7 +80,7 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
         tipografia: '', detalhe: '', elementos: ['geometricas', 'selos'], primeira_dobra: 'dividida', cabecalho: 'barra', barra_celular: 'dupla', titulos: 'numerado',
         botao_forma: 'pilula', botao_preenchimento: 'solido', botao_caixa: 'normal', separador: 'linha', ritmo: 'alternado', respiro: 'medio', grade: 'assimetrica', cantos: 'redondos',
         movimento: 'subir', intensidade: 'media', foto_tratamento: 'natural', foto_enquadramento: 'fechado', secundario: 'whatsapp',
-        plano: [['tratamentos', 'cartoes'], ['clinica', 'lado'], ['momentos', 'linha_tempo'], ['agende', 'destaque'], ['duvidas', 'acordeao'], ['localizacao', 'cartao'], ['final', 'dividido'], ['rodape', 'colunas']].map(([secao, desenho]) => ({ secao, desenho, tom: '' })),
+        plano: (bb ? PLANO_BB : PLANO_OD).map(([secao, desenho]) => ({ secao, desenho, tom: '' })),
         css: ''
       },
       fotos: { capa: 0, foco: 'centro', itens: [] },
@@ -122,9 +129,10 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
     tel++;
     const lead = { ...copia(base), id, name: nome, photos: [], status: 'novo', mobile: naFila, phone: `(31) 98888-${String(1000 + tel)}` };
     leads.all().push(lead);
-    const ligado = motor.LIGADOS.has('odontologia');
-    motor.ligar('odontologia', false);
-    try { await previa.preparar(lead, { motivo: 'manual' }); } finally { motor.ligar('odontologia', ligado); }
+    const nicho = lead.segment;
+    const ligado = motor.LIGADOS.has(nicho);
+    motor.ligar(nicho, false);
+    try { await previa.preparar(lead, { motivo: 'manual' }); } finally { motor.ligar(nicho, ligado); }
     if (antiga && lead.previa.projeto.arte) { delete lead.previa.projeto.arte; storage.save('leads'); }
     return lead;
   };
@@ -158,7 +166,9 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
     [a, b].map(l => `${l.previa.situacao} ${l.previa.linkErro || ''}`).join(' | '));
 
   // 1. Motor desligado (como era antes de ligar a odontologia, e a volta atrás, se precisar): ninguém espera o motor novo
-  // e o robô do padrão novo continua como era
+  // e o robô do padrão novo continua como era. A barbearia fica desligada até a parte dela (3)
+  const barbeariaLigada = motor.LIGADOS.has('barbearia');
+  motor.ligar('barbearia', false);
   motor.ligar('odontologia', false);
   check('motor desligado: ninguém espera o motor novo, a aba Aprovar não mostra nada e o robô do padrão novo continua valendo',
     ![a, b, ...fora].some(l => previa.esperaMotorNovo(l)) && previa.painelMotor() === null && previa.proximaMotorNovo(autosend.queue(cfg())) === null &&
@@ -237,8 +247,8 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
   cota(50);
 
   // d) A cópia volta: a montagem falha, a IA não monta o projeto, o site novo sai com erro e o reinício no meio
-  const restaurada = async (id, nome, prepara, desfaz, esperado) => {
-    const l = await criar(id, nome);
+  const restaurada = async (id, nome, prepara, desfaz, esperado, base = fx.CLINICA) => {
+    const l = await criar(id, nome, { base });
     fs.writeFileSync(marcador(l), `anterior de ${id}`);
     const antes = copia(l.previa);
     const iaAntes = copia(l.ia);
@@ -247,13 +257,13 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
     desfaz();
     const h = historico(l);
     const mesmo = semHistorico(l.previa) === semHistorico(antes);
-    check(`a cópia volta (${nome.replace('Clínica Motor ', '')}): o site, a mensagem e os arquivos de antes, e o histórico explica`,
+    check(`a cópia volta (${nome.replace(/^(Clínica|Barbearia) Motor /, base === fx.BARBEARIA ? 'barbearia, ' : '')}): o site, a mensagem e os arquivos de antes, e o histórico explica`,
       mesmo && JSON.stringify(l.ia) === JSON.stringify(iaAntes) && fs.readFileSync(marcador(l), 'utf8') === `anterior de ${id}` && !l.previaFalha &&
       l.refazerCriativo && l.refazerCriativo.resultado === 'mantido' && esperado.test(l.refazerCriativo.motivo) &&
       h.some(x => /^motor_novo: Não deu para refazer com o motor novo \(.+\); o site anterior continua\.$/.test(x)) &&
       !fs.existsSync(path.join(storage.DATA_DIR, 'copias-motor', l.previa.slug)),
       `${mesmo} ${JSON.stringify(l.refazerCriativo)} ${h.slice(-2).join(' | ')}`);
-    check(`depois da falha (${nome.replace('Clínica Motor ', '')}), não tenta de novo`, !previa.esperaMotorNovo(l));
+    check(`depois da falha (${nome.replace(/^(Clínica|Barbearia) Motor /, base === fx.BARBEARIA ? 'barbearia, ' : '')}), não tenta de novo`, !previa.esperaMotorNovo(l));
     return l;
   };
   await restaurada('mot-r-falha', 'Clínica Motor Falha', () => { QA.lancar = true; }, () => { QA.lancar = false; }, /O navegador caiu/);
@@ -290,6 +300,63 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
     !fs.existsSync(path.join(storage.DATA_DIR, 'copias-motor', meio.previa.slug)),
     JSON.stringify(meio.refazerCriativo));
 
+  // 3. A barbearia no motor novo: o mesmo robô, as mesmas regras e a mesma cota do dia (uma só para os nichos)
+  const bbA = await criar('mot-bb-a', 'Barbearia Motor A', { base: fx.BARBEARIA });
+  const bbEnviada = await criar('mot-bb-enviada', 'Barbearia Motor Enviada', { base: fx.BARBEARIA });
+  bbEnviada.contactedAt = new Date().toISOString();
+  storage.save('leads');
+  check('barbearia, montagem de teste: os sites de antes estão publicados, sem a direção criativa',
+    [bbA, bbEnviada].every(l => l.previa.situacao === 'publicada' && !D.criativoDe(l.previa.projeto)), [bbA, bbEnviada].map(l => `${l.previa.situacao} ${l.previa.linkErro || ''}`).join(' | '));
+  check('barbearia, motor desligado nela: o site feito antes não espera o motor novo (a aba Aprovar mostra só a odontologia)',
+    !previa.esperaMotorNovo(bbA) && previa.painelMotor().nichos.join() === 'odontologia');
+  motor.ligar('barbearia');
+  check('barbearia, motor ligado: o site feito antes espera ser refeito (a enviada não) e a aba Aprovar mostra os dois nichos',
+    previa.esperaMotorNovo(bbA) && !previa.esperaMotorNovo(bbEnviada) && previa.painelMotor().nichos.join() === 'odontologia,barbearia', JSON.stringify(previa.painelMotor()));
+  st.aprovarAntes = false;
+  storage.save('settings');
+  check('barbearia, modo automático: o site feito antes espera ser refeito antes de sair sozinho', previa.pronta(bbA) && !autosend.podeEnviar(bbA));
+  st.aprovarAntes = true;
+  storage.save('settings');
+  cota(Math.max(2, previa.refeitosHoje() * 2));
+  check('barbearia, a cota do dia é uma só para os nichos: com ela cheia, o robô não pega a barbearia',
+    previa.refeitosHoje() >= previa.refazerPorDia() && previa.esperaMotorNovo(bbA) && previa.proximaMotorNovo(autosend.queue(cfg())) === null, `${previa.refeitosHoje()} de ${previa.refazerPorDia()}`);
+  cota(50);
+  fs.writeFileSync(marcador(bbA), 'site anterior');
+  const slugBb = bbA.previa.slug;
+  const versaoBb = bbA.previa.versaoSite;
+  const v3Bb = IA.v3;
+  const msgsBb = IA.mensagens;
+  await previa.refazerComMotor(bbA);
+  const dnaBb = D.criativoDe(bbA.previa.projeto);
+  check('barbearia refeita: o mesmo link, a direção criativa da barbearia (os serviços e a equipe no plano, sem a estrutura da odontologia), a versão nova, a mensagem reescrita e o histórico',
+    bbA.previa.slug === slugBb && dnaBb && dnaBb.nicho === 'barbearia' && dnaBb.plano.some(x => x.secao === 'servicos') && dnaBb.plano.some(x => x.secao === 'equipe') && !bbA.previa.projeto.arte
+      && bbA.previa.versaoSite === versaoBb + 1 && bbA.previa.situacao === 'publicada' && bbA.refazerCriativo && bbA.refazerCriativo.resultado === 'refeito' && IA.v3 === v3Bb + 1
+      && IA.mensagens === msgsBb + 1 && historico(bbA).some(h => /^motor_novo: Refeito com o motor novo/.test(h)) && !fs.existsSync(path.join(storage.DATA_DIR, 'copias-motor', slugBb)),
+    `${bbA.previa.situacao} ${JSON.stringify(bbA.refazerCriativo)} ${dnaBb ? dnaBb.plano.map(x => x.secao).join('>') : 'sem dna'} | ${historico(bbA).slice(-2).join(' | ')}`);
+  const abrir = async (resto) => { const r = await fetch(`${process.env.PREVIA_URL}/p/${slugBb}${resto}`, { headers: qa.cabecalhos() }); return { status: r.status, html: await r.text() }; };
+  const [site, agendar, painel] = [await abrir(''), await abrir('/agendar'), await abrir('/painel')];
+  check('barbearia refeita: o site novo no ar (o motor novo), com os convites para o agendamento da demonstração; o agendamento e o painel do dono abrem',
+    site.status === 200 && /<html[^>]*class="[^"]*\bv3\b/.test(site.html) && site.html.includes(`href="/p/${slugBb}/agendar`) && agendar.status === 200 && painel.status === 200,
+    `${site.status} ${agendar.status} ${painel.status} ${(site.html.match(/<html[^>]*>/) || [''])[0]}`);
+  check('barbearia refeita: não espera de novo e a ficha mostra a direção criativa', !previa.esperaMotorNovo(bbA) && previa.info(bbA).criativo && previa.info(bbA).esperaMotor === false);
+  // Parecida demais com um site anterior: não sai sozinha (nem com nota 9 em tudo); só com a sua aprovação
+  st.aprovarAntes = false;
+  storage.save('settings');
+  const podiaSair = autosend.podeEnviar(bbA);
+  bbA.previa.semelhanca = { ...(bbA.previa.semelhanca || {}), parecido: true };
+  const parecidaSai = autosend.podeEnviar(bbA);
+  previa.aprovar(bbA);
+  const aprovadaSai = autosend.podeEnviar(bbA);
+  previa.desaprovar(bbA);
+  delete bbA.previa.semelhanca.parecido;
+  st.aprovarAntes = true;
+  storage.save('settings');
+  check('barbearia refeita, modo automático: com nota 9 em tudo sai sozinha; parecida demais com um site anterior, não sai (só com a sua aprovação)',
+    podiaSair && !parecidaSai && aprovadaSai, JSON.stringify({ podiaSair, parecidaSai, aprovadaSai }));
+  await restaurada('mot-bb-falha', 'Barbearia Motor Falha', () => { QA.lancar = true; }, () => { QA.lancar = false; }, /O navegador caiu/, fx.BARBEARIA);
+  await restaurada('mot-bb-sem-ia', 'Barbearia Motor Sem IA', () => { IA.erro = Object.assign(new Error('Resposta fora do formato (teste).'), { tipo: 'formato' }); }, () => { IA.erro = null; }, /a IA não montou o projeto/, fx.BARBEARIA);
+
+  motor.ligar('barbearia', barbeariaLigada);
   motor.ligar('odontologia', false);
   console.log(`\n${ok} ok, ${falhas} falhas`);
   storage.flush();

@@ -20,7 +20,11 @@
  *   (qa.conferir) mede o estilo em 360, 768 e 1440 px sem acusar nada;
  * - a assinatura visual sai igual em duas medições;
  * - as páginas de agendamento e de painel ficam com as cores e as fontes do site, sem o motor novo (html.v3) e sem o
- *   estilo exclusivo.
+ *   estilo exclusivo;
+ * - as 8 barbearias do acervo (test/fixtures/criativo-casos-barbearia.js), na demonstração: as mesmas conferências de
+ *   cada cabeçalho, primeira dobra e página inteira; os convites para agendar (o botão principal, o "Agendar" de cada
+ *   serviço, a equipe e os próximos horários) abrem o agendamento no ponto certo; as páginas de agendamento e de painel
+ *   com as cores e as fontes da barbearia.
  */
 const fs = require('fs');
 const os = require('os');
@@ -43,6 +47,7 @@ const puppeteer = require('puppeteer-core');
 const QE = require('../src/site/qa-estilo');
 const cssIA = require('../src/site/criativo/css-ia');
 const { CASOS, leadDe } = require('./fixtures/criativo-casos');
+const BB = require('./fixtures/criativo-casos-barbearia');
 
 let ok = 0;
 let falhas = 0;
@@ -59,8 +64,12 @@ const EDITORIAL = { ...copia(CASOS.find(c => c.id === 'editorial-revista')), id:
 EDITORIAL.bruto.primeira_dobra = 'editorial';
 delete EDITORIAL.bruto.css;
 const PRONTOS = [...CASOS, EDITORIAL].map(c => ({ c, ...leadDe(c) }));
+// As 8 barbearias do acervo (uma por direção), na demonstração
+const BARBEARIAS = BB.CASOS.map(c => ({ c, ...BB.leadDe(c) }));
+const TODOS = [...PRONTOS, ...BARBEARIAS];
 const url = (x, resto = '') => `${BASE}/p/${x.slug}${resto}`;
 const porId = (id) => PRONTOS.find(x => x.c.id === id);
+const barbearia = (id) => BARBEARIAS.find(x => x.c.id === id);
 
 /** As fotos falsas das clínicas com fotos (as três larguras de cada uma), em cores diferentes. */
 async function fotosFalsas() {
@@ -68,7 +77,7 @@ async function fotosFalsas() {
   const CORES = [0x6b8fa3ff, 0xa38b6bff, 0x7da36bff, 0x8b6ba3ff, 0xa36b7dff];
   const prontas = [];
   for (const cor of CORES) prontas.push(await new Jimp({ width: 800, height: 600, color: cor }).getBuffer('image/jpeg'));
-  for (const { lead } of PRONTOS) {
+  for (const { lead } of TODOS) {
     const pasta = path.join(DATA, 'previas', lead.previa.slug, 'fotos');
     fs.mkdirSync(pasta, { recursive: true });
     (lead.previa.fotos || []).forEach((f, k) => { for (const w of [480, 800, 1200]) fs.writeFileSync(path.join(pasta, `${k}-${w}.jpg`), prontas[k % prontas.length]); });
@@ -76,7 +85,7 @@ async function fotosFalsas() {
 }
 
 async function subirServidor() {
-  fs.writeFileSync(path.join(DATA, 'leads.json'), JSON.stringify(PRONTOS.map(x => x.lead)));
+  fs.writeFileSync(path.join(DATA, 'leads.json'), JSON.stringify(TODOS.map(x => x.lead)));
   await fotosFalsas();
   require('../server.js');
   for (let i = 0; i < 100; i++) {
@@ -332,8 +341,10 @@ async function clinica(browser, x) {
     }
     await rolarTudo(page);
     const pg = await page.evaluate(paginaNaPagina);
+    // A barbearia sem nenhuma foto (sem banco de imagens) abre tipográfica e não tem foto; as clínicas sempre têm
+    const minFotos = x.lead.segment === 'barbearia' && !(x.lead.photos || []).length ? 0 : 1;
     check(`${pre}: a página inteira em ${li} px: tudo aparece depois de rolar e no lugar, sem cartões sobrepostos, as ${pg.total} fotos carregam, o selo em cada ilustrativa (${pg.ilus}), inteiro e sobre a própria foto, e sem rolagem lateral`,
-      pg.total >= 1 && !pg.quebradas.length && !pg.semSelo.length && !pg.foraDaFoto.length && !pg.escondidos.length && !pg.deslocados.length && !pg.sobrepostos.length && !pg.rolagem, JSON.stringify(pg));
+      pg.total >= minFotos &&!pg.quebradas.length && !pg.semSelo.length && !pg.foraDaFoto.length && !pg.escondidos.length && !pg.deslocados.length && !pg.sobrepostos.length && !pg.rolagem, JSON.stringify(pg));
     if (t.movel) {
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await pausa(700);
@@ -519,35 +530,97 @@ async function assinaturaEPaginas(browser) {
     a.length === 2 && a.every((r, i) => r.assinatura && r.assinatura['360'] && r.assinatura['1440'] && medida(r) === medida(b[i])),
     JSON.stringify(a.map((r, i) => r.erro || (medida(r) === medida(b[i]) ? 'igual' : 'diferente'))));
 
-  const VARS = ['--fundo', '--tinta', '--cor', '--sobre-cor', '--acento', '--f-tit', '--f-txt'];
-  for (const id of ['luxo-ponta', 'urbana-letreiro']) {
-    const x = porId(id);
-    const { ctx, page, v } = await abrir(browser, url(x), { largura: 390, altura: 844, movel: true, nome: `páginas ${id}` });
-    const doSite = await page.evaluate((vars) => vars.map(n => getComputedStyle(document.documentElement).getPropertyValue(n).trim()), VARS);
-    for (const pg of ['agendar', 'painel']) {
-      await page.goto(url(x, `/${pg}`), { waitUntil: 'load' });
-      await pausa(300);
-      const r = await page.evaluate((vars) => {
-        let bloco = null;
-        for (const sh of document.styleSheets) {
-          let rs;
-          try { rs = sh.cssRules; } catch (e) { continue; }
-          for (const regra of rs) if (regra instanceof CSSSupportsRule && /--gbl-ia/.test(regra.conditionText)) bloco = regra;
-        }
-        const alcanca = bloco ? [...bloco.cssRules].filter(r => r.selectorText && document.querySelector(r.selectorText)).map(r => r.selectorText.slice(0, 40)) : [];
-        return {
-          v3: document.documentElement.classList.contains('v3'), cores: vars.map(n => getComputedStyle(document.documentElement).getPropertyValue(n).trim()),
-          tokens: getComputedStyle(document.documentElement).getPropertyValue('--c-fundo').trim(), bloco: Boolean(bloco), regras: bloco ? bloco.cssRules.length : 0, alcanca
-        };
-      }, VARS);
-      const diferentes = VARS.filter((n, i) => r.cores[i] !== doSite[i]).map((n, i) => `${n}: ${doSite[VARS.indexOf(n)]} → ${r.cores[VARS.indexOf(n)]}`);
-      check(`página de ${pg === 'agendar' ? 'agendamento' : 'painel'} (${id}): as cores e as fontes do site, sem o motor novo (html.v3) e sem o estilo exclusivo (o bloco vem no tema, mas não alcança nada)`,
-        !r.v3 && !r.tokens && !diferentes.length && doSite.every(Boolean) && (!x.lead.previa.projeto.criativo.css || (r.bloco && r.regras > 0)) && !r.alcanca.length,
-        JSON.stringify({ ...r, diferentes }));
-    }
-    check(`páginas de agendamento e de painel (${id}): sem erros no console`, !v.erros.length, v.erros.slice(0, 4).join('\n'));
+  for (const id of ['luxo-ponta', 'urbana-letreiro']) await paginasDoSite(browser, porId(id), id);
+}
+
+/** As páginas de agendamento e de painel de um site do motor novo: as cores e as fontes do site, sem html.v3 e sem o estilo exclusivo. */
+const VARS = ['--fundo', '--tinta', '--cor', '--sobre-cor', '--acento', '--f-tit', '--f-txt'];
+async function paginasDoSite(browser, x, id) {
+  const { ctx, page, v } = await abrir(browser, url(x), { largura: 390, altura: 844, movel: true, nome: `páginas ${id}` });
+  const doSite = await page.evaluate((vars) => vars.map(n => getComputedStyle(document.documentElement).getPropertyValue(n).trim()), VARS);
+  for (const pg of ['agendar', 'painel']) {
+    await page.goto(url(x, `/${pg}`), { waitUntil: 'load' });
+    await pausa(300);
+    const r = await page.evaluate((vars) => {
+      let bloco = null;
+      for (const sh of document.styleSheets) {
+        let rs;
+        try { rs = sh.cssRules; } catch (e) { continue; }
+        for (const regra of rs) if (regra instanceof CSSSupportsRule && /--gbl-ia/.test(regra.conditionText)) bloco = regra;
+      }
+      const alcanca = bloco ? [...bloco.cssRules].filter(r => r.selectorText && document.querySelector(r.selectorText)).map(r => r.selectorText.slice(0, 40)) : [];
+      return {
+        v3: document.documentElement.classList.contains('v3'), cores: vars.map(n => getComputedStyle(document.documentElement).getPropertyValue(n).trim()),
+        tokens: getComputedStyle(document.documentElement).getPropertyValue('--c-fundo').trim(), bloco: Boolean(bloco), regras: bloco ? bloco.cssRules.length : 0, alcanca
+      };
+    }, VARS);
+    const diferentes = VARS.filter((n, i) => r.cores[i] !== doSite[i]).map((n, i) => `${n}: ${doSite[VARS.indexOf(n)]} → ${r.cores[VARS.indexOf(n)]}`);
+    check(`página de ${pg === 'agendar' ? 'agendamento' : 'painel'} (${id}): as cores e as fontes do site, sem o motor novo (html.v3) e sem o estilo exclusivo (o bloco vem no tema, mas não alcança nada)`,
+      !r.v3 && !r.tokens && !diferentes.length && doSite.every(Boolean) && (!x.lead.previa.projeto.criativo.css || (r.bloco && r.regras > 0)) && !r.alcanca.length,
+      JSON.stringify({ ...r, diferentes }));
+  }
+  check(`páginas de agendamento e de painel (${id}): sem erros no console`, !v.erros.length, v.erros.slice(0, 4).join('\n'));
+  await ctx.close();
+}
+
+// ─── 5. As barbearias ──────────────────────────────────────────────────────────
+/** Os convites para agendar na página da barbearia (só os que aparecem nesta largura). */
+function convitesNaPagina() {
+  const vis = (a) => a.getClientRects().length > 0 && getComputedStyle(a).visibility !== 'hidden';
+  const h = (sel) => [...document.querySelectorAll(sel)].filter(vis).map(a => a.getAttribute('href'));
+  return { principal: h('.c-btn-principal'), servicos: h('a.od-agendar'), equipe: h('a.c-membro-btn'), horarios: h('a[href*="hora="]') };
+}
+const etapaDe = (page) => page.evaluate(() => document.body.getAttribute('data-etapa'));
+const esperarEtapa = (page, id) => page.waitForFunction(e => document.body.getAttribute('data-etapa') === e, { timeout: 6000 }, id).then(() => true, () => false);
+/** Clica no convite (no próprio link, mesmo atrás da barra do celular) e espera o agendamento abrir. */
+async function seguir(page, href) {
+  await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.evaluate((h) => { const a = [...document.querySelectorAll('a')].find(x => x.getAttribute('href') === h && x.getClientRects().length); a.scrollIntoView({ block: 'center', behavior: 'instant' }); a.click(); }, href)]);
+  await pausa(300);
+}
+
+async function barbearias(browser) {
+  for (const [id, largura, altura, movel] of [['classica-dividida', 390, 844, true], ['luxo-ponta', 1440, 900, false]]) {
+    const x = barbearia(id);
+    const pre = `barbearia ${id} (${largura} px)`;
+    const { ctx, page, v } = await abrir(browser, url(x), { largura, altura, movel, nome: pre });
+    const raiz = `/p/${x.slug}/agendar`;
+    const c = await page.evaluate(convitesNaPagina);
+    check(`${pre}: os convites para agendar: o botão principal, o "Agendar" de cada serviço, a equipe e os próximos horários, todos para o agendamento da demonstração`,
+      c.principal.length >= 1 && c.principal.every(h => h === raiz) && c.servicos.length >= 3 && c.servicos.every(h => new RegExp(`^${raiz}\\?servico=s\\d+$`).test(h))
+        && c.equipe.length >= 2 && c.equipe.every(h => new RegExp(`^${raiz}\\?profissional=p\\d+$`).test(h)) && c.horarios.length >= 1 && c.horarios.every(h => new RegExp(`^${raiz}\\?servico=s\\d+&data=\\d{4}-\\d{2}-\\d{2}&hora=\\d{2}:\\d{2}$`).test(h)),
+      JSON.stringify(c));
+    // O botão principal: a primeira etapa (o serviço)
+    await seguir(page, c.principal[0]);
+    check(`${pre}: o botão principal abre o agendamento na escolha do serviço`, await esperarEtapa(page, 'servico'), await etapaDe(page));
+    // O "Agendar" de um serviço: o serviço já escolhido, na escolha do profissional
+    await page.goto(url(x), { waitUntil: 'load' });
+    await pausa(300);
+    const hs = c.servicos[1] || c.servicos[0];
+    const nomeS = (await page.$eval(`a.od-agendar[href="${hs}"]`, a => a.getAttribute('aria-label'))).replace(/^Agendar: /, '');
+    await seguir(page, hs);
+    const naProf = await esperarEtapa(page, 'profissional');
+    const resumoS = await page.evaluate(() => { const el = document.querySelector('#ag-resumo'); return el ? el.textContent.replace(/\s+/g, ' ') : ''; });
+    check(`${pre}: o "Agendar" do serviço abre o agendamento com ele escolhido ("${nomeS}"), na escolha do profissional`, naProf && nomeS && resumoS.includes(nomeS), `${await etapaDe(page)} | ${resumoS.slice(0, 160)}`);
+    // A equipe: o profissional preferido, na escolha do serviço
+    await page.goto(url(x), { waitUntil: 'load' });
+    await pausa(300);
+    await seguir(page, c.equipe[0]);
+    const naServ = await esperarEtapa(page, 'servico');
+    const txt = await page.evaluate(() => document.body.innerText);
+    check(`${pre}: o botão da equipe abre o agendamento com o profissional preferido, na escolha do serviço`, naServ && /Agendando com .+: escolha o serviço\./.test(txt), `${await etapaDe(page)} | ${(txt.match(/Agendando com[^\n]*/) || [''])[0]}`);
+    // Um dos próximos horários: o serviço, o dia e o horário escolhidos, direto nos dados
+    await page.goto(url(x), { waitUntil: 'load' });
+    await pausa(300);
+    const hh = c.horarios[0];
+    const hora = hh.split('hora=')[1];
+    await seguir(page, hh);
+    const nosDados = await esperarEtapa(page, 'dados');
+    const resumo = await page.evaluate(() => { const el = document.querySelector('#ag-resumo'); return el ? el.textContent.replace(/\s+/g, ' ') : ''; });
+    check(`${pre}: um dos próximos horários abre o agendamento com o serviço, o dia e o horário escolhidos, direto nos dados`, nosDados && resumo.includes(hora), `${await etapaDe(page)} | ${hora} | ${resumo.slice(0, 160)}`);
+    check(`${pre}: sem erros no console`, !v.erros.length, v.erros.slice(0, 4).join('\n'));
     await ctx.close();
   }
+  for (const id of ['luxo-ponta', 'urbana-colagem']) await paginasDoSite(browser, barbearia(id), `barbearia ${id}`);
 }
 
 (async () => {
@@ -570,6 +643,9 @@ async function assinaturaEPaginas(browser) {
     await estiloExclusivo(browser);
     console.log('\n4. A assinatura e as páginas de agendamento e de painel');
     await assinaturaEPaginas(browser);
+    console.log('\n5. As barbearias: cada direção de 360 a 1920 px, os convites para agendar e as páginas de agendamento e de painel');
+    for (const x of BARBEARIAS) await clinica(browser, x);
+    await barbearias(browser);
   } catch (e) {
     falhas++;
     console.log(`FALHA o teste parou: ${e.stack || e}`);

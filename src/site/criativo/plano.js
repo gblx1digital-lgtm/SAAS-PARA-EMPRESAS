@@ -120,19 +120,54 @@ function criar(t) {
   }
 
   /**
-   * O índice para pôr uma seção no meio do trecho mais longo sem o que ela traz (foto ou convite), ou -1. tem(s): a
-   * seção da lista tem; a primeira dobra conta como tendo (o trecho começa depois dela). O trecho precisa de 3 seções.
+   * O índice para pôr uma seção no meio do trecho sem o que ela traz (foto ou convite), ou -1. tem(s): a seção da lista
+   * tem; a primeira dobra conta como tendo (o trecho começa depois dela). O trecho precisa de 2 seções (a correção só
+   * roda com o problema medido). alvo: as seções do trecho medido na página; ganha o trecho com mais delas e, no
+   * empate, o mais longo.
    */
-  function meioDoTrecho(lista, tem) {
+  function meioDoTrecho(lista, tem, alvo = []) {
     let melhor = null;
     let ini = -1;
+    const nota = (a, b) => lista.slice(a, b).filter(s => alvo.includes(s.secao)).length * 100 + (b - a);
     for (let i = 0; i <= lista.length; i++) {
       const fim = i === lista.length || tem(lista[i]);
       if (!fim) { if (ini < 0) ini = i; continue; }
-      if (ini >= 0 && (!melhor || i - ini > melhor.n)) melhor = { ini, n: i - ini };
+      if (ini >= 0 && i - ini >= 2 && (!melhor || nota(ini, i) > melhor.nota)) melhor = { ini, n: i - ini, nota: nota(ini, i) };
       ini = -1;
     }
-    return melhor && melhor.n >= 3 ? melhor.ini + Math.floor(melhor.n / 2) : -1;
+    return melhor ? melhor.ini + Math.floor(melhor.n / 2) : -1;
+  }
+  // As seções do trecho medido (as restrições guardam a lista; true nas restrições sem ela)
+  const alvoDe = (x) => (Array.isArray(x) ? x : []);
+
+  /**
+   * Sem o plano da IA, a ordem sai da jornada da direção, e duas empresas do nicho com a mesma direção sairiam com a
+   * mesma ordem. Quando um site recente do nicho e da mesma direção já tem a ordem da jornada, duas seções vizinhas
+   * trocam de lugar (depois das duas primeiras, que contam o começo da jornada, e antes do final): a troca que os sites
+   * recentes usaram menos e, no empate, a que deixa menos seções seguidas sem foto e sem convite para agendar.
+   * lista: o plano montado (o final por último); recentes: DNAs, do mais novo ao mais velho. Devolve null (fica a
+   * jornada) ou { lista, troca }.
+   */
+  function variarOrdem(lista, dna, recentes, f) {
+    const ordemDe = (l) => l.map(s => s.secao).filter(s => s !== 'rodape' && FAMILIA[s] !== 'faixa').join('>');
+    const uso = (l) => {
+      const k = ordemDe(l);
+      return (recentes || []).slice(0, 20).reduce((s, r, i) => s + (r && r.nicho === nicho && r.direcao === dna.direcao && Array.isArray(r.plano) && ordemDe(r.plano) === k ? 0.9 ** i : 0), 0);
+    };
+    const base = uso(lista);
+    if (!base) return null;
+    const seguidas = (l, tem) => { let maior = 0; let n = 0; for (const s of l) { n = tem(s) ? 0 : n + 1; maior = Math.max(maior, n); } return maior; };
+    const ritmo = (l) => seguidas(l, s => Boolean(t.temFoto && t.temFoto(s.secao, s.desenho, f))) + seguidas(l, s => Boolean(t.convida && t.convida(s.secao, s.desenho, f)));
+    const fim = lista.findIndex(s => FAMILIA[s.secao] === 'final');
+    const opcoes = [];
+    for (let i = 2; i + 1 < (fim >= 0 ? fim : lista.length); i++) {
+      const l = lista.slice();
+      [l[i], l[i + 1]] = [l[i + 1], l[i]];
+      opcoes.push({ l, i, u: uso(l), r: ritmo(l) });
+    }
+    const melhor = opcoes.sort((a, b) => a.u - b.u || a.r - b.r || a.i - b.i)[0];
+    if (!melhor || melhor.u >= base) return null;
+    return { lista: melhor.l, troca: `plano: ${NOME[lista[melhor.i].secao]} e ${NOME[lista[melhor.i + 1].secao]} trocaram de lugar (a ordem da jornada já está num site recente da mesma direção)` };
   }
   /** Leva a seção da posição de para o índice para (contado na lista sem ela). */
   const mover = (lista, de, para) => { const [s] = lista.splice(de, 1); lista.splice(Math.max(0, Math.min(lista.length, para)), 0, s); };
@@ -178,7 +213,9 @@ function criar(t) {
       lista.push({ secao, desenho, tom: D.TONS.includes(s && s.tom) ? s.tom : '' });
     }
     // As seções que a empresa tem e o plano não citou: pela jornada da direção, no ponto que menos contraria a jornada
-    // em relação às que o plano já tem. Sem plano, a ordem sai inteira da jornada.
+    // em relação às que o plano já tem. Sem plano, a ordem sai inteira da jornada (variada quando um site recente da
+    // mesma direção já tem essa ordem).
+    const daIA = lista.length;
     const ordem = jornada(dna.direcao);
     for (const secao of ordem) {
       if (!tem.has(secao) || vistos.has(secao)) continue;
@@ -188,6 +225,10 @@ function criar(t) {
     // O final sempre por último
     const ultimo = () => { const i = lista.findIndex(s => FAMILIA[s.secao] === 'final'); if (i >= 0 && i !== lista.length - 1) lista.push(...lista.splice(i, 1)); };
     ultimo();
+    if (!daIA) {
+      const v = variarOrdem(lista, dna, op.recentes, f);
+      if (v) { lista.splice(0, lista.length, ...v.lista); trocas.push(v.troca); }
+    }
     // A correção automática: a faixa de agendamento no meio do trecho sem convite, o convite principal no meio dele e
     // uma seção com foto (e o final com foto) no meio do trecho sem foto
     const corpo = () => lista.filter(s => FAMILIA[s.secao] !== 'final');
@@ -195,7 +236,7 @@ function criar(t) {
     const temFoto = (s) => Boolean(t.temFoto && t.temFoto(s.secao, s.desenho, f));
     const faixa = Object.keys(FAMILIA).find(s => FAMILIA[s] === 'faixa');
     if (rest.faixa && faixa && !vistos.has(faixa) && opcionais[faixa] && opcionais[faixa](f)) {
-      const meio = meioDoTrecho(corpo(), convida);
+      const meio = meioDoTrecho(corpo(), convida, alvoDe(rest.faixa));
       lista.splice(meio >= 0 ? meio : Math.ceil(corpo().length / 2), 0, { secao: faixa, desenho: 'convite', tom: '' });
       vistos.add(faixa);
       trocas.push(`plano: ${NOME[faixa]} entrou (convites para agendar longe)`);
@@ -205,7 +246,7 @@ function criar(t) {
       const convite = Object.keys(FAMILIA).find(s => FAMILIA[s] === 'convite');
       const i = lista.findIndex(s => s.secao === convite);
       const outros = corpo().filter(s => s.secao !== convite);
-      const meio = meioDoTrecho(outros, convida);
+      const meio = meioDoTrecho(outros, convida, alvoDe(apertar.convite));
       if (i >= 0 && meio >= 0) { mover(lista, i, meio); trocas.push(`plano: ${NOME[convite]} foi para o meio do trecho sem convite`); }
     }
     if (apertar.foto) {
@@ -217,11 +258,14 @@ function criar(t) {
           if (novo !== fin.desenho) { trocas.push(`plano: ${NOME[fin.secao]} ${fin.desenho} → ${novo} (trecho sem foto)`); fin.desenho = novo; }
         }
       }
+      // A seção que leva a foto para o meio do trecho: a galeria ou, sem ela, o Sobre com foto
       const galeria = Object.keys(FAMILIA).find(s => FAMILIA[s] === 'galeria');
-      const i = lista.findIndex(s => s.secao === galeria);
-      const outros = corpo().filter(s => s.secao !== galeria);
-      const meio = meioDoTrecho(outros, temFoto);
-      if (i >= 0 && meio >= 0) { mover(lista, i, meio); trocas.push(`plano: ${NOME[galeria]} foi para o meio do trecho sem foto`); }
+      const sobre = Object.keys(FAMILIA).find(s => FAMILIA[s] === 'sobre');
+      const leva = [galeria, sobre].find(x => lista.some(s => s.secao === x && temFoto(s)));
+      const i = lista.findIndex(s => s.secao === leva);
+      const outros = corpo().filter(s => s.secao !== leva);
+      const meio = meioDoTrecho(outros, temFoto, alvoDe(apertar.foto));
+      if (i >= 0 && meio >= 0 && meio !== i) { mover(lista, i, meio); trocas.push(`plano: ${NOME[leva]} foi para o meio do trecho sem foto`); }
     }
     ultimo();
     return { plano: [...lista, { secao: 'rodape', desenho: rodape || reservaDesenho('rodape', f, dna, op), tom: '' }], trocas };
@@ -251,10 +295,13 @@ function criar(t) {
     if (!dna || !Array.isArray(dna.plano)) return null;
     const evitar = new Set(anteriores.evitar || []);
     const apertar = { ...(anteriores.apertar || {}) };
-    let faixa = Boolean(anteriores.faixa);
+    let faixa = anteriores.faixa || false;
     const antes = JSON.stringify({ e: [...evitar].sort(), a: apertar, faixa });
     const motivos = [];
     const atual = new Map(dna.plano.map(s => [s.secao, s.desenho]));
+    // As seções do plano no trecho medido (pelos rótulos 'secao:desenho'), somadas às de outra largura
+    const doTrecho = (secoes, antes = []) => [...new Set([...alvoDe(antes), ...secoes.map(r => String(r).split(':')[0]).filter(s => atual.has(s))])];
+    const ja = { foto: Boolean(apertar.foto), faixa: Boolean(faixa), convite: Boolean(apertar.convite) };
     const faixaNoPlano = dna.plano.some(s => FAMILIA[s.secao] === 'faixa');
     // A seção da página que o plano pode trocar (o rótulo 'secao:desenho' de uma seção com outro desenho possível)
     const trocavel = (rotulo) => {
@@ -274,10 +321,17 @@ function criar(t) {
       if (p.tipo === 'vazio' || p.tipo === 'lateral') tirar(secoes.map(trocavel).find(Boolean), `${p.tipo === 'vazio' ? 'espaço vazio' : 'laterais vazias'} de ${p.valor} px ${onde}`);
       else if (p.tipo === 'esticada') tirar(trocavel(secoes[0]), `foto esticada ${onde}`);
       else if (p.tipo === 'sem_foto') {
-        if (!apertar.foto) { apertar.foto = true; motivos.push(`trecho sem foto de ${String(p.valor).replace('.', ',')} telas ${onde}: uma seção com foto no meio`); }
+        if (ja.foto) continue;
+        if (!apertar.foto) motivos.push(`trecho sem foto de ${String(p.valor).replace('.', ',')} telas ${onde}: uma seção com foto no meio`);
+        apertar.foto = doTrecho(secoes, apertar.foto);
       } else if (p.tipo === 'convites') {
-        if (!faixa && !faixaNoPlano) { faixa = true; motivos.push(`faixa de agendamento entra (convites para agendar longe ${onde})`); }
-        else if (!apertar.convite) { apertar.convite = true; motivos.push(`convites para agendar longe ${onde}: o convite vai para o meio`); }
+        if (!ja.faixa && !faixaNoPlano) {
+          if (!faixa) motivos.push(`faixa de agendamento entra (convites para agendar longe ${onde})`);
+          faixa = doTrecho(secoes, faixa);
+        } else if (!ja.convite) {
+          if (!apertar.convite) motivos.push(`convites para agendar longe ${onde}: o convite vai para o meio`);
+          apertar.convite = doTrecho(secoes, apertar.convite);
+        }
       }
     }
     const depois = JSON.stringify({ e: [...evitar].sort(), a: apertar, faixa });

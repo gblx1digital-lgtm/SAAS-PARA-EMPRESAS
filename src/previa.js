@@ -324,8 +324,23 @@ async function semEstiloQueQuebra(lead, projeto, conf, { slug, pasta }) {
  */
 function opcoesDaConferencia(lead) {
   const v3 = !ehOdonto(lead) && Boolean(DNA.criativoDe(lead.previa && lead.previa.projeto));
-  const medicoes = ehOdonto(lead) ? { odonto: true, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: padraoQ.limites() } : v3 ? { odonto: pj.segmentoDe(lead).site, tempoMax: QA_TEMPO_ODONTO } : {};
+  const medicoes = ehOdonto(lead) ? { odonto: true, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: padraoQ.limites() } : v3 ? { odonto: pj.segmentoDe(lead).site, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: limitesSemBanco(lead) } : {};
   return { ...medicoes, assinatura: { nome: lead.name } };
+}
+
+/**
+ * Motor novo, nichos sem banco de imagens (a barbearia): o limite do trecho sem foto acompanha as partes da página que
+ * podem mostrar foto da empresa (adaptador.partesComFoto). Com 4 ou mais, o de sempre; com menos, ele cresce (com uma
+ * só, não há trecho a encurtar). Os outros limites ficam os de sempre.
+ */
+function limitesSemBanco(lead) {
+  const QO = require('./site/qa-odontologia');
+  const A = adaptadorDe(lead.segment);
+  const n = A && A.partesComFoto ? A.partesComFoto(lead) : 4;
+  const k = n >= 4 ? 1 : n === 3 ? 1.4 : n === 2 ? 2 : 99;
+  const L = JSON.parse(JSON.stringify(QO.LIMITES));
+  L.semFoto = { computador: Math.round(L.semFoto.computador * k * 100) / 100, celular: Math.round(L.semFoto.celular * k * 100) / 100 };
+  return L;
 }
 
 /**
@@ -1282,7 +1297,7 @@ module.exports = {
   preparar, montando, criando: montando, prepararTudo, validarLink, revalidar, iniciar, limparVencidas,
   aprovada, aprovar, desaprovar, desativar, reativar, exportar, registrarAbertura, registrarAberturaPainel, registrarEnvio, arquivoCaptura, info, evento, estruturar, recentesArte,
   marcarPadrao, tirarPadrao, padraoAutomatico, infoPadrao, painelPadrao, motivoSemPadrao, esperaPadraoNovo, proximaPadraoNovo, refazerComPadrao, parecidaDemais,
-  REFAZER_POR_DIA, refazerPorDia, refeitosHoje, esperaMotorNovo, proximaMotorNovo, painelMotor, refazerComMotor,
+  REFAZER_POR_DIA, refazerPorDia, refeitosHoje, esperaMotorNovo, proximaMotorNovo, painelMotor, refazerComMotor, limitesSemBanco,
   pagina: (lead) => pagina.pagina(lead, { base: base() }),
   css: (lead) => pagina.css(lead),
   icone: (lead) => pagina.iconeSvg(lead),

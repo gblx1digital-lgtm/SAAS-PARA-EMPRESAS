@@ -16,3 +16,60 @@
 
 /* Equipe: as especialidades no lugar do cargo (sem especialidades, a linha some) */
 .v3 .c-membro-cargo:empty { display: none; }
+
+/* Computador: a lista de serviços da barbearia costuma ser longa; em lista e em índice ela fica em duas colunas (numa
+   coluna só, o texto ocupava menos da metade da largura por várias telas) */
+@media (min-width: 960px) {
+  .v3 .c-ofl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(36px, 4vw, 72px); }
+  .v3 .c-ofl-item { grid-template-columns: 56px minmax(0, 1fr) 104px; gap: 20px; padding: 26px 0; }
+  .v3 .c-ofl-n { font-size: 1.3rem; }
+  .v3 .c-ofl-ico, .v3 .c-ofl-foto { aspect-ratio: 1 / 1; }
+  .v3 .c-ofi:not(.com-visor) .c-ofi-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(36px, 4vw, 72px); }
+  .v3 .c-ofi:not(.com-visor) .c-item-tit { font-size: calc(clamp(1.5rem, 1.1rem + 1.2vw, 2.2rem) * var(--c-tit-escala)); }
+}
+
+/* Equipe em lista (sem foto de pessoa na barbearia): no computador, o nome, a descrição e o botão lado a lado */
+@media (min-width: 960px) {
+  .v3 .c-eq-lista .c-membro { grid-template-columns: 72px minmax(0, 1fr); align-items: center; }
+  .v3 .c-eq-lista .c-membro-corpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; column-gap: clamp(24px, 3vw, 48px); align-items: center; }
+  .v3 .c-eq-lista .c-membro-nome { grid-column: 1; grid-row: 1; }
+  .v3 .c-eq-lista .c-membro-cargo { grid-column: 1; grid-row: 2; margin: 0; }
+  .v3 .c-eq-lista .c-membro-desc { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+  .v3 .c-eq-lista .c-membro-btn { grid-column: 3; grid-row: 1 / span 2; }
+}
+
+/* Galeria em tira com 3 fotos: no computador, as 3 ocupam a largura toda (sem sobra à direita) */
+@media (min-width: 960px) {
+  .v3 .c-gal-tira.n3 .c-gal-item { flex: 1 1 0; }
+}
+/* Galeria em mosaico no computador: a primeira foto ocupa 2 × 2 (2 × 1 com 3 fotos), sem buracos na grade */
+@media (min-width: 960px) {
+  .v3 .c-gal-mosaico .c-gal-item.c-gal-1:first-child { grid-column: span 2; grid-row: span 2; }
+  .v3 .c-gal-mosaico .c-gal-item.c-gal-1:first-child:nth-last-child(2), .v3 .c-gal-mosaico .c-gal-item.c-gal-1:first-child:nth-last-child(3) { grid-row: span 1; }
+  .v3 .c-gal-mosaico .c-gal-item.c-gal-1:first-child:last-child { grid-column: span 4; }
+}
+/* Serviço em destaque (sem foto na barbearia): no computador, o principal numa faixa larga (ícone, texto e ações lado a
+   lado) e os outros em duas colunas embaixo, sem a coluna vazia ao lado da lista */
+@media (min-width: 960px) {
+  .v3 .c-ofd { grid-template-columns: minmax(0, 1fr); }
+  .v3 .c-ofd-principal:not(.com-foto) .c-ofd-corpo { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; column-gap: clamp(24px, 3vw, 48px); align-items: center; }
+  .v3 .c-ofd-principal:not(.com-foto) .c-ofd-ico { grid-column: 1; grid-row: 1 / span 2; margin: 0; }
+  .v3 .c-ofd-principal:not(.com-foto) .c-item-tit { grid-column: 2; grid-row: 1; }
+  .v3 .c-ofd-principal:not(.com-foto) .c-item-desc { grid-column: 2; grid-row: 2; margin: 0; }
+  .v3 .c-ofd-principal:not(.com-foto) .c-serv-acoes { grid-column: 3; grid-row: 1 / span 2; margin: 0; }
+  .v3 .c-ofd-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(36px, 4vw, 72px); border-top: 0; }
+  .v3 .c-ofd-item:nth-child(-n + 2) { border-top: 1px solid var(--t-linha); }
+  /* O último serviço sozinho na linha ocupa as duas colunas, com o texto e o "Agendar" lado a lado, como o principal */
+  .v3 .c-ofd-lista > .c-ofd-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .v3 .c-ofd-lista > .c-ofd-item:last-child:nth-child(odd) > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: clamp(24px, 3vw, 48px); align-items: center; }
+  .v3 .c-ofd-lista > .c-ofd-item:last-child:nth-child(odd) :is(.c-item-tit, .c-item-desc) { grid-column: 1; }
+  .v3 .c-ofd-lista > .c-ofd-item:last-child:nth-child(odd) .c-serv-acoes { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+}
+/* Serviços no computador: a nota da demonstração e o botão de agendar lado a lado embaixo da lista (empilhados, os
+   dois ocupavam menos da metade da largura); sem a nota, o botão fica como sempre */
+@media (min-width: 960px) {
+  .v3 .c-oferta > .c-wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: clamp(32px, 4vw, 64px); align-items: start; }
+  .v3 .c-oferta > .c-wrap > * { grid-column: 1 / -1; min-width: 0; }
+  .v3 .c-oferta > .c-wrap > .od-nota { grid-column: 1; }
+  .v3 .c-oferta > .c-wrap > .od-nota + .c-sec-acoes { grid-column: 2; align-self: center; margin-top: 20px; }
+}
