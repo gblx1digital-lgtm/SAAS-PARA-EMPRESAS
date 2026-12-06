@@ -4,10 +4,12 @@
  *   fortes seguidos; o convite e a faixa de agendamento com fundo forte);
  * - tomDaDobra: o fundo da primeira dobra (a foto, a cor da marca ou o tom alternado nas direções sóbrias);
  * - classesDoHtml: as escolhas do DNA no <html> (o CSS fixo do motor desenha cada uma).
- * As seções do convite, da faixa de agendamento e do final têm o mesmo nome em todos os nichos (agende,
- * faixa_agenda e final).
+ * O convite e a faixa de convite têm o nome de cada nicho (agende e faixa_agenda na odontologia e na barbearia; pedido e
+ * faixa_pedido na pizzaria); o final, o mesmo em todos.
  */
 const PESADOS = new Set(['escuro', 'cor']);
+const CONVITES = new Set(['agende', 'pedido']);
+const FAIXAS = new Set(['faixa_agenda', 'faixa_pedido']);
 const DIRECOES_SOBRIAS = ['minimalista', 'luxo', 'editorial', 'institucional', 'classica'];
 
 /** O fundo de cada seção pelo ritmo da direção, o tom que o plano pediu e as regras: nunca dois fundos fortes seguidos. */
@@ -19,15 +21,15 @@ function tonsDaPagina(itens, dna, plano, tomDaDobra) {
   for (const it of itens) {
     const pedido = (plano.get(it.secao) || {}).tom;
     let tom;
-    if (it.secao === 'faixa_agenda') tom = 'cor';
-    else if (it.secao === 'agende') tom = ritmo === 'contraste' || ritmo === 'blocos' ? 'cor' : 'escuro';
+    if (FAIXAS.has(it.secao)) tom = 'cor';
+    else if (CONVITES.has(it.secao)) tom = ritmo === 'contraste' || ritmo === 'blocos' ? 'cor' : 'escuro';
     else if (it.secao === 'final') tom = ['tipografico', 'faixa_cor', 'dividido'].includes(it.desenho) ? 'cor' : 'base';
     else if (pedido) tom = pedido;
     else if (ritmo === 'continuo') tom = 'base';
     else if (ritmo === 'blocos') tom = CICLO[k % CICLO.length];
     else if (ritmo === 'contraste') tom = k % 3 === 2 ? 'escuro' : anterior === 'base' ? 'alt' : 'base';
     else tom = anterior === 'base' ? 'alt' : 'base';
-    if (PESADOS.has(tom) && PESADOS.has(anterior)) tom = it.secao === 'final' || it.secao === 'agende' ? (anterior === 'cor' ? 'escuro' : 'cor') : 'base';
+    if (PESADOS.has(tom) && PESADOS.has(anterior)) tom = it.secao === 'final' || CONVITES.has(it.secao) ? (anterior === 'cor' ? 'escuro' : 'cor') : 'base';
     if (PESADOS.has(tom) && PESADOS.has(anterior)) tom = 'alt';
     it.tom = tom;
     anterior = tom;
@@ -51,4 +53,4 @@ function classesDoHtml(dna, { nicho, dobra, cabecalho, barra, c }) {
   ].filter(Boolean).join(' ');
 }
 
-module.exports = { PESADOS, DIRECOES_SOBRIAS, tonsDaPagina, tomDaDobra, classesDoHtml };
+module.exports = { PESADOS, CONVITES, FAIXAS, DIRECOES_SOBRIAS, tonsDaPagina, tomDaDobra, classesDoHtml };

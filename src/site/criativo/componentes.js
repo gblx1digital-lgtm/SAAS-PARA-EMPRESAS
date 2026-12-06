@@ -34,12 +34,20 @@ function figura(f, { cls = '', sizes = '100vw', eager = false, max, alt, paralax
 }
 
 // ─── Botões ───────────────────────────────────────────────────────────────────
-/** Botão (link): tipo cor, linha ou claro; grande: btn-lg. */
-function botao(m, { href, texto, tipo = 'cor', grande = false, cls = '', seta = true, ico = '' }) {
-  return `<a class="btn btn-${tipo}${grande ? ' btn-lg' : ''}${cls ? ` ${cls}` : ''}" href="${esc(href)}">${ico ? m.ic(ico) : ''}<span>${esc(texto)}</span>${seta ? m.ic('seta') : ''}</a>`;
+/**
+ * Botão (link): tipo cor, linha ou claro; grande: btn-lg. marca: o atributo que marca o convite para a medição no
+ * navegador quando o endereço não diz (a pizzaria: o pedido fica na própria página, em #pedido); só valores fixos do
+ * adaptador, nunca texto da empresa.
+ */
+function botao(m, { href, texto, tipo = 'cor', grande = false, cls = '', seta = true, ico = '', marca = '' }) {
+  return `<a class="btn btn-${tipo}${grande ? ' btn-lg' : ''}${cls ? ` ${cls}` : ''}" href="${esc(href)}"${marca ? ` ${marca}` : ''}>${ico ? m.ic(ico) : ''}<span>${esc(texto)}</span>${seta ? m.ic('seta') : ''}</a>`;
 }
-/** O convite principal (agendar, pedir, reservar...) e o secundário do adaptador (WhatsApp, ligar, mapa ou âncora). */
-const principal = (m, { tipo = 'cor', grande = true, cls = 'c-btn-principal', texto } = {}) => botao(m, { href: m.cta.href, texto: texto || m.cta.texto, tipo, grande, cls });
+/**
+ * O convite principal (agendar, pedir, reservar...) e o secundário do adaptador (WhatsApp, ligar, mapa ou âncora).
+ * m.cta: { href, texto, marca (opcional: o atributo do convite, como em botao), ico (opcional: o ícone da barra do
+ * celular; sem ele, o calendário) }.
+ */
+const principal = (m, { tipo = 'cor', grande = true, cls = 'c-btn-principal', texto } = {}) => botao(m, { href: m.cta.href, texto: texto || m.cta.texto, tipo, grande, cls, marca: m.cta.marca });
 
 // ─── Título de seção ──────────────────────────────────────────────────────────
 /**
@@ -86,7 +94,7 @@ function topo(m, desenho) {
     <a class="logo c-logo${tamanho}" href="#inicio" aria-label="${esc(t.nome)}, início">${t.marca}<span class="logo-nome">${esc(t.nome)}</span></a>
     <nav class="nav c-nav" id="nav" aria-label="Menu principal" data-espiao>
       <ul class="c-nav-lista">${t.links.map(([href, txt]) => `<li><a href="${esc(href)}">${esc(txt)}</a></li>`).join('')}</ul>
-      ${botao(m, { href: m.cta.href, texto: m.cta.texto, cls: 'c-nav-cta', seta: false })}
+      ${botao(m, { href: m.cta.href, texto: m.cta.texto, cls: 'c-nav-cta', seta: false, marca: m.cta.marca })}
       ${t.contato ? `<div class="c-nav-contato">${t.contato}</div>` : ''}
     </nav>
     <button class="menu-btn c-menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="nav" aria-label="Abrir menu">${m.ic('menu', 'ico i-abrir')}${m.ic('fechar', 'ico i-fechar')}</button>
@@ -593,7 +601,7 @@ function barra(m, desenho) {
   if (!m.barra) return '';
   const b = m.barra;
   const sec = desenho === 'dupla' || desenho === 'icones' ? b.secundario || '' : '';
-  return `<div class="barra-agendar c-barra c-barra--${desenho} t-base" id="barra-agendar">${botao(m, { href: m.cta.href, texto: m.cta.texto, ico: 'calendario', seta: false, cls: 'c-barra-btn' })}${sec}</div>`;
+  return `<div class="barra-agendar c-barra c-barra--${desenho} t-base" id="barra-agendar">${botao(m, { href: m.cta.href, texto: m.cta.texto, ico: m.cta.ico || 'calendario', seta: false, cls: 'c-barra-btn', marca: m.cta.marca })}${sec}</div>`;
 }
 
 module.exports = {

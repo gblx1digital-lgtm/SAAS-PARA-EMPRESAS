@@ -1,0 +1,76 @@
+/* Pizzaria no motor de direção criativa: só o que este nicho tem a mais (as peças comuns, as cores, as fontes e o
+   movimento de cada site estão em criativo.css e no CSS próprio de cada site). Tudo dentro de html.v3: os sites de
+   antes do motor novo não carregam este arquivo. */
+
+/* ── O pedido pelo WhatsApp: o formulário de sempre (src/site/pagina.js monta os campos e src/site/site.js valida e
+   monta a mensagem) num cartão claro, legível sobre o fundo forte do convite ── */
+.v3 .c-pz-form { container-type: inline-size; padding: clamp(20px, 3.4vw, 36px); border: 1px solid var(--t-linha); border-radius: calc(var(--c-raio) + 4px); box-shadow: 0 24px 48px -32px rgba(var(--c-escuro-rgb), .55); text-align: left; }
+.v3 .c-form { display: grid; gap: 18px; margin: 0; }
+.v3 .c-form .campo { display: grid; gap: 7px; min-width: 0; }
+.v3 .c-form label { color: var(--t-tinta); font-size: .95rem; font-weight: 600; line-height: 1.35; }
+.v3 .c-form .opcional { color: var(--t-suave); font-size: .86rem; font-weight: 400; }
+/* Os campos: 48 px de altura e letra de 16 px (o celular não amplia a tela ao tocar); a borda com contraste de 3:1 */
+.v3 .c-form :is(input, select, textarea) { width: 100%; min-width: 0; min-height: 48px; padding: 11px 14px; border: 1px solid color-mix(in srgb, var(--t-tinta) 52%, var(--t-fundo)); border-radius: var(--c-raio-peq); background-color: color-mix(in srgb, var(--t-tinta) 3%, var(--t-fundo)); color: var(--t-tinta); font-size: 1rem; line-height: 1.4; }
+.v3 .c-form textarea { min-height: 104px; resize: vertical; }
+.v3 .c-form select { appearance: none; padding-right: 42px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 22px) 50%, calc(100% - 16px) 50%; background-size: 6px 6px; background-repeat: no-repeat; }
+.v3 .c-form :is(input, select, textarea)::placeholder { color: var(--t-suave); opacity: 1; }
+.v3 .c-form :is(input, select, textarea):hover { border-color: var(--t-tinta); }
+.v3 .c-form :is(input, select, textarea)[aria-invalid="true"] { border-color: #D92D20; box-shadow: 0 0 0 1px #D92D20; }
+/* O erro no tom do texto (contraste garantido), marcado por uma barra vermelha */
+.v3 .c-form .erro { margin: 0; padding: 2px 0 2px 10px; border-left: 3px solid #D92D20; color: var(--t-tinta); font-size: .88rem; font-weight: 600; line-height: 1.4; }
+.v3 .c-form .campo-duplo { display: grid; gap: 18px; }
+@container (min-width: 460px) { .v3 .c-form .campo-duplo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.v3 .c-form-btn { margin-top: 4px; }
+.v3 .c-form-nota { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--t-tinta2); font-size: .88rem; line-height: 1.45; }
+.v3 .c-form-nota .ico { flex-shrink: 0; width: 16px; height: 16px; margin-top: 2px; }
+.v3 .c-form-ok { margin: 0; padding: 12px 14px; border-left: 3px solid #2F9E5B; border-radius: var(--c-raio-peq); background-color: color-mix(in srgb, #2F9E5B 10%, var(--t-fundo)); color: var(--t-tinta); font-size: .92rem; }
+.v3 .c-form-ok a { color: inherit; font-weight: 700; text-decoration: underline; }
+/* O formulário no cartão e no convite tipográfico: largura de leitura (campos de 1000 px ficam vazios demais) */
+.v3 .c-conv-cartao .c-pz-form { max-width: 640px; }
+.v3 .c-conv-tipo .c-pz-form { max-width: 720px; }
+.v3 .c-conv-div-b > .c-pz-form { margin-top: 28px; }
+
+/* ── Entrega, retirada, salão e "Aberto agora" na faixa de pedido ── */
+.v3 .c-pz-chips { gap: 8px 10px; margin: 0; }
+.v3 .c-pz-chips li { padding: 7px 14px; border: 1px solid var(--t-linha); border-radius: 999px; color: var(--t-tinta); font-weight: 600; }
+.v3 .c-pz-chips .ico { color: currentColor; }
+
+/* ── O celular: a barra do pedido fica sempre embaixo, então o fim da página sobe o tanto dela ── */
+@media (max-width: 959px) { .v3.nicho-pizzaria body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); } }
+
+/* ── O cardápio no computador (os mesmos ajustes da barbearia: listas longas em duas colunas, sem vazio ao lado) ── */
+@media (min-width: 960px) {
+  .v3 .c-ofl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(36px, 4vw, 72px); }
+  .v3 .c-ofl-item { grid-template-columns: 56px minmax(0, 1fr) 104px; gap: 20px; padding: 26px 0; }
+  .v3 .c-ofl-n { font-size: 1.3rem; }
+  .v3 .c-ofl-ico, .v3 .c-ofl-foto { aspect-ratio: 1 / 1; }
+  .v3 .c-ofi:not(.com-visor) .c-ofi-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(36px, 4vw, 72px); }
+  .v3 .c-ofi:not(.com-visor) .c-item-tit { font-size: calc(clamp(1.5rem, 1.1rem + 1.2vw, 2.2rem) * var(--c-tit-escala)); }
+}
+/* O sabor em destaque (sem foto: o site não sabe qual pizza aparece em cada foto): no computador, numa faixa larga
+   com o ícone e o texto lado a lado, e os outros em duas colunas embaixo */
+@media (min-width: 960px) {
+  .v3 .c-ofd { grid-template-columns: minmax(0, 1fr); }
+  .v3 .c-ofd-principal:not(.com-foto) .c-ofd-corpo { display: grid; grid-template-columns: 52px minmax(0, 1fr); column-gap: clamp(24px, 3vw, 48px); align-items: center; }
+  .v3 .c-ofd-principal:not(.com-foto) .c-ofd-ico { grid-column: 1; grid-row: 1 / span 2; margin: 0; }
+  .v3 .c-ofd-principal:not(.com-foto) .c-item-tit { grid-column: 2; grid-row: 1; }
+  .v3 .c-ofd-principal:not(.com-foto) .c-item-desc { grid-column: 2; grid-row: 2; margin: 0; }
+  .v3 .c-ofd-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(36px, 4vw, 72px); border-top: 0; }
+  .v3 .c-ofd-item:nth-child(-n + 2) { border-top: 1px solid var(--t-linha); }
+  .v3 .c-ofd-lista > .c-ofd-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+/* O cardápio no computador: a nota dos itens de exemplo e o botão do pedido lado a lado embaixo da lista */
+@media (min-width: 960px) {
+  .v3 .c-oferta > .c-wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: clamp(32px, 4vw, 64px); align-items: start; }
+  .v3 .c-oferta > .c-wrap > * { grid-column: 1 / -1; min-width: 0; }
+  .v3 .c-oferta > .c-wrap > .od-nota { grid-column: 1; }
+  .v3 .c-oferta > .c-wrap > .od-nota + .c-sec-acoes { grid-column: 2; align-self: center; margin-top: 20px; }
+}
+
+/* ── Galeria no computador (os mesmos ajustes da barbearia) ── */
+@media (min-width: 960px) {
+  .v3 .c-gal-tira.n3 .c-gal-item { flex: 1 1 0; }
+  .v3 .c-gal-mosaico .c-gal-item.c-gal-1:first-child { grid-column: span 2; grid-row: span 2; }
+  .v3 .c-gal-mosaico .c-gal-item.c-gal-1:first-child:nth-last-child(2), .v3 .c-gal-mosaico .c-gal-item.c-gal-1:first-child:nth-last-child(3) { grid-row: span 1; }
+  .v3 .c-gal-mosaico .c-gal-item.c-gal-1:first-child:last-child { grid-column: span 4; }
+}

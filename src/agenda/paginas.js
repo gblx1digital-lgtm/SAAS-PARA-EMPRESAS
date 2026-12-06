@@ -45,6 +45,8 @@ const PACOTES = {
   // Motor novo nos outros nichos: o estilo próprio da barbearia (serviços com duração e valor, equipe) e o script das
   // peças (abas, carrossel, "Aberto agora": o mesmo arquivo da odontologia, com outro nome no site exportado)
   'criativo-barbearia.css': { tipo: CSS, partes: ['../site/criativo-barbearia.css'] },
+  // A pizzaria no motor novo: o formulário do pedido e os selos de entrega e retirada (src/site/criativo-pizzaria.css)
+  'criativo-pizzaria.css': { tipo: CSS, partes: ['../site/criativo-pizzaria.css'] },
   'criativo.js': { tipo: JS, partes: ['../site/odontologia-navegador.js'] }
 };
 const cache = new Map();

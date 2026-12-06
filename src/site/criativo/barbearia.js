@@ -600,6 +600,6 @@ ${janelas}
 module.exports = {
   FAMILIA, NOME, APELIDOS, SEM_FOTO_FINAL, desenhosDe: plano.desenhosDe, jornada: plano.jornada, cabeDesenho: plano.cabeDesenho,
   reservaDesenho: plano.reservaDesenho, correcoes: plano.correcoes, diferencas: plano.diferencas,
-  fatos, fatosDe, fatosDaDobra, fotosPara, servicosDaPagina, dobraCabe, presentes, motivoNaoCabe, temFoto, convida,
-  partesComFoto, sizesDaGaleria, normalizarPlano, variarPlano, estrutura, pagina
+  fatos, fatosDe, fatosDaDobra, fotosPara, resumoDasFotos, deitada, servicosDaPagina, dobraCabe, presentes, motivoNaoCabe, temFoto,
+  convida, partesComFoto, sizesDaGaleria, normalizarPlano, variarPlano, estrutura, pagina
 };

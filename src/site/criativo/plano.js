@@ -1,11 +1,11 @@
 /**
- * O plano de navegação dos nichos do motor novo que não têm a estrutura de hoje (a barbearia; a pizzaria em seguida):
+ * O plano de navegação dos nichos do motor novo que não têm a estrutura de hoje (a barbearia e a pizzaria):
  * a ordem das seções depois da primeira dobra e o desenho de cada uma, conferidos com o conteúdo da empresa. A
  * odontologia tem o plano dela (src/site/criativo/odontologia.js), preso à estrutura de hoje, com as mesmas regras.
  *
  * - FAMILIAS: as seções de todos os nichos (cada nicho tem os nomes dele: tratamentos na odontologia, serviços na
- *   barbearia) e a família de desenhos do motor de cada uma (oferta, sobre, equipe...). Os planos de nichos diferentes
- *   se comparam pela família: o uso de cada desenho nos sites recentes e o site parecido.
+ *   barbearia, cardápio na pizzaria) e a família de desenhos do motor de cada uma (oferta, sobre, equipe...). Os
+ *   planos de nichos diferentes se comparam pela família: o uso de cada desenho nos sites recentes e o site parecido.
  * - criar(t): as funções do plano de um nicho. O plano da IA é conferido: seção sem conteúdo sai, desenho que não cabe
  *   vira a reserva (a direção prefere, os sites recentes usaram menos), as seções que a empresa tem e o plano não citou
  *   entram pela jornada da direção, o final fica por último e o rodapé depois dele.
@@ -22,6 +22,8 @@ const FAMILIAS = {
   tratamentos: 'oferta', clinica: 'sobre', momentos: 'processo', estrutura: 'galeria',
   // barbearia
   servicos: 'oferta', sobre: 'sobre', galeria: 'galeria',
+  // pizzaria
+  cardapio: 'oferta', como: 'processo', pedido: 'convite', faixa_pedido: 'faixa',
   // comuns
   equipe: 'equipe', agende: 'convite', faixa_agenda: 'faixa', duvidas: 'duvidas', localizacao: 'local', final: 'final', rodape: 'rodape'
 };
