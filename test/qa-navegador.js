@@ -7,7 +7,9 @@
  *   gruda na tela ao rolar (sticky) conta no lugar dele, e a medição leva menos de 2 segundos.
  * - Conferência completa de um site de odontologia com estrutura própria (opção odonto): as medições em 360 e 1440 px,
  *   a página inteira legível para a revisão (o celular em folhas e o computador em partes, no tamanho que a IA lê
- *   sem reduzir), fora da lista de capturas do painel; nenhuma medição falhou; e tudo dentro do tempo máximo.
+ *   sem reduzir), fora da lista de capturas do painel; nenhuma medição falhou; e tudo dentro do tempo máximo. O site
+ *   tem os tratamentos em carrossel, e um segundo site os tem em abas: o que rola de lado dentro deles (de propósito)
+ *   não conta como elemento saindo da tela nem como texto cortado.
  * Nada sai da máquina: as páginas de exemplo têm as fotos embutidas e o servidor roda aqui mesmo.
  */
 const fs = require('fs');
@@ -183,8 +185,19 @@ const COMPUTADOR = { largura: 1440, altura: 900, movel: false };
     const projeto = pj.conferir(JSON.parse(JSON.stringify(fx.PROJETO_CLINICA).replace(/Clínica Sorriso Leve|Sorriso Leve/g, lead.name)), lead, { totalFotos: 0 }).projeto;
     const slug = 'clinica-teste-medicoes-abc123';
     lead.previa = { versao: 2, slug, projeto, fotos: [], criadaEm: new Date(Date.now() - 86400000).toISOString(), expiraEm: new Date(Date.now() + 20 * 86400000).toISOString() };
+    const pedido = (trat) => [['tratamentos', trat], ['clinica', 'manifesto'], ['momentos', 'cartoes'], ['agende', ''], ['localizacao', ''], ['final', 'cartao']].map(([tipo, variante]) => ({ tipo, variante }));
+    lead.previa.projeto.secoes = pedido('carrossel');
     lead.previa.projeto.arte = od.estruturaDaClinica(lead, { recentes: [] });
-    fs.writeFileSync(path.join(DATA_DIR, 'leads.json'), JSON.stringify([lead]));
+    // O segundo site: os tratamentos em abas
+    const leadAbas = { ...copia(lead), id: 'teste-qa-navegador-abas', name: 'Clínica Teste Abas' };
+    const slugAbas = 'clinica-teste-abas-abc123';
+    leadAbas.previa = { ...copia(lead.previa), slug: slugAbas };
+    leadAbas.previa.projeto.secoes = pedido('abas');
+    delete leadAbas.previa.projeto.arte;
+    leadAbas.previa.projeto.arte = od.estruturaDaClinica(leadAbas, { recentes: [lead.previa.projeto.arte] });
+    const modulo = (l) => (l.previa.projeto.arte.secoes.find(x => x.tipo === 'tratamentos') || {}).modulo;
+    check('conferência completa: os dois sites com os tratamentos em carrossel e em abas', modulo(lead) === 'carrossel' && modulo(leadAbas) === 'abas', `${modulo(lead)} e ${modulo(leadAbas)}`);
+    fs.writeFileSync(path.join(DATA_DIR, 'leads.json'), JSON.stringify([lead, leadAbas]));
     const port = 4900 + Math.floor(Math.random() * 400);
     process.env.PORT = String(port);
     const logOriginal = console.log;
@@ -220,6 +233,13 @@ const COMPUTADOR = { largura: 1440, altura: 900, movel: false };
     const paraIA = revisao.capturasParaIA(pasta).map(c => c.arquivo);
     check('revisão: a página inteira legível no lugar das folhas reduzidas', paraIA[0] === 'celular-topo.jpg' && paraIA.includes(folhas[0]) && paraIA.includes(partes[0]) && !paraIA.includes('celular-pagina.jpg') && !paraIA.includes('computador-pagina.jpg'), paraIA.join(', '));
     check('revisão: as medições da odontologia no texto das medições', /1440 px \(odontologia\): maior espaço vazio/.test(revisao.resumoDaConferencia(conf)));
+    // O que rola de lado dentro do carrossel e da lista de abas não sai da tela (a página continua sem rolagem lateral)
+    const deLado = (c) => (c.avisos || []).filter(a => /saindo da tela|Texto cortado|Rolagem lateral/.test(a));
+    check('carrossel: os cartões que rolam de lado dentro dele não contam como elementos saindo da tela', !deLado(conf).length && conf.tetos.mobile >= 8 && conf.tetos.fluidez >= 8,
+      `${deLado(conf).join(' | ')} ${JSON.stringify(conf.tetos)}`);
+    const confAbas = await qa.conferir(`http://127.0.0.1:${port}/p/${slugAbas}`, { pasta: path.join(DATA_DIR, 'conferencia-abas'), odonto: true, tempoMax: TEMPO });
+    check('abas: as áreas que rolam de lado no celular não contam como elementos saindo da tela', confAbas.ok && !deLado(confAbas).length && confAbas.tetos.mobile >= 8 && confAbas.tetos.fluidez >= 8,
+      `${deLado(confAbas).join(' | ')} ${JSON.stringify(confAbas.tetos)} ${JSON.stringify(confAbas.erros)}`);
   } finally {
     await browser.close();
   }

@@ -177,7 +177,9 @@ const cabe = (tipo, modulo, f, evitar) => !motivoNaoCabe(tipo, modulo, f) && !(e
 // Pontos pelos dados da clínica (somados à preferência da identidade e a uma variação por clínica)
 function pontosDosDados(tipo, modulo, f) {
   if (tipo === 'tratamentos') {
-    if (modulo === 'abas') return f.grupos >= 3 && f.nTrat >= 6 ? 70 : f.grupos >= 2 && f.nTrat >= 5 ? 25 : 0;
+    // As abas organizam muita coisa: a escolha forte com 8 tratamentos ou mais em 3 áreas; com menos, uma opção entre
+    // as outras (com 1 ou 2 tratamentos por área, as abas ficam vazias e com cara de sistema)
+    if (modulo === 'abas') return f.grupos >= 3 && f.nTrat >= 8 ? 70 : f.grupos >= 3 && f.nTrat >= 6 ? 25 : f.grupos >= 2 && f.nTrat >= 5 ? 10 : 0;
     if (modulo === 'destaque') return f.destaque ? 60 : 0;
     if (modulo === 'carrossel') return f.criancas ? 25 : 0;
     if (modulo === 'cartoes') return f.nTrat <= 4 ? 20 : 0;

@@ -152,10 +152,12 @@ function serveNaAbertura(f, comp) {
  * - sobre, experiencia, final: true quando o lugar precisa de foto do banco; sobreDeitada (o "Sobre" em faixa larga)
  *   e finalDeitada (a chamada final de ponta a ponta; false no final dividido, que aceita foto em pé) pedem foto deitada;
  * - tratamentos: [{ id, tema }] na ordem da página (id da biblioteca; tema da foto);
- * - evitar: assinaturas (dh) das fotos reais da página (nada quase igual a elas).
+ * - evitar: assinaturas (dh) das fotos reais da página (nada quase igual a elas);
+ * - poupar (só a estrutura própria): os lugares escolhidos antes preferem as fotos que não servem aos seguintes (a
+ *   clínica e o final), para o banco pequeno de uma identidade não deixar o final sem foto.
  * Devolve { comp, topo, extras, sobre, experiencia, final, tratamentos: [foto|null], usadas: [foto] }.
  */
-function escolher({ chave, idt, pessoa = false, topo = [], extrasTopo = 0, sobre = false, sobreDeitada = false, experiencia = false, final = false, finalDeitada = true, tratamentos = [], evitar = [] } = {}) {
+function escolher({ chave, idt, pessoa = false, topo = [], extrasTopo = 0, sobre = false, sobreDeitada = false, experiencia = false, final = false, finalDeitada = true, tratamentos = [], evitar = [], poupar = false } = {}) {
   const vazio = { comp: null, topo: null, extras: [], sobre: null, experiencia: null, final: null, tratamentos: tratamentos.map(() => null), usadas: [] };
   const cat = catalogo();
   if (!cat) return vazio;
@@ -180,6 +182,14 @@ function escolher({ chave, idt, pessoa = false, topo = [], extrasTopo = 0, sobre
     assinaturas.push(f.dh);
     return f;
   };
+  // poupar: a foto que ainda serve à clínica ou ao final fica para eles quando há outra
+  const serveSobre = (f) => sobre && f.usos.includes('sobre') && f.identidades.includes(idt) && podePessoa(f, 'sobre') && (!sobreDeitada || deitada(f));
+  const serveFinal = (f) => final && f.usos.includes('final') && f.identidades.includes(idt) && podePessoa(f, 'final') && (!finalDeitada || deitada(f));
+  const poupando = (lista, guardar) => {
+    if (!poupar) return lista;
+    const outras = lista.filter(f => !guardar.some(g => g(f)));
+    return outras.length ? outras : lista;
+  };
 
   const r = { ...vazio, tratamentos: [] };
   for (const comp of topo || []) {
@@ -192,11 +202,11 @@ function escolher({ chave, idt, pessoa = false, topo = [], extrasTopo = 0, sobre
   // extrasTopo: um número ou, por composição, { mosaico: 2 } (só a composição escolhida leva fotos a mais)
   const nExtras = extrasTopo && typeof extrasTopo === 'object' ? (extrasTopo[r.comp] || 0) : (extrasTopo || 0);
   if (r.topo) for (let i = 0; i < nExtras; i++) {
-    const f = melhor(cat.fotos.filter(x => x.identidades.includes(idt) && ['topo', 'sobre', 'experiencia'].some(u => x.usos.includes(u)) && podePessoa(x, 'extra') && livre(x)), `extra-${i}`);
+    const f = melhor(poupando(cat.fotos.filter(x => x.identidades.includes(idt) && ['topo', 'sobre', 'experiencia'].some(u => x.usos.includes(u)) && podePessoa(x, 'extra') && livre(x)), [serveSobre, serveFinal]), `extra-${i}`);
     if (f) r.extras.push(usar(f));
   }
-  if (experiencia) r.experiencia = usar(melhor(candidatas('experiencia', 'experiencia'), 'experiencia'));
-  if (sobre) r.sobre = usar(melhor(candidatas('sobre', 'sobre', sobreDeitada ? deitada : undefined), 'sobre'));
+  if (experiencia) r.experiencia = usar(melhor(poupando(candidatas('experiencia', 'experiencia'), [serveSobre, serveFinal]), 'experiencia'));
+  if (sobre) r.sobre = usar(melhor(poupando(candidatas('sobre', 'sobre', sobreDeitada ? deitada : undefined), [serveFinal]), 'sobre'));
   if (final) r.final = usar(melhor(candidatas('final', 'final', finalDeitada ? deitada : undefined), 'final'));
   for (const t of tratamentos) {
     const id = String((t && t.id) || 'geral');

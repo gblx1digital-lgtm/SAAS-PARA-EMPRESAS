@@ -314,7 +314,9 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
         const nome = (el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${typeof el.className === 'string' && el.className.trim() ? `.${el.className.trim().split(/\s+/)[0]}` : ''}`;
         const fechado = (el) => { const d = el.closest('details'); return Boolean(d && !d.open && !el.closest('summary')); };
         const comRolagem = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (/(auto|scroll)/.test(getComputedStyle(p).overflowX)) return true; return false; };
-        const ignorar = (el) => el.closest('.galeria-carrossel, .filtro, dialog, .hero-deco, .sr, .nav, .pular, .hero-midia, .faixa-midia') || (extra && (fechado(el) || comRolagem(el)));
+        // Odontologia (estrutura própria): o que está dentro do carrossel e da lista de abas, que rolam de lado de propósito
+        const rolaDeLado = (el) => Boolean(el.parentElement && el.parentElement.closest('.od-car-lista, .od-abas-lista'));
+        const ignorar = (el) => el.closest('.galeria-carrossel, .filtro, dialog, .hero-deco, .sr, .nav, .pular, .hero-midia, .faixa-midia') || (extra && (fechado(el) || comRolagem(el))) || rolaDeLado(el);
         const visivel = (el) => { const cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && !el.closest('[hidden], .escondido, dialog:not([open])'); };
         const fora = new Set();
         const cortados = new Set();

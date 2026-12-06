@@ -141,7 +141,23 @@ const TAMANHOS = {
 // Estrutura própria: a imersiva no celular e no tablet em pé recorta a foto deitada pela altura (90% da tela), e o
 // navegador precisa saber disso para escolher um arquivo que não fique esticado (as prévias antigas seguem com 100vw)
 const TAMANHO_IMERSIVA_ARTE = '(min-aspect-ratio: 4/3) 100vw, 135vh';
-const tamanhoDaCapa = (c, comp) => (c.od.arte && comp === 'imersiva' ? TAMANHO_IMERSIVA_ARTE : TAMANHOS[comp]);
+// Estrutura própria: a foto deitada recortada numa caixa alta precisa de um arquivo mais largo que a caixa (a altura da
+// caixa vezes 1,5): a dividida no computador, a foto grande do mosaico e as fotos das seções (as prévias antigas seguem
+// com os tamanhos de sempre)
+const TAMANHOS_ARTE = {
+  imersiva: TAMANHO_IMERSIVA_ARTE,
+  dividida: '(min-width: 960px) 72vw, 100vw',
+  mosaico: '(min-width: 960px) 54vw, 62vw',
+  sobre: '(min-width: 960px) 78vw, 100vw',
+  manifesto: '(min-width: 960px) 66vw, 100vw',
+  experiencia: '(min-width: 960px) 76vw, 100vw',
+  abas: '(min-width: 960px) 52vw, 100vw',
+  finalDividido: '(min-width: 960px) 70vw, 100vw',
+  final: '(min-aspect-ratio: 4/3) 100vw, 125vh'
+};
+const tamanhoDaCapa = (c, comp) => (c.od.arte && TAMANHOS_ARTE[comp] ? TAMANHOS_ARTE[comp] : TAMANHOS[comp]);
+/** sizes de uma foto de seção: o de sempre, ou o da estrutura própria. */
+const tamanhoDe = (c, lugar, antigo) => (c.od.arte ? TAMANHOS_ARTE[lugar] : antigo);
 
 // ─── Peças ────────────────────────────────────────────────────────────────────
 // Sem agendamento online (site exportado sem a versão oficial ativa), o botão leva ao contato
@@ -337,7 +353,7 @@ function abertura(c) {
     const retrato = ehAut(capa) && capa.tipo === 'retrato' ? ' od-capa-retrato' : '';
     return `<section class="hero od-dividida od-recorte-${recorte}${retrato}${mini ? ' com-mini' : ''}" id="inicio" aria-labelledby="hero-tit">
     ${bolhas}<div class="od-dividida-grade">
-      <figure class="hero-foto od-capa${banco ? ' od-ilus' : ''}">${imgDentro(c, capa, { cls: foco, eager: true, sizes: TAMANHOS[comp] })}${seloDe(capa)}${mini}</figure>
+      <figure class="hero-foto od-capa${banco ? ' od-ilus' : ''}">${imgDentro(c, capa, { cls: foco, eager: true, sizes: tamanhoDaCapa(c, comp) })}${seloDe(capa)}${mini}</figure>
       <div class="od-dividida-txt">${textoDaAbertura(c)}</div>
     </div>
   </section>`;
@@ -357,7 +373,7 @@ function abertura(c) {
     <div class="wrap od-mosaico-in">
       ${textoDaAbertura(c)}
       <div class="od-colagem${banco ? ' od-ilus' : ''}">
-        <figure class="od-c1">${imagem(c, capa, { cls: foco, eager: true, sizes: TAMANHOS.mosaico })}</figure>
+        <figure class="od-c1">${imagem(c, capa, { cls: foco, eager: true, sizes: tamanhoDaCapa(c, 'mosaico') })}</figure>
         ${extras.map((f, i) => `<figure class="od-c${i + 2}">${imagem(c, f, { cls: focoDe(c, f), sizes: '(min-width: 960px) 24vw, 46vw' })}</figure>`).join('')}
         ${banco ? il.selo('', { plural: true }) : ''}${miniAgenda(c, 'colagem')}
       </div>
@@ -458,7 +474,7 @@ function abasDosTratamentos(c, itens) {
   const paineis = areas.map((a) => {
     const capa = a.lista.find(x => x.foto);
     const midia = capa
-      ? `<figure class="od-abas-foto od-ilus">${il.img(c.r, capa.foto, { sizes: '(min-width: 960px) 34vw, 100vw', max: 1200, alt: '' })}${il.selo()}</figure>`
+      ? `<figure class="od-abas-foto od-ilus">${il.img(c.r, capa.foto, { sizes: TAMANHOS_ARTE.abas, max: 1200, alt: '' })}${il.selo()}</figure>`
       : `<span class="od-abas-foto od-abas-sem" aria-hidden="true">${iconeDo(a.lista[0])}</span>`;
     const lista = a.lista.map((x, n) => `<li class="od-trat od-aba-item rv rv-d${(n % 3) + 1}">
               <span class="od-trat-ico" aria-hidden="true">${iconeDo(x)}</span>
@@ -637,7 +653,7 @@ function sobre(c, tom) {
           ${t.destaque ? `<p class="od-fato rv">${icone('check')}<span>${esc(t.destaque)}</span></p>` : ''}${blocoRt(c)}
           ${p && !c.oficial ? nota('Na versão oficial entram o CRO, a formação e as especialidades confirmadas pelo consultório.', 'rv') : ''}`;
   const legenda = real && real.autor ? `<figcaption>Foto: ${esc(real.autor)} · Google Maps</figcaption>` : '';
-  const figura = foto ? `<figure class="od-sobre-fig rv${ehBanco(foto) ? ' od-ilus' : ''}"><span class="od-par" data-parallax="0.06">${imagem(c, foto, { cls: focoDe(c, foto), sizes: '(min-width: 960px) 44vw, 100vw', max: 1200 })}</span>${legenda}${seloDe(foto)}</figure>` : '';
+  const figura = foto ? `<figure class="od-sobre-fig rv${ehBanco(foto) ? ' od-ilus' : ''}"><span class="od-par" data-parallax="0.06">${imagem(c, foto, { cls: focoDe(c, foto), sizes: tamanhoDe(c, 'sobre', '(min-width: 960px) 44vw, 100vw'), max: 1200 })}</span>${legenda}${seloDe(foto)}</figure>` : '';
   const lado = p ? `<div class="od-sobre-lado${foto ? ' com-foto' : ''}">${figura}${cartaoProfissional(c)}</div>` : figura;
   return `<section class="secao od-sobre${p ? ' od-sobre-pessoa' : ''}${lado ? '' : ' od-sobre-so'}${comTom(c, tom)}" id="sobre" aria-labelledby="sobre-tit">
     <div class="wrap">
@@ -681,7 +697,7 @@ function experiencia(c, tom) {
             <p>${esc(s.texto)}</p>
             <a class="od-sit-link" href="${esc(s.href)}"><span>${esc(s.rotulo)}</span>${icone('seta')}</a>
           </li>`).join('');
-  const figura = foto ? `<figure class="od-exp-fig od-ilus rv"><span class="od-par" data-parallax="0.08">${il.img(c.r, foto, { cls: FOCO[foto.foco], sizes: '(min-width: 960px) 40vw, 100vw', max: 1200 })}</span>${il.selo()}</figure>` : '';
+  const figura = foto ? `<figure class="od-exp-fig od-ilus rv"><span class="od-par" data-parallax="0.08">${il.img(c.r, foto, { cls: FOCO[foto.foco], sizes: tamanhoDe(c, 'experiencia', '(min-width: 960px) 40vw, 100vw'), max: 1200 })}</span>${il.selo()}</figure>` : '';
   return `<section class="secao od-exp${foto ? '' : ' od-exp-so'}${comTom(c, tom)}" id="experiencia" aria-labelledby="exp-tit">
     <div class="wrap od-exp-grade">
       ${figura}
@@ -739,7 +755,7 @@ function clinicaFaixa(c, tom) {
 function clinicaManifesto(c, tom) {
   const p = c.od.pessoa;
   const foto = fotoDoSobre(c);
-  const figura = foto ? `<figure class="od-sobre-fig od-manif-fig rv${ehBanco(foto) ? ' od-ilus' : ''}"><span class="od-par" data-parallax="0.05">${imagem(c, foto, { cls: focoDe(c, foto), sizes: '(min-width: 960px) 34vw, 100vw', max: 1200 })}</span>${legendaDoSobre(c)}${seloDe(foto)}</figure>` : '';
+  const figura = foto ? `<figure class="od-sobre-fig od-manif-fig rv${ehBanco(foto) ? ' od-ilus' : ''}"><span class="od-par" data-parallax="0.05">${imagem(c, foto, { cls: focoDe(c, foto), sizes: TAMANHOS_ARTE.manifesto, max: 1200 })}</span>${legendaDoSobre(c)}${seloDe(foto)}</figure>` : '';
   const lado = p ? `<div class="od-sobre-lado${foto ? ' com-foto' : ''}">${figura}${cartaoProfissional(c)}</div>` : figura;
   const b = c.t.beneficios;
   const difs = b && b.itens.length ? `<div class="od-manif-difs">
@@ -1007,7 +1023,7 @@ function final(c) {
   const t = textoDoFinal(c);
   const foto = fotoDoFinal(c);
   return `<section class="secao final od-final final-${foto ? 'foto' : 'cor'}" id="final" aria-labelledby="final-tit">
-    ${foto ? `<div class="faixa-midia"><span class="od-par od-par-faixa" data-parallax="0.08">${imagem(c, foto, { cls: focoDe(c, foto), sizes: '100vw', alt: '' })}</span></div>${seloDe(foto, 'od-aviso-final')}` : ''}
+    ${foto ? `<div class="faixa-midia"><span class="od-par od-par-faixa" data-parallax="0.08">${imagem(c, foto, { cls: focoDe(c, foto), sizes: tamanhoDe(c, 'final', '100vw'), alt: '' })}</span></div>${seloDe(foto, 'od-aviso-final')}` : ''}
     <div class="wrap estreito">
       <h2 id="final-tit" class="rv">${esc(t.titulo)}</h2>
       ${t.texto ? `<p class="rv">${esc(t.texto)}</p>` : ''}
@@ -1031,7 +1047,7 @@ function finalDividido(c) {
         </div>` : '';
   return `<section class="secao final od-final od-m-fdiv final-cor" id="final" aria-labelledby="final-tit">
     <div class="wrap od-fd-grade">
-      <figure class="od-fd-foto rv${ehBanco(foto) ? ' od-ilus' : ''}"><span class="od-fd-in">${imagem(c, foto, { cls: focoDe(c, foto), sizes: '(min-width: 960px) 42vw, 100vw', max: 1200, alt: '' })}</span>${seloDe(foto)}</figure>
+      <figure class="od-fd-foto rv${ehBanco(foto) ? ' od-ilus' : ''}"><span class="od-fd-in">${imagem(c, foto, { cls: focoDe(c, foto), sizes: TAMANHOS_ARTE.finalDividido, max: 1200, alt: '' })}</span>${seloDe(foto)}</figure>
       <div class="od-fd-txt">
         <h2 id="final-tit" class="rv">${esc(t.titulo)}</h2>
         ${t.texto ? `<p class="rv">${esc(t.texto)}</p>` : ''}
@@ -1050,7 +1066,7 @@ function finalCartao(c) {
   const t = textoDoFinal(c);
   const foto = fotoDoFinal(c);
   return `<section class="secao final od-final od-m-fcartao final-foto" id="final" aria-labelledby="final-tit">
-    <div class="faixa-midia"><span class="od-par od-par-faixa" data-parallax="0.08">${imagem(c, foto, { cls: focoDe(c, foto), sizes: '100vw', alt: '' })}</span></div>${seloDe(foto, 'od-aviso-final')}
+    <div class="faixa-midia"><span class="od-par od-par-faixa" data-parallax="0.08">${imagem(c, foto, { cls: focoDe(c, foto), sizes: TAMANHOS_ARTE.final, alt: '' })}</span></div>${seloDe(foto, 'od-aviso-final')}
     <div class="wrap">
       <div class="od-fc-cartao rv">
         <h2 id="final-tit">${esc(t.titulo)}</h2>
@@ -1343,7 +1359,8 @@ function fotosDaPagina(c, { chave, id, pessoa, vr, arte = null }) {
     final: !fotos.final,
     finalDeitada: mod('final') !== 'dividido',
     tratamentos: c.vitrine.map(x => ({ id: x.info.id, tema: x.info.foto })),
-    evitar
+    evitar,
+    ...(arte ? { poupar: true } : {})
   }) : null;
   let capa = aut && aut.topo ? aut.topo : comp === 'painel' ? null : c.capa;
   let extrasTopo = fotos.hero;
@@ -1498,13 +1515,14 @@ function fatosDaClinica(lead, opts = {}) {
   const dh = (f) => ((c.pv.fotos || [])[f.k] || {}).dh;
   const evitar = [capaG, ...g.hero, g.sobre, ...g.galeria, g.final].filter(Boolean).map(dh).filter(Boolean);
   const disp = il.disponivel(c.r);
-  const pedir = (o) => il.escolher({ chave, idt: id, pessoa: Boolean(pessoa), extrasTopo: { mosaico: 2 }, tratamentos: c.vitrine.map(x => ({ id: x.info.id, tema: x.info.foto })), evitar, ...o });
-  // Abertura: com a foto do Google, a composição é a dela; sem ela, as que o banco consegue montar
+  const pedir = (o) => il.escolher({ chave, idt: id, pessoa: Boolean(pessoa), extrasTopo: { mosaico: 2 }, tratamentos: c.vitrine.map(x => ({ id: x.info.id, tema: x.info.foto })), evitar, poupar: true, ...o });
+  // Abertura: com a foto do Google, a composição é a dela; sem ela, as que o banco consegue montar sem deixar o final
+  // sem foto (o mosaico gasta 3 e o banco de uma identidade pode ter só 3 que servem às duas)
   const topo = {};
   for (const comp of E.CATALOGO.topo) {
     if (!disp || capaG) { topo[comp] = false; continue; }
-    const r = pedir({ topo: [comp] });
-    topo[comp] = r.comp === comp && (comp !== 'mosaico' || r.extras.length >= 2);
+    const r = pedir({ topo: [comp], final: !g.final, finalDeitada: false });
+    topo[comp] = r.comp === comp && (comp !== 'mosaico' || r.extras.length >= 2) && Boolean(g.final || r.final);
   }
   // O resto da página com a abertura que a identidade prefere (a escolha de cada lugar quase não depende dela; a
   // página confere de novo com a estrutura escolhida: estruturaDaClinica)
@@ -1575,10 +1593,16 @@ function estruturaDaClinica(lead, { recentes = [], restricoes = {} } = {}) {
     arte = E.montar(projeto, f, { recentes, restricoes: { ...restricoes, evitar } });
     const faltam = faltasDaArte({ ...semArte, previa: { ...semArte.previa, projeto: { ...projeto, arte } } }).filter(x => !evitar.includes(x));
     if (!faltam.length) break;
+    // O mosaico do banco gasta 3 fotos: quando o final fica sem a dele, sai o mosaico (a abertura continua com foto)
+    if (arte.topo === 'mosaico' && !f.google.capa && faltam.some(x => x.startsWith('final:')) && !evitar.includes('topo:mosaico')) {
+      evitar.push('topo:mosaico');
+      semFoto.push('o final ficava sem foto com a abertura em mosaico; ela saiu');
+      continue;
+    }
     evitar.push(...faltam);
-    semFoto.push(...faltam);
+    semFoto.push(...faltam.map(x => `${x.replace(':', ' ')} ficou sem a foto de que precisa`));
   }
-  if (semFoto.length) arte.registro.trocas = [...arte.registro.trocas, ...semFoto.map(x => `fotos: ${x.replace(':', ' ')} ficou sem a foto de que precisa`)].slice(0, 14);
+  if (semFoto.length) arte.registro.trocas = [...arte.registro.trocas, ...semFoto.map(x => `fotos: ${x}`)].slice(0, 14);
   return arte;
 }
 
