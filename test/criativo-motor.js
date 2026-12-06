@@ -621,7 +621,7 @@ function respostaDaIA(lead, criativo) {
   const legadoErrado = legados.filter(({ lead }) => D.criativoDe(lead.previa.projeto) || KP.dnaDe(lead) || /<html[^>]*class="v3 /.test(pagina.pagina(lead, { base: '', agora: AGORA })) || /html\.v3/.test(pagina.css(lead)));
   check(`4. os ${legados.length} projetos de antes do motor novo continuam sem DNA, com a página e o CSS de sempre`, !legadoErrado.length, legadoErrado.map(x => x.rot).join(', '));
   const outroNicho = copia(clinicas[0].lead);
-  outroNicho.previa.projeto.criativo.nicho = 'barbearia';
+  outroNicho.previa.projeto.criativo.nicho = 'hamburgueria';
   check('4. DNA de um nicho sem adaptador não passa pelo motor novo (a página de sempre)', D.criativoDe(outroNicho.previa.projeto) && KP.dnaDe(outroNicho) === null && !/<html[^>]*class="v3 /.test(pagina.pagina(outroNicho, { base: '', agora: AGORA })));
   check('4. com o DNA: a página e o CSS do motor novo', KP.dnaDe(clinicas[0].lead) === clinicas[0].dna && /html\.v3/.test(pagina.css(clinicas[0].lead)) && /<html[^>]*class="v3 /.test(clinicas[0].html));
 

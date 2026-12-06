@@ -27,6 +27,7 @@ const F = require('./familias');
 const D = require('./dna');
 const fontes = require('./fontes');
 const C = require('./componentes');
+const CM = require('./comum');
 
 const I = od.interno;
 const { esc } = P;
@@ -410,34 +411,8 @@ function veuDaFoto(c, f) {
   const luz = I.ehAut(f) ? f.luz : ((c.pv.fotos || [])[f.k] || {}).luz;
   return `veu-${I.veuDe(luz)}`;
 }
-const PESADOS = new Set(['escuro', 'cor']);
-const DIRECOES_SOBRIAS = ['minimalista', 'luxo', 'editorial', 'institucional', 'classica'];
-
-/** O fundo de cada seção pelo ritmo da direção, o tom que o plano pediu e as regras: nunca dois fundos fortes seguidos. */
-function tonsDaPagina(itens, dna, plano, tomDaDobra) {
-  const ritmo = dna.secoes.ritmo;
-  let anterior = tomDaDobra === 'foto' ? 'base' : tomDaDobra;
-  let k = 0;
-  const CICLO = ['base', 'alt', 'cor', 'base', 'escuro', 'alt'];
-  for (const it of itens) {
-    const pedido = (plano.get(it.secao) || {}).tom;
-    let tom;
-    if (it.secao === 'faixa_agenda') tom = 'cor';
-    else if (it.secao === 'agende') tom = ritmo === 'contraste' || ritmo === 'blocos' ? 'cor' : 'escuro';
-    else if (it.secao === 'final') tom = ['tipografico', 'faixa_cor', 'dividido'].includes(it.desenho) ? 'cor' : 'base';
-    else if (pedido) tom = pedido;
-    else if (ritmo === 'continuo') tom = 'base';
-    else if (ritmo === 'blocos') tom = CICLO[k % CICLO.length];
-    else if (ritmo === 'contraste') tom = k % 3 === 2 ? 'escuro' : anterior === 'base' ? 'alt' : 'base';
-    else tom = anterior === 'base' ? 'alt' : 'base';
-    if (PESADOS.has(tom) && PESADOS.has(anterior)) tom = it.secao === 'final' || it.secao === 'agende' ? (anterior === 'cor' ? 'escuro' : 'cor') : 'base';
-    if (PESADOS.has(tom) && PESADOS.has(anterior)) tom = 'alt';
-    it.tom = tom;
-    anterior = tom;
-    k++;
-  }
-  return itens;
-}
+// O fundo de cada seção e da primeira dobra e as classes do <html>: iguais em todos os nichos (src/site/criativo/comum.js)
+const { DIRECOES_SOBRIAS, tonsDaPagina } = CM;
 
 /** O convite secundário da primeira dobra (a estratégia comercial do DNA); o principal é sempre agendar. */
 function secundario(c, dna, { sobreFoto = false } = {}) {
@@ -630,16 +605,7 @@ const SECOES = {
 };
 
 /** O que vai no <html>: as escolhas do DNA (o CSS fixo do motor desenha cada uma). */
-function classesDoHtml(dna, { dobra, cabecalho, barra, c }) {
-  return [
-    'v3', 'nicho-odontologia', `d-${dna.direcao}`, `dobra-${dobra}`, `cab-${cabecalho}`, `bc-${barra}`, `st-${dna.titulos}`,
-    `bf-${dna.botoes.forma}`, `bp-${dna.botoes.preenchimento}`, `bx-${dna.botoes.caixa}`, `sep-${dna.secoes.separador}`,
-    `ritmo-${dna.secoes.ritmo}`, `resp-${dna.secoes.respiro}`, `grade-${dna.secoes.grade}`, `cantos-${dna.secoes.cantos}`,
-    `mov-${dna.movimento.estilo}`, `int-${dna.movimento.intensidade}`, `ft-${dna.foto.tratamento}`, `fe-${dna.foto.enquadramento}`,
-    `modo-${dna.paleta.modo}`, ...dna.elementos.map(e => `el-${e}`), dna.detalhe ? `det-${dna.detalhe}` : '',
-    c.agenda ? 'com-agenda' : '', c.oficial ? 'oficial' : 'demo'
-  ].filter(Boolean).join(' ');
-}
+const classesDoHtml = (dna, o) => CM.classesDoHtml(dna, { ...o, nicho: 'odontologia' });
 
 /** A página da odontologia no motor novo. lead: com projeto.criativo e projeto.arte; opts: os de odontologia.pagina. */
 function pagina(lead, opts = {}) {

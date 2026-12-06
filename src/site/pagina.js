@@ -48,7 +48,7 @@ function rotasPrevia(slug) {
 const ROTAS_EXPORTACAO = {
   css: 'assets/site.css', js: 'assets/site.js', tema: 'assets/tema.css', icone: 'assets/icone.svg', bb: 'assets/barbearia.css', od: 'assets/odontologia.css', odJs: 'assets/odontologia.js',
   // Motor de direção criativa (só os sites com projeto.criativo): o estilo das páginas novas (src/site/criativo.css)
-  criativo: 'assets/criativo.css',
+  criativo: 'assets/criativo.css', criativoBb: 'assets/criativo-barbearia.css', criativoJs: 'assets/criativo.js',
   fonteHtml: (a) => `assets/${a}`, fonteCss: (a) => a,
   foto: (k, w) => `fotos/foto-${k + 1}-${w}.jpg`,
   odBanco: (a) => `assets/ilustrativas/${a}`,

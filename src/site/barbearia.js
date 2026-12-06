@@ -578,4 +578,4 @@ function cssTema(lead) {
   return `.bb-inv{${temas.cssCores(temas.coresInvertidas(d.paleta, d.corMarca))}}\n`;
 }
 
-module.exports = { pagina, cssTema, identidadeDe, classeTitulo, monograma, fotosDoSite, distancia, composicaoDe, IDENTIDADES };
+module.exports = { pagina, cssTema, identidadeDe, classeTitulo, monograma, fotosDoSite, distancia, QUASE_IGUAIS, composicaoDe, IDENTIDADES };

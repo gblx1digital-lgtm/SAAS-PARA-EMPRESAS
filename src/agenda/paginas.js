@@ -41,7 +41,11 @@ const PACOTES = {
   // Acabamento da página de agendamento da odontologia (monograma e quadro ao lado); o agenda.css não muda
   'odontologia-agenda.css': { tipo: CSS, partes: ['../site/odontologia-agenda.css'] },
   // Estilo das páginas do motor de direção criativa (src/site/criativo.css): só os sites com projeto.criativo o carregam
-  'criativo.css': { tipo: CSS, partes: ['../site/criativo.css'] }
+  'criativo.css': { tipo: CSS, partes: ['../site/criativo.css'] },
+  // Motor novo nos outros nichos: o estilo próprio da barbearia (serviços com duração e valor, equipe) e o script das
+  // peças (abas, carrossel, "Aberto agora": o mesmo arquivo da odontologia, com outro nome no site exportado)
+  'criativo-barbearia.css': { tipo: CSS, partes: ['../site/criativo-barbearia.css'] },
+  'criativo.js': { tipo: JS, partes: ['../site/odontologia-navegador.js'] }
 };
 const cache = new Map();
 /** Conteúdo do pacote (lido uma vez por processo) e a versão (pedaço do hash do conteúdo). */

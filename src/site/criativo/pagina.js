@@ -6,7 +6,7 @@ const D = require('./dna');
 const tokens = require('./tokens');
 
 // Os nichos que já têm o motor novo (o adaptador de cada um: o plano de navegação, a estrutura e a página)
-const ADAPTADORES = { odontologia: () => require('./odontologia') };
+const ADAPTADORES = { odontologia: () => require('./odontologia'), barbearia: () => require('./barbearia') };
 
 /** O adaptador de um nicho, ou null. */
 const adaptadorDe = (nicho) => (ADAPTADORES[nicho] ? ADAPTADORES[nicho]() : null);
