@@ -125,6 +125,8 @@ function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem'
   if (semFotos.length) linhas.push(`- Atenção: ${semFotos.length} foto(s) não puderam ser incluídas. Coloque as fotos oficiais na pasta fotos/.`);
   const site = pj.segmentoDe(lead).site;
   const barbearia = site === 'barbearia';
+  // Motor de direção criativa: o estilo das páginas novas (criativo.css) no lugar da base de sempre
+  const v3 = Boolean(require('./criativo/pagina').dnaDe(lead));
   if (site === 'odontologia' && consultorio) {
     linhas.push('', 'AGENDAMENTO ONLINE');
     if (agenda.situacao === 'ligada') {
@@ -146,20 +148,19 @@ function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem'
       linhas.push('  o agendamento mostra na hora; para o site mostrar também, exporte o .zip de novo.');
     } else if (agenda.situacao === 'fechada') {
       linhas.push('- A versão oficial está ativada, mas a agenda ainda não está aberta para clientes (ou a conta está suspensa).');
-      linhas.push('  Por enquanto os botões "Agendar" abrem o formulário do WhatsApp. Quando o dono abrir a agenda no painel,');
+      linhas.push(v3 ? '  Por enquanto os botões "Agendar" levam ao contato (telefone e WhatsApp). Quando o dono abrir a agenda no painel,' : '  Por enquanto os botões "Agendar" abrem o formulário do WhatsApp. Quando o dono abrir a agenda no painel,');
       linhas.push('  exporte o .zip de novo: os botões passam a levar ao agendamento de verdade.');
     } else {
-      linhas.push('- Os botões "Agendar" abrem o formulário que manda a mensagem pelo WhatsApp da barbearia.');
+      linhas.push(v3 ? '- Os botões "Agendar" levam ao contato da barbearia (telefone e WhatsApp).' : '- Os botões "Agendar" abrem o formulário que manda a mensagem pelo WhatsApp da barbearia.');
       linhas.push('  Com a versão oficial ativada e a agenda aberta, exporte de novo para levar ao agendamento de verdade.');
     }
   }
   // Odontologia: fotos autorizadas pelo consultório (só no site oficial) e imagens ilustrativas do banco do sistema
   linhas.push(...linhasAutorizadas(autorizadas));
   if (banco.length) linhas.push('', 'IMAGENS ILUSTRATIVAS', ...ilustrativas.creditos(banco));
-  // Motor de direção criativa: o estilo das páginas novas (criativo.css) no lugar da base de sempre
-  const v3 = Boolean(require('./criativo/pagina').dnaDe(lead));
-  const estilos = v3 ? 'criativo.css' : `site.css${barbearia ? ', barbearia.css' : site === 'odontologia' ? ', odontologia.css' : ''}`;
-  linhas.push('', 'ARQUIVOS', '- index.html: a página.', `- assets/: estilo (${estilos} e tema.css), script (site.js${site === 'odontologia' ? ' e odontologia.js' : ''}), fontes e ícone.`, '- fotos/: as fotos em três tamanhos (o navegador escolhe a certa para cada tela).');
+  const estilos = v3 ? `criativo.css${barbearia ? ', criativo-barbearia.css' : ''}` : `site.css${barbearia ? ', barbearia.css' : site === 'odontologia' ? ', odontologia.css' : ''}`;
+  const scripts = `site.js${site === 'odontologia' ? ' e odontologia.js' : v3 && barbearia ? ' e criativo.js' : ''}`;
+  linhas.push('', 'ARQUIVOS', '- index.html: a página.', `- assets/: estilo (${estilos} e tema.css), script (${scripts}), fontes e ícone.`, '- fotos/: as fotos em três tamanhos (o navegador escolhe a certa para cada tela).');
   if (banco.length) linhas.push('- assets/ilustrativas/: as imagens ilustrativas (WebP), nos tamanhos que a página usa.');
   linhas.push('');
   return linhas.join('\r\n');
@@ -200,6 +201,11 @@ async function exportar(lead, { agora = new Date(), baixar, base = '' } = {}) {
     add(rotas.criativo, fs.readFileSync(path.join(PASTA, 'criativo.css')));
     add('assets/site.js', fs.readFileSync(path.join(PASTA, 'site.js')));
     if (site === 'odontologia') add('assets/odontologia.js', fs.readFileSync(path.join(PASTA, 'odontologia-navegador.js')));
+    // Barbearia: o que o nicho tem a mais (criativo-barbearia.css) e o script das peças (o mesmo da odontologia)
+    if (site === 'barbearia') {
+      add(rotas.criativoBb, fs.readFileSync(path.join(PASTA, 'criativo-barbearia.css')));
+      add(rotas.criativoJs, fs.readFileSync(path.join(PASTA, 'odontologia-navegador.js')));
+    }
   } else {
     add('assets/site.css', fs.readFileSync(path.join(PASTA, 'estilo.css')));
     add('assets/site.js', fs.readFileSync(path.join(PASTA, 'site.js')));

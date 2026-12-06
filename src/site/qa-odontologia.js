@@ -478,14 +478,14 @@ function avaliar(medidas, limites = LIMITES) {
 }
 
 /** As medições numa linha curta por largura (para a revisão da IA e o histórico). */
-function resumo(medidas) {
+function resumo(medidas, nicho = 'odontologia') {
   const linhas = [];
   for (const [largura, m] of Object.entries(medidas || {})) {
     if (!m) continue;
     const movel = Number(largura) < 700;
     const sf = m.semFoto && m.semFoto.maior;
     const cv = m.convites && m.convites.maior;
-    linhas.push(`${largura} px (odontologia): maior espaço vazio ${m.vazios && m.vazios[0] ? `${m.vazios[0].altura} px` : 'nenhum'}${movel ? '' : `; laterais vazias ${m.laterais && m.laterais[0] ? `${m.laterais[0].altura} px` : 'nenhuma'}`}; maior trecho sem foto ${sf ? `${fmt(sf.telas)} telas` : '0'}; seções sem foto seguidas ${m.semFoto ? m.semFoto.seguidas : 0}; maior trecho sem convite para agendar ${cv ? `${fmt(cv.telas)} telas` : '—'}; botão de agendar na primeira dobra ${m.convites && m.convites.dobra ? 'sim' : 'não'}; fotos esticadas ${(m.esticadas || []).filter(e => e.res < LIMITES.esticada).length}.`);
+    linhas.push(`${largura} px (${nicho}): maior espaço vazio ${m.vazios && m.vazios[0] ? `${m.vazios[0].altura} px` : 'nenhum'}${movel ? '' : `; laterais vazias ${m.laterais && m.laterais[0] ? `${m.laterais[0].altura} px` : 'nenhuma'}`}; maior trecho sem foto ${sf ? `${fmt(sf.telas)} telas` : '0'}; seções sem foto seguidas ${m.semFoto ? m.semFoto.seguidas : 0}; maior trecho sem convite para agendar ${cv ? `${fmt(cv.telas)} telas` : '—'}; botão de agendar na primeira dobra ${m.convites && m.convites.dobra ? 'sim' : 'não'}; fotos esticadas ${(m.esticadas || []).filter(e => e.res < LIMITES.esticada).length}.`);
   }
   return linhas.join('\n');
 }

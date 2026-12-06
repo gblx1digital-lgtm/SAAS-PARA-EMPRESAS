@@ -89,11 +89,14 @@ function estruturar(lead, projeto, { restricoes = {} } = {}) {
   try {
     const alvo = comProjeto(lead, semArte);
     const r = A.estrutura(alvo, { restricoes, fatosDaClinica: A.fatos(alvo) });
+    const plano = `Plano: ${r.criativo.plano.map(s => `${s.secao} ${s.desenho}`).join(' > ')}.`;
+    // Os nichos sem a estrutura de hoje (a barbearia): só o plano
+    if (!r.arte) return { projeto: { ...semArte, criativo: r.criativo }, evento: ['estrutura', `${plano}${r.trocas.length ? ` Trocas: ${r.trocas.join('; ')}.` : ''}`] };
     const E = require('../odontologia-estrutura');
     const tr = r.trocas.concat(r.arte.registro ? r.arte.registro.trocas : []);
     return {
       projeto: { ...semArte, arte: r.arte, criativo: r.criativo },
-      evento: ['estrutura', `Plano: ${r.criativo.plano.map(s => `${s.secao} ${s.desenho}`).join(' > ')}. Estrutura: ${E.resumo(r.arte)}.${tr.length ? ` Trocas: ${tr.join('; ')}.` : ''}`]
+      evento: ['estrutura', `${plano} Estrutura: ${E.resumo(r.arte)}.${tr.length ? ` Trocas: ${tr.join('; ')}.` : ''}`]
     };
   } catch (e) {
     const sem = { ...semArte };

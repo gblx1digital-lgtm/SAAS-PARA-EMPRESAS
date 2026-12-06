@@ -158,9 +158,40 @@ Plano de navegação (campo criativo.plano):
 - O sistema confere: troca o desenho que não cabe no conteúdo e completa as seções que você não citar.
 - Os textos continuam nos mesmos campos: catalogo (tratamentos), sobre e beneficios (clinica), galeria (estrutura), perguntas (duvidas), localizacao e final. passos e formulario não aparecem neste site: deixe os textos deles vazios.`;
 
-const GUIAS_V3 = { odontologia: GUIA_ODONTOLOGIA };
+// Barbearia: as regras de texto e os tamanhos são os do guia de sempre; a identidade visual de hoje dá lugar à direção
+// criativa e ao plano de navegação. Sem banco de imagens: só as fotos do Google, cada uma uma vez só
+const GUIA_BARBEARIA = `## ${doGuia('barbearia', 'Guia deste nicho').replace(/:\n/, '\n')}
+- O site usa só as fotos da barbearia (não há imagens ilustrativas neste nicho), cada uma uma vez só: a capa na primeira dobra e as outras no Sobre, na galeria e no final. Sem foto boa, a primeira dobra é a "tipografica".
+
+${doGuia('barbearia', 'Tamanhos')}
+
+Fotos (campo fotos.itens):
+- O uso de cada foto é um destes: "corte" (resultado de corte ou barba, visto de lado ou de costas), "ambiente" (o salão, as cadeiras, a fachada, os detalhes da casa), "sobre" (uma foto para a seção Sobre: o ambiente ou a equipe trabalhando, de longe) ou "nao_usar".
+- Rosto em destaque (cliente ou funcionário de frente, em primeiro plano) continua "nao_usar".
+- O site não repete foto: se duas fotos mostram a mesma cena, marque a pior como "nao_usar".
+
+Títulos das seções que o sistema monta (campo titulos_secoes): equipe (hoje "Escolha quem vai te atender"), agende (hoje "Agende em poucos toques") e faixa_agenda (a faixa estreita com os próximos horários; hoje "Escolha um horário livre"). As mesmas regras dos outros títulos.
+
+Plano de navegação (campo criativo.plano):
+- Seções e desenhos:
+  - servicos (obrigatória; usa os textos de catalogo): "lista" (lista editorial), "cartoes" (cartões), "destaque" (um serviço em destaque e os outros ao lado: pede 3 ou mais), "abas" (os serviços por categoria, uma por vez: pede 5 ou mais em 2 a 6 categorias), "carrossel" (cartões altos que rolam de lado: pede 4 ou mais), "mosaico" (blocos de tamanhos diferentes: pede 3 ou mais), "tabela" (linhas finas, como uma tabela de preços) ou "indice" (lista numerada).
+  - sobre (obrigatória; usa os textos de sobre e de beneficios): "lado" (texto e foto lado a lado), "faixa" (foto de ponta a ponta com o texto num cartão: pede uma boa foto deitada), "manifesto" (o texto em letra grande e os diferenciais numerados), "colagem" (fotos sobrepostas), "valores" (os diferenciais em destaque) ou "tipografico" (só texto, em letra grande).
+  - equipe (os profissionais, cada um com o seu botão de agendar; sem foto de pessoa): "placas", "retratos", "lista" ou "horizontais".
+  - galeria (as fotos da barbearia: só com 3 ou mais fotos boas além da capa): "mosaico", "carrossel", "tira" ou "grade".
+  - agende (obrigatória; os passos do agendamento e os próximos horários livres): "destaque", "cartao", "dividido" (com os próximos horários ao lado) ou "tipografico".
+  - faixa_agenda (faixa estreita no meio da página, com os próximos horários e o botão): "convite".
+  - duvidas: "acordeao", "colunas", "indice" (pede 3 perguntas ou mais) ou "cartoes".
+  - localizacao (obrigatória): "cartao" (mapa com um cartão), "ponta" (mapa de ponta a ponta), "dividido" (com os horários ao lado) ou "compacta".
+  - final (obrigatória, sempre a última): "foto" e "cartao" (pedem uma foto deitada que sobrou), "dividido" (pede uma foto que sobrou), "tipografico" (sem foto) ou "faixa_cor" (faixa de cor, sem foto).
+  - rodape: "escuro", "claro", "gigante" (com o nome em letra gigante) ou "colunas".
+- Primeira dobra: "ponta", "cartao", "revista", "panoramica" e "editorial" pedem uma capa deitada forte; "colagem" pede a capa e mais 2 fotos boas. Sem foto boa, escolha "tipografica".
+- Monte a ordem pela jornada deste cliente: o que ele precisa ver para escolher esta barbearia e agendar. A ordem da lista acima não é a ordem do site: parta da jornada da direção escolhida (no catálogo de direções) e ajuste aos dados desta barbearia. Em geral, os serviços ficam entre as 2 primeiras seções, as dúvidas depois dos serviços e a localização perto do fim. faixa_agenda ajuda quando o agende fica longe do começo.
+- O sistema confere: troca o desenho que não cabe no conteúdo e completa as seções que você não citar.
+- Os textos continuam nos mesmos campos: catalogo (servicos), sobre e beneficios (sobre), galeria, perguntas (duvidas), localizacao e final. passos e formulario não aparecem neste site: deixe os textos deles vazios.`;
+
+const GUIAS_V3 = { odontologia: GUIA_ODONTOLOGIA, barbearia: GUIA_BARBEARIA };
 // As seções em que a IA pode dar o título (as outras o sistema monta com os textos de sempre)
-const TITULOS_LIVRES = { odontologia: ['momentos', 'equipe', 'agende', 'faixa_agenda'] };
+const TITULOS_LIVRES = { odontologia: ['momentos', 'equipe', 'agende', 'faixa_agenda'], barbearia: ['equipe', 'agende', 'faixa_agenda'] };
 
 /** As instruções do nicho: o bloco comum e o guia (cada um com o seu cache). */
 function sistemaV3(nicho) {
@@ -255,6 +286,18 @@ function titulosDasSecoes(bruto, lead, nicho) {
 }
 
 /**
+ * Os textos com o formulário de reserva: o site do motor novo não mostra o formulário (a IA deixa vazio), mas a
+ * conferência de sempre o exige fora da odontologia. Só os campos vazios recebem os textos do projeto padrão.
+ */
+function comFormulario(textos, lead, totalFotos) {
+  if (!textos || typeof textos !== 'object') return textos;
+  const f = textos.formulario && typeof textos.formulario === 'object' ? textos.formulario : {};
+  const padrao = pj.projetoPadrao(lead, { totalFotos }).textos.formulario;
+  const cheio = (v) => typeof v === 'string' && v.trim();
+  return { ...textos, formulario: Object.fromEntries(Object.keys(padrao).map(k => [k, cheio(f[k]) ? f[k] : padrao[k]])) };
+}
+
+/**
  * Confere a resposta: os textos, as fotos e a análise pela conferência de sempre (src/site/projeto.js: conferir, com
  * a direção de hoje preenchida depois pelo DNA) e os títulos das seções. Devolve { projeto, bruto (a direção criativa
  * crua, conferida depois com os fatos do nicho), problemas (os que pedem a reescrita dos textos), trocas }.
@@ -269,7 +312,7 @@ function conferirV3(json, lead = {}, { totalFotos = 0 } = {}) {
     // A direção de hoje sai do DNA (dna.paraDirecao); aqui só as fotos (capa, foco e o uso de cada uma)
     direcao: { estilo: '', fontes: '', paleta: '', corMarca: '', cantos: k.cantos === 'retos' ? 'retos' : 'suaves', abertura: 'dividida', topo: 'solido', capa: ft.capa, foco: ft.foco, fotos: ft.itens },
     secoes: [],
-    textos: j.textos
+    textos: nicho === 'odontologia' ? j.textos : comFormulario(j.textos, lead, totalFotos)
   }, lead, { totalFotos });
   const t = titulosDasSecoes(j.titulos_secoes, lead, nicho);
   c.projeto.textos.titulos = t.titulos;

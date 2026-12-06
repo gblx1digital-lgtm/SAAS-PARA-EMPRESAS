@@ -42,6 +42,7 @@ const padraoQ = require('./site/padrao');
 const motor = require('./site/criativo/motor');
 const DNA = require('./site/criativo/dna');
 const SEM = require('./site/criativo/semelhanca');
+const { adaptadorDe } = require('./site/criativo/pagina');
 
 const VALIDADE_MS = 30 * 86400000;
 const MAX_FOTOS = 8;
@@ -245,19 +246,21 @@ async function ajustarEstrutura(lead, projeto, conf, { slug, pasta, restricoes =
   const QO = require('./site/qa-odontologia');
   const antes = conf.odonto ? QO.gravidade(conf.odonto) : 0;
   const parecido = Boolean(sem && sem.parecido && DNA.criativoDe(projeto));
-  if ((!antes && !parecido) || !projeto || !projeto.arte) return null;
+  // Os nichos do motor novo sem a estrutura de hoje (a barbearia): a correção vai direto ao plano do DNA
+  const doPlano = projeto && !projeto.arte && DNA.criativoDe(projeto) ? adaptadorDe(lead.segment) : null;
+  if ((!antes && !parecido) || !projeto || (!projeto.arte && !doPlano)) return null;
   const problemas = antes ? conf.odonto.problemas.filter(QO.deEstrutura) : [];
   const porque = problemas.map(QO.curto).join('; ');
-  const cor = antes ? E.correcoes(projeto.arte, problemas, restricoes) : null;
+  const cor = !antes ? null : doPlano ? doPlano.correcoes(projeto.criativo, problemas, restricoes) : E.correcoes(projeto.arte, problemas, restricoes);
   const novas = cor ? cor.restricoes : restricoes;
   const v = parecido ? motor.variar(lead, projeto, sem, { restricoes: novas }) : null;
   if (parecido && !v) evento(lead, 'semelhanca', `${maiuscula(SEM.texto(sem))}. Nada a trocar sem sair da direção escolhida; a melhoria da IA tenta.`);
   if (!cor && !v) return null;
   const est = v ? { projeto: v.projeto } : estruturar(lead, projeto, { restricoes: novas });
-  const difs = est.projeto.arte ? E.diferencas(projeto.arte, est.projeto.arte) : [];
+  const difs = doPlano ? (DNA.criativoDe(est.projeto) ? doPlano.diferencas(projeto.criativo, est.projeto.criativo) : []) : est.projeto.arte ? E.diferencas(projeto.arte, est.projeto.arte) : [];
   const trocas = v ? v.trocas : [];
   if (!difs.length && !trocas.length) {
-    evento(lead, 'estrutura', `Medições: ${porque}. Não há outra estrutura possível com o conteúdo desta clínica; a revisão da IA decide.`);
+    evento(lead, 'estrutura', `Medições: ${porque}. Não há outra estrutura possível com o conteúdo ${doPlano ? 'desta empresa' : 'desta clínica'}; a revisão da IA decide.`);
     return null;
   }
   etapa(lead, 'ajustando', 1);
@@ -315,9 +318,14 @@ async function semEstiloQueQuebra(lead, projeto, conf, { slug, pasta }) {
   return { projeto: novo, conf: conf2 };
 }
 
-/** As opções da conferência no navegador: as medições da odontologia e a assinatura visual (a comparação). */
+/**
+ * As opções da conferência no navegador: as medições da odontologia (também nos sites do motor novo dos outros nichos,
+ * com o nome do nicho e sem o padrão de qualidade, que é só da odontologia) e a assinatura visual (a comparação).
+ */
 function opcoesDaConferencia(lead) {
-  return { ...(ehOdonto(lead) ? { odonto: true, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: padraoQ.limites() } : {}), assinatura: { nome: lead.name } };
+  const v3 = !ehOdonto(lead) && Boolean(DNA.criativoDe(lead.previa && lead.previa.projeto));
+  const medicoes = ehOdonto(lead) ? { odonto: true, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: padraoQ.limites() } : v3 ? { odonto: pj.segmentoDe(lead).site, tempoMax: QA_TEMPO_ODONTO } : {};
+  return { ...medicoes, assinatura: { nome: lead.name } };
 }
 
 /**
@@ -601,7 +609,7 @@ async function montar(lead, { motivo }) {
     let sem = semelhancaDe(lead, atual, conf);
     // Odontologia, na primeira rodada: os problemas de estrutura medidos são corrigidos sem IA e o site é conferido
     // de novo (fica a versão que mediu melhor); só depois vem a revisão. Motor novo: o parecido demais também
-    if (n === 1 && conf.disponivel && (ehOdonto(lead) || DNA.criativoDe(atual)) && atual.arte && leads.find(lead.id) === lead) {
+    if (n === 1 && conf.disponivel && (ehOdonto(lead) || DNA.criativoDe(atual)) && (atual.arte || DNA.criativoDe(atual)) && leads.find(lead.id) === lead) {
       const aj = await ajustarEstrutura(lead, atual, conf, { slug, pasta, restricoes, sem });
       if (aj) ({ projeto: atual, conf, restricoes, sem } = aj);
     }

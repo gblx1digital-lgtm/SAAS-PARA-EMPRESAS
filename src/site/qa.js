@@ -130,7 +130,8 @@ function marcasQueFaltam() {
  * 1440 px (espaço vazio, laterais vazias, trechos sem foto, convites para agendar, fotos esticadas, textos e
  * acessibilidade), que viram avisos e tetos de nota, e a página inteira legível para a revisão: o computador em até 4
  * partes e o celular em até 2 folhas de colunas (fora do painel). limitesOdonto: os limites ajustados ao padrão de
- * qualidade (sem eles, os de sempre). Devolve também odonto: { medidas, problemas, avisos, erro }.
+ * qualidade (sem eles, os de sempre). Devolve também odonto: { medidas, problemas, avisos, erro }. Os sites do motor
+ * novo de outros nichos pedem as mesmas medições com odonto: '<nicho>' (o nome vai junto: odonto.nicho).
  * assinatura ({ nome }: o nome da empresa): a assinatura visual do site em 360 e 1440 px (src/site/qa-assinatura.js),
  * para a comparação com os sites anteriores, medida com a página já rolada até o fim. Devolve também assinatura (ou
  * null, quando a medição falhou).
@@ -687,7 +688,7 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
     const a = QO.avaliar(medOd, limitesOdonto || QO.LIMITES);
     for (const t of a.tetos) limitar(t.criterio, t.nota, t.motivo);
     for (const x of a.avisos) avisos.add(x);
-    od = { medidas: medOd, problemas: a.problemas, avisos: a.avisos, erro: errosOd.join(' | ') };
+    od = { medidas: medOd, problemas: a.problemas, avisos: a.avisos, erro: errosOd.join(' | '), ...(typeof odonto === 'string' ? { nicho: odonto } : {}) };
   }
   const ass = QA_A ? (Object.keys(medA).length ? QA_A.juntar(medA) : null) : undefined;
   return { disponivel: true, ok: erros.size === 0, erros: [...erros], avisos: [...avisos], tetos, motivosTeto, medidas, interacoes, capturas, ...(od ? { odonto: od } : {}), ...(ass !== undefined ? { assinatura: ass } : {}), ...(estiloIA.medido.length ? { estiloIA } : {}), duracaoMs: Date.now() - inicio };

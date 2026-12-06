@@ -80,8 +80,9 @@ function resumoDaConferencia(qa) {
   for (const [largura, m] of Object.entries(qa.medidas || {})) {
     linhas.push(`${largura} px: rolagem lateral ${sim(m.rolagemLateral)}; saindo da tela ${m.fora.length}; textos cortados ${m.cortados.length}; sobrepostos na abertura ${m.sobrepostos.length}; alvos de toque pequenos ${m.pequenos.length}; blocos invisíveis ${m.invisiveis}; imagens quebradas ${m.quebradas.length}; altura ${m.altura} px; peso ${m.pesoKb} KB${m.pesoInicialKb ? ` (${m.pesoInicialKb} KB na abertura)` : ''}; LCP ${m.lcpMs} ms; CLS ${m.cls}.`);
   }
-  // Odontologia: espaço vazio, laterais, fotos, convites para agendar e fotos esticadas (src/site/qa-odontologia.js)
-  if (qa.odonto && qa.odonto.medidas && Object.keys(qa.odonto.medidas).length) linhas.push(require('./qa-odontologia').resumo(qa.odonto.medidas));
+  // Odontologia e os outros nichos do motor novo: espaço vazio, laterais, fotos, convites para agendar e fotos esticadas
+  // (src/site/qa-odontologia.js)
+  if (qa.odonto && qa.odonto.medidas && Object.keys(qa.odonto.medidas).length) linhas.push(require('./qa-odontologia').resumo(qa.odonto.medidas, qa.odonto.nicho));
   const it = Object.entries(qa.interacoes || {}).map(([k, v]) => `${k}: ${v}`).join('; ');
   if (it) linhas.push(`Cliques testados: ${it}.`);
   if ((qa.erros || []).length) linhas.push(`Erros técnicos: ${qa.erros.join(' | ')}`);
