@@ -62,11 +62,13 @@ function css(dna, { r, nicho = '' } = {}) {
   const tonsCss = Object.entries(tons).map(([nome, t]) => `html.v3 .t-${nome}{${varsDoTom(t)}}`).join('\n');
   // Odontologia: as cores da seção invertida de hoje (as páginas de agendamento usam a mesma regra do tema)
   const inv = nicho === 'odontologia' ? `.od-inv{${temas.cssCores(cores.invertidasDe(dna.paleta))}}\n` : '';
+  // O estilo exclusivo da IA num bloco próprio (sempre vale): a conferência no navegador tira e devolve só ele para
+  // medir a página com e sem o estilo (src/site/qa-estilo.js)
   return `${faces}
 :root{${temas.cssCores(c)};${legado}}
 ${inv}html.v3{${tokens}}
 ${tonsCss}
-${dna.css ? `${dna.css}\n` : ''}`;
+${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
 }
 
 module.exports = { css, RAIO, RAIO_BTN, RESPIRO, LARGURA, MOVIMENTO, FILTRO };

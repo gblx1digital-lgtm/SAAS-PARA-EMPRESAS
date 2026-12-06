@@ -105,6 +105,27 @@ async function falsa(url, { odonto = false } = {}) {
 }
 
 /**
+ * Na página: as marcas do motor de direção criativa (html.v3) que esta conferência e o script das páginas procuram (o
+ * menu, a abertura com o título e o botão, o final, a barra de agendar, as abas, o carrossel, as perguntas e o mapa de
+ * cada seção que tem um deles). Devolve as que faltam, ou null fora do motor novo.
+ */
+function marcasQueFaltam() {
+  if (!document.documentElement.classList.contains('v3')) return null;
+  const f = [];
+  const exigir = (sel, dentro = document) => { if (!dentro.querySelector(sel)) f.push(sel); };
+  ['#topo', '#topo .logo', '#menu-btn', '#nav[data-espiao]', '.hero#inicio', '#inicio .hero-tit', '#inicio .acoes .btn', '#final'].forEach(s => exigir(s));
+  if (document.documentElement.classList.contains('com-agenda')) exigir('.barra-agendar a.btn');
+  for (const s of document.querySelectorAll('section[data-c]')) {
+    const c = s.getAttribute('data-c');
+    if (c === 'oferta:abas') exigir('[data-abas]', s);
+    if (/:carrossel$/.test(c)) exigir('[data-car]', s);
+    if (/^duvidas:/.test(c)) exigir('.faq details', s);
+    if (/^local:/.test(c)) { exigir('#mapa', s); exigir('#mapa-carregar', s); }
+  }
+  return f.map(x => x.replace(/^#inicio /, 'abertura: '));
+}
+
+/**
  * Odontologia (opção odonto, só a montagem da odontologia pede): as medições de src/site/qa-odontologia.js em 360 e
  * 1440 px (espaço vazio, laterais vazias, trechos sem foto, convites para agendar, fotos esticadas, textos e
  * acessibilidade), que viram avisos e tetos de nota, e a página inteira legível para a revisão: o computador em até 4
@@ -113,6 +134,8 @@ async function falsa(url, { odonto = false } = {}) {
  * assinatura ({ nome }: o nome da empresa): a assinatura visual do site em 360 e 1440 px (src/site/qa-assinatura.js),
  * para a comparação com os sites anteriores, medida com a página já rolada até o fim. Devolve também assinatura (ou
  * null, quando a medição falhou).
+ * Motor novo, com estilo exclusivo da IA: a página é medida com e sem ele em 360, 768 e 1440 px (src/site/qa-estilo.js).
+ * Devolve também estiloIA: { medido: [larguras], quebrou: [motivos com a tela] }; o que ele quebra reprova a página.
  */
 async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdonto = null, assinatura = null } = {}) {
   if (process.env.NODE_ENV === 'test' && process.env.QA_FALSO === '1') return falsa(url, { odonto });
@@ -140,6 +163,8 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
   const errosOd = [];
   const QA_A = assinatura ? require('./qa-assinatura') : null;
   const medA = {};
+  const QE = require('./qa-estilo');
+  const estiloIA = { medido: [], quebrou: [] };
 
   const browser = await puppeteer.launch({
     executablePath: executavel, headless: true,
@@ -236,6 +261,20 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
         medA[tela.largura] = await QA_A.medir(page, tela.largura, { nome: assinatura.nome || '' });
         await page.evaluate((v) => window.scrollTo(0, v), y);
       } catch (e) { /* sem assinatura nesta largura: o site só não é comparado por ela */ }
+    }
+    // Motor novo: o estilo exclusivo da IA medido com e sem ele (src/site/qa-estilo.js). O que ele quebra (sobreposição,
+    // contraste, rolagem lateral, selos e avisos) reprova a página; a montagem tira o estilo e confere de novo
+    async function conferirEstilo(page, tela) {
+      const onde = tela.largura === 360 ? 'no celular' : tela.largura === 768 ? 'no tablet' : 'no computador';
+      try {
+        const r = await QE.conferir(page);
+        if (!r) return;
+        estiloIA.medido.push(tela.largura);
+        for (const m of r.quebrou) estiloIA.quebrou.push(`${m} ${onde}`);
+        if (r.quebrou.length) limitar('funcionalidades', 5, `O estilo exclusivo quebrou a página ${onde}: ${r.quebrou.slice(0, 2).join('; ')}.`, erros);
+      } catch (e) {
+        avisos.add(`O estilo exclusivo não foi medido ${onde}: ${String(e && e.message || e).slice(0, 100)}`);
+      }
     }
     // Odontologia: a página inteira legível para a revisão (fora da lista do painel), por recortes: uma captura só de
     // página muito longa sai deformada. Cada imagem com até 1,15 megapixel e 1.568 px no lado maior (o que a IA lê
@@ -418,6 +457,13 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
       const contraste = await contrasteDaAbertura(page);
       if (contraste !== null && contraste < 3) limitar('mobile', 6, `Título da abertura com pouco contraste sobre a foto no celular (${contraste.toFixed(1)}:1).`);
       const tem = async (sel) => Boolean(await page.$(sel));
+      // Motor de direção criativa (html.v3): as marcas que esta conferência e o script das páginas procuram. Sem elas, os
+      // testes de clique abaixo passariam em silêncio ("não se aplica"); a página com alguma faltando é reprovada.
+      await tentar('marcas do motor novo', async () => {
+        const faltam = await page.evaluate(marcasQueFaltam);
+        if (faltam === null) return 'não se aplica';
+        confirmar(!faltam.length, `faltam as marcas ${faltam.slice(0, 4).join(', ')}`);
+      });
       await tentar('menu', async () => {
         if (!(await page.$('#menu-btn')) || !(await page.evaluate(() => getComputedStyle(document.getElementById('menu-btn')).display !== 'none'))) return 'não se aplica';
         await page.click('#menu-btn');
@@ -451,6 +497,7 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
       });
       registrar(tela, await medirLayout(page), log);
       await medirOdonto(page, tela);
+      await conferirEstilo(page, tela);
       await tentar('filtro do catálogo', async () => {
         if (!(await tem('.filtro-btn[data-cat]:not([data-cat="*"])'))) return 'não se aplica';
         const r = await page.evaluate(async () => {
@@ -578,6 +625,7 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
       await salvar(page, 'tablet-topo.jpg');
       await rolarAteOFim(page);
       registrar(tela, await medirLayout(page), log);
+      await conferirEstilo(page, tela);
       await page.close();
     }
 
@@ -596,6 +644,7 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
       if (m.pesoInicialKb > 2500) limitar('desempenho', 7, `Página pesada na abertura (${m.pesoInicialKb} KB).`);
       else if (m.pesoInicialKb > 1500) limitar('desempenho', 8, `Página um pouco pesada na abertura (${m.pesoInicialKb} KB).`);
       await medirOdonto(page, tela);
+      await conferirEstilo(page, tela);
       await tentar('carrossel', async () => {
         if (!(await page.$('#carrossel'))) return 'não se aplica';
         const r = await page.evaluate(async () => {
@@ -641,7 +690,7 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
     od = { medidas: medOd, problemas: a.problemas, avisos: a.avisos, erro: errosOd.join(' | ') };
   }
   const ass = QA_A ? (Object.keys(medA).length ? QA_A.juntar(medA) : null) : undefined;
-  return { disponivel: true, ok: erros.size === 0, erros: [...erros], avisos: [...avisos], tetos, motivosTeto, medidas, interacoes, capturas, ...(od ? { odonto: od } : {}), ...(ass !== undefined ? { assinatura: ass } : {}), duracaoMs: Date.now() - inicio };
+  return { disponivel: true, ok: erros.size === 0, erros: [...erros], avisos: [...avisos], tetos, motivosTeto, medidas, interacoes, capturas, ...(od ? { odonto: od } : {}), ...(ass !== undefined ? { assinatura: ass } : {}), ...(estiloIA.medido.length ? { estiloIA } : {}), duracaoMs: Date.now() - inicio };
 }
 
 /**
@@ -655,4 +704,4 @@ function assinaturas(lista, opts = {}) {
   return r;
 }
 
-module.exports = { conferir, assinaturas, disponivel, ehConferencia, cabecalhos, caminhoChromium, percorrerAgendamento, CABECALHO };
+module.exports = { conferir, assinaturas, disponivel, ehConferencia, cabecalhos, caminhoChromium, percorrerAgendamento, marcasQueFaltam, CABECALHO };

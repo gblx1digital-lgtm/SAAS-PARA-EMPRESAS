@@ -14,11 +14,15 @@
  * - qualquer endereço ou arquivo (url(, inclusive com escape), @import, @font-face e as outras regras @;
  * - texto escrito pelo CSS (content só vazio), para não aparecer informação inventada;
  * - o que esconde, encolhe, cobre ou apaga: display, visibility, opacity abaixo de 0,85, font-size, width e height (só
- *   nos enfeites ::before e ::after, pequenos), position, z-index, overflow, margin, cores transparentes no texto;
- * - seletores com id, atributo, *, :has() ou classes que não são do motor (os selos "Imagem ilustrativa", as etiquetas
- *   "exemplo", o aviso da demonstração, a barra de agendar e os dados legais nunca são alvo; o CSS do motor ainda prende
- *   o visual deles com !important, e a conferência no navegador tira o estilo se ele quebrar alguma coisa);
+ *   nos enfeites ::before e ::after, pequenos), position, z-index, overflow, margin, cores transparentes no texto,
+ *   bordas e contornos com mais de 8 px, e o texto e o fundo da mesma regra sem contraste (4,5:1);
+ * - seletores com id, atributo, *, :has() ou classes que não são do motor;
  * - !important, variáveis próprias e propriedades fora da lista.
+ * Os selos "Imagem ilustrativa", as etiquetas "exemplo", o aviso da demonstração, a barra de agendar, as notas, os
+ * dados legais e os botões nunca são alvo: cada seletor ganha no fim uma guarda que os deixa de fora (e o que está
+ * dentro deles), sem mudar a força da regra; os botões só mudam o acabamento, pelas regras que dizem que são deles. O
+ * CSS do motor ainda prende o visual deles com !important, e a conferência no navegador (src/site/qa-estilo.js) tira o
+ * estilo se ele quebrar alguma coisa.
  */
 const MAX_ENTRADA = 9000;
 const MAX_SAIDA = 3200;
@@ -65,6 +69,12 @@ function corOpaca(v) {
   return COR.test(s);
 }
 const cores = (v) => String(v).split(/\s+(?![^(]*\))/).every(p => COR.test(p.trim()) || /^(-?\d*\.?\d+)(px|em|rem)?$/.test(p) || ['solid', 'dashed', 'dotted', 'double', 'none', 'inset'].includes(p));
+/** Borda ou contorno pela forma curta: cor, estilo e uma espessura de até 8 px (uma borda enorme cobriria a página). */
+const borda = (v) => {
+  const partes = String(v).trim().split(/\s+(?![^(]*\))/);
+  return partes.length <= 3 && partes.filter(p => !COR.test(p) && !['solid', 'dashed', 'dotted', 'double', 'none', 'inset'].includes(p)).every(p => tamanhos(p, 8)) &&
+    partes.filter(p => tamanhos(p, 8) && !COR.test(p)).length <= 1;
+};
 const GRADIENTE = /^(repeating-)?(linear|radial|conic)-gradient\([^;{}]+\)$/i;
 function fundo(v) {
   const s = String(v).trim();
@@ -143,11 +153,11 @@ function recorte(v) {
  */
 const PROPS = {
   color: { ok: corOpaca }, 'background-color': { ok: (v) => COR.test(String(v).trim()) }, background: { ok: fundo }, 'background-image': { ok: (v) => String(v).split(/,(?![^(]*\))/).every(c => GRADIENTE.test(c.trim())) },
-  'border-color': { ok: cores }, border: { ok: cores }, 'border-top': { ok: cores }, 'border-bottom': { ok: cores }, 'border-left': { ok: cores }, 'border-right': { ok: cores },
+  'border-color': { ok: cores }, border: { ok: borda }, 'border-top': { ok: borda }, 'border-bottom': { ok: borda }, 'border-left': { ok: borda }, 'border-right': { ok: borda },
   'border-width': { ok: (v) => tamanhos(v, 8) }, 'border-style': { ok: (v) => /^(solid|dashed|dotted|double|none)(\s+(solid|dashed|dotted|double|none)){0,3}$/.test(v) },
   'border-radius': { ok: (v) => String(v).split('/').every(p => tamanhos(p.trim(), 999)) },
   'border-top-left-radius': { ok: (v) => tamanhos(v, 999) }, 'border-top-right-radius': { ok: (v) => tamanhos(v, 999) }, 'border-bottom-left-radius': { ok: (v) => tamanhos(v, 999) }, 'border-bottom-right-radius': { ok: (v) => tamanhos(v, 999) },
-  outline: { ok: cores }, 'outline-offset': { ok: (v) => tamanhos(v, 8, { negativo: true }) },
+  outline: { ok: borda }, 'outline-offset': { ok: (v) => tamanhos(v, 8, { negativo: true }) },
   'box-shadow': { ok: sombra }, 'text-shadow': { ok: sombra },
   'letter-spacing': { ok: (v) => v === 'normal' || (/^-?\d*\.?\d+em$/.test(v) && entre(v, -0.04, 0.32)) || (/^-?\d*\.?\d+px$/.test(v) && entre(v, -1, 5)) },
   'word-spacing': { ok: (v) => v === 'normal' || (/em$/.test(v) && entre(v, -0.05, 0.4)) },
@@ -235,12 +245,22 @@ function declaracoes(corpo, removidos, onde) {
 }
 
 // ─── Seletores ────────────────────────────────────────────────────────────────
+// Os selos "Imagem ilustrativa", as etiquetas "exemplo", o aviso e a nota da demonstração, a barra de agendar, as
+// notas, os dados legais (responsável técnico e CRO), os créditos das imagens e os botões: as regras do estilo nunca
+// chegam neles nem no que está dentro deles (a guarda vai no fim de cada seletor, sem mudar a força da regra). Os
+// botões só mudam o acabamento, pelas regras que dizem que são deles.
+const PROTEGIDOS = ['btn', 'gbl', 'barra-agendar', 'od-aviso-ilus', 'etq', 'od-nota', 'od-cro', 'od-rt', 'od-rt-rodape', 'od-ilus-creditos', 'demo-nota'];
+const GUARDA = `:where(:not(${PROTEGIDOS.map(c => `.${c},.${c} *`).join(',')}))`;
+const PSEUDO_FIM = /(::?(before|after|first-letter|first-line|marker|selection))$/;
+const comGuarda = (sel) => { const m = PSEUDO_FIM.exec(sel); return m ? `${sel.slice(0, m.index)}${GUARDA}${m[1]}` : `${sel}${GUARDA}`; };
+const ehBotao = (c) => c === 'btn' || c.startsWith('btn-') || /^c-(.+-)?(btn|cta)(-.+)?$/.test(c) || c === 'c-barra-sec';
 /**
  * Confere um seletor e devolve a versão dentro do site ("html.v3 ..."), ou { erro }. Também diz se o alvo é uma
  * imagem, um enfeite (::before/::after) ou um botão (.btn).
  */
 function seletor(sel) {
-  let s = sel.trim().replace(/\s+/g, ' ').replace(/\s*([>+~])\s*/g, ' $1 ');
+  // A guarda que este conferidor escreveu sai e volta do jeito certo (conferir de novo dá o mesmo resultado)
+  let s = sel.split(GUARDA).join('').trim().replace(/\s+/g, ' ').replace(/\s*([>+~])\s*/g, ' $1 ');
   // Quem já escreveu "html.v3 " (ou html/body) na frente: sai e volta do jeito certo
   s = s.replace(/^(html(\.v3)?|:root)(\s+|$)/, '').replace(/^body(\s+|$)/, '');
   if (!s) return { erro: 'seletor vazio (o site inteiro)' };
@@ -277,7 +297,7 @@ function seletor(sel) {
     sel: `html.v3 ${partes.join(' ').replace(/ ([>+~]) /g, ' $1 ')}`,
     img: alvo.el === 'img' && !alvo.pseudoEl,
     pseudo: ['before', 'after'].includes(alvo.pseudoEl),
-    botao: alvo.cls.some(c => c === 'btn' || c.startsWith('btn-')) || alvo.el === 'a' && alvo.cls.some(c => /btn/.test(c))
+    botao: alvo.cls.some(ehBotao)
   };
 }
 
@@ -303,8 +323,41 @@ function regra(r, removidos, keyframes) {
     }
     return true;
   });
-  if (!decls.length) return '';
-  return `${bons.map(x => x.sel).join(',')}{${decls.map(([p, v]) => `${p}:${v}`).join(';')}}`;
+  // O texto e o fundo na mesma regra, com cores escritas: sem contraste (4,5:1), os dois saem
+  const cor = decls.find(([p]) => p === 'color');
+  const fundoDecl = decls.find(([p]) => p === 'background-color' || p === 'background');
+  let final = decls;
+  if (cor && fundoDecl) {
+    const a = rgbLiteral(cor[1]); const b = rgbLiteral(fundoDecl[1]);
+    if (a && b && contrasteRgb(a, b) < 4.5) { removidos.push('cor do texto sem contraste com o fundo da mesma regra'); final = decls.filter(d => d !== cor && d !== fundoDecl); }
+  }
+  if (!final.length) return '';
+  return `${bons.map(x => (x.botao ? x.sel : comGuarda(x.sel))).join(',')}{${final.map(([p, v]) => `${p}:${v}`).join(';')}}`;
+}
+
+/** Uma cor escrita por extenso em [r, g, b] (hex, rgb, hsl, white e black), ou null (variável, mistura, transparência). */
+function rgbLiteral(v) {
+  const s = String(v).trim().toLowerCase();
+  if (s === 'white') return [255, 255, 255];
+  if (s === 'black') return [0, 0, 0];
+  let m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(s);
+  if (m) { const h = m[1].length === 3 ? m[1].split('').map(x => x + x).join('') : m[1]; return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); }
+  m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*(?:[,/]\s*([\d.]+%?))?\s*\)$/.exec(s);
+  if (m) { if (m[4] && (m[4].endsWith('%') ? num(m[4]) / 100 : num(m[4])) < 0.9) return null; return [m[1], m[2], m[3]].map(Number); }
+  m = /^hsla?\(\s*(-?[\d.]+)(?:deg)?[\s,]+([\d.]+)%[\s,]+([\d.]+)%\s*(?:[,/]\s*([\d.]+%?))?\s*\)$/.exec(s);
+  if (m) {
+    if (m[4] && (m[4].endsWith('%') ? num(m[4]) / 100 : num(m[4])) < 0.9) return null;
+    const h = ((Number(m[1]) % 360) + 360) % 360 / 360; const sat = Number(m[2]) / 100; const l = Number(m[3]) / 100;
+    const q = l < 0.5 ? l * (1 + sat) : l + sat - l * sat; const p = 2 * l - q;
+    const f = (t) => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+    return [f(h + 1 / 3), f(h), f(h - 1 / 3)].map(x => Math.round(x * 255));
+  }
+  return null;
+}
+function contrasteRgb(a, b) {
+  const lum = (c) => c.map(v => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }).reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
+  const [l1, l2] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (l1 + 0.05) / (l2 + 0.05);
 }
 
 /** @keyframes: o nome vira ia-... e os quadros só com propriedades de movimento e cor. */
@@ -338,7 +391,8 @@ function quadros(item, removidos) {
  */
 function conferir(entrada) {
   const removidos = [];
-  let css = String(entrada || '');
+  // A guarda que este conferidor escreveu sai antes de medir e volta no fim (conferir de novo dá o mesmo resultado)
+  let css = String(entrada || '').split(GUARDA).join('');
   if (!css.trim()) return { css: '', removidos };
   if (css.length > MAX_ENTRADA) { css = css.slice(0, MAX_ENTRADA); removidos.push('estilo grande demais (cortado)'); }
   css = css.replace(/\/\*[\s\S]*?(\*\/|$)/g, ' ').replace(/<!--|-->/g, ' ');
@@ -358,7 +412,14 @@ function conferir(entrada) {
     return !n.startsWith('ia-') && keyframes.has(`ia-${n}`) ? `${antes}ia-${n}` : todo;
   }));
   let tamanho = 0;
-  const caber = (t) => { if (!t) return false; if (tamanho + t.length + 1 > MAX_SAIDA) { removidos.push('estilo acima do tamanho máximo (o resto saiu)'); return false; } tamanho += t.length + 1; return true; };
+  // O tamanho conta o que a IA escreveu (a guarda dos selos e dos botões não conta)
+  const caber = (t) => {
+    if (!t) return false;
+    const n = t.split(GUARDA).join('').length + 1;
+    if (tamanho + n > MAX_SAIDA) { removidos.push('estilo acima do tamanho máximo (o resto saiu)'); return false; }
+    tamanho += n;
+    return true;
+  };
   const usados = new Set();
   const corpoRegras = (lst) => {
     const out = [];
@@ -388,4 +449,4 @@ function conferir(entrada) {
   return { css: saida, removidos: [...new Set(removidos)].slice(0, 30) };
 }
 
-module.exports = { conferir, seletor, MAX_SAIDA };
+module.exports = { conferir, seletor, MAX_SAIDA, GUARDA, PROTEGIDOS };

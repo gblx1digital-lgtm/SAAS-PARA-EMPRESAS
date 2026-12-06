@@ -151,7 +151,7 @@ const EVENTOS = {
   aberto: 'Primeira abertura', aberto_painel: 'Painel aberto', desativado: 'Desativado', reativado: 'Reativado', exportado: 'Exportado',
   pulado: 'Empresa pulada', interrompido: 'Montagem interrompida', erro: 'Erro', falha: 'Não deu para montar',
   estrutura: 'Estrutura do site', padrao: 'Padrão de qualidade', padrao_novo: 'Padrão novo', semelhanca: 'Comparação com os anteriores',
-  motor_novo: 'Motor novo'
+  motor_novo: 'Motor novo', estilo_ia: 'Estilo exclusivo'
 };
 function evento(lead, tipo, detalhe = '') {
   if (!lead.previa) return;
@@ -296,6 +296,24 @@ async function ajustarEstrutura(lead, projeto, conf, { slug, pasta, restricoes =
 }
 
 const maiuscula = (t) => (t ? t[0].toUpperCase() + t.slice(1) : '');
+
+/**
+ * Motor novo: o estilo exclusivo da IA que quebrou alguma coisa na conferência (src/site/qa-estilo.js: sobreposição,
+ * contraste, rolagem lateral, selos e avisos, medidos com e sem ele) sai do projeto, o histórico registra o motivo e
+ * a página é conferida de novo, sem ele. Devolve { projeto, conf } (os mesmos, quando nada quebrou).
+ */
+async function semEstiloQueQuebra(lead, projeto, conf, { slug, pasta }) {
+  const quebrou = conf && conf.estiloIA ? conf.estiloIA.quebrou : [];
+  const dna = DNA.criativoDe(projeto);
+  if (!quebrou.length || !dna || !dna.css) return { projeto, conf };
+  const novo = { ...projeto, criativo: { ...dna, css: '', estiloTirado: quebrou.slice(0, 4) } };
+  lead.previa.projeto = novo;
+  storage.save('leads');
+  evento(lead, 'estilo_ia', `O estilo exclusivo da IA saiu do site: ${quebrou.slice(0, 3).join('; ')}. A página foi conferida de novo sem ele.`);
+  fs.rmSync(pasta, { recursive: true, force: true });
+  const conf2 = await qa.conferir(urlLocal(slug), { pasta, ...opcoesDaConferencia(lead) });
+  return { projeto: novo, conf: conf2 };
+}
 
 /** As opções da conferência no navegador: as medições da odontologia e a assinatura visual (a comparação). */
 function opcoesDaConferencia(lead) {
@@ -577,6 +595,8 @@ async function montar(lead, { motivo }) {
     // Odontologia: os limites das medições se ajustam ao padrão de qualidade, quando há (nunca mais exigentes que ele).
     // Todos: a assinatura visual do site (a comparação com os sites anteriores)
     let conf = await qa.conferir(urlLocal(slug), { pasta, ...opcoesDaConferencia(lead) });
+    // Motor novo: o estilo exclusivo da IA que quebrou alguma coisa sai, e a página é conferida de novo sem ele
+    ({ projeto: atual, conf } = await semEstiloQueQuebra(lead, atual, conf, { slug, pasta }));
     // Motor novo: o site mais parecido entre os anteriores
     let sem = semelhancaDe(lead, atual, conf);
     // Odontologia, na primeira rodada: os problemas de estrutura medidos são corrigidos sem IA e o site é conferido
@@ -614,6 +634,9 @@ async function montar(lead, { motivo }) {
     if ((situacao === 'publicada' && !parecido) || n === MAX_RODADAS || fatal || !conf.disponivel || leads.find(lead.id) !== lead) break;
     const problemas = revisao.problemasParaRefazer(qualidade, conf, { notasAntes: ehOdonto(lead) });
     if (parecido) problemas.push(`O site ficou ${SEM.texto(sem, { semNome: true })}.`);
+    // Motor novo: o estilo exclusivo que saiu nesta rodada (a melhoria não repete o que quebrou)
+    const tirado = (DNA.criativoDe(atual) || {}).estiloTirado || [];
+    if (tirado.length) problemas.push(`O estilo exclusivo (css) desta versão saiu porque quebrou a página: ${tirado.slice(0, 3).join('; ')}. Se escrever outro, não mexa na visibilidade, no tamanho, na posição nem no contraste dos textos, dos avisos e dos botões.`);
     if (!problemas.length || (origem === 'padrao' && !rev)) break;
     etapa(lead, 'melhorando', n);
     try {

@@ -258,7 +258,7 @@ const urb = caso('urbana-letreiro');
         botao_forma: 'pilula', botao_preenchimento: 'solido', botao_caixa: 'normal', separador: 'linha', ritmo: 'alternado', respiro: 'medio', grade: 'assimetrica', cantos: 'redondos',
         movimento: 'subir', intensidade: 'media', foto_tratamento: 'natural', foto_enquadramento: 'fechado', secundario: 'whatsapp',
         plano: [['tratamentos', 'cartoes'], ['clinica', 'lado'], ['momentos', 'linha_tempo'], ['agende', 'destaque'], ['duvidas', 'acordeao'], ['localizacao', 'cartao'], ['final', 'dividido'], ['rodape', 'colunas']].map(([secao, desenho]) => ({ secao, desenho, tom: '' })),
-        css: ''
+        css: IA.css || ''
       },
       fotos: { capa: 0, foco: 'centro', itens: [] },
       textos: base.textos,
@@ -273,12 +273,13 @@ const urb = caso('urbana-letreiro');
 
   // Conferência simulada: devolve a assinatura que o teste escolhe (a lista vai sendo consumida; a última se repete),
   // e, na odontologia, as medições pedidas para a clínica (nenhum problema, a não ser que o teste peça)
-  const QA = { chamadas: [], assinaturas: [], vazio: () => false, lotes: [], respostasLote: null };
+  const QA = { chamadas: [], assinaturas: [], vazio: () => false, lotes: [], respostasLote: null, estiloQuebra: null };
   qa.conferir = async (url, { pasta, odonto, assinatura }) => {
     const lead = previa.porSlug(url.split('/p/')[1]);
     const arte = lead.previa.projeto.arte;
     const clin = arte ? `clinica:${(arte.secoes.find(s => s.tipo === 'clinica') || {}).modulo || ''}` : '';
-    QA.chamadas.push({ slug: lead.previa.slug, assinatura: Boolean(assinatura), odonto: Boolean(odonto), clin, dobra: (D.criativoDe(lead.previa.projeto) || {}).primeira_dobra });
+    const estilo = (D.criativoDe(lead.previa.projeto) || {}).css || '';
+    QA.chamadas.push({ slug: lead.previa.slug, assinatura: Boolean(assinatura), odonto: Boolean(odonto), clin, dobra: (D.criativoDe(lead.previa.projeto) || {}).primeira_dobra, estilo: Boolean(estilo) });
     fs.mkdirSync(pasta, { recursive: true });
     const medidas = odonto && QA.vazio(clin, QA.chamadas.length) ? { 1440: { vazios: [{ altura: 520, secoes: [clin] }] } } : {};
     const av = QO.avaliar(medidas);
@@ -289,7 +290,9 @@ const urb = caso('urbana-letreiro');
     return {
       disponivel: true, ok: true, erros: [], avisos: av.problemas.map(p => p.texto), tetos, motivosTeto, medidas: {}, interacoes: {}, capturas: [], duracaoMs: 1,
       ...(odonto ? { odonto: { medidas, problemas: av.problemas, avisos: av.avisos, erro: '' } } : {}),
-      ...(assinatura && a ? { assinatura: copia(a) } : {})
+      ...(assinatura && a ? { assinatura: copia(a) } : {}),
+      // O estilo exclusivo medido com e sem ele (src/site/qa-estilo.js): o que o teste disser que ele quebrou
+      ...(estilo && QA.estiloQuebra ? { estiloIA: { medido: [360, 768, 1440], quebrou: [...QA.estiloQuebra] } } : {})
     };
   };
   qa.assinaturas = async (lista) => {
@@ -436,6 +439,47 @@ const urb = caso('urbana-letreiro');
   check('sites de hoje: a assinatura fica guardada (para a comparação dos sites novos), sem comparação, sem correção e sem lote',
     IA.velho === 1 && IA.v3 === 0 && QA.chamadas.length === 1 && pz.previa.assinatura && !pz.previa.semelhanca && !pz.previa.projeto.criativo && QA.lotes.length === 0 &&
     !historico(pz, 'semelhanca').length, `${JSON.stringify(QA.chamadas)}; ${JSON.stringify(pz.previa.semelhanca)}`);
+
+  // f) O estilo exclusivo da IA que quebrou a página na conferência (selo escondido, contraste, rolagem...): sai do
+  // projeto, o histórico registra o motivo e a página é conferida de novo sem ele
+  motor.ligar('odontologia');
+  for (const l of [d, e, pz, ...velhos]) tirar(l); // só o site anterior posto de propósito fica na comparação
+  reiniciar([sig('urbana-letreiro-v3teste')]);
+  IA.css = '.c-h2{letter-spacing:.02em}';
+  QA.estiloQuebra = ['o selo "Imagem ilustrativa" ficou escondido no celular', 'contraste baixo (h2 "Cuidado" 2,1:1) no computador'];
+  const f = novo('sem-f', 'Clínica Teste F');
+  await previa.preparar(f, { motivo: 'manual' });
+  const dnaF = D.criativoDe(f.previa.projeto) || {};
+  check('estilo exclusivo que quebra a página: sai do projeto (com o motivo guardado), o histórico conta e a página é conferida de novo sem ele',
+    QA.chamadas.length === 2 && QA.chamadas[0].estilo && !QA.chamadas[1].estilo && QA.chamadas.every(c => c.slug === f.previa.slug && c.assinatura) && dnaF.css === '' &&
+    (dnaF.estiloTirado || []).join('|') === QA.estiloQuebra.join('|') && dnaF.direcao === 'moderna' && !previa.css(f).includes('--gbl-ia') &&
+    historico(f, 'estilo_ia').length === 1 && historico(f, 'estilo_ia')[0] === `O estilo exclusivo da IA saiu do site: ${QA.estiloQuebra.join('; ')}. A página foi conferida de novo sem ele.`,
+    `${JSON.stringify(QA.chamadas)}; ${JSON.stringify(dnaF.estiloTirado)}; ${historico(f, 'estilo_ia').join(' / ')}`);
+  tirar(f);
+  reiniciar([sig('urbana-letreiro-v3teste')]);
+  QA.estiloQuebra = [];
+  const g = novo('sem-g', 'Clínica Teste G');
+  await previa.preparar(g, { motivo: 'manual' });
+  const dnaG = D.criativoDe(g.previa.projeto) || {};
+  check('estilo exclusivo que não quebra nada: fica no site, sem conferência a mais e sem registro',
+    QA.chamadas.length === 1 && QA.chamadas[0].estilo && /letter-spacing:\.02em/.test(dnaG.css || '') && !dnaG.estiloTirado && previa.css(g).includes('@supports (--gbl-ia: 1)') && !historico(g, 'estilo_ia').length,
+    `${JSON.stringify(QA.chamadas)}; ${dnaG.css}`);
+  tirar(g);
+  // Quebrou e o site ficou parecido demais (vai para a melhoria da IA): a melhoria sabe que o estilo saiu e por quê,
+  // e o estilo novo dela também é conferido (e sai de novo, se quebrar)
+  reiniciar([sig('organica-colagem-v3teste')]);
+  QA.estiloQuebra = ['o botão principal ficou transparente no celular'];
+  const h = novo('sem-h', 'Clínica Teste H');
+  await previa.preparar(h, { motivo: 'manual' });
+  const pedidoH = IA.opts.find(o => o.anterior) || {};
+  const comEstilo = QA.chamadas.filter(c => c.estilo).length;
+  check('estilo exclusivo que quebra + melhoria da IA: o pedido de melhoria leva o motivo, e o estilo novo da melhoria também é conferido e sai',
+    IA.melhorias === 1 && (pedidoH.problemas || []).some(p => p === 'O estilo exclusivo (css) desta versão saiu porque quebrou a página: o botão principal ficou transparente no celular. Se escrever outro, não mexa na visibilidade, no tamanho, na posição nem no contraste dos textos, dos avisos e dos botões.') &&
+    comEstilo === 2 && QA.chamadas[0].estilo && !QA.chamadas[QA.chamadas.length - 1].estilo && (D.criativoDe(h.previa.projeto) || {}).css === '' && historico(h, 'estilo_ia').length === 2,
+    `${IA.melhorias}; ${JSON.stringify(pedidoH.problemas)}; ${JSON.stringify(QA.chamadas.map(c => c.estilo))}`);
+  tirar(h);
+  IA.css = '';
+  QA.estiloQuebra = null;
 
   console.log(`\n${ok} ok, ${falhas} falhas`);
   process.exit(falhas ? 1 : 0);

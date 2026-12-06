@@ -10,7 +10,7 @@
  */
 const temas = require('../temas');
 
-const { HEX, contraste, misturar, comContraste } = temas;
+const { HEX, contraste, misturar } = temas;
 const hexOk = (x) => (HEX.test(String(x || '')) ? String(x).toUpperCase() : '');
 const rgb = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 function luminancia(hex) {
@@ -29,6 +29,40 @@ function hsl(hex) {
   h = (h * 60 + 360) % 360;
   return { h, s, l };
 }
+/**
+ * A cor mais perto da pedida que lê sobre todos os fundos da lista (contraste alvo): ela vai para o preto ou para o
+ * branco, o lado que chega com menos mistura; se nenhum chega, o extremo que lê melhor. temas.comContraste escolhe o
+ * lado pelo fundo (acima de 0,4 de luminância, o preto) e, em fundos de luminância média (de 0,18 a 0,4, como um
+ * terracota ou um cinza médio), ia para o branco, que não chega a 4,5:1. Os sites de antes continuam com ele.
+ */
+function legivel(cor, fundos, alvo) {
+  const lista = [].concat(fundos);
+  const pior = (c) => Math.min(...lista.map(f => contraste(c, f)));
+  const c0 = String(cor).toUpperCase();
+  if (pior(c0) >= alvo) return c0;
+  let melhor = null;
+  for (const destino of ['#000000', '#FFFFFF']) {
+    for (let p = 0.04; p <= 1.001; p += 0.04) {
+      const m = misturar(c0, destino, Math.min(1, p));
+      if (pior(m) >= alvo) { if (!melhor || p < melhor.p) melhor = { p, m }; break; }
+    }
+  }
+  if (melhor) return melhor.m;
+  return pior('#000000') >= pior('#FFFFFF') ? '#000000' : '#FFFFFF';
+}
+
+/** Os textos de um conjunto de cores com o contraste garantido sobre os fundos onde aparecem (o lado certo). */
+function garantir(v, { tinta2 = 4.6 } = {}) {
+  const r = { ...v };
+  r.tinta = legivel(r.tinta, [r.fundo, r.alt, r.superficie], 7);
+  r.sobrePrimaria = legivel(r.sobrePrimaria, r.primaria, 4.5);
+  r.tinta2 = legivel(r.tinta2, [r.fundo, r.alt, r.superficie], tinta2);
+  r.suave = legivel(r.suave, [r.fundo, r.alt, r.superficie], 4.6);
+  r.primariaTexto = legivel(r.primariaTexto, [r.fundo, r.alt, r.superficie, r.primariaSuave], 4.6);
+  r.acentoTexto = legivel(r.acentoTexto, [r.fundo, r.alt], 3.2);
+  return r;
+}
+
 /** Leva a cor na direção do branco (ou do preto) até a luminância pedida, sem mudar o tom. */
 function ate(cor, alvo, destino) {
   let c = cor;
@@ -78,19 +112,15 @@ function normalizar(p = {}, reserva = {}) {
 function coresDe(p) {
   const base = p.modo === 'escuro' ? 'escuro' : 'claro';
   const c = temas.coresDe({ base, fundo: p.fundo, tinta: p.tinta, primaria: p.marca, acento: p.acento, escuro: p.escuro }, p.marca);
+  const v = { ...c.v };
   // No colorido, o cartão e a seção alternada acompanham o tom do fundo (o cartão branco e as faixas com 5% de cor
   // deixam de ser regra)
   if (p.modo === 'colorido') {
-    const v = { ...c.v };
     v.superficie = misturar(p.fundo, '#FFFFFF', 0.55);
     v.alt = misturar(p.fundo, p.marca, 0.12);
-    v.tinta2 = temas.comContraste(v.tinta2, v.alt, 7);
-    v.suave = [v.fundo, v.alt, v.superficie].reduce((cor, f) => comContraste(cor, f, 4.6), v.suave);
-    v.primariaTexto = [v.fundo, v.alt, v.superficie, v.primariaSuave].reduce((cor, f) => comContraste(cor, f, 4.6), v.primariaTexto);
-    v.acentoTexto = [v.fundo, v.alt].reduce((cor, f) => comContraste(cor, f, 3.2), v.acentoTexto);
-    return { ...c, v };
   }
-  return c;
+  // Os textos leem sobre todos os fundos onde aparecem, do lado certo (preto ou branco)
+  return { ...c, v: garantir(v, { tinta2: p.modo === 'colorido' ? 7 : 4.6 }) };
 }
 
 /**
@@ -102,8 +132,9 @@ function invertidasDe(p) {
   const inv = p.modo === 'escuro'
     ? { base: 'claro', fundo: misturar(p.tinta, '#FFFFFF', 0.35), tinta: p.fundo, acento: p.acento, escuro: p.escuro }
     : { base: 'escuro', fundo: p.escuro, tinta: p.fundo, acento: p.acento, escuro: misturar(p.escuro, '#000000', 0.4) };
-  inv.primaria = comContraste(p.marca, inv.fundo, 3);
-  return temas.coresDe(inv, inv.primaria);
+  inv.primaria = legivel(p.marca, inv.fundo, 3);
+  const c = temas.coresDe(inv, inv.primaria);
+  return { ...c, v: garantir(c.v) };
 }
 
 /**
@@ -114,10 +145,11 @@ function tonsDe(p) {
   const c = coresDe(p).v;
   const inv = invertidasDe(p).v;
   const sobreCor = c.sobrePrimaria;
-  // Na seção da cor da marca: o texto é o que já contrasta com o botão; o botão vira o fundo da página
-  const corTxt2 = comContraste(misturar(sobreCor, c.primaria, 0.22), c.primaria, 4.6);
-  const btnNaCor = comContraste(c.fundo, c.primaria, 3) === c.fundo ? c.fundo : (sobreCor === '#FFFFFF' ? '#FFFFFF' : '#111111');
-  const txtBtnNaCor = comContraste(c.primaria, btnNaCor, 4.5) === c.primaria ? c.primaria : comContraste(c.tinta, btnNaCor, 4.5);
+  // Na seção da cor da marca: o texto é o que já contrasta com o botão; o botão vira o fundo da página (ou o extremo
+  // do lado do texto)
+  const corTxt2 = legivel(misturar(sobreCor, c.primaria, 0.22), c.primaria, 4.6);
+  const btnNaCor = contraste(c.fundo, c.primaria) >= 3 ? c.fundo : (luminancia(sobreCor) > 0.5 ? '#FFFFFF' : '#111111');
+  const txtBtnNaCor = contraste(c.primaria, btnNaCor) >= 4.5 ? c.primaria : legivel(c.tinta, btnNaCor, 4.5);
   return {
     base: { fundo: c.fundo, tinta: c.tinta, tinta2: c.tinta2, suave: c.suave, linha: c.linha, btn: c.primaria, sobreBtn: c.sobrePrimaria, destaque: c.primariaTexto, acento: c.acentoTexto, cartao: c.superficie },
     alt: { fundo: c.alt, tinta: c.tinta, tinta2: c.tinta2, suave: c.suave, linha: c.linhaForte, btn: c.primaria, sobreBtn: c.sobrePrimaria, destaque: c.primariaTexto, acento: c.acentoTexto, cartao: c.superficie },
