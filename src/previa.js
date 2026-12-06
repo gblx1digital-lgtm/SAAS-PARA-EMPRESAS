@@ -150,7 +150,8 @@ const EVENTOS = {
   mensagem: 'Mensagem escrita', mensagem_erro: 'Mensagem com erro', aprovado: 'Aprovado', enviado: 'Enviado',
   aberto: 'Primeira abertura', aberto_painel: 'Painel aberto', desativado: 'Desativado', reativado: 'Reativado', exportado: 'Exportado',
   pulado: 'Empresa pulada', interrompido: 'Montagem interrompida', erro: 'Erro', falha: 'Não deu para montar',
-  estrutura: 'Estrutura do site', padrao: 'Padrão de qualidade', padrao_novo: 'Padrão novo', semelhanca: 'Comparação com os anteriores'
+  estrutura: 'Estrutura do site', padrao: 'Padrão de qualidade', padrao_novo: 'Padrão novo', semelhanca: 'Comparação com os anteriores',
+  motor_novo: 'Motor novo'
 };
 function evento(lead, tipo, detalhe = '') {
   if (!lead.previa) return;
@@ -708,10 +709,12 @@ async function montar(lead, { motivo }) {
 function iniciar() {
   let mudou = false;
   for (const l of leads.all()) {
-    // Odontologia: o sistema reiniciou no meio de um "refazer com o padrão novo": o site anterior volta (refazerComPadrao)
-    if (l.refazerPadrao && l.refazerPadrao.copia) {
-      voltarCopia(l, 'o sistema reiniciou no meio');
-      mudou = true;
+    // O sistema reiniciou no meio de um "refazer com o padrão novo" ou "com o motor novo": o site anterior volta (refazerComCopia)
+    for (const marca of ['refazerPadrao', 'refazerCriativo']) {
+      if (l[marca] && l[marca].copia) {
+        voltarCopia(l, 'o sistema reiniciou no meio', marca);
+        mudou = true;
+      }
     }
     if (l.montagem) {
       l.previaFalha = {
@@ -908,6 +911,7 @@ function info(lead) {
     aprovada: aprovada(lead), aprovadaEm: lead.aprovacao ? lead.aprovacao.em : null,
     ...(ehOdonto(lead) ? { padrao: infoPadrao(lead) } : {}),
     ...infoCriativo(lead),
+    esperaMotor: esperaMotorNovo(lead),
     historico: (p.historico || []).slice(-40).reverse().map(h => ({ ...h, titulo: EVENTOS[h.tipo] || h.tipo }))
   };
 }
@@ -1073,22 +1077,31 @@ function painelPadrao(now = Date.now()) {
 }
 
 // ─── Refazer com o padrão novo (odontologia antiga que espera aprovação) ──────
-const pastaCopia = (slug) => path.join(storage.DATA_DIR, 'copias-padrao', slug);
+// e refazer com o motor novo (a direção criativa, nos nichos com o motor ligado). Os dois guardam uma cópia do site
+// antes (a prévia, a mensagem e os arquivos), cada um com a sua marca na empresa e a sua pasta de cópias.
+const PASTAS_COPIA = { refazerPadrao: 'copias-padrao', refazerCriativo: 'copias-motor' };
+const pastaCopia = (slug, marca = 'refazerPadrao') => path.join(storage.DATA_DIR, PASTAS_COPIA[marca], slug);
 const clone = (o) => (o === undefined ? undefined : JSON.parse(JSON.stringify(o)));
 /** Site de odontologia feito antes do padrão novo (sem estrutura própria)? */
 const antigaOdonto = (l) => Boolean(l && ehOdonto(l) && l.previa && l.previa.versao === 2 && l.previa.projeto && !l.previa.projeto.arte);
 
+/** É (ou já foi) o padrão de qualidade? O robô nunca refaz esse site. */
+function ehOuFoiPadrao(l) {
+  const a = padraoQ.atual();
+  return Boolean((a && a.leadId === l.id) || l.previa.foiPadrao || semAcento(l.name).includes(semAcento(NOME_PADRAO_INICIAL)));
+}
+
 /**
  * Espera ser refeito com o padrão novo: site antigo de odontologia (sem estrutura própria) que aparece em Aprovar, no ar
  * e dentro da validade, não aprovado, não enviado, com a mensagem sem edição sua, sem falha pendente nem montagem em
- * andamento, que não é (nem foi) o padrão de qualidade e que ainda não foi tentado.
+ * andamento, que não é (nem foi) o padrão de qualidade e que ainda não foi tentado. Com o motor novo ligado no nicho,
+ * quem cuida é o "refazer com o motor novo" (esperaMotorNovo).
  */
 function esperaPadraoNovo(l, now = Date.now()) {
-  if (!antigaOdonto(l) || l.contactedAt || l.autoSkip || l.status !== 'novo') return false;
+  if (!antigaOdonto(l) || motor.ligado(l) || l.contactedAt || l.autoSkip || l.status !== 'novo') return false;
   if (l.aprovacao || (l.ia && l.ia.editada) || l.refazerPadrao || l.previaFalha) return false;
   if (!valida(l, now) || desativada(l) || montando(l) || l.previa.situacao === 'montando') return false;
-  const a = padraoQ.atual();
-  return !((a && a.leadId === l.id) || l.previa.foiPadrao || semAcento(l.name).includes(semAcento(NOME_PADRAO_INICIAL)));
+  return !ehOuFoiPadrao(l);
 }
 
 /**
@@ -1097,12 +1110,75 @@ function esperaPadraoNovo(l, now = Date.now()) {
  */
 function proximaPadraoNovo(fila = [], now = Date.now()) {
   if (!padraoQ.atual()) return null;
-  const naFila = fila.find(l => esperaPadraoNovo(l, now));
+  return proximaDe(fila, (l) => esperaPadraoNovo(l, now));
+}
+function proximaDe(fila, espera) {
+  const naFila = fila.find(espera);
   if (naFila) return naFila;
   const ids = new Set(fila.map(l => l.id));
-  return leads.all().filter(l => !ids.has(l.id) && esperaPadraoNovo(l, now))
+  return leads.all().filter(l => !ids.has(l.id) && espera(l))
     .sort((a, b) => String(a.previa.criadaEm || '').localeCompare(String(b.previa.criadaEm || '')))[0] || null;
 }
+
+// ─── Refazer com o motor novo ─────────────────────────────────────────────────
+const REFAZER_POR_DIA = 5; // para não gastar o limite de sites do dia nem o limite mensal da IA
+/**
+ * Quantos sites o robô refaz por dia com o motor novo: até 5 e no máximo metade do limite de sites do dia (a outra
+ * metade fica para as empresas novas da fila). Com o limite de 1 site por dia, o robô não refaz.
+ */
+function refazerPorDia() {
+  return Math.min(REFAZER_POR_DIA, Math.floor(sitesPorDia() / 2));
+}
+/** Os sites refeitos (ou tentados) hoje com o motor novo. Os que voltam para tentar depois (crédito, chave ou limite) não contam. */
+function refeitosHoje(now = Date.now()) {
+  const ini = inicioDoDia(now);
+  return leads.all().filter(l => l.refazerCriativo && Date.parse(l.refazerCriativo.tentadoEm || l.refazerCriativo.inicio) >= ini).length;
+}
+
+/**
+ * Espera ser refeito com o motor novo: site feito antes da direção criativa num nicho com o motor novo ligado, que aparece
+ * em Aprovar (no ar e dentro da validade), não aprovado, não enviado, com a mensagem sem edição sua, sem falha pendente
+ * nem montagem em andamento, que não é (nem foi) o padrão de qualidade e que ainda não foi tentado com o motor novo. Os
+ * que o robô refez com o padrão novo também entram (a marca é outra). Com o robô sem sites para refazer por dia (o
+ * limite de 1 site por dia), ninguém espera.
+ */
+function esperaMotorNovo(l, now = Date.now()) {
+  if (!l || !l.previa || l.previa.versao !== 2 || !l.previa.projeto || DNA.criativoDe(l.previa.projeto) || !motor.ligado(l)) return false;
+  if (l.contactedAt || l.autoSkip || l.status !== 'novo' || refazerPorDia() < 1) return false;
+  if (l.aprovacao || (l.ia && l.ia.editada) || l.refazerCriativo || (l.refazerPadrao && l.refazerPadrao.copia) || l.previaFalha) return false;
+  if (!valida(l, now) || desativada(l) || montando(l) || l.previa.situacao === 'montando') return false;
+  return !ehOuFoiPadrao(l);
+}
+
+/**
+ * O próximo site a refazer com o motor novo (o robô, um por vez), dentro da cota do dia (até 5): as da fila do robô
+ * primeiro, na ordem dela; depois as outras que aparecem em Aprovar, das mais antigas para as novas.
+ */
+function proximaMotorNovo(fila = [], now = Date.now()) {
+  if (refeitosHoje(now) >= refazerPorDia()) return null;
+  return proximaDe(fila, (l) => esperaMotorNovo(l, now));
+}
+
+/** O motor novo na aba Aprovar: quantos sites esperam ser refeitos e a cota do dia (null sem nenhum nicho ligado). */
+function painelMotor(now = Date.now()) {
+  if (!motor.LIGADOS.size) return null;
+  return {
+    nichos: [...motor.LIGADOS], esperando: leads.all().filter(l => esperaMotorNovo(l, now)).length,
+    hoje: refeitosHoje(now), porDia: refazerPorDia()
+  };
+}
+
+// O que muda entre os dois "refazer" do robô: o motivo da montagem, o registro e o que o site novo precisa ter
+const REFAZER = {
+  refazerPadrao: {
+    motivo: 'padrao', tipo: 'padrao_novo', nome: 'o padrão novo', novo: (p) => Boolean(p.projeto.arte),
+    feito: 'Refeito com o padrão novo: estrutura própria, conferência completa e revisão comparada com o padrão de qualidade. O link continua o mesmo.'
+  },
+  refazerCriativo: {
+    motivo: 'motor', tipo: 'motor_novo', nome: 'o motor novo', novo: (p) => Boolean(DNA.criativoDe(p.projeto)),
+    feito: 'Refeito com o motor novo: direção criativa própria, comparação com os sites anteriores e conferência completa. O link continua o mesmo.'
+  }
+};
 
 /**
  * Refaz com o padrão novo: guarda uma cópia do site (a prévia, a mensagem e os arquivos) e monta de novo, com o mesmo
@@ -1111,41 +1187,46 @@ function proximaPadraoNovo(fila = [], now = Date.now()) {
  * reinicia no meio (iniciar). Falta de crédito, de chave ou o limite do dia: a cópia volta e o robô tenta de novo
  * depois (o erro sobe para ele); nos outros casos, uma vez só.
  */
-async function refazerComPadrao(lead) {
+const refazerComPadrao = (lead) => refazerComCopia(lead, 'refazerPadrao');
+/** Refaz com o motor novo, do mesmo jeito (a cópia volta nos mesmos casos e quando o site novo não sai do motor novo). */
+const refazerComMotor = (lead) => refazerComCopia(lead, 'refazerCriativo');
+
+async function refazerComCopia(lead, marca) {
+  const R = REFAZER[marca];
   const slug = lead.previa.slug;
-  const dir = pastaCopia(slug);
+  const dir = pastaCopia(slug, marca);
   fs.rmSync(dir, { recursive: true, force: true });
   if (fs.existsSync(fotos.pastaDaPrevia(slug))) fs.cpSync(fotos.pastaDaPrevia(slug), dir, { recursive: true });
-  lead.refazerPadrao = { inicio: new Date().toISOString(), copia: { previa: clone(lead.previa), ia: clone(lead.ia) } };
+  lead[marca] = { inicio: new Date().toISOString(), copia: { previa: clone(lead.previa), ia: clone(lead.ia) } };
   storage.save('leads');
   storage.flush(); // a cópia precisa estar no disco antes de a montagem trocar o site
   let falha = null;
-  try { await preparar(lead, { motivo: 'padrao' }); } catch (e) { falha = e; }
+  try { await preparar(lead, { motivo: R.motivo }); } catch (e) { falha = e; }
   if (leads.find(lead.id) !== lead) { fs.rmSync(dir, { recursive: true, force: true }); return null; } // excluída no meio
   const n = lead.previa;
   const motivo = falha ? String(falha.message || falha).slice(0, 200)
-    : !n || !n.projeto || !n.projeto.arte ? 'a montagem não terminou'
+    : !n || !n.projeto || !R.novo(n) ? 'a montagem não terminou'
       : n.origem === 'padrao' ? 'a IA não montou o projeto, e o site anterior é melhor que o projeto padrão'
         : n.situacao === 'com_erro' ? `o site novo saiu com erro${n.linkErro ? ` (${n.linkErro})` : ''}` : '';
   if (!motivo) {
-    lead.refazerPadrao = { tentadoEm: new Date().toISOString(), resultado: 'refeito' };
+    lead[marca] = { tentadoEm: new Date().toISOString(), resultado: 'refeito' };
     fs.rmSync(dir, { recursive: true, force: true });
-    evento(lead, 'padrao_novo', 'Refeito com o padrão novo: estrutura própria, conferência completa e revisão comparada com o padrão de qualidade. O link continua o mesmo.');
+    evento(lead, R.tipo, R.feito);
     storage.save('leads');
     return lead.previa;
   }
   const deNovo = Boolean(falha && FATAIS.includes(falha.tipo)); // crédito, chave ou limite: tenta de novo depois
-  voltarCopia(lead, deNovo ? '' : motivo);
+  voltarCopia(lead, deNovo ? '' : motivo, marca);
   if (deNovo) throw falha;
   return lead.previa;
 }
 
-/** Devolve o site anterior (a cópia de refazerComPadrao). motivo vazio: o robô tenta de novo depois. */
-function voltarCopia(lead, motivo) {
-  const c = lead.refazerPadrao && lead.refazerPadrao.copia;
-  if (!c || !c.previa) { delete lead.refazerPadrao; return; }
+/** Devolve o site anterior (a cópia de refazerComCopia). motivo vazio: o robô tenta de novo depois. */
+function voltarCopia(lead, motivo, marca = 'refazerPadrao') {
+  const c = lead[marca] && lead[marca].copia;
+  if (!c || !c.previa) { delete lead[marca]; return; }
   const slug = c.previa.slug;
-  const dir = pastaCopia(slug);
+  const dir = pastaCopia(slug, marca);
   if (fs.existsSync(dir)) {
     fotos.apagar(slug);
     fs.mkdirSync(path.dirname(fotos.pastaDaPrevia(slug)), { recursive: true });
@@ -1157,10 +1238,10 @@ function voltarCopia(lead, motivo) {
   delete lead.montagem;
   delete lead.aprovacao;
   if (motivo) {
-    lead.refazerPadrao = { tentadoEm: new Date().toISOString(), resultado: 'mantido', motivo };
-    evento(lead, 'padrao_novo', `Não deu para refazer com o padrão novo (${motivo}); o site anterior continua.`);
+    lead[marca] = { tentadoEm: new Date().toISOString(), resultado: 'mantido', motivo };
+    evento(lead, REFAZER[marca].tipo, `Não deu para refazer com ${REFAZER[marca].nome} (${motivo}); o site anterior continua.`);
   } else {
-    delete lead.refazerPadrao;
+    delete lead[marca];
   }
   storage.save('leads');
 }
@@ -1170,6 +1251,7 @@ module.exports = {
   preparar, montando, criando: montando, prepararTudo, validarLink, revalidar, iniciar, limparVencidas,
   aprovada, aprovar, desaprovar, desativar, reativar, exportar, registrarAbertura, registrarAberturaPainel, registrarEnvio, arquivoCaptura, info, evento, estruturar, recentesArte,
   marcarPadrao, tirarPadrao, padraoAutomatico, infoPadrao, painelPadrao, motivoSemPadrao, esperaPadraoNovo, proximaPadraoNovo, refazerComPadrao, parecidaDemais,
+  REFAZER_POR_DIA, refazerPorDia, refeitosHoje, esperaMotorNovo, proximaMotorNovo, painelMotor, refazerComMotor,
   pagina: (lead) => pagina.pagina(lead, { base: base() }),
   css: (lead) => pagina.css(lead),
   icone: (lead) => pagina.iconeSvg(lead),

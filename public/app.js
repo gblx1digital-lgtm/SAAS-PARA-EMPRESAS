@@ -293,8 +293,12 @@ function criativoHtml(p) {
     </dl></div>`;
 }
 
-/** Motor novo: o aviso do site parecido demais com um anterior (ele não sai sozinho pelo envio automático). */
+/**
+ * Motor novo: o aviso do site parecido demais com um anterior (ele não sai sozinho pelo envio automático), ou do site
+ * feito antes da direção criativa, que o robô refaz.
+ */
 function parecidoHtml(p) {
+  if (p.esperaMotor) return '<p class="muted small">Feito antes do motor novo: com o robô ligado, ele refaz este site com uma direção criativa própria antes de ele sair sozinho (o link continua o mesmo).</p>';
   const s = p.semelhanca;
   if (!s || !s.parecido) return '';
   return `<p class="ap-aviso small"><strong>Parecido demais com o site de ${esc(s.nome)} (${s.pct}%)</strong>${s.iguais && s.iguais.length ? ` em: ${esc(s.iguais.slice(0, 5).join(', '))}` : ''}. Não sai sozinho pelo envio automático: refaça o site ou aprove assim mesmo.</p>`;
@@ -1777,6 +1781,14 @@ function renderAprovar(d, forcar = '') {
       ? `Padrão de qualidade da odontologia: <strong>${esc(pd.atual.nome)}</strong> (desde ${esc(dataCurta(pd.atual.marcadoEm))}). A revisão de cada site novo de odontologia compara o acabamento com ele.${n ? ` Com o robô ligado, ele refaz ${sites} do modelo anterior com o padrão novo, um por vez (o link continua o mesmo).` : ''}`
       : pd.capturando ? 'Guardando o padrão de qualidade da odontologia (leva cerca de 1 minuto)...'
         : `<strong>${n ? `Esperando o padrão de qualidade para refazer ${sites}.` : 'Ainda não há padrão de qualidade da odontologia.'}</strong> ${pd.motivo ? `${esc(pd.motivo)} ` : ''}Abra a ficha de um site de odontologia no ar e clique em <strong>Usar como padrão de qualidade</strong>.`;
+  }
+  // Motor novo: os sites feitos antes da direção criativa que o robô refaz (um por vez, até N por dia)
+  const pm = d.motor;
+  const elM = $('#ap-motor');
+  if (elM) {
+    const n = pm ? pm.esperando || 0 : 0;
+    elM.hidden = !n;
+    elM.innerHTML = !n ? '' : `Motor novo (direção criativa própria): com o robô ligado, ele refaz <strong>${n} site${n === 1 ? '' : 's'}</strong> feito${n === 1 ? '' : 's'} antes, um por vez e até ${pm.porDia} por dia (hoje: ${pm.hoje}). O link continua o mesmo, e o site anterior volta se algo der errado.`;
   }
   reconciliar($('#ap-falhas'), falhas, cardFalha, forcar);
   reconciliar($('#ap-montando'), d.montando, cardMontando, forcar);

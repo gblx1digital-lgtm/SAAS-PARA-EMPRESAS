@@ -1,0 +1,295 @@
+/**
+ * Testes do robô refazendo com o motor novo (a direção criativa) os sites feitos antes, nos nichos com o motor ligado
+ * (src/previa.js e src/autosend.js), sem internet e sem IA (a IA e a conferência são simuladas; o servidor roda aqui
+ * mesmo, para a publicação abrir o link de verdade):
+ * - com o motor desligado, nada muda (o robô do padrão novo continua como era);
+ * - quem é refeito: site feito antes do motor novo que aparece em Aprovar, não aprovado, não enviado, sem edição sua na
+ *   mensagem, sem falha, que não é (nem foi) o padrão; inclui os refeitos com o padrão da semana passada (outra marca);
+ * - a cota: até 5 por dia e no máximo metade do limite de sites do dia; um por vez, dentro do limite do dia;
+ * - refeito: mesmo link, a direção criativa, a mensagem reescrita e o histórico (a cópia some);
+ * - a cópia volta quando a montagem falha, quando a IA não monta o projeto, quando o site novo sai com erro e depois de
+ *   um reinício no meio; depois de uma dessas, não tenta de novo; falta de crédito: volta e tenta depois;
+ * - no modo automático, o site feito antes espera ser refeito antes de sair sozinho.
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const PORTA = 6700 + Math.floor(Math.random() * 300);
+process.env.NODE_ENV = 'test';
+process.env.ANTHROPIC_API_KEY = '';
+process.env.ADMIN_PASSWORD = 'senha-de-teste';
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'criativo-refazer-'));
+process.env.PORT = String(PORTA);
+process.env.PREVIA_URL = `http://127.0.0.1:${PORTA}`;
+for (const k of Object.keys(process.env)) if (k.startsWith('RAILWAY_')) delete process.env[k];
+
+const pj = require('../src/site/projeto');
+const revisao = require('../src/site/revisao');
+const QO = require('../src/site/qa-odontologia');
+const D = require('../src/site/criativo/dna');
+const pv3 = require('../src/site/criativo/prompt');
+const motor = require('../src/site/criativo/motor');
+const fx = require('./fixtures/sites');
+
+let ok = 0;
+let falhas = 0;
+function check(nome, cond, extra = '') {
+  if (cond) { ok++; console.log(`OK   ${nome}`); } else { falhas++; console.log(`FALHA ${nome}${extra !== '' ? ` → ${extra}` : ''}`); }
+}
+const copia = (o) => JSON.parse(JSON.stringify(o));
+const pausa = (ms) => new Promise(r => setTimeout(r, ms));
+const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
+
+(async () => {
+  const ia = require('../src/ia');
+  const qa = require('../src/site/qa');
+  const volume = require('../src/volume');
+  const storage = require('../src/storage');
+  const leads = require('../src/leads');
+  const previa = require('../src/previa');
+  const fotos = require('../src/site/fotos');
+  const autosend = require('../src/autosend');
+
+  // IA simulada: o projeto de hoje (motor desligado), a direção criativa (motor novo), a revisão com 9 e a mensagem
+  const IA = { velho: 0, v3: 0, mensagens: 0, erro: null };
+  ia.configurada = () => true;
+  ia.limiteAtingido = () => '';
+  ia.projetarSite = async (lead) => {
+    IA.velho++;
+    if (IA.erro) throw IA.erro;
+    const base = lead.segment === 'pizzaria' ? fx.PROJETO_PIZZARIA : JSON.parse(JSON.stringify(fx.PROJETO_CLINICA).replace(/Clínica Sorriso Leve|Sorriso Leve/g, lead.name));
+    return { projeto: pj.conferir(copia(base), lead, { totalFotos: 0 }).projeto, custo: 0 };
+  };
+  ia.projetarSiteV3 = async (lead, opts = {}) => {
+    IA.v3++;
+    if (IA.erro) throw IA.erro;
+    const base = JSON.parse(JSON.stringify(fx.PROJETO_CLINICA).replace(/Clínica Sorriso Leve|Sorriso Leve/g, lead.name));
+    const j = {
+      analise: base.analise,
+      criativo: {
+        direcao: 'moderna', conceito: 'Precisão acolhedora', resumo: 'Uma clínica de bairro com agenda aberta.', porque: 'Atende de segunda a sábado no centro.',
+        personalidade: 'direta e gentil', sensacao: 'confiança', modo: 'claro', cor_fundo: '#f7f5f2', cor_texto: '#1b1d1f', cor_marca: '#1f6f78', cor_destaque: '#e0a03a', cor_escura: '#13262a',
+        tipografia: '', detalhe: '', elementos: ['geometricas', 'selos'], primeira_dobra: 'dividida', cabecalho: 'barra', barra_celular: 'dupla', titulos: 'numerado',
+        botao_forma: 'pilula', botao_preenchimento: 'solido', botao_caixa: 'normal', separador: 'linha', ritmo: 'alternado', respiro: 'medio', grade: 'assimetrica', cantos: 'redondos',
+        movimento: 'subir', intensidade: 'media', foto_tratamento: 'natural', foto_enquadramento: 'fechado', secundario: 'whatsapp',
+        plano: [['tratamentos', 'cartoes'], ['clinica', 'lado'], ['momentos', 'linha_tempo'], ['agende', 'destaque'], ['duvidas', 'acordeao'], ['localizacao', 'cartao'], ['final', 'dividido'], ['rodape', 'colunas']].map(([secao, desenho]) => ({ secao, desenho, tom: '' })),
+        css: ''
+      },
+      fotos: { capa: 0, foco: 'centro', itens: [] },
+      textos: base.textos,
+      titulos_secoes: []
+    };
+    const c = pv3.conferirV3(j, lead, { totalFotos: (opts.fotos || []).length });
+    if (c.problemas.length) throw new Error(`conferência: ${c.problemas.join(' ')}`);
+    return { projeto: c.projeto, bruto: c.bruto, trocas: c.trocas, custo: 0 };
+  };
+  const notas9 = { notas: Object.fromEntries(revisao.IDS.map(id => [id, { nota: 9, motivo: '', correcao: '' }])), resumo: 'Bom.' };
+  ia.revisarSite = async () => ({ json: copia(notas9), custo: 0 });
+  ia.preparar = async (lead) => { IA.mensagens++; lead.ia = { mensagem: `Mensagem ${IA.mensagens} para ${lead.name}.` }; };
+  ia.pronta = (lead) => (lead && lead.ia && lead.ia.mensagem) || null; // a mensagem simulada já está pronta
+  volume.atual = () => ({ persistente: true });
+
+  // Conferência simulada: as capturas de sempre e medições sem problema (QA.erro: o site sai com erro técnico), sem
+  // assinatura (a comparação com os anteriores tem os testes dela)
+  const QA = { erro: '', lancar: false };
+  qa.conferir = async (url, opts = {}) => {
+    if (QA.lancar) throw new Error('O navegador caiu (teste).');
+    fs.mkdirSync(opts.pasta, { recursive: true });
+    for (const n of ['celular-topo.jpg', 'computador-topo.jpg', 'computador-parte-1.jpg', 'celular-folha-1.jpg']) fs.writeFileSync(path.join(opts.pasta, n), `jpg:${n}`);
+    const medidas = opts.odonto ? { 360: { vazios: [], convites: { total: 3, dobra: true } }, 1440: { vazios: [], laterais: [], convites: { total: 3, dobra: true } } } : {};
+    const av = QO.avaliar(medidas);
+    return {
+      disponivel: true, ok: !QA.erro, erros: QA.erro ? [QA.erro] : [], avisos: [], tetos: {}, medidas: {}, interacoes: {}, capturas: ['celular-topo.jpg', 'computador-topo.jpg'], duracaoMs: 1,
+      ...(opts.odonto ? { odonto: { medidas, problemas: av.problemas, avisos: av.avisos, erro: '' } } : {})
+    };
+  };
+  qa.assinaturas = async (lista) => lista.map(x => ({ url: x.url, erro: 'sem navegador (teste)' }));
+
+  // O servidor, aqui mesmo (a publicação abre o link público de verdade)
+  require('../server.js');
+  for (let i = 0; i < 100; i++) { try { if ((await fetch(`${process.env.PREVIA_URL}/api/health`)).ok) break; } catch (e) { /* subindo */ } await pausa(50); }
+
+  const st = storage.read('settings', {});
+  Object.assign(st, { senderName: 'Ana', sitesPorDia: 50, aprovarAntes: true });
+  storage.save('settings');
+  const cfg = () => ({ ...autosend.config(), enabled: true });
+
+  // Sites feitos antes do motor novo (montados com o motor desligado): sem estrutura própria (antes da semana passada)
+  // ou com ela (da semana passada). Os nomes são curtos: entram nos textos da IA simulada, que têm tamanho máximo
+  let tel = 0;
+  const criar = async (id, nome, { antiga = true, naFila = true, base = fx.CLINICA } = {}) => {
+    tel++;
+    const lead = { ...copia(base), id, name: nome, photos: [], status: 'novo', mobile: naFila, phone: `(31) 98888-${String(1000 + tel)}` };
+    leads.all().push(lead);
+    const ligado = motor.LIGADOS.has('odontologia');
+    motor.ligar('odontologia', false);
+    try { await previa.preparar(lead, { motivo: 'manual' }); } finally { motor.ligar('odontologia', ligado); }
+    if (antiga && lead.previa.projeto.arte) { delete lead.previa.projeto.arte; storage.save('leads'); }
+    return lead;
+  };
+  const historico = (lead) => (lead.previa.historico || []).map(h => `${h.tipo}: ${h.detalhe}`);
+  const esperar = async (lead) => { for (let i = 0; i < 300 && (previa.montando(lead) || (lead.refazerCriativo && lead.refazerCriativo.copia)); i++) await pausa(25); };
+  const marcador = (lead) => path.join(fotos.pastaDaPrevia(lead.previa.slug), 'marcador.txt');
+  const ontem = () => new Date(Date.now() - 26 * 3600000).toISOString();
+
+  const a = await criar('mot-a', 'Clínica Motor A');
+  const b = await criar('mot-b', 'Clínica Motor B', { antiga: false, naFila: false });
+  b.refazerPadrao = { tentadoEm: ontem(), resultado: 'refeito' }; // refeito pelo robô com o padrão da semana passada
+  const aprovada = await criar('mot-aprovada', 'Clínica Motor Aprovada');
+  aprovada.aprovacao = { em: new Date().toISOString(), mensagem: 'x', versaoSite: aprovada.previa.versaoSite };
+  const enviada = await criar('mot-enviada', 'Clínica Motor Enviada');
+  enviada.contactedAt = new Date().toISOString();
+  const editada = await criar('mot-editada', 'Clínica Motor Editada');
+  editada.ia = { mensagem: 'Mensagem que você editou.', editada: true };
+  const foiPadrao = await criar('mot-foi-padrao', 'Clínica Motor Padrão');
+  foiPadrao.previa.foiPadrao = true;
+  const comFalha = await criar('mot-falha-pendente', 'Clínica Motor Pendente');
+  comFalha.previaFalha = { em: new Date().toISOString(), tipo: 'erro', motivo: 'teste' };
+  const vencida = await criar('mot-vencida', 'Clínica Motor Vencida');
+  vencida.previa.expiraEm = ontem();
+  const noMeio = await criar('mot-no-meio', 'Clínica Motor No Meio');
+  noMeio.refazerPadrao = { inicio: new Date().toISOString(), copia: { previa: copia(noMeio.previa), ia: copia(noMeio.ia) } };
+  const pizza = await criar('mot-pizza', 'Pizzaria Teste Motor', { base: fx.PIZZARIA });
+  storage.save('leads');
+  const fora = [aprovada, enviada, editada, foiPadrao, comFalha, vencida, noMeio, pizza];
+  check('montagem de teste: os sites de antes estão publicados, sem a direção criativa (com e sem a estrutura da semana passada)',
+    [a, b, aprovada, editada, foiPadrao].every(l => l.previa.situacao === 'publicada' && !D.criativoDe(l.previa.projeto)) && !a.previa.projeto.arte && b.previa.projeto.arte && IA.v3 === 0,
+    [a, b].map(l => `${l.previa.situacao} ${l.previa.linkErro || ''}`).join(' | '));
+
+  // 1. Motor desligado (como hoje): ninguém espera o motor novo e o robô do padrão novo continua como era
+  check('motor desligado: ninguém espera o motor novo, a aba Aprovar não mostra nada e o robô do padrão novo continua valendo',
+    ![a, b, ...fora].some(l => previa.esperaMotorNovo(l)) && previa.painelMotor() === null && previa.proximaMotorNovo(autosend.queue(cfg())) === null &&
+    previa.esperaPadraoNovo(a) && !previa.esperaPadraoNovo(b) && previa.info(a).esperaMotor === false);
+  st.aprovarAntes = false;
+  storage.save('settings');
+  check('motor desligado, modo automático: o envio segue as regras de hoje (o site do padrão da semana passada sai)', autosend.podeEnviar(b) && !autosend.podeEnviar(a));
+  st.aprovarAntes = true;
+  storage.save('settings');
+
+  // 2. Motor ligado na odontologia
+  motor.ligar('odontologia');
+  check('quem espera o motor novo: os de antes, com e sem a estrutura da semana passada (inclusive o refeito pelo robô do padrão)',
+    previa.esperaMotorNovo(a) && previa.esperaMotorNovo(b));
+  check('não esperam: a aprovada, a enviada, a de mensagem editada, a que foi padrão, a com falha pendente, a vencida, a do padrão no meio e a pizzaria (motor desligado nela)',
+    fora.every(l => !previa.esperaMotorNovo(l)), fora.filter(l => previa.esperaMotorNovo(l)).map(l => l.id).join(', '));
+  check('com o motor ligado, o robô do padrão novo cede a vez (ninguém espera os dois)', !previa.esperaPadraoNovo(a) && previa.proximaPadraoNovo(autosend.queue(cfg())) === null);
+  const pm0 = previa.painelMotor();
+  check('aba Aprovar: quantos esperam e a cota do dia (até 5)', pm0 && pm0.esperando === 2 && pm0.hoje === 0 && pm0.porDia === 5 && pm0.nichos.join() === 'odontologia', JSON.stringify(pm0));
+  check('ficha: o site marcado como "espera o motor novo" (e os outros não)', previa.info(a).esperaMotor === true && previa.info(aprovada).esperaMotor === false);
+  const cota = (n) => { st.sitesPorDia = n; storage.save('settings'); return previa.refazerPorDia(); };
+  check('a cota: até 5 por dia e no máximo metade do limite de sites (50 → 5, 6 → 3, 2 → 1, 1 → 0)', cota(50) === 5 && cota(6) === 3 && cota(2) === 1 && cota(1) === 0);
+  check('com o limite de 1 site por dia, o robô não refaz e ninguém espera (o site segue as regras de sempre)', !previa.esperaMotorNovo(a) && previa.proximaMotorNovo(autosend.queue(cfg())) === null);
+  cota(50);
+  st.aprovarAntes = false;
+  storage.save('settings');
+  check('modo automático: o site feito antes espera ser refeito antes de sair sozinho', previa.pronta(a) && !autosend.podeEnviar(a) && !autosend.podeEnviar(b));
+  st.aprovarAntes = true;
+  storage.save('settings');
+  check('limite do dia: com o limite atingido, o robô não começa', (() => { st.sitesPorDia = previa.sitesHoje(); storage.save('settings'); autosend.prepararAFrente(cfg()); return !previa.montando(a) && !a.refazerCriativo; })());
+  cota(50);
+
+  // a) Refeito: o da fila primeiro, mesmo link, a direção criativa, mensagem reescrita e o histórico
+  fs.writeFileSync(marcador(a), 'site anterior');
+  const slugA = a.previa.slug;
+  const versaoA = a.previa.versaoSite;
+  const msgs = IA.mensagens;
+  const velhoAntes = IA.velho;
+  autosend.prepararAFrente(cfg());
+  check('um por vez: com um site sendo refeito, o robô não começa outro', previa.montando(a) && (() => { autosend.prepararAFrente(cfg()); return !previa.montando(b); })());
+  await esperar(a);
+  check('refeito: o da fila primeiro, com o mesmo link, a direção criativa e a versão nova (pelo pedido novo à IA)',
+    a.previa.slug === slugA && D.criativoDe(a.previa.projeto) && a.previa.versaoSite === versaoA + 1 && a.previa.situacao === 'publicada' &&
+    a.refazerCriativo && a.refazerCriativo.resultado === 'refeito' && IA.v3 === 1 && IA.velho === velhoAntes && !previa.montando(b),
+    `${a.previa.slug} ${Boolean(D.criativoDe(a.previa.projeto))} ${a.previa.situacao} ${JSON.stringify(a.refazerCriativo)} v3 ${IA.v3}`);
+  check('refeito: a mensagem é reescrita com o link e o histórico registra (a cópia some)',
+    IA.mensagens === msgs + 1 && historico(a).some(h => /^motor_novo: Refeito com o motor novo: direção criativa própria/.test(h)) && !fs.existsSync(path.join(storage.DATA_DIR, 'copias-motor', slugA)),
+    historico(a).slice(-3).join(' | '));
+  check('refeito: não espera de novo, conta na cota do dia e a ficha mostra a direção criativa',
+    !previa.esperaMotorNovo(a) && previa.refeitosHoje() === 1 && previa.info(a).criativo && previa.info(a).esperaMotor === false);
+
+  // b) Depois, o que não está na fila (aparece em Aprovar), refeito na semana passada com o padrão
+  autosend.prepararAFrente(cfg());
+  await esperar(b);
+  check('depois, o que está só em Aprovar (o refeito com o padrão da semana passada ganha a marca nova; a antiga fica)',
+    b.refazerCriativo && b.refazerCriativo.resultado === 'refeito' && D.criativoDe(b.previa.projeto) && b.refazerPadrao.resultado === 'refeito',
+    JSON.stringify({ c: b.refazerCriativo, p: b.refazerPadrao }));
+  check('não toca em quem não espera',
+    fora.every(l => !l.refazerCriativo && !D.criativoDe(l.previa.projeto)) && editada.ia.mensagem === 'Mensagem que você editou.');
+  check('sem mais nenhum para refazer: a aba Aprovar não mostra espera e o robô passa para as empresas novas',
+    previa.painelMotor().esperando === 0 && previa.proximaMotorNovo(autosend.queue(cfg())) === null && previa.painelMotor().hoje === 2);
+
+  // c) A cota do dia: com a cota cheia, o robô não pega o próximo; no dia seguinte, volta a pegar
+  const c1 = await criar('mot-c1', 'Clínica Motor C1');
+  const c2 = await criar('mot-c2', 'Clínica Motor C2');
+  cota(4); // metade de 4 = 2: os 2 de hoje já enchem a cota
+  check('cota cheia (2 hoje, cota 2): o robô não pega o próximo, e a aba Aprovar mostra quantos esperam',
+    previa.esperaMotorNovo(c1) && previa.proximaMotorNovo(autosend.queue(cfg())) === null && previa.painelMotor().esperando === 2 && previa.painelMotor().hoje === 2);
+  const [ta, tb] = [a.refazerCriativo.tentadoEm, b.refazerCriativo.tentadoEm];
+  a.refazerCriativo.tentadoEm = ontem();
+  b.refazerCriativo.tentadoEm = ontem();
+  const proxima = previa.proximaMotorNovo(autosend.queue(cfg()));
+  check('no dia seguinte, a cota volta: o próximo é da fila', previa.refeitosHoje() === 0 && proxima && [c1.id, c2.id].includes(proxima.id), proxima && proxima.id);
+  a.refazerCriativo.tentadoEm = ta;
+  b.refazerCriativo.tentadoEm = tb;
+  cota(50);
+
+  // d) A cópia volta: a montagem falha, a IA não monta o projeto, o site novo sai com erro e o reinício no meio
+  const restaurada = async (id, nome, prepara, desfaz, esperado) => {
+    const l = await criar(id, nome);
+    fs.writeFileSync(marcador(l), `anterior de ${id}`);
+    const antes = copia(l.previa);
+    const iaAntes = copia(l.ia);
+    prepara();
+    await previa.refazerComMotor(l).catch(() => {});
+    desfaz();
+    const h = historico(l);
+    const mesmo = semHistorico(l.previa) === semHistorico(antes);
+    check(`a cópia volta (${nome.replace('Clínica Motor ', '')}): o site, a mensagem e os arquivos de antes, e o histórico explica`,
+      mesmo && JSON.stringify(l.ia) === JSON.stringify(iaAntes) && fs.readFileSync(marcador(l), 'utf8') === `anterior de ${id}` && !l.previaFalha &&
+      l.refazerCriativo && l.refazerCriativo.resultado === 'mantido' && esperado.test(l.refazerCriativo.motivo) &&
+      h.some(x => /^motor_novo: Não deu para refazer com o motor novo \(.+\); o site anterior continua\.$/.test(x)) &&
+      !fs.existsSync(path.join(storage.DATA_DIR, 'copias-motor', l.previa.slug)),
+      `${mesmo} ${JSON.stringify(l.refazerCriativo)} ${h.slice(-2).join(' | ')}`);
+    check(`depois da falha (${nome.replace('Clínica Motor ', '')}), não tenta de novo`, !previa.esperaMotorNovo(l));
+    return l;
+  };
+  await restaurada('mot-r-falha', 'Clínica Motor Falha', () => { QA.lancar = true; }, () => { QA.lancar = false; }, /O navegador caiu/);
+  await restaurada('mot-r-sem-ia', 'Clínica Motor Sem IA', () => { IA.erro = Object.assign(new Error('Resposta fora do formato (teste).'), { tipo: 'formato' }); }, () => { IA.erro = null; }, /a IA não montou o projeto/);
+  await restaurada('mot-r-erro', 'Clínica Motor Erro', () => { QA.erro = 'Imagem quebrada (teste).'; }, () => { QA.erro = ''; }, /o site novo saiu com erro/);
+
+  // Falta de crédito (ou o limite): a cópia volta, o erro sobe e o robô tenta de novo depois (não conta na cota)
+  const cred = await criar('mot-credito', 'Clínica Motor Crédito');
+  const antesCred = copia(cred.previa);
+  const hojeAntes = previa.refeitosHoje();
+  IA.erro = Object.assign(new Error('Sem créditos (teste).'), { tipo: 'pausa' });
+  let subiu = null;
+  await previa.refazerComMotor(cred).catch(e => { subiu = e; });
+  IA.erro = null;
+  check('sem crédito: a cópia volta, o erro sobe para o robô pausar e o site continua esperando (não conta na cota)',
+    subiu && subiu.tipo === 'pausa' && !cred.refazerCriativo && previa.esperaMotorNovo(cred) && semHistorico(cred.previa) === semHistorico(antesCred) && previa.refeitosHoje() === hojeAntes);
+
+  // Reinício no meio: a montagem trocou o site e o sistema caiu antes de terminar
+  const meio = await criar('mot-reinicio', 'Clínica Motor Reinício');
+  fs.writeFileSync(marcador(meio), 'anterior de mot-reinicio');
+  const antesMeio = copia(meio.previa);
+  const iaMeio = copia(meio.ia);
+  fs.cpSync(fotos.pastaDaPrevia(meio.previa.slug), path.join(storage.DATA_DIR, 'copias-motor', meio.previa.slug), { recursive: true });
+  meio.refazerCriativo = { inicio: new Date().toISOString(), copia: { previa: copia(meio.previa), ia: copia(meio.ia) } };
+  meio.previa = { ...copia(meio.previa), situacao: 'montando', versaoSite: meio.previa.versaoSite + 1, projeto: { ...meio.previa.projeto, criativo: { v: 1 } } };
+  meio.ia = { mensagem: 'Mensagem nova pela metade.' };
+  meio.montagem = { inicio: new Date().toISOString(), motivo: 'motor' };
+  fs.writeFileSync(marcador(meio), 'site novo pela metade');
+  previa.iniciar();
+  check('reinício no meio: o site anterior volta (a prévia, a mensagem e os arquivos), sem "montagem interrompida", e não tenta de novo',
+    semHistorico(meio.previa) === semHistorico(antesMeio) && JSON.stringify(meio.ia) === JSON.stringify(iaMeio) &&
+    fs.readFileSync(marcador(meio), 'utf8') === 'anterior de mot-reinicio' && !meio.montagem && !meio.previaFalha &&
+    meio.refazerCriativo.resultado === 'mantido' && /reiniciou/.test(meio.refazerCriativo.motivo) && !previa.esperaMotorNovo(meio) &&
+    !fs.existsSync(path.join(storage.DATA_DIR, 'copias-motor', meio.previa.slug)),
+    JSON.stringify(meio.refazerCriativo));
+
+  motor.ligar('odontologia', false);
+  console.log(`\n${ok} ok, ${falhas} falhas`);
+  storage.flush();
+  process.exit(falhas ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

@@ -222,6 +222,8 @@ function podeEnviar(l) {
   if (!previa.ligada()) return true;
   // Odontologia: o site antigo espera ser refeito com o padrão novo antes de sair sozinho (se não der, as regras de sempre)
   if (previa.esperaPadraoNovo(l)) return false;
+  // Motor novo: o site feito antes da direção criativa espera ser refeito (se não der, as regras de sempre)
+  if (previa.esperaMotorNovo(l)) return false;
   // Motor novo: o site parecido demais com um anterior espera você (como o abaixo do padrão)
   if (previa.parecidaDemais(l)) return false;
   return Boolean(l.previa && l.previa.versao === 2 && l.previa.situacao === 'publicada');
@@ -243,7 +245,8 @@ function motivoParaParar(l) {
 /**
  * Mantém até 5 empresas preparadas à frente, uma por vez (só com o robô ligado):
  * primeiro a mensagem que faltou num site pronto; depois, na odontologia, os sites antigos que esperam aprovação,
- * refeitos com o padrão novo (com o padrão de qualidade guardado); depois o site da próxima empresa da fila.
+ * refeitos com o padrão novo (com o padrão de qualidade guardado); nos nichos com o motor novo ligado, os sites feitos
+ * antes da direção criativa, refeitos com o motor novo (até 5 por dia); depois o site da próxima empresa da fila.
  */
 function prepararAFrente(cfg, now = Date.now()) {
   if (!cfg.enabled || now < prepararDepois || !volume.atual().persistente || !ia.configurada() || messages.missingSenderName(storage.read('settings', {})) || ia.limiteAtingido(now)) return;
@@ -259,6 +262,13 @@ function prepararAFrente(cfg, now = Date.now()) {
   if (antiga) {
     if (previa.limiteDoDia(now) || leads.all().some(l => previa.montando(l))) return;
     previa.refazerComPadrao(antiga).catch(e => falhaDaIA(antiga, e));
+    return;
+  }
+  // Motor novo: um site feito antes da direção criativa por vez (com cópia do anterior), até 5 por dia e dentro do limite
+  const refazer = previa.ligada() ? previa.proximaMotorNovo(fila, now) : null;
+  if (refazer) {
+    if (previa.limiteDoDia(now) || leads.all().some(l => previa.montando(l))) return;
+    previa.refazerComMotor(refazer).catch(e => falhaDaIA(refazer, e));
     return;
   }
   if (fila.filter(preparada).length >= PREPARAR_A_FRENTE) return;
@@ -315,7 +325,8 @@ function painelAprovar(now = Date.now()) {
     falhas: lista(falhou),
     aguardando: lista(l => !previa.montando(l) && !falhou(l) && !previa.aprovada(l)),
     aprovadas: lista(l => !previa.montando(l) && !falhou(l) && previa.aprovada(l)),
-    padrao: previa.painelPadrao() // odontologia: o padrão de qualidade da revisão (ou por que ainda não há)
+    padrao: previa.painelPadrao(), // odontologia: o padrão de qualidade da revisão (ou por que ainda não há)
+    motor: previa.painelMotor(now) // motor novo: os sites feitos antes que o robô refaz (null sem nicho ligado)
   };
 }
 
