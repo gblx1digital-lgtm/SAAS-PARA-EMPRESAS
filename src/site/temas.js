@@ -279,5 +279,7 @@ function paresDeContraste(c) {
 }
 
 module.exports = {
-  PARES, PALETAS, FAMILIAS, arquivosDeFontes, fontesDoPar, cores, coresInvertidas, cssCores, paresDeContraste, contraste, misturar, comContraste, HEX, paletaDoNicho, parDoNicho
+  PARES, PALETAS, FAMILIAS, arquivosDeFontes, fontesDoPar, cores, coresInvertidas, cssCores, paresDeContraste, contraste, misturar, comContraste, HEX, paletaDoNicho, parDoNicho,
+  // Para o motor de direção criativa (src/site/criativo/cores.js): as mesmas contas, com uma paleta gerada
+  coresDe, comContrasteEm
 };
