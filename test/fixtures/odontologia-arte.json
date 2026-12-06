@@ -1,0 +1,6598 @@
+{
+ "geradoEm": "2026-12-06",
+ "agora": "2026-12-03T13:20:00.000Z",
+ "casos": [
+  {
+   "rotulo": "sofisticada-banco",
+   "lead": {
+    "id": "arte-sofisticada-banco",
+    "name": "Clínica Sorriso Leve",
+    "segment": "odontologia",
+    "category": "Dentista",
+    "phone": "(31) 3333-4444",
+    "mobile": false,
+    "address": "Avenida do Contorno, 5000 - Funcionários, Belo Horizonte - MG, 30110-000",
+    "bairro": "Funcionários",
+    "city": "Belo Horizonte",
+    "uf": "MG",
+    "rating": 4.9,
+    "ratingCount": 86,
+    "hours": [
+     "segunda-feira: 08:00 – 18:00",
+     "terça-feira: 08:00 – 18:00",
+     "quarta-feira: 08:00 – 18:00",
+     "quinta-feira: 08:00 – 18:00",
+     "sexta-feira: 08:00 – 18:00",
+     "sábado: Fechado",
+     "domingo: Fechado"
+    ],
+    "services": [],
+    "payment": [
+     {
+      "label": "Cartão de crédito",
+      "value": true
+     },
+     {
+      "label": "Cartão de débito",
+      "value": true
+     }
+    ],
+    "parking": [
+     {
+      "label": "Estacionamento pago no local",
+      "value": true
+     }
+    ],
+    "mapsUrl": "https://maps.google.com/?cid=1000000000000000003",
+    "website": "",
+    "photos": [],
+    "reviews": [
+     {
+      "rating": 5,
+      "when": "há 1 mês",
+      "text": "Fiz clareamento e adorei o resultado. A doutora explica tudo com calma."
+     },
+     {
+      "rating": 5,
+      "when": "há 2 meses",
+      "text": "Consultório muito limpo e organizado, atendimento pontual."
+     },
+     {
+      "rating": 4,
+      "when": "há 4 meses",
+      "text": "Ótima limpeza, sem dor nenhuma."
+     }
+    ],
+    "previa": {
+     "versao": 2,
+     "slug": "arte-sofisticada-banco-abc123",
+     "projeto": {
+      "versao": 2,
+      "analise": {
+       "segmento": "clínica odontológica no bairro Funcionários",
+       "publico": "Adultos que trabalham na região e procuram dentista com hora marcada durante a semana.",
+       "dor": "Insegurança na primeira consulta e não saber quais tratamentos a clínica faz.",
+       "acao": "agendamento",
+       "posicionamento": "Clínica organizada e pontual, com explicação clara de cada tratamento.",
+       "oportunidades": [
+        "Sem site: os tratamentos não aparecem em lugar nenhum.",
+        "Sem um jeito simples de pedir horário fora do telefone."
+       ],
+       "argumento": "Um site que apresenta os tratamentos e deixa o paciente pedir o horário em poucos toques."
+      },
+      "direcao": {
+       "estilo": "Estética sofisticada, champanhe e creme, serifas finas.",
+       "fontes": "sofisticado",
+       "paleta": "champanhe",
+       "corMarca": "",
+       "cantos": "suaves",
+       "abertura": "tipografica",
+       "topo": "solido",
+       "capa": 0,
+       "foco": "centro",
+       "fotos": []
+      },
+      "secoes": [
+       {
+        "tipo": "abertura",
+        "variante": "arco"
+       },
+       {
+        "tipo": "tratamentos",
+        "variante": "lista"
+       },
+       {
+        "tipo": "clinica",
+        "variante": "manifesto"
+       },
+       {
+        "tipo": "momentos",
+        "variante": "lista"
+       },
+       {
+        "tipo": "agende",
+        "variante": "destaque"
+       },
+       {
+        "tipo": "duvidas",
+        "variante": ""
+       },
+       {
+        "tipo": "localizacao",
+        "variante": ""
+       },
+       {
+        "tipo": "final",
+        "variante": "dividido"
+       }
+      ],
+      "textos": {
+       "abertura": {
+        "rotulo": "Odontologia · Funcionários",
+        "titulo": "Tratamento explicado com calma, *do primeiro dia*",
+        "subtitulo": "Clínica no bairro Funcionários, com hora marcada. Peça o seu horário pelo site.",
+        "cta": "Agendar avaliação"
+       },
+       "catalogo": {
+        "rotulo": "Tratamentos",
+        "titulo": "O que a clínica faz",
+        "texto": "Tudo começa com uma avaliação, para entender o que você precisa.",
+        "categorias": [
+         "Tratamentos"
+        ],
+        "itens": [
+         {
+          "nome": "Avaliação",
+          "descricao": "Primeira consulta para entender o que você precisa.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Limpeza",
+          "descricao": "Remoção de tártaro e prevenção, sem pressa.",
+          "categoria": "Tratamentos",
+          "icone": "brilho",
+          "origem": "citado"
+         },
+         {
+          "nome": "Clareamento",
+          "descricao": "Dentes mais claros, com acompanhamento.",
+          "categoria": "Tratamentos",
+          "icone": "sorriso",
+          "origem": "citado"
+         },
+         {
+          "nome": "Restauração",
+          "descricao": "Recupera a forma e a função do dente.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Tratamento de canal",
+          "descricao": "Para aliviar a dor e salvar o dente.",
+          "categoria": "Tratamentos",
+          "icone": "escudo",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Aparelho ortodôntico",
+          "descricao": "Alinhamento dos dentes e da mordida.",
+          "categoria": "Tratamentos",
+          "icone": "aparelho",
+          "origem": "exemplo"
+         }
+        ]
+       },
+       "beneficios": {
+        "rotulo": "Por que a Sorriso Leve",
+        "titulo": "Consulta sem surpresa",
+        "itens": [
+         {
+          "icone": "conversa",
+          "titulo": "Tudo explicado",
+          "texto": "Cada etapa do tratamento é explicada com calma, antes de começar."
+         },
+         {
+          "icone": "relogio",
+          "titulo": "Atendimento pontual",
+          "texto": "Consulta com hora marcada e atendimento no horário combinado."
+         },
+         {
+          "icone": "brilho",
+          "titulo": "Consultório organizado",
+          "texto": "Consultório limpo e organizado, no bairro Funcionários."
+         },
+         {
+          "icone": "carro",
+          "titulo": "Estacionamento",
+          "texto": "Estacionamento pago no local."
+         }
+        ]
+       },
+       "passos": {
+        "rotulo": "Agendamento",
+        "titulo": "Como marcar a sua consulta",
+        "itens": [
+         {
+          "titulo": "Escolha o motivo",
+          "texto": "Avaliação, limpeza ou outro tratamento."
+         },
+         {
+          "titulo": "Envie o pedido",
+          "texto": "A mensagem vai pronta, com o melhor dia e período."
+         },
+         {
+          "titulo": "Confirme o horário",
+          "texto": "A clínica responde e confirma a sua consulta."
+         }
+        ]
+       },
+       "sobre": {
+        "rotulo": "A clínica",
+        "titulo": "Um consultório organizado, no Funcionários",
+        "texto": "A Sorriso Leve fica na Avenida do Contorno, no bairro Funcionários, com consultório limpo e organizado e atendimento com hora marcada.",
+        "destaque": "Cada etapa explicada antes de começar."
+       },
+       "galeria": {
+        "rotulo": "A clínica",
+        "titulo": "Por dentro da Sorriso Leve"
+       },
+       "perguntas": {
+        "rotulo": "Dúvidas",
+        "titulo": "Perguntas frequentes",
+        "itens": [
+         {
+          "pergunta": "Como faço para agendar?",
+          "resposta": "Pelo formulário do site: escolha o motivo e o melhor período, e a clínica confirma o horário."
+         },
+         {
+          "pergunta": "Tem estacionamento?",
+          "resposta": "Sim, há estacionamento pago no local."
+         },
+         {
+          "pergunta": "Quais formas de pagamento a clínica aceita?",
+          "resposta": "Cartão de crédito e cartão de débito."
+         }
+        ]
+       },
+       "formulario": {
+        "rotulo": "Agendamento",
+        "titulo": "Agende a sua avaliação",
+        "texto": "Escolha o motivo e o melhor horário. A mensagem vai pronta.",
+        "botao": "Pedir horário"
+       },
+       "localizacao": {
+        "rotulo": "Onde estamos",
+        "titulo": "Avenida do Contorno, no Funcionários"
+       },
+       "final": {
+        "titulo": "Que tal marcar ainda esta semana?",
+        "texto": "Escolha o dia e o período e mande o pedido.",
+        "botao": "Agendar avaliação"
+       },
+       "seo": {
+        "titulo": "Clínica Sorriso Leve: dentista no Funcionários, BH",
+        "descricao": "Clínica odontológica no bairro Funcionários, em Belo Horizonte. Veja os tratamentos e peça o seu horário."
+       }
+      },
+      "arte": {
+       "versao": 1,
+       "topo": "arco",
+       "secoes": [
+        {
+         "tipo": "tratamentos",
+         "modulo": "lista"
+        },
+        {
+         "tipo": "momentos",
+         "modulo": "cartoes"
+        },
+        {
+         "tipo": "agende",
+         "modulo": "destaque"
+        },
+        {
+         "tipo": "clinica",
+         "modulo": "manifesto"
+        },
+        {
+         "tipo": "equipe",
+         "modulo": "placas"
+        },
+        {
+         "tipo": "localizacao",
+         "modulo": "mapa"
+        },
+        {
+         "tipo": "duvidas",
+         "modulo": "acordeao"
+        },
+        {
+         "tipo": "final",
+         "modulo": "dividido"
+        }
+       ],
+       "registro": {
+        "pedido": "topo:arco > tratamentos:lista > clinica:manifesto > momentos:lista > agende:destaque > duvidas > localizacao > final:dividido",
+        "trocas": [
+         "\"Para cada momento\": lista → cartões (um trecho longo ficava sem foto)",
+         "ordem: tratamentos > clinica > momentos > equipe > agende > duvidas > localizacao → tratamentos > momentos > agende > clinica > equipe > localizacao > duvidas (padrão mínimo)"
+        ]
+       }
+      }
+     },
+     "fotos": [],
+     "contato": {
+      "nome": "Gabriel",
+      "wa": "5511900000000"
+     },
+     "criadaEm": "2026-12-02T13:20:00.000Z",
+     "expiraEm": "2027-01-01T13:20:00.000Z"
+    }
+   }
+  },
+  {
+   "rotulo": "moderna-google",
+   "lead": {
+    "id": "arte-moderna-google",
+    "name": "Clínica Sorriso Leve",
+    "segment": "odontologia",
+    "category": "Dentista",
+    "phone": "(31) 3333-4444",
+    "mobile": false,
+    "address": "Avenida do Contorno, 5000 - Funcionários, Belo Horizonte - MG, 30110-000",
+    "bairro": "Funcionários",
+    "city": "Belo Horizonte",
+    "uf": "MG",
+    "rating": 4.9,
+    "ratingCount": 86,
+    "hours": [
+     "segunda-feira: 08:00 – 18:00",
+     "terça-feira: 08:00 – 18:00",
+     "quarta-feira: 08:00 – 18:00",
+     "quinta-feira: 08:00 – 18:00",
+     "sexta-feira: 08:00 – 18:00",
+     "sábado: Fechado",
+     "domingo: Fechado"
+    ],
+    "services": [],
+    "payment": [
+     {
+      "label": "Cartão de crédito",
+      "value": true
+     },
+     {
+      "label": "Cartão de débito",
+      "value": true
+     }
+    ],
+    "parking": [
+     {
+      "label": "Estacionamento pago no local",
+      "value": true
+     }
+    ],
+    "mapsUrl": "https://maps.google.com/?cid=1000000000000000003",
+    "website": "",
+    "photos": [
+     {
+      "name": "places/x/photos/F1",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F2",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F3",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F4",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Cliente Teste"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F5",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Cliente Teste"
+       }
+      ]
+     }
+    ],
+    "reviews": [
+     {
+      "rating": 5,
+      "when": "há 1 mês",
+      "text": "Fiz clareamento e adorei o resultado. A doutora explica tudo com calma."
+     },
+     {
+      "rating": 5,
+      "when": "há 2 meses",
+      "text": "Consultório muito limpo e organizado, atendimento pontual."
+     },
+     {
+      "rating": 4,
+      "when": "há 4 meses",
+      "text": "Ótima limpeza, sem dor nenhuma."
+     }
+    ],
+    "previa": {
+     "versao": 2,
+     "slug": "arte-moderna-google-abc123",
+     "projeto": {
+      "versao": 2,
+      "analise": {
+       "segmento": "clínica odontológica no bairro Funcionários",
+       "publico": "Adultos que trabalham na região e procuram dentista com hora marcada durante a semana.",
+       "dor": "Insegurança na primeira consulta e não saber quais tratamentos a clínica faz.",
+       "acao": "agendamento",
+       "posicionamento": "Clínica organizada e pontual, com explicação clara de cada tratamento.",
+       "oportunidades": [
+        "Sem site: os tratamentos não aparecem em lugar nenhum.",
+        "Sem um jeito simples de pedir horário fora do telefone."
+       ],
+       "argumento": "Um site que apresenta os tratamentos e deixa o paciente pedir o horário em poucos toques."
+      },
+      "direcao": {
+       "estilo": "Moderna, azul e branco, tipografia limpa.",
+       "fontes": "clinico",
+       "paleta": "oceano",
+       "corMarca": "",
+       "cantos": "suaves",
+       "abertura": "dividida",
+       "topo": "solido",
+       "capa": 1,
+       "foco": "centro",
+       "fotos": [
+        {
+         "n": 1,
+         "uso": "galeria",
+         "alt": "Foto 1 do consultório"
+        },
+        {
+         "n": 2,
+         "uso": "sobre",
+         "alt": "Foto 2 do consultório"
+        },
+        {
+         "n": 3,
+         "uso": "galeria",
+         "alt": "Foto 3 do consultório"
+        },
+        {
+         "n": 4,
+         "uso": "galeria",
+         "alt": "Foto 4 do consultório"
+        },
+        {
+         "n": 5,
+         "uso": "galeria",
+         "alt": "Foto 5 do consultório"
+        }
+       ]
+      },
+      "secoes": [
+       {
+        "tipo": "tratamentos",
+        "variante": "carrossel"
+       },
+       {
+        "tipo": "clinica",
+        "variante": "faixa"
+       },
+       {
+        "tipo": "momentos",
+        "variante": "cartoes"
+       },
+       {
+        "tipo": "faixa_agenda",
+        "variante": "faixa"
+       },
+       {
+        "tipo": "estrutura",
+        "variante": ""
+       },
+       {
+        "tipo": "agende",
+        "variante": ""
+       },
+       {
+        "tipo": "localizacao",
+        "variante": ""
+       },
+       {
+        "tipo": "final",
+        "variante": "cartao"
+       }
+      ],
+      "textos": {
+       "abertura": {
+        "rotulo": "Odontologia · Funcionários",
+        "titulo": "Tratamento explicado com calma, *do primeiro dia*",
+        "subtitulo": "Clínica no bairro Funcionários, com hora marcada. Peça o seu horário pelo site.",
+        "cta": "Agendar avaliação"
+       },
+       "catalogo": {
+        "rotulo": "Tratamentos",
+        "titulo": "O que a clínica faz",
+        "texto": "Tudo começa com uma avaliação, para entender o que você precisa.",
+        "categorias": [
+         "Tratamentos"
+        ],
+        "itens": [
+         {
+          "nome": "Avaliação",
+          "descricao": "Primeira consulta para entender o que você precisa.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Limpeza",
+          "descricao": "Remoção de tártaro e prevenção, sem pressa.",
+          "categoria": "Tratamentos",
+          "icone": "brilho",
+          "origem": "citado"
+         },
+         {
+          "nome": "Clareamento",
+          "descricao": "Dentes mais claros, com acompanhamento.",
+          "categoria": "Tratamentos",
+          "icone": "sorriso",
+          "origem": "citado"
+         },
+         {
+          "nome": "Restauração",
+          "descricao": "Recupera a forma e a função do dente.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Tratamento de canal",
+          "descricao": "Para aliviar a dor e salvar o dente.",
+          "categoria": "Tratamentos",
+          "icone": "escudo",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Aparelho ortodôntico",
+          "descricao": "Alinhamento dos dentes e da mordida.",
+          "categoria": "Tratamentos",
+          "icone": "aparelho",
+          "origem": "exemplo"
+         }
+        ]
+       },
+       "beneficios": {
+        "rotulo": "Por que a Sorriso Leve",
+        "titulo": "Consulta sem surpresa",
+        "itens": [
+         {
+          "icone": "conversa",
+          "titulo": "Tudo explicado",
+          "texto": "Cada etapa do tratamento é explicada com calma, antes de começar."
+         },
+         {
+          "icone": "relogio",
+          "titulo": "Atendimento pontual",
+          "texto": "Consulta com hora marcada e atendimento no horário combinado."
+         },
+         {
+          "icone": "brilho",
+          "titulo": "Consultório organizado",
+          "texto": "Consultório limpo e organizado, no bairro Funcionários."
+         },
+         {
+          "icone": "carro",
+          "titulo": "Estacionamento",
+          "texto": "Estacionamento pago no local."
+         }
+        ]
+       },
+       "passos": {
+        "rotulo": "Agendamento",
+        "titulo": "Como marcar a sua consulta",
+        "itens": [
+         {
+          "titulo": "Escolha o motivo",
+          "texto": "Avaliação, limpeza ou outro tratamento."
+         },
+         {
+          "titulo": "Envie o pedido",
+          "texto": "A mensagem vai pronta, com o melhor dia e período."
+         },
+         {
+          "titulo": "Confirme o horário",
+          "texto": "A clínica responde e confirma a sua consulta."
+         }
+        ]
+       },
+       "sobre": {
+        "rotulo": "A clínica",
+        "titulo": "Um consultório organizado, no Funcionários",
+        "texto": "A Sorriso Leve fica na Avenida do Contorno, no bairro Funcionários, com consultório limpo e organizado e atendimento com hora marcada.",
+        "destaque": "Cada etapa explicada antes de começar."
+       },
+       "galeria": {
+        "rotulo": "A clínica",
+        "titulo": "Por dentro da Sorriso Leve"
+       },
+       "perguntas": {
+        "rotulo": "Dúvidas",
+        "titulo": "Perguntas frequentes",
+        "itens": [
+         {
+          "pergunta": "Como faço para agendar?",
+          "resposta": "Pelo formulário do site: escolha o motivo e o melhor período, e a clínica confirma o horário."
+         },
+         {
+          "pergunta": "Tem estacionamento?",
+          "resposta": "Sim, há estacionamento pago no local."
+         },
+         {
+          "pergunta": "Quais formas de pagamento a clínica aceita?",
+          "resposta": "Cartão de crédito e cartão de débito."
+         }
+        ]
+       },
+       "formulario": {
+        "rotulo": "Agendamento",
+        "titulo": "Agende a sua avaliação",
+        "texto": "Escolha o motivo e o melhor horário. A mensagem vai pronta.",
+        "botao": "Pedir horário"
+       },
+       "localizacao": {
+        "rotulo": "Onde estamos",
+        "titulo": "Avenida do Contorno, no Funcionários"
+       },
+       "final": {
+        "titulo": "Que tal marcar ainda esta semana?",
+        "texto": "Escolha o dia e o período e mande o pedido.",
+        "botao": "Agendar avaliação"
+       },
+       "seo": {
+        "titulo": "Clínica Sorriso Leve: dentista no Funcionários, BH",
+        "descricao": "Clínica odontológica no bairro Funcionários, em Belo Horizonte. Veja os tratamentos e peça o seu horário."
+       }
+      },
+      "arte": {
+       "versao": 1,
+       "topo": "dividida",
+       "secoes": [
+        {
+         "tipo": "tratamentos",
+         "modulo": "carrossel"
+        },
+        {
+         "tipo": "clinica",
+         "modulo": "faixa"
+        },
+        {
+         "tipo": "momentos",
+         "modulo": "cartoes"
+        },
+        {
+         "tipo": "faixa_agenda",
+         "modulo": "faixa"
+        },
+        {
+         "tipo": "equipe",
+         "modulo": "placas"
+        },
+        {
+         "tipo": "estrutura",
+         "modulo": "galeria"
+        },
+        {
+         "tipo": "agende",
+         "modulo": "destaque"
+        },
+        {
+         "tipo": "localizacao",
+         "modulo": "mapa"
+        },
+        {
+         "tipo": "duvidas",
+         "modulo": "acordeao"
+        },
+        {
+         "tipo": "final",
+         "modulo": "cartao"
+        }
+       ],
+       "registro": {
+        "pedido": "tratamentos:carrossel > clinica:faixa > momentos:cartoes > faixa_agenda:faixa > estrutura > agende > localizacao > final:cartao",
+        "trocas": [
+         "ordem: tratamentos > clinica > momentos > equipe > faixa_agenda > duvidas > estrutura > agende > localizacao → tratamentos > clinica > momentos > faixa_agenda > equipe > estrutura > agende > localizacao > duvidas (padrão mínimo)"
+        ]
+       }
+      }
+     },
+     "fotos": [
+      {
+       "i": 0,
+       "name": "places/x/photos/F1",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "0f0f0f0f0f0f0f0f112233"
+      },
+      {
+       "i": 1,
+       "name": "places/x/photos/F2",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "f0f0f0f0f0f0f0f0445566"
+      },
+      {
+       "i": 2,
+       "name": "places/x/photos/F3",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "00ff00ff00ff00ff778899"
+      },
+      {
+       "i": 3,
+       "name": "places/x/photos/F4",
+       "autor": "Cliente Teste",
+       "daEmpresa": false,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "ffff0000ffff0000aabbcc"
+      },
+      {
+       "i": 4,
+       "name": "places/x/photos/F5",
+       "autor": "Cliente Teste",
+       "daEmpresa": false,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "3c3c3c3c3c3c3c3cddeeff"
+      }
+     ],
+     "contato": {
+      "nome": "Gabriel",
+      "wa": "5511900000000"
+     },
+     "criadaEm": "2026-12-02T13:20:00.000Z",
+     "expiraEm": "2027-01-01T13:20:00.000Z"
+    }
+   }
+  },
+  {
+   "rotulo": "familiar-banco",
+   "lead": {
+    "id": "arte-familiar-banco",
+    "name": "Clínica Sorriso Leve",
+    "segment": "odontologia",
+    "category": "Dentista",
+    "phone": "(31) 3333-4444",
+    "mobile": false,
+    "address": "Avenida do Contorno, 5000 - Funcionários, Belo Horizonte - MG, 30110-000",
+    "bairro": "Funcionários",
+    "city": "Belo Horizonte",
+    "uf": "MG",
+    "rating": 4.9,
+    "ratingCount": 86,
+    "hours": [
+     "segunda-feira: 08:00 – 18:00",
+     "terça-feira: 08:00 – 18:00",
+     "quarta-feira: 08:00 – 18:00",
+     "quinta-feira: 08:00 – 18:00",
+     "sexta-feira: 08:00 – 18:00",
+     "sábado: Fechado",
+     "domingo: Fechado"
+    ],
+    "services": [],
+    "payment": [
+     {
+      "label": "Cartão de crédito",
+      "value": true
+     },
+     {
+      "label": "Cartão de débito",
+      "value": true
+     }
+    ],
+    "parking": [
+     {
+      "label": "Estacionamento pago no local",
+      "value": true
+     }
+    ],
+    "mapsUrl": "https://maps.google.com/?cid=1000000000000000003",
+    "website": "",
+    "photos": [],
+    "reviews": [
+     {
+      "rating": 5,
+      "when": "há 1 mês",
+      "text": "Fiz clareamento e adorei o resultado. A doutora explica tudo com calma."
+     },
+     {
+      "rating": 5,
+      "when": "há 2 meses",
+      "text": "Consultório muito limpo e organizado, atendimento pontual."
+     },
+     {
+      "rating": 4,
+      "when": "há 4 meses",
+      "text": "Ótima limpeza, sem dor nenhuma."
+     }
+    ],
+    "previa": {
+     "versao": 2,
+     "slug": "arte-familiar-banco-abc123",
+     "projeto": {
+      "versao": 2,
+      "analise": {
+       "segmento": "clínica odontológica no bairro Funcionários",
+       "publico": "Adultos que trabalham na região e procuram dentista com hora marcada durante a semana.",
+       "dor": "Insegurança na primeira consulta e não saber quais tratamentos a clínica faz.",
+       "acao": "agendamento",
+       "posicionamento": "Clínica organizada e pontual, com explicação clara de cada tratamento.",
+       "oportunidades": [
+        "Sem site: os tratamentos não aparecem em lugar nenhum.",
+        "Sem um jeito simples de pedir horário fora do telefone."
+       ],
+       "argumento": "Um site que apresenta os tratamentos e deixa o paciente pedir o horário em poucos toques."
+      },
+      "direcao": {
+       "estilo": "Familiar e acolhedora, tons de mel.",
+       "fontes": "acolhedor",
+       "paleta": "mel",
+       "corMarca": "",
+       "cantos": "suaves",
+       "abertura": "tipografica",
+       "topo": "solido",
+       "capa": 0,
+       "foco": "centro",
+       "fotos": []
+      },
+      "secoes": [
+       {
+        "tipo": "tratamentos",
+        "variante": "abas"
+       },
+       {
+        "tipo": "momentos",
+        "variante": "cartoes"
+       },
+       {
+        "tipo": "clinica",
+        "variante": "faixa"
+       },
+       {
+        "tipo": "agende",
+        "variante": ""
+       },
+       {
+        "tipo": "duvidas",
+        "variante": ""
+       },
+       {
+        "tipo": "localizacao",
+        "variante": ""
+       },
+       {
+        "tipo": "final",
+        "variante": "cartao"
+       }
+      ],
+      "textos": {
+       "abertura": {
+        "rotulo": "Odontologia · Funcionários",
+        "titulo": "Tratamento explicado com calma, *do primeiro dia*",
+        "subtitulo": "Clínica no bairro Funcionários, com hora marcada. Peça o seu horário pelo site.",
+        "cta": "Agendar avaliação"
+       },
+       "catalogo": {
+        "rotulo": "Tratamentos",
+        "titulo": "O que a clínica faz",
+        "texto": "Tudo começa com uma avaliação, para entender o que você precisa.",
+        "categorias": [
+         "Tratamentos"
+        ],
+        "itens": [
+         {
+          "nome": "Avaliação",
+          "descricao": "Primeira consulta para entender o que você precisa.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Limpeza",
+          "descricao": "Remoção de tártaro e prevenção, sem pressa.",
+          "categoria": "Tratamentos",
+          "icone": "brilho",
+          "origem": "citado"
+         },
+         {
+          "nome": "Clareamento",
+          "descricao": "Dentes mais claros, com acompanhamento.",
+          "categoria": "Tratamentos",
+          "icone": "sorriso",
+          "origem": "citado"
+         },
+         {
+          "nome": "Restauração",
+          "descricao": "Recupera a forma e a função do dente.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Tratamento de canal",
+          "descricao": "Para aliviar a dor e salvar o dente.",
+          "categoria": "Tratamentos",
+          "icone": "escudo",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Aparelho ortodôntico",
+          "descricao": "Alinhamento dos dentes e da mordida.",
+          "categoria": "Tratamentos",
+          "icone": "aparelho",
+          "origem": "exemplo"
+         }
+        ]
+       },
+       "beneficios": {
+        "rotulo": "Por que a Sorriso Leve",
+        "titulo": "Consulta sem surpresa",
+        "itens": [
+         {
+          "icone": "conversa",
+          "titulo": "Tudo explicado",
+          "texto": "Cada etapa do tratamento é explicada com calma, antes de começar."
+         },
+         {
+          "icone": "relogio",
+          "titulo": "Atendimento pontual",
+          "texto": "Consulta com hora marcada e atendimento no horário combinado."
+         },
+         {
+          "icone": "brilho",
+          "titulo": "Consultório organizado",
+          "texto": "Consultório limpo e organizado, no bairro Funcionários."
+         },
+         {
+          "icone": "carro",
+          "titulo": "Estacionamento",
+          "texto": "Estacionamento pago no local."
+         }
+        ]
+       },
+       "passos": {
+        "rotulo": "Agendamento",
+        "titulo": "Como marcar a sua consulta",
+        "itens": [
+         {
+          "titulo": "Escolha o motivo",
+          "texto": "Avaliação, limpeza ou outro tratamento."
+         },
+         {
+          "titulo": "Envie o pedido",
+          "texto": "A mensagem vai pronta, com o melhor dia e período."
+         },
+         {
+          "titulo": "Confirme o horário",
+          "texto": "A clínica responde e confirma a sua consulta."
+         }
+        ]
+       },
+       "sobre": {
+        "rotulo": "A clínica",
+        "titulo": "Um consultório organizado, no Funcionários",
+        "texto": "A Sorriso Leve fica na Avenida do Contorno, no bairro Funcionários, com consultório limpo e organizado e atendimento com hora marcada.",
+        "destaque": "Cada etapa explicada antes de começar."
+       },
+       "galeria": {
+        "rotulo": "A clínica",
+        "titulo": "Por dentro da Sorriso Leve"
+       },
+       "perguntas": {
+        "rotulo": "Dúvidas",
+        "titulo": "Perguntas frequentes",
+        "itens": [
+         {
+          "pergunta": "Como faço para agendar?",
+          "resposta": "Pelo formulário do site: escolha o motivo e o melhor período, e a clínica confirma o horário."
+         },
+         {
+          "pergunta": "Tem estacionamento?",
+          "resposta": "Sim, há estacionamento pago no local."
+         },
+         {
+          "pergunta": "Quais formas de pagamento a clínica aceita?",
+          "resposta": "Cartão de crédito e cartão de débito."
+         }
+        ]
+       },
+       "formulario": {
+        "rotulo": "Agendamento",
+        "titulo": "Agende a sua avaliação",
+        "texto": "Escolha o motivo e o melhor horário. A mensagem vai pronta.",
+        "botao": "Pedir horário"
+       },
+       "localizacao": {
+        "rotulo": "Onde estamos",
+        "titulo": "Avenida do Contorno, no Funcionários"
+       },
+       "final": {
+        "titulo": "Que tal marcar ainda esta semana?",
+        "texto": "Escolha o dia e o período e mande o pedido.",
+        "botao": "Agendar avaliação"
+       },
+       "seo": {
+        "titulo": "Clínica Sorriso Leve: dentista no Funcionários, BH",
+        "descricao": "Clínica odontológica no bairro Funcionários, em Belo Horizonte. Veja os tratamentos e peça o seu horário."
+       }
+      },
+      "arte": {
+       "versao": 1,
+       "topo": "organica",
+       "secoes": [
+        {
+         "tipo": "tratamentos",
+         "modulo": "abas"
+        },
+        {
+         "tipo": "momentos",
+         "modulo": "cartoes"
+        },
+        {
+         "tipo": "agende",
+         "modulo": "destaque"
+        },
+        {
+         "tipo": "clinica",
+         "modulo": "faixa"
+        },
+        {
+         "tipo": "equipe",
+         "modulo": "placas"
+        },
+        {
+         "tipo": "localizacao",
+         "modulo": "mapa"
+        },
+        {
+         "tipo": "duvidas",
+         "modulo": "acordeao"
+        },
+        {
+         "tipo": "final",
+         "modulo": "cartao"
+        }
+       ],
+       "registro": {
+        "pedido": "tratamentos:abas > momentos:cartoes > clinica:faixa > agende > duvidas > localizacao > final:cartao",
+        "trocas": [
+         "ordem: tratamentos > momentos > equipe > clinica > agende > duvidas > localizacao → tratamentos > momentos > agende > clinica > equipe > localizacao > duvidas (padrão mínimo)"
+        ]
+       }
+      }
+     },
+     "fotos": [],
+     "contato": {
+      "nome": "Gabriel",
+      "wa": "5511900000000"
+     },
+     "criadaEm": "2026-12-02T13:20:00.000Z",
+     "expiraEm": "2027-01-01T13:20:00.000Z"
+    }
+   }
+  },
+  {
+   "rotulo": "multi-abas",
+   "lead": {
+    "id": "arte-multi-abas",
+    "name": "Clínica Sorriso Leve",
+    "segment": "odontologia",
+    "category": "Dentista",
+    "phone": "(31) 3333-4444",
+    "mobile": false,
+    "address": "Avenida do Contorno, 5000 - Funcionários, Belo Horizonte - MG, 30110-000",
+    "bairro": "Funcionários",
+    "city": "Belo Horizonte",
+    "uf": "MG",
+    "rating": 4.9,
+    "ratingCount": 86,
+    "hours": [
+     "segunda-feira: 08:00 – 18:00",
+     "terça-feira: 08:00 – 18:00",
+     "quarta-feira: 08:00 – 18:00",
+     "quinta-feira: 08:00 – 18:00",
+     "sexta-feira: 08:00 – 18:00",
+     "sábado: Fechado",
+     "domingo: Fechado"
+    ],
+    "services": [],
+    "payment": [
+     {
+      "label": "Cartão de crédito",
+      "value": true
+     },
+     {
+      "label": "Cartão de débito",
+      "value": true
+     }
+    ],
+    "parking": [
+     {
+      "label": "Estacionamento pago no local",
+      "value": true
+     }
+    ],
+    "mapsUrl": "https://maps.google.com/?cid=1000000000000000003",
+    "website": "",
+    "photos": [
+     {
+      "name": "places/x/photos/F1",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F2",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F3",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F4",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Cliente Teste"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F5",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Cliente Teste"
+       }
+      ]
+     }
+    ],
+    "reviews": [
+     {
+      "rating": 5,
+      "when": "há 1 mês",
+      "text": "Fiz clareamento e adorei o resultado. A doutora explica tudo com calma."
+     },
+     {
+      "rating": 5,
+      "when": "há 2 meses",
+      "text": "Consultório muito limpo e organizado, atendimento pontual."
+     },
+     {
+      "rating": 4,
+      "when": "há 4 meses",
+      "text": "Ótima limpeza, sem dor nenhuma."
+     }
+    ],
+    "previa": {
+     "versao": 2,
+     "slug": "arte-multi-abas-abc123",
+     "projeto": {
+      "versao": 2,
+      "analise": {
+       "segmento": "clínica odontológica no bairro Funcionários",
+       "publico": "Adultos que trabalham na região e procuram dentista com hora marcada durante a semana.",
+       "dor": "Insegurança na primeira consulta e não saber quais tratamentos a clínica faz.",
+       "acao": "agendamento",
+       "posicionamento": "Clínica organizada e pontual, com explicação clara de cada tratamento.",
+       "oportunidades": [
+        "Sem site: os tratamentos não aparecem em lugar nenhum.",
+        "Sem um jeito simples de pedir horário fora do telefone."
+       ],
+       "argumento": "Um site que apresenta os tratamentos e deixa o paciente pedir o horário em poucos toques."
+      },
+      "direcao": {
+       "estilo": "Multidisciplinar, aqua e branco.",
+       "fontes": "contemporaneo",
+       "paleta": "aqua",
+       "corMarca": "",
+       "cantos": "suaves",
+       "abertura": "dividida",
+       "topo": "solido",
+       "capa": 1,
+       "foco": "centro",
+       "fotos": [
+        {
+         "n": 1,
+         "uso": "galeria",
+         "alt": "Foto 1 do consultório"
+        },
+        {
+         "n": 2,
+         "uso": "sobre",
+         "alt": "Foto 2 do consultório"
+        },
+        {
+         "n": 3,
+         "uso": "galeria",
+         "alt": "Foto 3 do consultório"
+        },
+        {
+         "n": 4,
+         "uso": "galeria",
+         "alt": "Foto 4 do consultório"
+        },
+        {
+         "n": 5,
+         "uso": "galeria",
+         "alt": "Foto 5 do consultório"
+        }
+       ]
+      },
+      "secoes": [
+       {
+        "tipo": "tratamentos",
+        "variante": "abas"
+       },
+       {
+        "tipo": "clinica",
+        "variante": "manifesto"
+       },
+       {
+        "tipo": "momentos",
+        "variante": "lista"
+       },
+       {
+        "tipo": "equipe",
+        "variante": ""
+       },
+       {
+        "tipo": "agende",
+        "variante": ""
+       },
+       {
+        "tipo": "localizacao",
+        "variante": ""
+       },
+       {
+        "tipo": "final",
+        "variante": "foto"
+       }
+      ],
+      "textos": {
+       "abertura": {
+        "rotulo": "Odontologia · Funcionários",
+        "titulo": "Tratamento explicado com calma, *do primeiro dia*",
+        "subtitulo": "Clínica no bairro Funcionários, com hora marcada. Peça o seu horário pelo site.",
+        "cta": "Agendar avaliação"
+       },
+       "catalogo": {
+        "rotulo": "Tratamentos",
+        "titulo": "O que a clínica faz",
+        "texto": "Tudo começa com uma avaliação, para entender o que você precisa.",
+        "categorias": [
+         "Prevenção",
+         "Estética",
+         "Reabilitação"
+        ],
+        "itens": [
+         {
+          "nome": "Avaliação",
+          "descricao": "Primeira consulta para entender o que você precisa.",
+          "categoria": "Prevenção",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Limpeza",
+          "descricao": "Remoção de tártaro e orientação de higiene.",
+          "categoria": "Prevenção",
+          "icone": "brilho",
+          "origem": "citado"
+         },
+         {
+          "nome": "Clareamento",
+          "descricao": "Clareamento com acompanhamento do dentista.",
+          "categoria": "Estética",
+          "icone": "sorriso",
+          "origem": "citado"
+         },
+         {
+          "nome": "Implantes",
+          "descricao": "Reposição de dentes perdidos, com planejamento.",
+          "categoria": "Reabilitação",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Prótese",
+          "descricao": "Prótese fixa ou removível, conforme o caso.",
+          "categoria": "Reabilitação",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Harmonização orofacial",
+          "descricao": "Procedimentos da face planejados na consulta.",
+          "categoria": "Estética",
+          "icone": "sorriso",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Tratamento de bruxismo",
+          "descricao": "Placa e acompanhamento para quem range os dentes.",
+          "categoria": "Reabilitação",
+          "icone": "dente",
+          "origem": "exemplo"
+         }
+        ]
+       },
+       "beneficios": {
+        "rotulo": "Por que a Sorriso Leve",
+        "titulo": "Consulta sem surpresa",
+        "itens": [
+         {
+          "icone": "conversa",
+          "titulo": "Tudo explicado",
+          "texto": "Cada etapa do tratamento é explicada com calma, antes de começar."
+         },
+         {
+          "icone": "relogio",
+          "titulo": "Atendimento pontual",
+          "texto": "Consulta com hora marcada e atendimento no horário combinado."
+         },
+         {
+          "icone": "brilho",
+          "titulo": "Consultório organizado",
+          "texto": "Consultório limpo e organizado, no bairro Funcionários."
+         },
+         {
+          "icone": "carro",
+          "titulo": "Estacionamento",
+          "texto": "Estacionamento pago no local."
+         }
+        ]
+       },
+       "passos": {
+        "rotulo": "Agendamento",
+        "titulo": "Como marcar a sua consulta",
+        "itens": [
+         {
+          "titulo": "Escolha o motivo",
+          "texto": "Avaliação, limpeza ou outro tratamento."
+         },
+         {
+          "titulo": "Envie o pedido",
+          "texto": "A mensagem vai pronta, com o melhor dia e período."
+         },
+         {
+          "titulo": "Confirme o horário",
+          "texto": "A clínica responde e confirma a sua consulta."
+         }
+        ]
+       },
+       "sobre": {
+        "rotulo": "A clínica",
+        "titulo": "Um consultório organizado, no Funcionários",
+        "texto": "A Sorriso Leve fica na Avenida do Contorno, no bairro Funcionários, com consultório limpo e organizado e atendimento com hora marcada.",
+        "destaque": "Cada etapa explicada antes de começar."
+       },
+       "galeria": {
+        "rotulo": "A clínica",
+        "titulo": "Por dentro da Sorriso Leve"
+       },
+       "perguntas": {
+        "rotulo": "Dúvidas",
+        "titulo": "Perguntas frequentes",
+        "itens": [
+         {
+          "pergunta": "Como faço para agendar?",
+          "resposta": "Pelo formulário do site: escolha o motivo e o melhor período, e a clínica confirma o horário."
+         },
+         {
+          "pergunta": "Tem estacionamento?",
+          "resposta": "Sim, há estacionamento pago no local."
+         },
+         {
+          "pergunta": "Quais formas de pagamento a clínica aceita?",
+          "resposta": "Cartão de crédito e cartão de débito."
+         }
+        ]
+       },
+       "formulario": {
+        "rotulo": "Agendamento",
+        "titulo": "Agende a sua avaliação",
+        "texto": "Escolha o motivo e o melhor horário. A mensagem vai pronta.",
+        "botao": "Pedir horário"
+       },
+       "localizacao": {
+        "rotulo": "Onde estamos",
+        "titulo": "Avenida do Contorno, no Funcionários"
+       },
+       "final": {
+        "titulo": "Que tal marcar ainda esta semana?",
+        "texto": "Escolha o dia e o período e mande o pedido.",
+        "botao": "Agendar avaliação"
+       },
+       "seo": {
+        "titulo": "Clínica Sorriso Leve: dentista no Funcionários, BH",
+        "descricao": "Clínica odontológica no bairro Funcionários, em Belo Horizonte. Veja os tratamentos e peça o seu horário."
+       }
+      },
+      "arte": {
+       "versao": 1,
+       "topo": "dividida",
+       "secoes": [
+        {
+         "tipo": "tratamentos",
+         "modulo": "abas"
+        },
+        {
+         "tipo": "momentos",
+         "modulo": "lista"
+        },
+        {
+         "tipo": "clinica",
+         "modulo": "manifesto"
+        },
+        {
+         "tipo": "equipe",
+         "modulo": "placas"
+        },
+        {
+         "tipo": "estrutura",
+         "modulo": "galeria"
+        },
+        {
+         "tipo": "agende",
+         "modulo": "destaque"
+        },
+        {
+         "tipo": "localizacao",
+         "modulo": "mapa"
+        },
+        {
+         "tipo": "duvidas",
+         "modulo": "acordeao"
+        },
+        {
+         "tipo": "final",
+         "modulo": "foto"
+        }
+       ],
+       "registro": {
+        "pedido": "tratamentos:abas > clinica:manifesto > momentos:lista > equipe > agende > localizacao > final:foto",
+        "trocas": [
+         "ordem: tratamentos > clinica > momentos > equipe > estrutura > agende > duvidas > localizacao → tratamentos > momentos > clinica > equipe > estrutura > agende > localizacao > duvidas (padrão mínimo)"
+        ]
+       }
+      }
+     },
+     "fotos": [
+      {
+       "i": 0,
+       "name": "places/x/photos/F1",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "0f0f0f0f0f0f0f0f112233"
+      },
+      {
+       "i": 1,
+       "name": "places/x/photos/F2",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "f0f0f0f0f0f0f0f0445566"
+      },
+      {
+       "i": 2,
+       "name": "places/x/photos/F3",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "00ff00ff00ff00ff778899"
+      },
+      {
+       "i": 3,
+       "name": "places/x/photos/F4",
+       "autor": "Cliente Teste",
+       "daEmpresa": false,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "ffff0000ffff0000aabbcc"
+      },
+      {
+       "i": 4,
+       "name": "places/x/photos/F5",
+       "autor": "Cliente Teste",
+       "daEmpresa": false,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "3c3c3c3c3c3c3c3cddeeff"
+      }
+     ],
+     "contato": {
+      "nome": "Gabriel",
+      "wa": "5511900000000"
+     },
+     "criadaEm": "2026-12-02T13:20:00.000Z",
+     "expiraEm": "2027-01-01T13:20:00.000Z"
+    }
+   }
+  },
+  {
+   "rotulo": "infantil-carrossel",
+   "lead": {
+    "id": "arte-infantil-carrossel",
+    "name": "Clínica Sorriso Leve",
+    "segment": "odontologia",
+    "category": "Dentista",
+    "phone": "(31) 3333-4444",
+    "mobile": false,
+    "address": "Avenida do Contorno, 5000 - Funcionários, Belo Horizonte - MG, 30110-000",
+    "bairro": "Funcionários",
+    "city": "Belo Horizonte",
+    "uf": "MG",
+    "rating": 4.9,
+    "ratingCount": 86,
+    "hours": [
+     "segunda-feira: 08:00 – 18:00",
+     "terça-feira: 08:00 – 18:00",
+     "quarta-feira: 08:00 – 18:00",
+     "quinta-feira: 08:00 – 18:00",
+     "sexta-feira: 08:00 – 18:00",
+     "sábado: Fechado",
+     "domingo: Fechado"
+    ],
+    "services": [],
+    "payment": [
+     {
+      "label": "Cartão de crédito",
+      "value": true
+     },
+     {
+      "label": "Cartão de débito",
+      "value": true
+     }
+    ],
+    "parking": [
+     {
+      "label": "Estacionamento pago no local",
+      "value": true
+     }
+    ],
+    "mapsUrl": "https://maps.google.com/?cid=1000000000000000003",
+    "website": "",
+    "photos": [],
+    "reviews": [
+     {
+      "rating": 5,
+      "when": "há 1 mês",
+      "text": "Fiz clareamento e adorei o resultado. A doutora explica tudo com calma."
+     },
+     {
+      "rating": 5,
+      "when": "há 2 meses",
+      "text": "Consultório muito limpo e organizado, atendimento pontual."
+     },
+     {
+      "rating": 4,
+      "when": "há 4 meses",
+      "text": "Ótima limpeza, sem dor nenhuma."
+     }
+    ],
+    "previa": {
+     "versao": 2,
+     "slug": "arte-infantil-carrossel-abc123",
+     "projeto": {
+      "versao": 2,
+      "analise": {
+       "segmento": "clínica odontológica no bairro Funcionários",
+       "publico": "Adultos que trabalham na região e procuram dentista com hora marcada durante a semana.",
+       "dor": "Insegurança na primeira consulta e não saber quais tratamentos a clínica faz.",
+       "acao": "agendamento",
+       "posicionamento": "Clínica organizada e pontual, com explicação clara de cada tratamento.",
+       "oportunidades": [
+        "Sem site: os tratamentos não aparecem em lugar nenhum.",
+        "Sem um jeito simples de pedir horário fora do telefone."
+       ],
+       "argumento": "Um site que apresenta os tratamentos e deixa o paciente pedir o horário em poucos toques."
+      },
+      "direcao": {
+       "estilo": "Infantil, coral e menta.",
+       "fontes": "infantil",
+       "paleta": "coral",
+       "corMarca": "",
+       "cantos": "suaves",
+       "abertura": "tipografica",
+       "topo": "solido",
+       "capa": 0,
+       "foco": "centro",
+       "fotos": []
+      },
+      "secoes": [
+       {
+        "tipo": "momentos",
+        "variante": "cartoes"
+       },
+       {
+        "tipo": "tratamentos",
+        "variante": "carrossel"
+       },
+       {
+        "tipo": "clinica",
+        "variante": "lado"
+       },
+       {
+        "tipo": "faixa_agenda",
+        "variante": ""
+       },
+       {
+        "tipo": "agende",
+        "variante": ""
+       },
+       {
+        "tipo": "duvidas",
+        "variante": ""
+       },
+       {
+        "tipo": "localizacao",
+        "variante": ""
+       },
+       {
+        "tipo": "final",
+        "variante": "dividido"
+       }
+      ],
+      "textos": {
+       "abertura": {
+        "rotulo": "Odontologia · Funcionários",
+        "titulo": "Tratamento explicado com calma, *do primeiro dia*",
+        "subtitulo": "Clínica no bairro Funcionários, com hora marcada. Peça o seu horário pelo site.",
+        "cta": "Agendar avaliação"
+       },
+       "catalogo": {
+        "rotulo": "Tratamentos",
+        "titulo": "O que a clínica faz",
+        "texto": "Tudo começa com uma avaliação, para entender o que você precisa.",
+        "categorias": [
+         "Tratamentos"
+        ],
+        "itens": [
+         {
+          "nome": "Avaliação",
+          "descricao": "Primeira consulta para entender o que você precisa.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Limpeza",
+          "descricao": "Remoção de tártaro e prevenção, sem pressa.",
+          "categoria": "Tratamentos",
+          "icone": "brilho",
+          "origem": "citado"
+         },
+         {
+          "nome": "Clareamento",
+          "descricao": "Dentes mais claros, com acompanhamento.",
+          "categoria": "Tratamentos",
+          "icone": "sorriso",
+          "origem": "citado"
+         },
+         {
+          "nome": "Restauração",
+          "descricao": "Recupera a forma e a função do dente.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Tratamento de canal",
+          "descricao": "Para aliviar a dor e salvar o dente.",
+          "categoria": "Tratamentos",
+          "icone": "escudo",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Aparelho ortodôntico",
+          "descricao": "Alinhamento dos dentes e da mordida.",
+          "categoria": "Tratamentos",
+          "icone": "aparelho",
+          "origem": "exemplo"
+         }
+        ]
+       },
+       "beneficios": {
+        "rotulo": "Por que a Sorriso Leve",
+        "titulo": "Consulta sem surpresa",
+        "itens": [
+         {
+          "icone": "conversa",
+          "titulo": "Tudo explicado",
+          "texto": "Cada etapa do tratamento é explicada com calma, antes de começar."
+         },
+         {
+          "icone": "relogio",
+          "titulo": "Atendimento pontual",
+          "texto": "Consulta com hora marcada e atendimento no horário combinado."
+         },
+         {
+          "icone": "brilho",
+          "titulo": "Consultório organizado",
+          "texto": "Consultório limpo e organizado, no bairro Funcionários."
+         },
+         {
+          "icone": "carro",
+          "titulo": "Estacionamento",
+          "texto": "Estacionamento pago no local."
+         }
+        ]
+       },
+       "passos": {
+        "rotulo": "Agendamento",
+        "titulo": "Como marcar a sua consulta",
+        "itens": [
+         {
+          "titulo": "Escolha o motivo",
+          "texto": "Avaliação, limpeza ou outro tratamento."
+         },
+         {
+          "titulo": "Envie o pedido",
+          "texto": "A mensagem vai pronta, com o melhor dia e período."
+         },
+         {
+          "titulo": "Confirme o horário",
+          "texto": "A clínica responde e confirma a sua consulta."
+         }
+        ]
+       },
+       "sobre": {
+        "rotulo": "A clínica",
+        "titulo": "Um consultório organizado, no Funcionários",
+        "texto": "A Sorriso Leve fica na Avenida do Contorno, no bairro Funcionários, com consultório limpo e organizado e atendimento com hora marcada.",
+        "destaque": "Cada etapa explicada antes de começar."
+       },
+       "galeria": {
+        "rotulo": "A clínica",
+        "titulo": "Por dentro da Sorriso Leve"
+       },
+       "perguntas": {
+        "rotulo": "Dúvidas",
+        "titulo": "Perguntas frequentes",
+        "itens": [
+         {
+          "pergunta": "Como faço para agendar?",
+          "resposta": "Pelo formulário do site: escolha o motivo e o melhor período, e a clínica confirma o horário."
+         },
+         {
+          "pergunta": "Tem estacionamento?",
+          "resposta": "Sim, há estacionamento pago no local."
+         },
+         {
+          "pergunta": "Quais formas de pagamento a clínica aceita?",
+          "resposta": "Cartão de crédito e cartão de débito."
+         }
+        ]
+       },
+       "formulario": {
+        "rotulo": "Agendamento",
+        "titulo": "Agende a sua avaliação",
+        "texto": "Escolha o motivo e o melhor horário. A mensagem vai pronta.",
+        "botao": "Pedir horário"
+       },
+       "localizacao": {
+        "rotulo": "Onde estamos",
+        "titulo": "Avenida do Contorno, no Funcionários"
+       },
+       "final": {
+        "titulo": "Que tal marcar ainda esta semana?",
+        "texto": "Escolha o dia e o período e mande o pedido.",
+        "botao": "Agendar avaliação"
+       },
+       "seo": {
+        "titulo": "Clínica Sorriso Leve: dentista no Funcionários, BH",
+        "descricao": "Clínica odontológica no bairro Funcionários, em Belo Horizonte. Veja os tratamentos e peça o seu horário."
+       }
+      },
+      "arte": {
+       "versao": 1,
+       "topo": "dividida",
+       "secoes": [
+        {
+         "tipo": "momentos",
+         "modulo": "cartoes"
+        },
+        {
+         "tipo": "agende",
+         "modulo": "destaque"
+        },
+        {
+         "tipo": "tratamentos",
+         "modulo": "carrossel"
+        },
+        {
+         "tipo": "clinica",
+         "modulo": "lado"
+        },
+        {
+         "tipo": "equipe",
+         "modulo": "placas"
+        },
+        {
+         "tipo": "faixa_agenda",
+         "modulo": "faixa"
+        },
+        {
+         "tipo": "localizacao",
+         "modulo": "mapa"
+        },
+        {
+         "tipo": "duvidas",
+         "modulo": "acordeao"
+        },
+        {
+         "tipo": "final",
+         "modulo": "dividido"
+        }
+       ],
+       "registro": {
+        "pedido": "momentos:cartoes > tratamentos:carrossel > clinica:lado > faixa_agenda > agende > duvidas > localizacao > final:dividido",
+        "trocas": [
+         "ordem: momentos > equipe > tratamentos > clinica > faixa_agenda > agende > duvidas > localizacao → momentos > agende > tratamentos > clinica > equipe > faixa_agenda > localizacao > duvidas (padrão mínimo)"
+        ]
+       }
+      }
+     },
+     "fotos": [],
+     "contato": {
+      "nome": "Gabriel",
+      "wa": "5511900000000"
+     },
+     "criadaEm": "2026-12-02T13:20:00.000Z",
+     "expiraEm": "2027-01-01T13:20:00.000Z"
+    }
+   }
+  },
+  {
+   "rotulo": "altopadrao-imersiva",
+   "lead": {
+    "id": "arte-altopadrao-imersiva",
+    "name": "Clínica Sorriso Leve",
+    "segment": "odontologia",
+    "category": "Dentista",
+    "phone": "(31) 3333-4444",
+    "mobile": false,
+    "address": "Avenida do Contorno, 5000 - Funcionários, Belo Horizonte - MG, 30110-000",
+    "bairro": "Funcionários",
+    "city": "Belo Horizonte",
+    "uf": "MG",
+    "rating": 4.9,
+    "ratingCount": 86,
+    "hours": [
+     "segunda-feira: 08:00 – 18:00",
+     "terça-feira: 08:00 – 18:00",
+     "quarta-feira: 08:00 – 18:00",
+     "quinta-feira: 08:00 – 18:00",
+     "sexta-feira: 08:00 – 18:00",
+     "sábado: Fechado",
+     "domingo: Fechado"
+    ],
+    "services": [],
+    "payment": [
+     {
+      "label": "Cartão de crédito",
+      "value": true
+     },
+     {
+      "label": "Cartão de débito",
+      "value": true
+     }
+    ],
+    "parking": [
+     {
+      "label": "Estacionamento pago no local",
+      "value": true
+     }
+    ],
+    "mapsUrl": "https://maps.google.com/?cid=1000000000000000003",
+    "website": "",
+    "photos": [],
+    "reviews": [
+     {
+      "rating": 5,
+      "when": "há 1 mês",
+      "text": "Fiz clareamento e adorei o resultado. A doutora explica tudo com calma."
+     },
+     {
+      "rating": 5,
+      "when": "há 2 meses",
+      "text": "Consultório muito limpo e organizado, atendimento pontual."
+     },
+     {
+      "rating": 4,
+      "when": "há 4 meses",
+      "text": "Ótima limpeza, sem dor nenhuma."
+     }
+    ],
+    "previa": {
+     "versao": 2,
+     "slug": "arte-altopadrao-imersiva-abc123",
+     "projeto": {
+      "versao": 2,
+      "analise": {
+       "segmento": "clínica odontológica no bairro Funcionários",
+       "publico": "Adultos que trabalham na região e procuram dentista com hora marcada durante a semana.",
+       "dor": "Insegurança na primeira consulta e não saber quais tratamentos a clínica faz.",
+       "acao": "agendamento",
+       "posicionamento": "Clínica organizada e pontual, com explicação clara de cada tratamento.",
+       "oportunidades": [
+        "Sem site: os tratamentos não aparecem em lugar nenhum.",
+        "Sem um jeito simples de pedir horário fora do telefone."
+       ],
+       "argumento": "Um site que apresenta os tratamentos e deixa o paciente pedir o horário em poucos toques."
+      },
+      "direcao": {
+       "estilo": "Alto padrão, ônix e dourado.",
+       "fontes": "sofisticado",
+       "paleta": "onix",
+       "corMarca": "",
+       "cantos": "suaves",
+       "abertura": "tipografica",
+       "topo": "solido",
+       "capa": 0,
+       "foco": "centro",
+       "fotos": []
+      },
+      "secoes": [
+       {
+        "tipo": "abertura",
+        "variante": "imersiva"
+       },
+       {
+        "tipo": "tratamentos",
+        "variante": "lista"
+       },
+       {
+        "tipo": "clinica",
+        "variante": "manifesto"
+       },
+       {
+        "tipo": "momentos",
+        "variante": "lista"
+       },
+       {
+        "tipo": "agende",
+        "variante": ""
+       },
+       {
+        "tipo": "localizacao",
+        "variante": ""
+       },
+       {
+        "tipo": "final",
+        "variante": "cartao"
+       }
+      ],
+      "textos": {
+       "abertura": {
+        "rotulo": "Odontologia · Funcionários",
+        "titulo": "Tratamento explicado com calma, *do primeiro dia*",
+        "subtitulo": "Clínica no bairro Funcionários, com hora marcada. Peça o seu horário pelo site.",
+        "cta": "Agendar avaliação"
+       },
+       "catalogo": {
+        "rotulo": "Tratamentos",
+        "titulo": "O que a clínica faz",
+        "texto": "Tudo começa com uma avaliação, para entender o que você precisa.",
+        "categorias": [
+         "Tratamentos"
+        ],
+        "itens": [
+         {
+          "nome": "Avaliação",
+          "descricao": "Primeira consulta para entender o que você precisa.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Limpeza",
+          "descricao": "Remoção de tártaro e prevenção, sem pressa.",
+          "categoria": "Tratamentos",
+          "icone": "brilho",
+          "origem": "citado"
+         },
+         {
+          "nome": "Clareamento",
+          "descricao": "Dentes mais claros, com acompanhamento.",
+          "categoria": "Tratamentos",
+          "icone": "sorriso",
+          "origem": "citado"
+         },
+         {
+          "nome": "Restauração",
+          "descricao": "Recupera a forma e a função do dente.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Tratamento de canal",
+          "descricao": "Para aliviar a dor e salvar o dente.",
+          "categoria": "Tratamentos",
+          "icone": "escudo",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Aparelho ortodôntico",
+          "descricao": "Alinhamento dos dentes e da mordida.",
+          "categoria": "Tratamentos",
+          "icone": "aparelho",
+          "origem": "exemplo"
+         }
+        ]
+       },
+       "beneficios": {
+        "rotulo": "Por que a Sorriso Leve",
+        "titulo": "Consulta sem surpresa",
+        "itens": [
+         {
+          "icone": "conversa",
+          "titulo": "Tudo explicado",
+          "texto": "Cada etapa do tratamento é explicada com calma, antes de começar."
+         },
+         {
+          "icone": "relogio",
+          "titulo": "Atendimento pontual",
+          "texto": "Consulta com hora marcada e atendimento no horário combinado."
+         },
+         {
+          "icone": "brilho",
+          "titulo": "Consultório organizado",
+          "texto": "Consultório limpo e organizado, no bairro Funcionários."
+         },
+         {
+          "icone": "carro",
+          "titulo": "Estacionamento",
+          "texto": "Estacionamento pago no local."
+         }
+        ]
+       },
+       "passos": {
+        "rotulo": "Agendamento",
+        "titulo": "Como marcar a sua consulta",
+        "itens": [
+         {
+          "titulo": "Escolha o motivo",
+          "texto": "Avaliação, limpeza ou outro tratamento."
+         },
+         {
+          "titulo": "Envie o pedido",
+          "texto": "A mensagem vai pronta, com o melhor dia e período."
+         },
+         {
+          "titulo": "Confirme o horário",
+          "texto": "A clínica responde e confirma a sua consulta."
+         }
+        ]
+       },
+       "sobre": {
+        "rotulo": "A clínica",
+        "titulo": "Um consultório organizado, no Funcionários",
+        "texto": "A Sorriso Leve fica na Avenida do Contorno, no bairro Funcionários, com consultório limpo e organizado e atendimento com hora marcada.",
+        "destaque": "Cada etapa explicada antes de começar."
+       },
+       "galeria": {
+        "rotulo": "A clínica",
+        "titulo": "Por dentro da Sorriso Leve"
+       },
+       "perguntas": {
+        "rotulo": "Dúvidas",
+        "titulo": "Perguntas frequentes",
+        "itens": [
+         {
+          "pergunta": "Como faço para agendar?",
+          "resposta": "Pelo formulário do site: escolha o motivo e o melhor período, e a clínica confirma o horário."
+         },
+         {
+          "pergunta": "Tem estacionamento?",
+          "resposta": "Sim, há estacionamento pago no local."
+         },
+         {
+          "pergunta": "Quais formas de pagamento a clínica aceita?",
+          "resposta": "Cartão de crédito e cartão de débito."
+         }
+        ]
+       },
+       "formulario": {
+        "rotulo": "Agendamento",
+        "titulo": "Agende a sua avaliação",
+        "texto": "Escolha o motivo e o melhor horário. A mensagem vai pronta.",
+        "botao": "Pedir horário"
+       },
+       "localizacao": {
+        "rotulo": "Onde estamos",
+        "titulo": "Avenida do Contorno, no Funcionários"
+       },
+       "final": {
+        "titulo": "Que tal marcar ainda esta semana?",
+        "texto": "Escolha o dia e o período e mande o pedido.",
+        "botao": "Agendar avaliação"
+       },
+       "seo": {
+        "titulo": "Clínica Sorriso Leve: dentista no Funcionários, BH",
+        "descricao": "Clínica odontológica no bairro Funcionários, em Belo Horizonte. Veja os tratamentos e peça o seu horário."
+       }
+      },
+      "arte": {
+       "versao": 1,
+       "topo": "imersiva",
+       "secoes": [
+        {
+         "tipo": "tratamentos",
+         "modulo": "lista"
+        },
+        {
+         "tipo": "momentos",
+         "modulo": "cartoes"
+        },
+        {
+         "tipo": "agende",
+         "modulo": "destaque"
+        },
+        {
+         "tipo": "clinica",
+         "modulo": "lado"
+        },
+        {
+         "tipo": "equipe",
+         "modulo": "placas"
+        },
+        {
+         "tipo": "localizacao",
+         "modulo": "mapa"
+        },
+        {
+         "tipo": "duvidas",
+         "modulo": "acordeao"
+        },
+        {
+         "tipo": "final",
+         "modulo": "cartao"
+        }
+       ],
+       "registro": {
+        "pedido": "topo:imersiva > tratamentos:lista > clinica:manifesto > momentos:lista > agende > localizacao > final:cartao",
+        "trocas": [
+         "\"Para cada momento\": lista → cartões (um trecho longo ficava sem foto)",
+         "ordem: tratamentos > clinica > momentos > equipe > agende > duvidas > localizacao → tratamentos > momentos > agende > clinica > equipe > localizacao > duvidas (padrão mínimo)",
+         "sem repetir: clínica manifesto → foto ao lado (parecida com um site recente em 4 pontos)"
+        ]
+       }
+      }
+     },
+     "fotos": [],
+     "contato": {
+      "nome": "Gabriel",
+      "wa": "5511900000000"
+     },
+     "criadaEm": "2026-12-02T13:20:00.000Z",
+     "expiraEm": "2027-01-01T13:20:00.000Z"
+    }
+   }
+  },
+  {
+   "rotulo": "dentista-manifesto",
+   "lead": {
+    "id": "arte-dentista-manifesto",
+    "name": "Dra. Marina Lopes",
+    "segment": "odontologia",
+    "category": "Dentista",
+    "phone": "(31) 3333-4444",
+    "mobile": false,
+    "address": "Rua Exemplo, 120 - Cambuí, Campinas - SP, 13025-000",
+    "bairro": "Cambuí",
+    "city": "Campinas",
+    "uf": "SP",
+    "rating": 4.9,
+    "ratingCount": 86,
+    "hours": [
+     "segunda-feira: 08:00 – 18:00",
+     "terça-feira: 08:00 – 18:00",
+     "quarta-feira: 08:00 – 18:00",
+     "quinta-feira: 08:00 – 18:00",
+     "sexta-feira: 08:00 – 18:00",
+     "sábado: Fechado",
+     "domingo: Fechado"
+    ],
+    "services": [],
+    "payment": [
+     {
+      "label": "Cartão de crédito",
+      "value": true
+     },
+     {
+      "label": "Cartão de débito",
+      "value": true
+     }
+    ],
+    "parking": [
+     {
+      "label": "Estacionamento pago no local",
+      "value": true
+     }
+    ],
+    "mapsUrl": "https://maps.google.com/?cid=1000000000000000003",
+    "website": "",
+    "photos": [],
+    "reviews": [
+     {
+      "rating": 5,
+      "when": "há 1 mês",
+      "text": "Fiz clareamento e adorei o resultado. A doutora explica tudo com calma."
+     },
+     {
+      "rating": 5,
+      "when": "há 2 meses",
+      "text": "Consultório muito limpo e organizado, atendimento pontual."
+     },
+     {
+      "rating": 4,
+      "when": "há 4 meses",
+      "text": "Ótima limpeza, sem dor nenhuma."
+     }
+    ],
+    "previa": {
+     "versao": 2,
+     "slug": "arte-dentista-manifesto-abc123",
+     "projeto": {
+      "versao": 2,
+      "analise": {
+       "segmento": "clínica odontológica no bairro Funcionários",
+       "publico": "Adultos que trabalham na região e procuram dentista com hora marcada durante a semana.",
+       "dor": "Insegurança na primeira consulta e não saber quais tratamentos a clínica faz.",
+       "acao": "agendamento",
+       "posicionamento": "Clínica organizada e pontual, com explicação clara de cada tratamento.",
+       "oportunidades": [
+        "Sem site: os tratamentos não aparecem em lugar nenhum.",
+        "Sem um jeito simples de pedir horário fora do telefone."
+       ],
+       "argumento": "Um site que apresenta os tratamentos e deixa o paciente pedir o horário em poucos toques."
+      },
+      "direcao": {
+       "estilo": "Estética sofisticada, champanhe e creme, serifas finas.",
+       "fontes": "sofisticado",
+       "paleta": "champanhe",
+       "corMarca": "",
+       "cantos": "suaves",
+       "abertura": "tipografica",
+       "topo": "solido",
+       "capa": 0,
+       "foco": "centro",
+       "fotos": []
+      },
+      "secoes": [
+       {
+        "tipo": "tratamentos",
+        "variante": "carrossel"
+       },
+       {
+        "tipo": "clinica",
+        "variante": "manifesto"
+       },
+       {
+        "tipo": "momentos",
+        "variante": "lista"
+       },
+       {
+        "tipo": "agende",
+        "variante": ""
+       },
+       {
+        "tipo": "localizacao",
+        "variante": ""
+       },
+       {
+        "tipo": "final",
+        "variante": "dividido"
+       }
+      ],
+      "textos": {
+       "abertura": {
+        "rotulo": "Odontologia · Funcionários",
+        "titulo": "Tratamento explicado com calma, *do primeiro dia*",
+        "subtitulo": "Clínica no bairro Funcionários, com hora marcada. Peça o seu horário pelo site.",
+        "cta": "Agendar avaliação"
+       },
+       "catalogo": {
+        "rotulo": "Tratamentos",
+        "titulo": "O que a clínica faz",
+        "texto": "Tudo começa com uma avaliação, para entender o que você precisa.",
+        "categorias": [
+         "Tratamentos"
+        ],
+        "itens": [
+         {
+          "nome": "Avaliação",
+          "descricao": "Primeira consulta para entender o que você precisa.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Limpeza",
+          "descricao": "Remoção de tártaro e prevenção, sem pressa.",
+          "categoria": "Tratamentos",
+          "icone": "brilho",
+          "origem": "citado"
+         },
+         {
+          "nome": "Clareamento",
+          "descricao": "Dentes mais claros, com acompanhamento.",
+          "categoria": "Tratamentos",
+          "icone": "sorriso",
+          "origem": "citado"
+         },
+         {
+          "nome": "Restauração",
+          "descricao": "Recupera a forma e a função do dente.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Tratamento de canal",
+          "descricao": "Para aliviar a dor e salvar o dente.",
+          "categoria": "Tratamentos",
+          "icone": "escudo",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Aparelho ortodôntico",
+          "descricao": "Alinhamento dos dentes e da mordida.",
+          "categoria": "Tratamentos",
+          "icone": "aparelho",
+          "origem": "exemplo"
+         }
+        ]
+       },
+       "beneficios": {
+        "rotulo": "Por que a Dra. Marina Lopes",
+        "titulo": "Consulta sem surpresa",
+        "itens": [
+         {
+          "icone": "conversa",
+          "titulo": "Tudo explicado",
+          "texto": "Cada etapa do tratamento é explicada com calma, antes de começar."
+         },
+         {
+          "icone": "relogio",
+          "titulo": "Atendimento pontual",
+          "texto": "Consulta com hora marcada e atendimento no horário combinado."
+         },
+         {
+          "icone": "brilho",
+          "titulo": "Consultório organizado",
+          "texto": "Consultório limpo e organizado, no bairro Funcionários."
+         },
+         {
+          "icone": "carro",
+          "titulo": "Estacionamento",
+          "texto": "Estacionamento pago no local."
+         }
+        ]
+       },
+       "passos": {
+        "rotulo": "Agendamento",
+        "titulo": "Como marcar a sua consulta",
+        "itens": [
+         {
+          "titulo": "Escolha o motivo",
+          "texto": "Avaliação, limpeza ou outro tratamento."
+         },
+         {
+          "titulo": "Envie o pedido",
+          "texto": "A mensagem vai pronta, com o melhor dia e período."
+         },
+         {
+          "titulo": "Confirme o horário",
+          "texto": "A clínica responde e confirma a sua consulta."
+         }
+        ]
+       },
+       "sobre": {
+        "rotulo": "A clínica",
+        "titulo": "Um consultório organizado, no Funcionários",
+        "texto": "A Dra. Marina Lopes fica na Avenida do Contorno, no bairro Funcionários, com consultório limpo e organizado e atendimento com hora marcada.",
+        "destaque": "Cada etapa explicada antes de começar."
+       },
+       "galeria": {
+        "rotulo": "A clínica",
+        "titulo": "Por dentro da Dra. Marina Lopes"
+       },
+       "perguntas": {
+        "rotulo": "Dúvidas",
+        "titulo": "Perguntas frequentes",
+        "itens": [
+         {
+          "pergunta": "Como faço para agendar?",
+          "resposta": "Pelo formulário do site: escolha o motivo e o melhor período, e a clínica confirma o horário."
+         },
+         {
+          "pergunta": "Tem estacionamento?",
+          "resposta": "Sim, há estacionamento pago no local."
+         },
+         {
+          "pergunta": "Quais formas de pagamento a clínica aceita?",
+          "resposta": "Cartão de crédito e cartão de débito."
+         }
+        ]
+       },
+       "formulario": {
+        "rotulo": "Agendamento",
+        "titulo": "Agende a sua avaliação",
+        "texto": "Escolha o motivo e o melhor horário. A mensagem vai pronta.",
+        "botao": "Pedir horário"
+       },
+       "localizacao": {
+        "rotulo": "Onde estamos",
+        "titulo": "Avenida do Contorno, no Funcionários"
+       },
+       "final": {
+        "titulo": "Que tal marcar ainda esta semana?",
+        "texto": "Escolha o dia e o período e mande o pedido.",
+        "botao": "Agendar avaliação"
+       },
+       "seo": {
+        "titulo": "Dra. Marina Lopes: dentista no Funcionários, BH",
+        "descricao": "Clínica odontológica no bairro Funcionários, em Belo Horizonte. Veja os tratamentos e peça o seu horário."
+       }
+      },
+      "arte": {
+       "versao": 1,
+       "topo": "editorial",
+       "secoes": [
+        {
+         "tipo": "tratamentos",
+         "modulo": "carrossel"
+        },
+        {
+         "tipo": "clinica",
+         "modulo": "manifesto"
+        },
+        {
+         "tipo": "momentos",
+         "modulo": "cartoes"
+        },
+        {
+         "tipo": "agende",
+         "modulo": "destaque"
+        },
+        {
+         "tipo": "localizacao",
+         "modulo": "mapa"
+        },
+        {
+         "tipo": "duvidas",
+         "modulo": "acordeao"
+        },
+        {
+         "tipo": "final",
+         "modulo": "dividido"
+        }
+       ],
+       "registro": {
+        "pedido": "tratamentos:carrossel > clinica:manifesto > momentos:lista > agende > localizacao > final:dividido",
+        "trocas": [
+         "\"Para cada momento\": lista → cartões (um trecho longo ficava sem foto)",
+         "ordem: tratamentos > clinica > momentos > agende > duvidas > localizacao → tratamentos > clinica > momentos > agende > localizacao > duvidas (padrão mínimo)",
+         "sem repetir: abertura arco → editorial (parecida com um site recente em 4 pontos)"
+        ]
+       }
+      }
+     },
+     "fotos": [],
+     "contato": {
+      "nome": "Gabriel",
+      "wa": "5511900000000"
+     },
+     "criadaEm": "2026-12-02T13:20:00.000Z",
+     "expiraEm": "2027-01-01T13:20:00.000Z"
+    }
+   }
+  },
+  {
+   "rotulo": "especializada-faixa",
+   "lead": {
+    "id": "arte-especializada-faixa",
+    "name": "Clínica Sorriso Leve",
+    "segment": "odontologia",
+    "category": "Dentista",
+    "phone": "(31) 3333-4444",
+    "mobile": false,
+    "address": "Avenida do Contorno, 5000 - Funcionários, Belo Horizonte - MG, 30110-000",
+    "bairro": "Funcionários",
+    "city": "Belo Horizonte",
+    "uf": "MG",
+    "rating": 4.9,
+    "ratingCount": 86,
+    "hours": [
+     "segunda-feira: 08:00 – 18:00",
+     "terça-feira: 08:00 – 18:00",
+     "quarta-feira: 08:00 – 18:00",
+     "quinta-feira: 08:00 – 18:00",
+     "sexta-feira: 08:00 – 18:00",
+     "sábado: Fechado",
+     "domingo: Fechado"
+    ],
+    "services": [],
+    "payment": [
+     {
+      "label": "Cartão de crédito",
+      "value": true
+     },
+     {
+      "label": "Cartão de débito",
+      "value": true
+     }
+    ],
+    "parking": [
+     {
+      "label": "Estacionamento pago no local",
+      "value": true
+     }
+    ],
+    "mapsUrl": "https://maps.google.com/?cid=1000000000000000003",
+    "website": "",
+    "photos": [
+     {
+      "name": "places/x/photos/F1",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F2",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F3",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F4",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Cliente Teste"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F5",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Cliente Teste"
+       }
+      ]
+     }
+    ],
+    "reviews": [
+     {
+      "rating": 5,
+      "when": "há 1 mês",
+      "text": "Fiz clareamento e adorei o resultado. A doutora explica tudo com calma."
+     },
+     {
+      "rating": 5,
+      "when": "há 2 meses",
+      "text": "Consultório muito limpo e organizado, atendimento pontual."
+     },
+     {
+      "rating": 4,
+      "when": "há 4 meses",
+      "text": "Ótima limpeza, sem dor nenhuma."
+     }
+    ],
+    "previa": {
+     "versao": 2,
+     "slug": "arte-especializada-faixa-abc123",
+     "projeto": {
+      "versao": 2,
+      "analise": {
+       "segmento": "clínica odontológica no bairro Funcionários",
+       "publico": "Adultos que trabalham na região e procuram dentista com hora marcada durante a semana.",
+       "dor": "Insegurança na primeira consulta e não saber quais tratamentos a clínica faz.",
+       "acao": "agendamento",
+       "posicionamento": "Clínica organizada e pontual, com explicação clara de cada tratamento.",
+       "oportunidades": [
+        "Sem site: os tratamentos não aparecem em lugar nenhum.",
+        "Sem um jeito simples de pedir horário fora do telefone."
+       ],
+       "argumento": "Um site que apresenta os tratamentos e deixa o paciente pedir o horário em poucos toques."
+      },
+      "direcao": {
+       "estilo": "Especializada, petróleo e branco.",
+       "fontes": "classico",
+       "paleta": "petroleo",
+       "corMarca": "",
+       "cantos": "suaves",
+       "abertura": "dividida",
+       "topo": "solido",
+       "capa": 1,
+       "foco": "centro",
+       "fotos": [
+        {
+         "n": 1,
+         "uso": "galeria",
+         "alt": "Foto 1 do consultório"
+        },
+        {
+         "n": 2,
+         "uso": "sobre",
+         "alt": "Foto 2 do consultório"
+        },
+        {
+         "n": 3,
+         "uso": "galeria",
+         "alt": "Foto 3 do consultório"
+        },
+        {
+         "n": 4,
+         "uso": "galeria",
+         "alt": "Foto 4 do consultório"
+        },
+        {
+         "n": 5,
+         "uso": "galeria",
+         "alt": "Foto 5 do consultório"
+        }
+       ]
+      },
+      "secoes": [
+       {
+        "tipo": "tratamentos",
+        "variante": "destaque"
+       },
+       {
+        "tipo": "clinica",
+        "variante": "faixa"
+       },
+       {
+        "tipo": "momentos",
+        "variante": "lista"
+       },
+       {
+        "tipo": "faixa_agenda",
+        "variante": ""
+       },
+       {
+        "tipo": "agende",
+        "variante": ""
+       },
+       {
+        "tipo": "localizacao",
+        "variante": ""
+       },
+       {
+        "tipo": "final",
+        "variante": "dividido"
+       }
+      ],
+      "textos": {
+       "abertura": {
+        "rotulo": "Odontologia · Funcionários",
+        "titulo": "Tratamento explicado com calma, *do primeiro dia*",
+        "subtitulo": "Clínica no bairro Funcionários, com hora marcada. Peça o seu horário pelo site.",
+        "cta": "Agendar avaliação"
+       },
+       "catalogo": {
+        "rotulo": "Tratamentos",
+        "titulo": "O que a clínica faz",
+        "texto": "Tudo começa com uma avaliação, para entender o que você precisa.",
+        "categorias": [
+         "Tratamentos"
+        ],
+        "itens": [
+         {
+          "nome": "Avaliação",
+          "descricao": "Primeira consulta para entender o que você precisa.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Limpeza",
+          "descricao": "Remoção de tártaro e prevenção, sem pressa.",
+          "categoria": "Tratamentos",
+          "icone": "brilho",
+          "origem": "citado"
+         },
+         {
+          "nome": "Clareamento",
+          "descricao": "Dentes mais claros, com acompanhamento.",
+          "categoria": "Tratamentos",
+          "icone": "sorriso",
+          "origem": "citado"
+         },
+         {
+          "nome": "Restauração",
+          "descricao": "Recupera a forma e a função do dente.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Tratamento de canal",
+          "descricao": "Para aliviar a dor e salvar o dente.",
+          "categoria": "Tratamentos",
+          "icone": "escudo",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Aparelho ortodôntico",
+          "descricao": "Alinhamento dos dentes e da mordida.",
+          "categoria": "Tratamentos",
+          "icone": "aparelho",
+          "origem": "exemplo"
+         }
+        ]
+       },
+       "beneficios": {
+        "rotulo": "Por que a Sorriso Leve",
+        "titulo": "Consulta sem surpresa",
+        "itens": [
+         {
+          "icone": "conversa",
+          "titulo": "Tudo explicado",
+          "texto": "Cada etapa do tratamento é explicada com calma, antes de começar."
+         },
+         {
+          "icone": "relogio",
+          "titulo": "Atendimento pontual",
+          "texto": "Consulta com hora marcada e atendimento no horário combinado."
+         },
+         {
+          "icone": "brilho",
+          "titulo": "Consultório organizado",
+          "texto": "Consultório limpo e organizado, no bairro Funcionários."
+         },
+         {
+          "icone": "carro",
+          "titulo": "Estacionamento",
+          "texto": "Estacionamento pago no local."
+         }
+        ]
+       },
+       "passos": {
+        "rotulo": "Agendamento",
+        "titulo": "Como marcar a sua consulta",
+        "itens": [
+         {
+          "titulo": "Escolha o motivo",
+          "texto": "Avaliação, limpeza ou outro tratamento."
+         },
+         {
+          "titulo": "Envie o pedido",
+          "texto": "A mensagem vai pronta, com o melhor dia e período."
+         },
+         {
+          "titulo": "Confirme o horário",
+          "texto": "A clínica responde e confirma a sua consulta."
+         }
+        ]
+       },
+       "sobre": {
+        "rotulo": "A clínica",
+        "titulo": "Um consultório organizado, no Funcionários",
+        "texto": "A Sorriso Leve fica na Avenida do Contorno, no bairro Funcionários, com consultório limpo e organizado e atendimento com hora marcada.",
+        "destaque": "Cada etapa explicada antes de começar."
+       },
+       "galeria": {
+        "rotulo": "A clínica",
+        "titulo": "Por dentro da Sorriso Leve"
+       },
+       "perguntas": {
+        "rotulo": "Dúvidas",
+        "titulo": "Perguntas frequentes",
+        "itens": [
+         {
+          "pergunta": "Como faço para agendar?",
+          "resposta": "Pelo formulário do site: escolha o motivo e o melhor período, e a clínica confirma o horário."
+         },
+         {
+          "pergunta": "Tem estacionamento?",
+          "resposta": "Sim, há estacionamento pago no local."
+         },
+         {
+          "pergunta": "Quais formas de pagamento a clínica aceita?",
+          "resposta": "Cartão de crédito e cartão de débito."
+         }
+        ]
+       },
+       "formulario": {
+        "rotulo": "Agendamento",
+        "titulo": "Agende a sua avaliação",
+        "texto": "Escolha o motivo e o melhor horário. A mensagem vai pronta.",
+        "botao": "Pedir horário"
+       },
+       "localizacao": {
+        "rotulo": "Onde estamos",
+        "titulo": "Avenida do Contorno, no Funcionários"
+       },
+       "final": {
+        "titulo": "Que tal marcar ainda esta semana?",
+        "texto": "Escolha o dia e o período e mande o pedido.",
+        "botao": "Agendar avaliação"
+       },
+       "seo": {
+        "titulo": "Clínica Sorriso Leve: dentista no Funcionários, BH",
+        "descricao": "Clínica odontológica no bairro Funcionários, em Belo Horizonte. Veja os tratamentos e peça o seu horário."
+       }
+      },
+      "arte": {
+       "versao": 1,
+       "topo": "dividida",
+       "secoes": [
+        {
+         "tipo": "tratamentos",
+         "modulo": "destaque"
+        },
+        {
+         "tipo": "momentos",
+         "modulo": "lista"
+        },
+        {
+         "tipo": "clinica",
+         "modulo": "faixa"
+        },
+        {
+         "tipo": "equipe",
+         "modulo": "placas"
+        },
+        {
+         "tipo": "faixa_agenda",
+         "modulo": "faixa"
+        },
+        {
+         "tipo": "estrutura",
+         "modulo": "galeria"
+        },
+        {
+         "tipo": "agende",
+         "modulo": "destaque"
+        },
+        {
+         "tipo": "localizacao",
+         "modulo": "mapa"
+        },
+        {
+         "tipo": "duvidas",
+         "modulo": "acordeao"
+        },
+        {
+         "tipo": "final",
+         "modulo": "dividido"
+        }
+       ],
+       "registro": {
+        "pedido": "tratamentos:destaque > clinica:faixa > momentos:lista > faixa_agenda > agende > localizacao > final:dividido",
+        "trocas": [
+         "ordem: tratamentos > clinica > momentos > equipe > estrutura > faixa_agenda > duvidas > agende > localizacao → tratamentos > momentos > clinica > equipe > faixa_agenda > estrutura > agende > localizacao > duvidas (padrão mínimo)"
+        ]
+       }
+      }
+     },
+     "fotos": [
+      {
+       "i": 0,
+       "name": "places/x/photos/F1",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "0f0f0f0f0f0f0f0f112233"
+      },
+      {
+       "i": 1,
+       "name": "places/x/photos/F2",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "f0f0f0f0f0f0f0f0445566"
+      },
+      {
+       "i": 2,
+       "name": "places/x/photos/F3",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "00ff00ff00ff00ff778899"
+      },
+      {
+       "i": 3,
+       "name": "places/x/photos/F4",
+       "autor": "Cliente Teste",
+       "daEmpresa": false,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "ffff0000ffff0000aabbcc"
+      },
+      {
+       "i": 4,
+       "name": "places/x/photos/F5",
+       "autor": "Cliente Teste",
+       "daEmpresa": false,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "3c3c3c3c3c3c3c3cddeeff"
+      }
+     ],
+     "contato": {
+      "nome": "Gabriel",
+      "wa": "5511900000000"
+     },
+     "criadaEm": "2026-12-02T13:20:00.000Z",
+     "expiraEm": "2027-01-01T13:20:00.000Z"
+    }
+   }
+  },
+  {
+   "rotulo": "sofisticada-editorial",
+   "lead": {
+    "id": "arte-sofisticada-editorial",
+    "name": "Clínica Sorriso Leve",
+    "segment": "odontologia",
+    "category": "Dentista",
+    "phone": "(31) 3333-4444",
+    "mobile": false,
+    "address": "Avenida do Contorno, 5000 - Funcionários, Belo Horizonte - MG, 30110-000",
+    "bairro": "Funcionários",
+    "city": "Belo Horizonte",
+    "uf": "MG",
+    "rating": 4.9,
+    "ratingCount": 86,
+    "hours": [
+     "segunda-feira: 08:00 – 18:00",
+     "terça-feira: 08:00 – 18:00",
+     "quarta-feira: 08:00 – 18:00",
+     "quinta-feira: 08:00 – 18:00",
+     "sexta-feira: 08:00 – 18:00",
+     "sábado: Fechado",
+     "domingo: Fechado"
+    ],
+    "services": [],
+    "payment": [
+     {
+      "label": "Cartão de crédito",
+      "value": true
+     },
+     {
+      "label": "Cartão de débito",
+      "value": true
+     }
+    ],
+    "parking": [
+     {
+      "label": "Estacionamento pago no local",
+      "value": true
+     }
+    ],
+    "mapsUrl": "https://maps.google.com/?cid=1000000000000000003",
+    "website": "",
+    "photos": [
+     {
+      "name": "places/x/photos/F1",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F2",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F3",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F4",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Cliente Teste"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F5",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Cliente Teste"
+       }
+      ]
+     }
+    ],
+    "reviews": [
+     {
+      "rating": 5,
+      "when": "há 1 mês",
+      "text": "Fiz clareamento e adorei o resultado. A doutora explica tudo com calma."
+     },
+     {
+      "rating": 5,
+      "when": "há 2 meses",
+      "text": "Consultório muito limpo e organizado, atendimento pontual."
+     },
+     {
+      "rating": 4,
+      "when": "há 4 meses",
+      "text": "Ótima limpeza, sem dor nenhuma."
+     }
+    ],
+    "previa": {
+     "versao": 2,
+     "slug": "arte-sofisticada-editorial-abc123",
+     "projeto": {
+      "versao": 2,
+      "analise": {
+       "segmento": "clínica odontológica no bairro Funcionários",
+       "publico": "Adultos que trabalham na região e procuram dentista com hora marcada durante a semana.",
+       "dor": "Insegurança na primeira consulta e não saber quais tratamentos a clínica faz.",
+       "acao": "agendamento",
+       "posicionamento": "Clínica organizada e pontual, com explicação clara de cada tratamento.",
+       "oportunidades": [
+        "Sem site: os tratamentos não aparecem em lugar nenhum.",
+        "Sem um jeito simples de pedir horário fora do telefone."
+       ],
+       "argumento": "Um site que apresenta os tratamentos e deixa o paciente pedir o horário em poucos toques."
+      },
+      "direcao": {
+       "estilo": "Estética sofisticada, champanhe e creme, serifas finas.",
+       "fontes": "sofisticado",
+       "paleta": "champanhe",
+       "corMarca": "",
+       "cantos": "suaves",
+       "abertura": "editorial",
+       "topo": "solido",
+       "capa": 1,
+       "foco": "centro",
+       "fotos": [
+        {
+         "n": 1,
+         "uso": "galeria",
+         "alt": "Foto 1 do consultório"
+        },
+        {
+         "n": 2,
+         "uso": "sobre",
+         "alt": "Foto 2 do consultório"
+        },
+        {
+         "n": 3,
+         "uso": "galeria",
+         "alt": "Foto 3 do consultório"
+        },
+        {
+         "n": 4,
+         "uso": "galeria",
+         "alt": "Foto 4 do consultório"
+        },
+        {
+         "n": 5,
+         "uso": "galeria",
+         "alt": "Foto 5 do consultório"
+        }
+       ]
+      },
+      "secoes": [
+       {
+        "tipo": "abertura",
+        "variante": "editorial"
+       },
+       {
+        "tipo": "tratamentos",
+        "variante": "cartoes"
+       },
+       {
+        "tipo": "clinica",
+        "variante": "lado"
+       },
+       {
+        "tipo": "momentos",
+        "variante": "cartoes"
+       },
+       {
+        "tipo": "estrutura",
+        "variante": ""
+       },
+       {
+        "tipo": "agende",
+        "variante": ""
+       },
+       {
+        "tipo": "duvidas",
+        "variante": ""
+       },
+       {
+        "tipo": "localizacao",
+        "variante": ""
+       },
+       {
+        "tipo": "final",
+        "variante": "foto"
+       }
+      ],
+      "textos": {
+       "abertura": {
+        "rotulo": "Odontologia · Funcionários",
+        "titulo": "Tratamento explicado com calma, *do primeiro dia*",
+        "subtitulo": "Clínica no bairro Funcionários, com hora marcada. Peça o seu horário pelo site.",
+        "cta": "Agendar avaliação"
+       },
+       "catalogo": {
+        "rotulo": "Tratamentos",
+        "titulo": "O que a clínica faz",
+        "texto": "Tudo começa com uma avaliação, para entender o que você precisa.",
+        "categorias": [
+         "Tratamentos"
+        ],
+        "itens": [
+         {
+          "nome": "Avaliação",
+          "descricao": "Primeira consulta para entender o que você precisa.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Limpeza",
+          "descricao": "Remoção de tártaro e prevenção, sem pressa.",
+          "categoria": "Tratamentos",
+          "icone": "brilho",
+          "origem": "citado"
+         },
+         {
+          "nome": "Clareamento",
+          "descricao": "Dentes mais claros, com acompanhamento.",
+          "categoria": "Tratamentos",
+          "icone": "sorriso",
+          "origem": "citado"
+         },
+         {
+          "nome": "Restauração",
+          "descricao": "Recupera a forma e a função do dente.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Tratamento de canal",
+          "descricao": "Para aliviar a dor e salvar o dente.",
+          "categoria": "Tratamentos",
+          "icone": "escudo",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Aparelho ortodôntico",
+          "descricao": "Alinhamento dos dentes e da mordida.",
+          "categoria": "Tratamentos",
+          "icone": "aparelho",
+          "origem": "exemplo"
+         }
+        ]
+       },
+       "beneficios": {
+        "rotulo": "Por que a Sorriso Leve",
+        "titulo": "Consulta sem surpresa",
+        "itens": [
+         {
+          "icone": "conversa",
+          "titulo": "Tudo explicado",
+          "texto": "Cada etapa do tratamento é explicada com calma, antes de começar."
+         },
+         {
+          "icone": "relogio",
+          "titulo": "Atendimento pontual",
+          "texto": "Consulta com hora marcada e atendimento no horário combinado."
+         },
+         {
+          "icone": "brilho",
+          "titulo": "Consultório organizado",
+          "texto": "Consultório limpo e organizado, no bairro Funcionários."
+         },
+         {
+          "icone": "carro",
+          "titulo": "Estacionamento",
+          "texto": "Estacionamento pago no local."
+         }
+        ]
+       },
+       "passos": {
+        "rotulo": "Agendamento",
+        "titulo": "Como marcar a sua consulta",
+        "itens": [
+         {
+          "titulo": "Escolha o motivo",
+          "texto": "Avaliação, limpeza ou outro tratamento."
+         },
+         {
+          "titulo": "Envie o pedido",
+          "texto": "A mensagem vai pronta, com o melhor dia e período."
+         },
+         {
+          "titulo": "Confirme o horário",
+          "texto": "A clínica responde e confirma a sua consulta."
+         }
+        ]
+       },
+       "sobre": {
+        "rotulo": "A clínica",
+        "titulo": "Um consultório organizado, no Funcionários",
+        "texto": "A Sorriso Leve fica na Avenida do Contorno, no bairro Funcionários, com consultório limpo e organizado e atendimento com hora marcada.",
+        "destaque": "Cada etapa explicada antes de começar."
+       },
+       "galeria": {
+        "rotulo": "A clínica",
+        "titulo": "Por dentro da Sorriso Leve"
+       },
+       "perguntas": {
+        "rotulo": "Dúvidas",
+        "titulo": "Perguntas frequentes",
+        "itens": [
+         {
+          "pergunta": "Como faço para agendar?",
+          "resposta": "Pelo formulário do site: escolha o motivo e o melhor período, e a clínica confirma o horário."
+         },
+         {
+          "pergunta": "Tem estacionamento?",
+          "resposta": "Sim, há estacionamento pago no local."
+         },
+         {
+          "pergunta": "Quais formas de pagamento a clínica aceita?",
+          "resposta": "Cartão de crédito e cartão de débito."
+         }
+        ]
+       },
+       "formulario": {
+        "rotulo": "Agendamento",
+        "titulo": "Agende a sua avaliação",
+        "texto": "Escolha o motivo e o melhor horário. A mensagem vai pronta.",
+        "botao": "Pedir horário"
+       },
+       "localizacao": {
+        "rotulo": "Onde estamos",
+        "titulo": "Avenida do Contorno, no Funcionários"
+       },
+       "final": {
+        "titulo": "Que tal marcar ainda esta semana?",
+        "texto": "Escolha o dia e o período e mande o pedido.",
+        "botao": "Agendar avaliação"
+       },
+       "seo": {
+        "titulo": "Clínica Sorriso Leve: dentista no Funcionários, BH",
+        "descricao": "Clínica odontológica no bairro Funcionários, em Belo Horizonte. Veja os tratamentos e peça o seu horário."
+       }
+      },
+      "arte": {
+       "versao": 1,
+       "topo": "editorial",
+       "secoes": [
+        {
+         "tipo": "tratamentos",
+         "modulo": "cartoes"
+        },
+        {
+         "tipo": "clinica",
+         "modulo": "lado"
+        },
+        {
+         "tipo": "momentos",
+         "modulo": "cartoes"
+        },
+        {
+         "tipo": "agende",
+         "modulo": "destaque"
+        },
+        {
+         "tipo": "estrutura",
+         "modulo": "galeria"
+        },
+        {
+         "tipo": "equipe",
+         "modulo": "placas"
+        },
+        {
+         "tipo": "localizacao",
+         "modulo": "mapa"
+        },
+        {
+         "tipo": "duvidas",
+         "modulo": "acordeao"
+        },
+        {
+         "tipo": "final",
+         "modulo": "foto"
+        }
+       ],
+       "registro": {
+        "pedido": "topo:editorial > tratamentos:cartoes > clinica:lado > momentos:cartoes > estrutura > agende > duvidas > localizacao > final:foto",
+        "trocas": [
+         "ordem: tratamentos > clinica > momentos > equipe > estrutura > agende > duvidas > localizacao → tratamentos > clinica > momentos > agende > estrutura > equipe > localizacao > duvidas (padrão mínimo)"
+        ]
+       }
+      }
+     },
+     "fotos": [
+      {
+       "i": 0,
+       "name": "places/x/photos/F1",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "0f0f0f0f0f0f0f0f112233"
+      },
+      {
+       "i": 1,
+       "name": "places/x/photos/F2",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "f0f0f0f0f0f0f0f0445566"
+      },
+      {
+       "i": 2,
+       "name": "places/x/photos/F3",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "00ff00ff00ff00ff778899"
+      },
+      {
+       "i": 3,
+       "name": "places/x/photos/F4",
+       "autor": "Cliente Teste",
+       "daEmpresa": false,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "ffff0000ffff0000aabbcc"
+      },
+      {
+       "i": 4,
+       "name": "places/x/photos/F5",
+       "autor": "Cliente Teste",
+       "daEmpresa": false,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "3c3c3c3c3c3c3c3cddeeff"
+      }
+     ],
+     "contato": {
+      "nome": "Gabriel",
+      "wa": "5511900000000"
+     },
+     "criadaEm": "2026-12-02T13:20:00.000Z",
+     "expiraEm": "2027-01-01T13:20:00.000Z"
+    }
+   }
+  },
+  {
+   "rotulo": "multi-mosaico",
+   "lead": {
+    "id": "arte-multi-mosaico",
+    "name": "Clínica Sorriso Leve",
+    "segment": "odontologia",
+    "category": "Dentista",
+    "phone": "(31) 3333-4444",
+    "mobile": false,
+    "address": "Avenida do Contorno, 5000 - Funcionários, Belo Horizonte - MG, 30110-000",
+    "bairro": "Funcionários",
+    "city": "Belo Horizonte",
+    "uf": "MG",
+    "rating": 4.9,
+    "ratingCount": 86,
+    "hours": [
+     "segunda-feira: 08:00 – 18:00",
+     "terça-feira: 08:00 – 18:00",
+     "quarta-feira: 08:00 – 18:00",
+     "quinta-feira: 08:00 – 18:00",
+     "sexta-feira: 08:00 – 18:00",
+     "sábado: Fechado",
+     "domingo: Fechado"
+    ],
+    "services": [],
+    "payment": [
+     {
+      "label": "Cartão de crédito",
+      "value": true
+     },
+     {
+      "label": "Cartão de débito",
+      "value": true
+     }
+    ],
+    "parking": [
+     {
+      "label": "Estacionamento pago no local",
+      "value": true
+     }
+    ],
+    "mapsUrl": "https://maps.google.com/?cid=1000000000000000003",
+    "website": "",
+    "photos": [
+     {
+      "name": "places/x/photos/F1",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F2",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F3",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F4",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Cliente Teste"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F5",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Cliente Teste"
+       }
+      ]
+     }
+    ],
+    "reviews": [
+     {
+      "rating": 5,
+      "when": "há 1 mês",
+      "text": "Fiz clareamento e adorei o resultado. A doutora explica tudo com calma."
+     },
+     {
+      "rating": 5,
+      "when": "há 2 meses",
+      "text": "Consultório muito limpo e organizado, atendimento pontual."
+     },
+     {
+      "rating": 4,
+      "when": "há 4 meses",
+      "text": "Ótima limpeza, sem dor nenhuma."
+     }
+    ],
+    "previa": {
+     "versao": 2,
+     "slug": "arte-multi-mosaico-abc123",
+     "projeto": {
+      "versao": 2,
+      "analise": {
+       "segmento": "clínica odontológica no bairro Funcionários",
+       "publico": "Adultos que trabalham na região e procuram dentista com hora marcada durante a semana.",
+       "dor": "Insegurança na primeira consulta e não saber quais tratamentos a clínica faz.",
+       "acao": "agendamento",
+       "posicionamento": "Clínica organizada e pontual, com explicação clara de cada tratamento.",
+       "oportunidades": [
+        "Sem site: os tratamentos não aparecem em lugar nenhum.",
+        "Sem um jeito simples de pedir horário fora do telefone."
+       ],
+       "argumento": "Um site que apresenta os tratamentos e deixa o paciente pedir o horário em poucos toques."
+      },
+      "direcao": {
+       "estilo": "Multidisciplinar, aqua e branco.",
+       "fontes": "contemporaneo",
+       "paleta": "aqua",
+       "corMarca": "",
+       "cantos": "suaves",
+       "abertura": "mosaico",
+       "topo": "solido",
+       "capa": 1,
+       "foco": "centro",
+       "fotos": [
+        {
+         "n": 1,
+         "uso": "galeria",
+         "alt": "Foto 1 do consultório"
+        },
+        {
+         "n": 2,
+         "uso": "sobre",
+         "alt": "Foto 2 do consultório"
+        },
+        {
+         "n": 3,
+         "uso": "galeria",
+         "alt": "Foto 3 do consultório"
+        },
+        {
+         "n": 4,
+         "uso": "galeria",
+         "alt": "Foto 4 do consultório"
+        },
+        {
+         "n": 5,
+         "uso": "galeria",
+         "alt": "Foto 5 do consultório"
+        }
+       ]
+      },
+      "secoes": [
+       {
+        "tipo": "abertura",
+        "variante": "mosaico"
+       },
+       {
+        "tipo": "clinica",
+        "variante": "faixa"
+       },
+       {
+        "tipo": "tratamentos",
+        "variante": "destaque"
+       },
+       {
+        "tipo": "momentos",
+        "variante": "lista"
+       },
+       {
+        "tipo": "agende",
+        "variante": ""
+       },
+       {
+        "tipo": "duvidas",
+        "variante": ""
+       },
+       {
+        "tipo": "localizacao",
+        "variante": ""
+       },
+       {
+        "tipo": "final",
+        "variante": "cartao"
+       }
+      ],
+      "textos": {
+       "abertura": {
+        "rotulo": "Odontologia · Funcionários",
+        "titulo": "Tratamento explicado com calma, *do primeiro dia*",
+        "subtitulo": "Clínica no bairro Funcionários, com hora marcada. Peça o seu horário pelo site.",
+        "cta": "Agendar avaliação"
+       },
+       "catalogo": {
+        "rotulo": "Tratamentos",
+        "titulo": "O que a clínica faz",
+        "texto": "Tudo começa com uma avaliação, para entender o que você precisa.",
+        "categorias": [
+         "Prevenção",
+         "Estética",
+         "Reabilitação"
+        ],
+        "itens": [
+         {
+          "nome": "Avaliação",
+          "descricao": "Primeira consulta para entender o que você precisa.",
+          "categoria": "Prevenção",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Limpeza",
+          "descricao": "Remoção de tártaro e orientação de higiene.",
+          "categoria": "Prevenção",
+          "icone": "brilho",
+          "origem": "citado"
+         },
+         {
+          "nome": "Clareamento",
+          "descricao": "Clareamento com acompanhamento do dentista.",
+          "categoria": "Estética",
+          "icone": "sorriso",
+          "origem": "citado"
+         },
+         {
+          "nome": "Implantes",
+          "descricao": "Reposição de dentes perdidos, com planejamento.",
+          "categoria": "Reabilitação",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Prótese",
+          "descricao": "Prótese fixa ou removível, conforme o caso.",
+          "categoria": "Reabilitação",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Harmonização orofacial",
+          "descricao": "Procedimentos da face planejados na consulta.",
+          "categoria": "Estética",
+          "icone": "sorriso",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Tratamento de bruxismo",
+          "descricao": "Placa e acompanhamento para quem range os dentes.",
+          "categoria": "Reabilitação",
+          "icone": "dente",
+          "origem": "exemplo"
+         }
+        ]
+       },
+       "beneficios": {
+        "rotulo": "Por que a Sorriso Leve",
+        "titulo": "Consulta sem surpresa",
+        "itens": [
+         {
+          "icone": "conversa",
+          "titulo": "Tudo explicado",
+          "texto": "Cada etapa do tratamento é explicada com calma, antes de começar."
+         },
+         {
+          "icone": "relogio",
+          "titulo": "Atendimento pontual",
+          "texto": "Consulta com hora marcada e atendimento no horário combinado."
+         },
+         {
+          "icone": "brilho",
+          "titulo": "Consultório organizado",
+          "texto": "Consultório limpo e organizado, no bairro Funcionários."
+         },
+         {
+          "icone": "carro",
+          "titulo": "Estacionamento",
+          "texto": "Estacionamento pago no local."
+         }
+        ]
+       },
+       "passos": {
+        "rotulo": "Agendamento",
+        "titulo": "Como marcar a sua consulta",
+        "itens": [
+         {
+          "titulo": "Escolha o motivo",
+          "texto": "Avaliação, limpeza ou outro tratamento."
+         },
+         {
+          "titulo": "Envie o pedido",
+          "texto": "A mensagem vai pronta, com o melhor dia e período."
+         },
+         {
+          "titulo": "Confirme o horário",
+          "texto": "A clínica responde e confirma a sua consulta."
+         }
+        ]
+       },
+       "sobre": {
+        "rotulo": "A clínica",
+        "titulo": "Um consultório organizado, no Funcionários",
+        "texto": "A Sorriso Leve fica na Avenida do Contorno, no bairro Funcionários, com consultório limpo e organizado e atendimento com hora marcada.",
+        "destaque": "Cada etapa explicada antes de começar."
+       },
+       "galeria": {
+        "rotulo": "A clínica",
+        "titulo": "Por dentro da Sorriso Leve"
+       },
+       "perguntas": {
+        "rotulo": "Dúvidas",
+        "titulo": "Perguntas frequentes",
+        "itens": [
+         {
+          "pergunta": "Como faço para agendar?",
+          "resposta": "Pelo formulário do site: escolha o motivo e o melhor período, e a clínica confirma o horário."
+         },
+         {
+          "pergunta": "Tem estacionamento?",
+          "resposta": "Sim, há estacionamento pago no local."
+         },
+         {
+          "pergunta": "Quais formas de pagamento a clínica aceita?",
+          "resposta": "Cartão de crédito e cartão de débito."
+         }
+        ]
+       },
+       "formulario": {
+        "rotulo": "Agendamento",
+        "titulo": "Agende a sua avaliação",
+        "texto": "Escolha o motivo e o melhor horário. A mensagem vai pronta.",
+        "botao": "Pedir horário"
+       },
+       "localizacao": {
+        "rotulo": "Onde estamos",
+        "titulo": "Avenida do Contorno, no Funcionários"
+       },
+       "final": {
+        "titulo": "Que tal marcar ainda esta semana?",
+        "texto": "Escolha o dia e o período e mande o pedido.",
+        "botao": "Agendar avaliação"
+       },
+       "seo": {
+        "titulo": "Clínica Sorriso Leve: dentista no Funcionários, BH",
+        "descricao": "Clínica odontológica no bairro Funcionários, em Belo Horizonte. Veja os tratamentos e peça o seu horário."
+       }
+      },
+      "arte": {
+       "versao": 1,
+       "topo": "mosaico",
+       "secoes": [
+        {
+         "tipo": "momentos",
+         "modulo": "lista"
+        },
+        {
+         "tipo": "tratamentos",
+         "modulo": "destaque"
+        },
+        {
+         "tipo": "agende",
+         "modulo": "destaque"
+        },
+        {
+         "tipo": "clinica",
+         "modulo": "faixa"
+        },
+        {
+         "tipo": "equipe",
+         "modulo": "placas"
+        },
+        {
+         "tipo": "localizacao",
+         "modulo": "mapa"
+        },
+        {
+         "tipo": "duvidas",
+         "modulo": "acordeao"
+        },
+        {
+         "tipo": "final",
+         "modulo": "cartao"
+        }
+       ],
+       "registro": {
+        "pedido": "topo:mosaico > clinica:faixa > tratamentos:destaque > momentos:lista > agende > duvidas > localizacao > final:cartao",
+        "trocas": [
+         "ordem: clinica > tratamentos > momentos > equipe > agende > duvidas > localizacao → momentos > tratamentos > agende > clinica > equipe > localizacao > duvidas (padrão mínimo)"
+        ]
+       }
+      }
+     },
+     "fotos": [
+      {
+       "i": 0,
+       "name": "places/x/photos/F1",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "0f0f0f0f0f0f0f0f112233"
+      },
+      {
+       "i": 1,
+       "name": "places/x/photos/F2",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "f0f0f0f0f0f0f0f0445566"
+      },
+      {
+       "i": 2,
+       "name": "places/x/photos/F3",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "00ff00ff00ff00ff778899"
+      },
+      {
+       "i": 3,
+       "name": "places/x/photos/F4",
+       "autor": "Cliente Teste",
+       "daEmpresa": false,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "ffff0000ffff0000aabbcc"
+      },
+      {
+       "i": 4,
+       "name": "places/x/photos/F5",
+       "autor": "Cliente Teste",
+       "daEmpresa": false,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "3c3c3c3c3c3c3c3cddeeff"
+      }
+     ],
+     "contato": {
+      "nome": "Gabriel",
+      "wa": "5511900000000"
+     },
+     "criadaEm": "2026-12-02T13:20:00.000Z",
+     "expiraEm": "2027-01-01T13:20:00.000Z"
+    }
+   }
+  },
+  {
+   "rotulo": "familiar-organica",
+   "lead": {
+    "id": "arte-familiar-organica",
+    "name": "Clínica Sorriso Leve",
+    "segment": "odontologia",
+    "category": "Dentista",
+    "phone": "(31) 3333-4444",
+    "mobile": false,
+    "address": "Avenida do Contorno, 5000 - Funcionários, Belo Horizonte - MG, 30110-000",
+    "bairro": "Funcionários",
+    "city": "Belo Horizonte",
+    "uf": "MG",
+    "rating": 4.9,
+    "ratingCount": 86,
+    "hours": [
+     "segunda-feira: 08:00 – 18:00",
+     "terça-feira: 08:00 – 18:00",
+     "quarta-feira: 08:00 – 18:00",
+     "quinta-feira: 08:00 – 18:00",
+     "sexta-feira: 08:00 – 18:00",
+     "sábado: Fechado",
+     "domingo: Fechado"
+    ],
+    "services": [],
+    "payment": [
+     {
+      "label": "Cartão de crédito",
+      "value": true
+     },
+     {
+      "label": "Cartão de débito",
+      "value": true
+     }
+    ],
+    "parking": [
+     {
+      "label": "Estacionamento pago no local",
+      "value": true
+     }
+    ],
+    "mapsUrl": "https://maps.google.com/?cid=1000000000000000003",
+    "website": "",
+    "photos": [
+     {
+      "name": "places/x/photos/F1",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F2",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F3",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F4",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Cliente Teste"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F5",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Cliente Teste"
+       }
+      ]
+     }
+    ],
+    "reviews": [
+     {
+      "rating": 5,
+      "when": "há 1 mês",
+      "text": "Fiz clareamento e adorei o resultado. A doutora explica tudo com calma."
+     },
+     {
+      "rating": 5,
+      "when": "há 2 meses",
+      "text": "Consultório muito limpo e organizado, atendimento pontual."
+     },
+     {
+      "rating": 4,
+      "when": "há 4 meses",
+      "text": "Ótima limpeza, sem dor nenhuma."
+     }
+    ],
+    "previa": {
+     "versao": 2,
+     "slug": "arte-familiar-organica-abc123",
+     "projeto": {
+      "versao": 2,
+      "analise": {
+       "segmento": "clínica odontológica no bairro Funcionários",
+       "publico": "Adultos que trabalham na região e procuram dentista com hora marcada durante a semana.",
+       "dor": "Insegurança na primeira consulta e não saber quais tratamentos a clínica faz.",
+       "acao": "agendamento",
+       "posicionamento": "Clínica organizada e pontual, com explicação clara de cada tratamento.",
+       "oportunidades": [
+        "Sem site: os tratamentos não aparecem em lugar nenhum.",
+        "Sem um jeito simples de pedir horário fora do telefone."
+       ],
+       "argumento": "Um site que apresenta os tratamentos e deixa o paciente pedir o horário em poucos toques."
+      },
+      "direcao": {
+       "estilo": "Familiar e acolhedora, tons de mel.",
+       "fontes": "acolhedor",
+       "paleta": "mel",
+       "corMarca": "",
+       "cantos": "suaves",
+       "abertura": "dividida",
+       "topo": "solido",
+       "capa": 1,
+       "foco": "centro",
+       "fotos": [
+        {
+         "n": 1,
+         "uso": "galeria",
+         "alt": "Foto 1 do consultório"
+        },
+        {
+         "n": 2,
+         "uso": "sobre",
+         "alt": "Foto 2 do consultório"
+        },
+        {
+         "n": 3,
+         "uso": "galeria",
+         "alt": "Foto 3 do consultório"
+        },
+        {
+         "n": 4,
+         "uso": "galeria",
+         "alt": "Foto 4 do consultório"
+        },
+        {
+         "n": 5,
+         "uso": "galeria",
+         "alt": "Foto 5 do consultório"
+        }
+       ]
+      },
+      "secoes": [
+       {
+        "tipo": "abertura",
+        "variante": "organica"
+       },
+       {
+        "tipo": "tratamentos",
+        "variante": "cartoes"
+       },
+       {
+        "tipo": "momentos",
+        "variante": "lista"
+       },
+       {
+        "tipo": "clinica",
+        "variante": "lado"
+       },
+       {
+        "tipo": "agende",
+        "variante": ""
+       },
+       {
+        "tipo": "localizacao",
+        "variante": ""
+       },
+       {
+        "tipo": "final",
+        "variante": "foto"
+       }
+      ],
+      "textos": {
+       "abertura": {
+        "rotulo": "Odontologia · Funcionários",
+        "titulo": "Tratamento explicado com calma, *do primeiro dia*",
+        "subtitulo": "Clínica no bairro Funcionários, com hora marcada. Peça o seu horário pelo site.",
+        "cta": "Agendar avaliação"
+       },
+       "catalogo": {
+        "rotulo": "Tratamentos",
+        "titulo": "O que a clínica faz",
+        "texto": "Tudo começa com uma avaliação, para entender o que você precisa.",
+        "categorias": [
+         "Tratamentos"
+        ],
+        "itens": [
+         {
+          "nome": "Avaliação",
+          "descricao": "Primeira consulta para entender o que você precisa.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Limpeza",
+          "descricao": "Remoção de tártaro e prevenção, sem pressa.",
+          "categoria": "Tratamentos",
+          "icone": "brilho",
+          "origem": "citado"
+         },
+         {
+          "nome": "Clareamento",
+          "descricao": "Dentes mais claros, com acompanhamento.",
+          "categoria": "Tratamentos",
+          "icone": "sorriso",
+          "origem": "citado"
+         },
+         {
+          "nome": "Restauração",
+          "descricao": "Recupera a forma e a função do dente.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Tratamento de canal",
+          "descricao": "Para aliviar a dor e salvar o dente.",
+          "categoria": "Tratamentos",
+          "icone": "escudo",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Aparelho ortodôntico",
+          "descricao": "Alinhamento dos dentes e da mordida.",
+          "categoria": "Tratamentos",
+          "icone": "aparelho",
+          "origem": "exemplo"
+         }
+        ]
+       },
+       "beneficios": {
+        "rotulo": "Por que a Sorriso Leve",
+        "titulo": "Consulta sem surpresa",
+        "itens": [
+         {
+          "icone": "conversa",
+          "titulo": "Tudo explicado",
+          "texto": "Cada etapa do tratamento é explicada com calma, antes de começar."
+         },
+         {
+          "icone": "relogio",
+          "titulo": "Atendimento pontual",
+          "texto": "Consulta com hora marcada e atendimento no horário combinado."
+         },
+         {
+          "icone": "brilho",
+          "titulo": "Consultório organizado",
+          "texto": "Consultório limpo e organizado, no bairro Funcionários."
+         },
+         {
+          "icone": "carro",
+          "titulo": "Estacionamento",
+          "texto": "Estacionamento pago no local."
+         }
+        ]
+       },
+       "passos": {
+        "rotulo": "Agendamento",
+        "titulo": "Como marcar a sua consulta",
+        "itens": [
+         {
+          "titulo": "Escolha o motivo",
+          "texto": "Avaliação, limpeza ou outro tratamento."
+         },
+         {
+          "titulo": "Envie o pedido",
+          "texto": "A mensagem vai pronta, com o melhor dia e período."
+         },
+         {
+          "titulo": "Confirme o horário",
+          "texto": "A clínica responde e confirma a sua consulta."
+         }
+        ]
+       },
+       "sobre": {
+        "rotulo": "A clínica",
+        "titulo": "Um consultório organizado, no Funcionários",
+        "texto": "A Sorriso Leve fica na Avenida do Contorno, no bairro Funcionários, com consultório limpo e organizado e atendimento com hora marcada.",
+        "destaque": "Cada etapa explicada antes de começar."
+       },
+       "galeria": {
+        "rotulo": "A clínica",
+        "titulo": "Por dentro da Sorriso Leve"
+       },
+       "perguntas": {
+        "rotulo": "Dúvidas",
+        "titulo": "Perguntas frequentes",
+        "itens": [
+         {
+          "pergunta": "Como faço para agendar?",
+          "resposta": "Pelo formulário do site: escolha o motivo e o melhor período, e a clínica confirma o horário."
+         },
+         {
+          "pergunta": "Tem estacionamento?",
+          "resposta": "Sim, há estacionamento pago no local."
+         },
+         {
+          "pergunta": "Quais formas de pagamento a clínica aceita?",
+          "resposta": "Cartão de crédito e cartão de débito."
+         }
+        ]
+       },
+       "formulario": {
+        "rotulo": "Agendamento",
+        "titulo": "Agende a sua avaliação",
+        "texto": "Escolha o motivo e o melhor horário. A mensagem vai pronta.",
+        "botao": "Pedir horário"
+       },
+       "localizacao": {
+        "rotulo": "Onde estamos",
+        "titulo": "Avenida do Contorno, no Funcionários"
+       },
+       "final": {
+        "titulo": "Que tal marcar ainda esta semana?",
+        "texto": "Escolha o dia e o período e mande o pedido.",
+        "botao": "Agendar avaliação"
+       },
+       "seo": {
+        "titulo": "Clínica Sorriso Leve: dentista no Funcionários, BH",
+        "descricao": "Clínica odontológica no bairro Funcionários, em Belo Horizonte. Veja os tratamentos e peça o seu horário."
+       }
+      },
+      "arte": {
+       "versao": 1,
+       "topo": "organica",
+       "secoes": [
+        {
+         "tipo": "tratamentos",
+         "modulo": "cartoes"
+        },
+        {
+         "tipo": "momentos",
+         "modulo": "lista"
+        },
+        {
+         "tipo": "clinica",
+         "modulo": "lado"
+        },
+        {
+         "tipo": "equipe",
+         "modulo": "placas"
+        },
+        {
+         "tipo": "estrutura",
+         "modulo": "galeria"
+        },
+        {
+         "tipo": "agende",
+         "modulo": "destaque"
+        },
+        {
+         "tipo": "localizacao",
+         "modulo": "mapa"
+        },
+        {
+         "tipo": "duvidas",
+         "modulo": "acordeao"
+        },
+        {
+         "tipo": "final",
+         "modulo": "foto"
+        }
+       ],
+       "registro": {
+        "pedido": "topo:organica > tratamentos:cartoes > momentos:lista > clinica:lado > agende > localizacao > final:foto",
+        "trocas": [
+         "ordem: tratamentos > momentos > equipe > estrutura > clinica > agende > duvidas > localizacao → tratamentos > momentos > clinica > equipe > estrutura > agende > localizacao > duvidas (padrão mínimo)"
+        ]
+       }
+      }
+     },
+     "fotos": [
+      {
+       "i": 0,
+       "name": "places/x/photos/F1",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "0f0f0f0f0f0f0f0f112233"
+      },
+      {
+       "i": 1,
+       "name": "places/x/photos/F2",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "f0f0f0f0f0f0f0f0445566"
+      },
+      {
+       "i": 2,
+       "name": "places/x/photos/F3",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "00ff00ff00ff00ff778899"
+      },
+      {
+       "i": 3,
+       "name": "places/x/photos/F4",
+       "autor": "Cliente Teste",
+       "daEmpresa": false,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "ffff0000ffff0000aabbcc"
+      },
+      {
+       "i": 4,
+       "name": "places/x/photos/F5",
+       "autor": "Cliente Teste",
+       "daEmpresa": false,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "3c3c3c3c3c3c3c3cddeeff"
+      }
+     ],
+     "contato": {
+      "nome": "Gabriel",
+      "wa": "5511900000000"
+     },
+     "criadaEm": "2026-12-02T13:20:00.000Z",
+     "expiraEm": "2027-01-01T13:20:00.000Z"
+    }
+   }
+  },
+  {
+   "rotulo": "moderna-sem-pedido",
+   "lead": {
+    "id": "arte-moderna-sem-pedido",
+    "name": "Clínica Sorriso Leve",
+    "segment": "odontologia",
+    "category": "Dentista",
+    "phone": "(31) 3333-4444",
+    "mobile": false,
+    "address": "Avenida do Contorno, 5000 - Funcionários, Belo Horizonte - MG, 30110-000",
+    "bairro": "Funcionários",
+    "city": "Belo Horizonte",
+    "uf": "MG",
+    "rating": 4.9,
+    "ratingCount": 86,
+    "hours": [
+     "segunda-feira: 08:00 – 18:00",
+     "terça-feira: 08:00 – 18:00",
+     "quarta-feira: 08:00 – 18:00",
+     "quinta-feira: 08:00 – 18:00",
+     "sexta-feira: 08:00 – 18:00",
+     "sábado: Fechado",
+     "domingo: Fechado"
+    ],
+    "services": [],
+    "payment": [
+     {
+      "label": "Cartão de crédito",
+      "value": true
+     },
+     {
+      "label": "Cartão de débito",
+      "value": true
+     }
+    ],
+    "parking": [
+     {
+      "label": "Estacionamento pago no local",
+      "value": true
+     }
+    ],
+    "mapsUrl": "https://maps.google.com/?cid=1000000000000000003",
+    "website": "",
+    "photos": [
+     {
+      "name": "places/x/photos/F1",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F2",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F3",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F4",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Cliente Teste"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F5",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Cliente Teste"
+       }
+      ]
+     }
+    ],
+    "reviews": [
+     {
+      "rating": 5,
+      "when": "há 1 mês",
+      "text": "Fiz clareamento e adorei o resultado. A doutora explica tudo com calma."
+     },
+     {
+      "rating": 5,
+      "when": "há 2 meses",
+      "text": "Consultório muito limpo e organizado, atendimento pontual."
+     },
+     {
+      "rating": 4,
+      "when": "há 4 meses",
+      "text": "Ótima limpeza, sem dor nenhuma."
+     }
+    ],
+    "previa": {
+     "versao": 2,
+     "slug": "arte-moderna-sem-pedido-abc123",
+     "projeto": {
+      "versao": 2,
+      "analise": {
+       "segmento": "clínica odontológica no bairro Funcionários",
+       "publico": "Adultos que trabalham na região e procuram dentista com hora marcada durante a semana.",
+       "dor": "Insegurança na primeira consulta e não saber quais tratamentos a clínica faz.",
+       "acao": "agendamento",
+       "posicionamento": "Clínica organizada e pontual, com explicação clara de cada tratamento.",
+       "oportunidades": [
+        "Sem site: os tratamentos não aparecem em lugar nenhum.",
+        "Sem um jeito simples de pedir horário fora do telefone."
+       ],
+       "argumento": "Um site que apresenta os tratamentos e deixa o paciente pedir o horário em poucos toques."
+      },
+      "direcao": {
+       "estilo": "Moderna, azul e branco, tipografia limpa.",
+       "fontes": "clinico",
+       "paleta": "oceano",
+       "corMarca": "",
+       "cantos": "suaves",
+       "abertura": "imersiva",
+       "topo": "transparente",
+       "capa": 1,
+       "foco": "centro",
+       "fotos": [
+        {
+         "n": 1,
+         "uso": "galeria",
+         "alt": "Foto 1 do consultório"
+        },
+        {
+         "n": 2,
+         "uso": "sobre",
+         "alt": "Foto 2 do consultório"
+        },
+        {
+         "n": 3,
+         "uso": "galeria",
+         "alt": "Foto 3 do consultório"
+        },
+        {
+         "n": 4,
+         "uso": "galeria",
+         "alt": "Foto 4 do consultório"
+        },
+        {
+         "n": 5,
+         "uso": "galeria",
+         "alt": "Foto 5 do consultório"
+        }
+       ]
+      },
+      "secoes": [],
+      "textos": {
+       "abertura": {
+        "rotulo": "Odontologia · Funcionários",
+        "titulo": "Tratamento explicado com calma, *do primeiro dia*",
+        "subtitulo": "Clínica no bairro Funcionários, com hora marcada. Peça o seu horário pelo site.",
+        "cta": "Agendar avaliação"
+       },
+       "catalogo": {
+        "rotulo": "Tratamentos",
+        "titulo": "O que a clínica faz",
+        "texto": "Tudo começa com uma avaliação, para entender o que você precisa.",
+        "categorias": [
+         "Tratamentos"
+        ],
+        "itens": [
+         {
+          "nome": "Avaliação",
+          "descricao": "Primeira consulta para entender o que você precisa.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Limpeza",
+          "descricao": "Remoção de tártaro e prevenção, sem pressa.",
+          "categoria": "Tratamentos",
+          "icone": "brilho",
+          "origem": "citado"
+         },
+         {
+          "nome": "Clareamento",
+          "descricao": "Dentes mais claros, com acompanhamento.",
+          "categoria": "Tratamentos",
+          "icone": "sorriso",
+          "origem": "citado"
+         },
+         {
+          "nome": "Restauração",
+          "descricao": "Recupera a forma e a função do dente.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Tratamento de canal",
+          "descricao": "Para aliviar a dor e salvar o dente.",
+          "categoria": "Tratamentos",
+          "icone": "escudo",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Aparelho ortodôntico",
+          "descricao": "Alinhamento dos dentes e da mordida.",
+          "categoria": "Tratamentos",
+          "icone": "aparelho",
+          "origem": "exemplo"
+         }
+        ]
+       },
+       "beneficios": {
+        "rotulo": "Por que a Sorriso Leve",
+        "titulo": "Consulta sem surpresa",
+        "itens": [
+         {
+          "icone": "conversa",
+          "titulo": "Tudo explicado",
+          "texto": "Cada etapa do tratamento é explicada com calma, antes de começar."
+         },
+         {
+          "icone": "relogio",
+          "titulo": "Atendimento pontual",
+          "texto": "Consulta com hora marcada e atendimento no horário combinado."
+         },
+         {
+          "icone": "brilho",
+          "titulo": "Consultório organizado",
+          "texto": "Consultório limpo e organizado, no bairro Funcionários."
+         },
+         {
+          "icone": "carro",
+          "titulo": "Estacionamento",
+          "texto": "Estacionamento pago no local."
+         }
+        ]
+       },
+       "passos": {
+        "rotulo": "Agendamento",
+        "titulo": "Como marcar a sua consulta",
+        "itens": [
+         {
+          "titulo": "Escolha o motivo",
+          "texto": "Avaliação, limpeza ou outro tratamento."
+         },
+         {
+          "titulo": "Envie o pedido",
+          "texto": "A mensagem vai pronta, com o melhor dia e período."
+         },
+         {
+          "titulo": "Confirme o horário",
+          "texto": "A clínica responde e confirma a sua consulta."
+         }
+        ]
+       },
+       "sobre": {
+        "rotulo": "A clínica",
+        "titulo": "Um consultório organizado, no Funcionários",
+        "texto": "A Sorriso Leve fica na Avenida do Contorno, no bairro Funcionários, com consultório limpo e organizado e atendimento com hora marcada.",
+        "destaque": "Cada etapa explicada antes de começar."
+       },
+       "galeria": {
+        "rotulo": "A clínica",
+        "titulo": "Por dentro da Sorriso Leve"
+       },
+       "perguntas": {
+        "rotulo": "Dúvidas",
+        "titulo": "Perguntas frequentes",
+        "itens": [
+         {
+          "pergunta": "Como faço para agendar?",
+          "resposta": "Pelo formulário do site: escolha o motivo e o melhor período, e a clínica confirma o horário."
+         },
+         {
+          "pergunta": "Tem estacionamento?",
+          "resposta": "Sim, há estacionamento pago no local."
+         },
+         {
+          "pergunta": "Quais formas de pagamento a clínica aceita?",
+          "resposta": "Cartão de crédito e cartão de débito."
+         }
+        ]
+       },
+       "formulario": {
+        "rotulo": "Agendamento",
+        "titulo": "Agende a sua avaliação",
+        "texto": "Escolha o motivo e o melhor horário. A mensagem vai pronta.",
+        "botao": "Pedir horário"
+       },
+       "localizacao": {
+        "rotulo": "Onde estamos",
+        "titulo": "Avenida do Contorno, no Funcionários"
+       },
+       "final": {
+        "titulo": "Que tal marcar ainda esta semana?",
+        "texto": "Escolha o dia e o período e mande o pedido.",
+        "botao": "Agendar avaliação"
+       },
+       "seo": {
+        "titulo": "Clínica Sorriso Leve: dentista no Funcionários, BH",
+        "descricao": "Clínica odontológica no bairro Funcionários, em Belo Horizonte. Veja os tratamentos e peça o seu horário."
+       }
+      },
+      "arte": {
+       "versao": 1,
+       "topo": "imersiva",
+       "secoes": [
+        {
+         "tipo": "tratamentos",
+         "modulo": "abas"
+        },
+        {
+         "tipo": "momentos",
+         "modulo": "lista"
+        },
+        {
+         "tipo": "clinica",
+         "modulo": "faixa"
+        },
+        {
+         "tipo": "equipe",
+         "modulo": "placas"
+        },
+        {
+         "tipo": "estrutura",
+         "modulo": "galeria"
+        },
+        {
+         "tipo": "agende",
+         "modulo": "destaque"
+        },
+        {
+         "tipo": "localizacao",
+         "modulo": "mapa"
+        },
+        {
+         "tipo": "duvidas",
+         "modulo": "acordeao"
+        },
+        {
+         "tipo": "final",
+         "modulo": "dividido"
+        }
+       ],
+       "registro": {
+        "pedido": "nenhum (projeto padrão)",
+        "trocas": []
+       }
+      }
+     },
+     "fotos": [
+      {
+       "i": 0,
+       "name": "places/x/photos/F1",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "0f0f0f0f0f0f0f0f112233"
+      },
+      {
+       "i": 1,
+       "name": "places/x/photos/F2",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "f0f0f0f0f0f0f0f0445566"
+      },
+      {
+       "i": 2,
+       "name": "places/x/photos/F3",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "00ff00ff00ff00ff778899"
+      },
+      {
+       "i": 3,
+       "name": "places/x/photos/F4",
+       "autor": "Cliente Teste",
+       "daEmpresa": false,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "ffff0000ffff0000aabbcc"
+      },
+      {
+       "i": 4,
+       "name": "places/x/photos/F5",
+       "autor": "Cliente Teste",
+       "daEmpresa": false,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "3c3c3c3c3c3c3c3cddeeff"
+      }
+     ],
+     "contato": {
+      "nome": "Gabriel",
+      "wa": "5511900000000"
+     },
+     "criadaEm": "2026-12-02T13:20:00.000Z",
+     "expiraEm": "2027-01-01T13:20:00.000Z"
+    }
+   }
+  },
+  {
+   "rotulo": "altopadrao-uma-foto",
+   "lead": {
+    "id": "arte-altopadrao-uma-foto",
+    "name": "Clínica Sorriso Leve",
+    "segment": "odontologia",
+    "category": "Dentista",
+    "phone": "(31) 3333-4444",
+    "mobile": false,
+    "address": "Avenida do Contorno, 5000 - Funcionários, Belo Horizonte - MG, 30110-000",
+    "bairro": "Funcionários",
+    "city": "Belo Horizonte",
+    "uf": "MG",
+    "rating": 4.9,
+    "ratingCount": 86,
+    "hours": [
+     "segunda-feira: 08:00 – 18:00",
+     "terça-feira: 08:00 – 18:00",
+     "quarta-feira: 08:00 – 18:00",
+     "quinta-feira: 08:00 – 18:00",
+     "sexta-feira: 08:00 – 18:00",
+     "sábado: Fechado",
+     "domingo: Fechado"
+    ],
+    "services": [],
+    "payment": [
+     {
+      "label": "Cartão de crédito",
+      "value": true
+     },
+     {
+      "label": "Cartão de débito",
+      "value": true
+     }
+    ],
+    "parking": [
+     {
+      "label": "Estacionamento pago no local",
+      "value": true
+     }
+    ],
+    "mapsUrl": "https://maps.google.com/?cid=1000000000000000003",
+    "website": "",
+    "photos": [
+     {
+      "name": "places/x/photos/F1",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     }
+    ],
+    "reviews": [
+     {
+      "rating": 5,
+      "when": "há 1 mês",
+      "text": "Fiz clareamento e adorei o resultado. A doutora explica tudo com calma."
+     },
+     {
+      "rating": 5,
+      "when": "há 2 meses",
+      "text": "Consultório muito limpo e organizado, atendimento pontual."
+     },
+     {
+      "rating": 4,
+      "when": "há 4 meses",
+      "text": "Ótima limpeza, sem dor nenhuma."
+     }
+    ],
+    "previa": {
+     "versao": 2,
+     "slug": "arte-altopadrao-uma-foto-abc123",
+     "projeto": {
+      "versao": 2,
+      "analise": {
+       "segmento": "clínica odontológica no bairro Funcionários",
+       "publico": "Adultos que trabalham na região e procuram dentista com hora marcada durante a semana.",
+       "dor": "Insegurança na primeira consulta e não saber quais tratamentos a clínica faz.",
+       "acao": "agendamento",
+       "posicionamento": "Clínica organizada e pontual, com explicação clara de cada tratamento.",
+       "oportunidades": [
+        "Sem site: os tratamentos não aparecem em lugar nenhum.",
+        "Sem um jeito simples de pedir horário fora do telefone."
+       ],
+       "argumento": "Um site que apresenta os tratamentos e deixa o paciente pedir o horário em poucos toques."
+      },
+      "direcao": {
+       "estilo": "Alto padrão, ônix e dourado.",
+       "fontes": "sofisticado",
+       "paleta": "onix",
+       "corMarca": "",
+       "cantos": "suaves",
+       "abertura": "dividida",
+       "topo": "solido",
+       "capa": 1,
+       "foco": "centro",
+       "fotos": [
+        {
+         "n": 1,
+         "uso": "galeria",
+         "alt": "Foto 1 do consultório"
+        }
+       ]
+      },
+      "secoes": [
+       {
+        "tipo": "abertura",
+        "variante": "dividida"
+       },
+       {
+        "tipo": "tratamentos",
+        "variante": "lista"
+       },
+       {
+        "tipo": "clinica",
+        "variante": "manifesto"
+       },
+       {
+        "tipo": "agende",
+        "variante": ""
+       },
+       {
+        "tipo": "localizacao",
+        "variante": ""
+       },
+       {
+        "tipo": "final",
+        "variante": "dividido"
+       }
+      ],
+      "textos": {
+       "abertura": {
+        "rotulo": "Odontologia · Funcionários",
+        "titulo": "Tratamento explicado com calma, *do primeiro dia*",
+        "subtitulo": "Clínica no bairro Funcionários, com hora marcada. Peça o seu horário pelo site.",
+        "cta": "Agendar avaliação"
+       },
+       "catalogo": {
+        "rotulo": "Tratamentos",
+        "titulo": "O que a clínica faz",
+        "texto": "Tudo começa com uma avaliação, para entender o que você precisa.",
+        "categorias": [
+         "Tratamentos"
+        ],
+        "itens": [
+         {
+          "nome": "Avaliação",
+          "descricao": "Primeira consulta para entender o que você precisa.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Limpeza",
+          "descricao": "Remoção de tártaro e prevenção, sem pressa.",
+          "categoria": "Tratamentos",
+          "icone": "brilho",
+          "origem": "citado"
+         },
+         {
+          "nome": "Clareamento",
+          "descricao": "Dentes mais claros, com acompanhamento.",
+          "categoria": "Tratamentos",
+          "icone": "sorriso",
+          "origem": "citado"
+         },
+         {
+          "nome": "Restauração",
+          "descricao": "Recupera a forma e a função do dente.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Tratamento de canal",
+          "descricao": "Para aliviar a dor e salvar o dente.",
+          "categoria": "Tratamentos",
+          "icone": "escudo",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Aparelho ortodôntico",
+          "descricao": "Alinhamento dos dentes e da mordida.",
+          "categoria": "Tratamentos",
+          "icone": "aparelho",
+          "origem": "exemplo"
+         }
+        ]
+       },
+       "beneficios": {
+        "rotulo": "Por que a Sorriso Leve",
+        "titulo": "Consulta sem surpresa",
+        "itens": [
+         {
+          "icone": "conversa",
+          "titulo": "Tudo explicado",
+          "texto": "Cada etapa do tratamento é explicada com calma, antes de começar."
+         },
+         {
+          "icone": "relogio",
+          "titulo": "Atendimento pontual",
+          "texto": "Consulta com hora marcada e atendimento no horário combinado."
+         },
+         {
+          "icone": "brilho",
+          "titulo": "Consultório organizado",
+          "texto": "Consultório limpo e organizado, no bairro Funcionários."
+         },
+         {
+          "icone": "carro",
+          "titulo": "Estacionamento",
+          "texto": "Estacionamento pago no local."
+         }
+        ]
+       },
+       "passos": {
+        "rotulo": "Agendamento",
+        "titulo": "Como marcar a sua consulta",
+        "itens": [
+         {
+          "titulo": "Escolha o motivo",
+          "texto": "Avaliação, limpeza ou outro tratamento."
+         },
+         {
+          "titulo": "Envie o pedido",
+          "texto": "A mensagem vai pronta, com o melhor dia e período."
+         },
+         {
+          "titulo": "Confirme o horário",
+          "texto": "A clínica responde e confirma a sua consulta."
+         }
+        ]
+       },
+       "sobre": {
+        "rotulo": "A clínica",
+        "titulo": "Um consultório organizado, no Funcionários",
+        "texto": "A Sorriso Leve fica na Avenida do Contorno, no bairro Funcionários, com consultório limpo e organizado e atendimento com hora marcada.",
+        "destaque": "Cada etapa explicada antes de começar."
+       },
+       "galeria": {
+        "rotulo": "A clínica",
+        "titulo": "Por dentro da Sorriso Leve"
+       },
+       "perguntas": {
+        "rotulo": "Dúvidas",
+        "titulo": "Perguntas frequentes",
+        "itens": [
+         {
+          "pergunta": "Como faço para agendar?",
+          "resposta": "Pelo formulário do site: escolha o motivo e o melhor período, e a clínica confirma o horário."
+         },
+         {
+          "pergunta": "Tem estacionamento?",
+          "resposta": "Sim, há estacionamento pago no local."
+         },
+         {
+          "pergunta": "Quais formas de pagamento a clínica aceita?",
+          "resposta": "Cartão de crédito e cartão de débito."
+         }
+        ]
+       },
+       "formulario": {
+        "rotulo": "Agendamento",
+        "titulo": "Agende a sua avaliação",
+        "texto": "Escolha o motivo e o melhor horário. A mensagem vai pronta.",
+        "botao": "Pedir horário"
+       },
+       "localizacao": {
+        "rotulo": "Onde estamos",
+        "titulo": "Avenida do Contorno, no Funcionários"
+       },
+       "final": {
+        "titulo": "Que tal marcar ainda esta semana?",
+        "texto": "Escolha o dia e o período e mande o pedido.",
+        "botao": "Agendar avaliação"
+       },
+       "seo": {
+        "titulo": "Clínica Sorriso Leve: dentista no Funcionários, BH",
+        "descricao": "Clínica odontológica no bairro Funcionários, em Belo Horizonte. Veja os tratamentos e peça o seu horário."
+       }
+      },
+      "arte": {
+       "versao": 1,
+       "topo": "dividida",
+       "secoes": [
+        {
+         "tipo": "tratamentos",
+         "modulo": "lista"
+        },
+        {
+         "tipo": "momentos",
+         "modulo": "cartoes"
+        },
+        {
+         "tipo": "agende",
+         "modulo": "destaque"
+        },
+        {
+         "tipo": "clinica",
+         "modulo": "manifesto"
+        },
+        {
+         "tipo": "equipe",
+         "modulo": "placas"
+        },
+        {
+         "tipo": "localizacao",
+         "modulo": "mapa"
+        },
+        {
+         "tipo": "duvidas",
+         "modulo": "acordeao"
+        },
+        {
+         "tipo": "final",
+         "modulo": "dividido"
+        }
+       ],
+       "registro": {
+        "pedido": "topo:dividida > tratamentos:lista > clinica:manifesto > agende > localizacao > final:dividido",
+        "trocas": [
+         "\"Para cada momento\": lista → cartões (um trecho longo ficava sem foto)",
+         "ordem: tratamentos > clinica > momentos > equipe > agende > duvidas > localizacao → tratamentos > momentos > agende > clinica > equipe > localizacao > duvidas (padrão mínimo)"
+        ]
+       }
+      }
+     },
+     "fotos": [
+      {
+       "i": 0,
+       "name": "places/x/photos/F1",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "0f0f0f0f0f0f0f0f112233"
+      }
+     ],
+     "contato": {
+      "nome": "Gabriel",
+      "wa": "5511900000000"
+     },
+     "criadaEm": "2026-12-02T13:20:00.000Z",
+     "expiraEm": "2027-01-01T13:20:00.000Z"
+    }
+   }
+  },
+  {
+   "rotulo": "dentista-familiar",
+   "lead": {
+    "id": "arte-dentista-familiar",
+    "name": "Dra. Marina Lopes",
+    "segment": "odontologia",
+    "category": "Dentista",
+    "phone": "(31) 3333-4444",
+    "mobile": false,
+    "address": "Rua Exemplo, 120 - Cambuí, Campinas - SP, 13025-000",
+    "bairro": "Cambuí",
+    "city": "Campinas",
+    "uf": "SP",
+    "rating": 4.9,
+    "ratingCount": 86,
+    "hours": [
+     "segunda-feira: 08:00 – 18:00",
+     "terça-feira: 08:00 – 18:00",
+     "quarta-feira: 08:00 – 18:00",
+     "quinta-feira: 08:00 – 18:00",
+     "sexta-feira: 08:00 – 18:00",
+     "sábado: Fechado",
+     "domingo: Fechado"
+    ],
+    "services": [],
+    "payment": [
+     {
+      "label": "Cartão de crédito",
+      "value": true
+     },
+     {
+      "label": "Cartão de débito",
+      "value": true
+     }
+    ],
+    "parking": [
+     {
+      "label": "Estacionamento pago no local",
+      "value": true
+     }
+    ],
+    "mapsUrl": "https://maps.google.com/?cid=1000000000000000003",
+    "website": "",
+    "photos": [
+     {
+      "name": "places/x/photos/F1",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F2",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F3",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F4",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Cliente Teste"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F5",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Cliente Teste"
+       }
+      ]
+     }
+    ],
+    "reviews": [
+     {
+      "rating": 5,
+      "when": "há 1 mês",
+      "text": "Fiz clareamento e adorei o resultado. A doutora explica tudo com calma."
+     },
+     {
+      "rating": 5,
+      "when": "há 2 meses",
+      "text": "Consultório muito limpo e organizado, atendimento pontual."
+     },
+     {
+      "rating": 4,
+      "when": "há 4 meses",
+      "text": "Ótima limpeza, sem dor nenhuma."
+     }
+    ],
+    "previa": {
+     "versao": 2,
+     "slug": "arte-dentista-familiar-abc123",
+     "projeto": {
+      "versao": 2,
+      "analise": {
+       "segmento": "clínica odontológica no bairro Funcionários",
+       "publico": "Adultos que trabalham na região e procuram dentista com hora marcada durante a semana.",
+       "dor": "Insegurança na primeira consulta e não saber quais tratamentos a clínica faz.",
+       "acao": "agendamento",
+       "posicionamento": "Clínica organizada e pontual, com explicação clara de cada tratamento.",
+       "oportunidades": [
+        "Sem site: os tratamentos não aparecem em lugar nenhum.",
+        "Sem um jeito simples de pedir horário fora do telefone."
+       ],
+       "argumento": "Um site que apresenta os tratamentos e deixa o paciente pedir o horário em poucos toques."
+      },
+      "direcao": {
+       "estilo": "Familiar e acolhedora, tons de mel.",
+       "fontes": "acolhedor",
+       "paleta": "mel",
+       "corMarca": "",
+       "cantos": "suaves",
+       "abertura": "dividida",
+       "topo": "solido",
+       "capa": 1,
+       "foco": "centro",
+       "fotos": [
+        {
+         "n": 1,
+         "uso": "galeria",
+         "alt": "Foto 1 do consultório"
+        },
+        {
+         "n": 2,
+         "uso": "sobre",
+         "alt": "Foto 2 do consultório"
+        },
+        {
+         "n": 3,
+         "uso": "galeria",
+         "alt": "Foto 3 do consultório"
+        },
+        {
+         "n": 4,
+         "uso": "galeria",
+         "alt": "Foto 4 do consultório"
+        },
+        {
+         "n": 5,
+         "uso": "galeria",
+         "alt": "Foto 5 do consultório"
+        }
+       ]
+      },
+      "secoes": [
+       {
+        "tipo": "tratamentos",
+        "variante": "abas"
+       },
+       {
+        "tipo": "clinica",
+        "variante": "lado"
+       },
+       {
+        "tipo": "momentos",
+        "variante": "cartoes"
+       },
+       {
+        "tipo": "agende",
+        "variante": ""
+       },
+       {
+        "tipo": "duvidas",
+        "variante": ""
+       },
+       {
+        "tipo": "localizacao",
+        "variante": ""
+       },
+       {
+        "tipo": "final",
+        "variante": "foto"
+       }
+      ],
+      "textos": {
+       "abertura": {
+        "rotulo": "Odontologia · Funcionários",
+        "titulo": "Tratamento explicado com calma, *do primeiro dia*",
+        "subtitulo": "Clínica no bairro Funcionários, com hora marcada. Peça o seu horário pelo site.",
+        "cta": "Agendar avaliação"
+       },
+       "catalogo": {
+        "rotulo": "Tratamentos",
+        "titulo": "O que a clínica faz",
+        "texto": "Tudo começa com uma avaliação, para entender o que você precisa.",
+        "categorias": [
+         "Tratamentos"
+        ],
+        "itens": [
+         {
+          "nome": "Avaliação",
+          "descricao": "Primeira consulta para entender o que você precisa.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Limpeza",
+          "descricao": "Remoção de tártaro e prevenção, sem pressa.",
+          "categoria": "Tratamentos",
+          "icone": "brilho",
+          "origem": "citado"
+         },
+         {
+          "nome": "Clareamento",
+          "descricao": "Dentes mais claros, com acompanhamento.",
+          "categoria": "Tratamentos",
+          "icone": "sorriso",
+          "origem": "citado"
+         },
+         {
+          "nome": "Restauração",
+          "descricao": "Recupera a forma e a função do dente.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Tratamento de canal",
+          "descricao": "Para aliviar a dor e salvar o dente.",
+          "categoria": "Tratamentos",
+          "icone": "escudo",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Aparelho ortodôntico",
+          "descricao": "Alinhamento dos dentes e da mordida.",
+          "categoria": "Tratamentos",
+          "icone": "aparelho",
+          "origem": "exemplo"
+         }
+        ]
+       },
+       "beneficios": {
+        "rotulo": "Por que a Dra. Marina Lopes",
+        "titulo": "Consulta sem surpresa",
+        "itens": [
+         {
+          "icone": "conversa",
+          "titulo": "Tudo explicado",
+          "texto": "Cada etapa do tratamento é explicada com calma, antes de começar."
+         },
+         {
+          "icone": "relogio",
+          "titulo": "Atendimento pontual",
+          "texto": "Consulta com hora marcada e atendimento no horário combinado."
+         },
+         {
+          "icone": "brilho",
+          "titulo": "Consultório organizado",
+          "texto": "Consultório limpo e organizado, no bairro Funcionários."
+         },
+         {
+          "icone": "carro",
+          "titulo": "Estacionamento",
+          "texto": "Estacionamento pago no local."
+         }
+        ]
+       },
+       "passos": {
+        "rotulo": "Agendamento",
+        "titulo": "Como marcar a sua consulta",
+        "itens": [
+         {
+          "titulo": "Escolha o motivo",
+          "texto": "Avaliação, limpeza ou outro tratamento."
+         },
+         {
+          "titulo": "Envie o pedido",
+          "texto": "A mensagem vai pronta, com o melhor dia e período."
+         },
+         {
+          "titulo": "Confirme o horário",
+          "texto": "A clínica responde e confirma a sua consulta."
+         }
+        ]
+       },
+       "sobre": {
+        "rotulo": "A clínica",
+        "titulo": "Um consultório organizado, no Funcionários",
+        "texto": "A Dra. Marina Lopes fica na Avenida do Contorno, no bairro Funcionários, com consultório limpo e organizado e atendimento com hora marcada.",
+        "destaque": "Cada etapa explicada antes de começar."
+       },
+       "galeria": {
+        "rotulo": "A clínica",
+        "titulo": "Por dentro da Dra. Marina Lopes"
+       },
+       "perguntas": {
+        "rotulo": "Dúvidas",
+        "titulo": "Perguntas frequentes",
+        "itens": [
+         {
+          "pergunta": "Como faço para agendar?",
+          "resposta": "Pelo formulário do site: escolha o motivo e o melhor período, e a clínica confirma o horário."
+         },
+         {
+          "pergunta": "Tem estacionamento?",
+          "resposta": "Sim, há estacionamento pago no local."
+         },
+         {
+          "pergunta": "Quais formas de pagamento a clínica aceita?",
+          "resposta": "Cartão de crédito e cartão de débito."
+         }
+        ]
+       },
+       "formulario": {
+        "rotulo": "Agendamento",
+        "titulo": "Agende a sua avaliação",
+        "texto": "Escolha o motivo e o melhor horário. A mensagem vai pronta.",
+        "botao": "Pedir horário"
+       },
+       "localizacao": {
+        "rotulo": "Onde estamos",
+        "titulo": "Avenida do Contorno, no Funcionários"
+       },
+       "final": {
+        "titulo": "Que tal marcar ainda esta semana?",
+        "texto": "Escolha o dia e o período e mande o pedido.",
+        "botao": "Agendar avaliação"
+       },
+       "seo": {
+        "titulo": "Dra. Marina Lopes: dentista no Funcionários, BH",
+        "descricao": "Clínica odontológica no bairro Funcionários, em Belo Horizonte. Veja os tratamentos e peça o seu horário."
+       }
+      },
+      "arte": {
+       "versao": 1,
+       "topo": "organica",
+       "secoes": [
+        {
+         "tipo": "tratamentos",
+         "modulo": "abas"
+        },
+        {
+         "tipo": "clinica",
+         "modulo": "lado"
+        },
+        {
+         "tipo": "momentos",
+         "modulo": "cartoes"
+        },
+        {
+         "tipo": "estrutura",
+         "modulo": "galeria"
+        },
+        {
+         "tipo": "agende",
+         "modulo": "destaque"
+        },
+        {
+         "tipo": "localizacao",
+         "modulo": "mapa"
+        },
+        {
+         "tipo": "duvidas",
+         "modulo": "acordeao"
+        },
+        {
+         "tipo": "final",
+         "modulo": "cartao"
+        }
+       ],
+       "registro": {
+        "pedido": "tratamentos:abas > clinica:lado > momentos:cartoes > agende > duvidas > localizacao > final:foto",
+        "trocas": [
+         "ordem: tratamentos > clinica > momentos > estrutura > agende > duvidas > localizacao → tratamentos > clinica > momentos > estrutura > agende > localizacao > duvidas (padrão mínimo)",
+         "sem repetir: final foto → cartão (parecida com um site recente em 4 pontos)"
+        ]
+       }
+      }
+     },
+     "fotos": [
+      {
+       "i": 0,
+       "name": "places/x/photos/F1",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "0f0f0f0f0f0f0f0f112233"
+      },
+      {
+       "i": 1,
+       "name": "places/x/photos/F2",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "f0f0f0f0f0f0f0f0445566"
+      },
+      {
+       "i": 2,
+       "name": "places/x/photos/F3",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "00ff00ff00ff00ff778899"
+      },
+      {
+       "i": 3,
+       "name": "places/x/photos/F4",
+       "autor": "Cliente Teste",
+       "daEmpresa": false,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "ffff0000ffff0000aabbcc"
+      },
+      {
+       "i": 4,
+       "name": "places/x/photos/F5",
+       "autor": "Cliente Teste",
+       "daEmpresa": false,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "3c3c3c3c3c3c3c3cddeeff"
+      }
+     ],
+     "contato": {
+      "nome": "Gabriel",
+      "wa": "5511900000000"
+     },
+     "criadaEm": "2026-12-02T13:20:00.000Z",
+     "expiraEm": "2027-01-01T13:20:00.000Z"
+    }
+   }
+  },
+  {
+   "rotulo": "oficial/dentista-com-fotos-autorizadas",
+   "lead": {
+    "id": "arte-oficial-dentista-com-fotos-autorizadas",
+    "name": "Dra. Helena Prado",
+    "segment": "odontologia",
+    "category": "Dentista",
+    "phone": "(31) 3333-4444",
+    "mobile": false,
+    "address": "Avenida do Contorno, 5000 - Funcionários, Belo Horizonte - MG, 30110-000",
+    "bairro": "Funcionários",
+    "city": "Belo Horizonte",
+    "uf": "MG",
+    "rating": 4.9,
+    "ratingCount": 86,
+    "hours": [
+     "segunda-feira: 08:00 – 18:00",
+     "terça-feira: 08:00 – 18:00",
+     "quarta-feira: 08:00 – 18:00",
+     "quinta-feira: 08:00 – 18:00",
+     "sexta-feira: 08:00 – 18:00",
+     "sábado: Fechado",
+     "domingo: Fechado"
+    ],
+    "services": [],
+    "payment": [
+     {
+      "label": "Cartão de crédito",
+      "value": true
+     },
+     {
+      "label": "Cartão de débito",
+      "value": true
+     }
+    ],
+    "parking": [
+     {
+      "label": "Estacionamento pago no local",
+      "value": true
+     }
+    ],
+    "mapsUrl": "https://maps.google.com/?cid=1000000000000000003",
+    "website": "",
+    "photos": [],
+    "reviews": [
+     {
+      "rating": 5,
+      "when": "há 1 mês",
+      "text": "Fiz clareamento e adorei o resultado. A doutora explica tudo com calma."
+     },
+     {
+      "rating": 5,
+      "when": "há 2 meses",
+      "text": "Consultório muito limpo e organizado, atendimento pontual."
+     },
+     {
+      "rating": 4,
+      "when": "há 4 meses",
+      "text": "Ótima limpeza, sem dor nenhuma."
+     }
+    ],
+    "previa": {
+     "versao": 2,
+     "slug": "arte-oficial-dentista-com-fotos-autorizadas-abc123",
+     "projeto": {
+      "versao": 2,
+      "analise": {
+       "segmento": "clínica odontológica no bairro Funcionários",
+       "publico": "Adultos que trabalham na região e procuram dentista com hora marcada durante a semana.",
+       "dor": "Insegurança na primeira consulta e não saber quais tratamentos a clínica faz.",
+       "acao": "agendamento",
+       "posicionamento": "Clínica organizada e pontual, com explicação clara de cada tratamento.",
+       "oportunidades": [
+        "Sem site: os tratamentos não aparecem em lugar nenhum.",
+        "Sem um jeito simples de pedir horário fora do telefone."
+       ],
+       "argumento": "Um site que apresenta os tratamentos e deixa o paciente pedir o horário em poucos toques."
+      },
+      "direcao": {
+       "estilo": "Estética sofisticada, champanhe e creme, serifas finas.",
+       "fontes": "sofisticado",
+       "paleta": "champanhe",
+       "corMarca": "",
+       "cantos": "suaves",
+       "abertura": "tipografica",
+       "topo": "solido",
+       "capa": 0,
+       "foco": "centro",
+       "fotos": []
+      },
+      "secoes": [
+       {
+        "tipo": "tratamentos",
+        "variante": "lista"
+       },
+       {
+        "tipo": "clinica",
+        "variante": "lado"
+       },
+       {
+        "tipo": "equipe",
+        "variante": ""
+       },
+       {
+        "tipo": "estrutura",
+        "variante": ""
+       },
+       {
+        "tipo": "momentos",
+        "variante": "cartoes"
+       },
+       {
+        "tipo": "agende",
+        "variante": ""
+       },
+       {
+        "tipo": "duvidas",
+        "variante": ""
+       },
+       {
+        "tipo": "localizacao",
+        "variante": ""
+       },
+       {
+        "tipo": "final",
+        "variante": "dividido"
+       }
+      ],
+      "textos": {
+       "abertura": {
+        "rotulo": "Odontologia · Funcionários",
+        "titulo": "Tratamento explicado com calma, *do primeiro dia*",
+        "subtitulo": "Clínica no bairro Funcionários, com hora marcada. Peça o seu horário pelo site.",
+        "cta": "Agendar avaliação"
+       },
+       "catalogo": {
+        "rotulo": "Tratamentos",
+        "titulo": "O que a clínica faz",
+        "texto": "Tudo começa com uma avaliação, para entender o que você precisa.",
+        "categorias": [
+         "Tratamentos"
+        ],
+        "itens": [
+         {
+          "nome": "Avaliação",
+          "descricao": "Primeira consulta para entender o que você precisa.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Limpeza",
+          "descricao": "Remoção de tártaro e prevenção, sem pressa.",
+          "categoria": "Tratamentos",
+          "icone": "brilho",
+          "origem": "citado"
+         },
+         {
+          "nome": "Clareamento",
+          "descricao": "Dentes mais claros, com acompanhamento.",
+          "categoria": "Tratamentos",
+          "icone": "sorriso",
+          "origem": "citado"
+         },
+         {
+          "nome": "Restauração",
+          "descricao": "Recupera a forma e a função do dente.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Tratamento de canal",
+          "descricao": "Para aliviar a dor e salvar o dente.",
+          "categoria": "Tratamentos",
+          "icone": "escudo",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Aparelho ortodôntico",
+          "descricao": "Alinhamento dos dentes e da mordida.",
+          "categoria": "Tratamentos",
+          "icone": "aparelho",
+          "origem": "exemplo"
+         }
+        ]
+       },
+       "beneficios": {
+        "rotulo": "Por que a Dra. Helena Prado",
+        "titulo": "Consulta sem surpresa",
+        "itens": [
+         {
+          "icone": "conversa",
+          "titulo": "Tudo explicado",
+          "texto": "Cada etapa do tratamento é explicada com calma, antes de começar."
+         },
+         {
+          "icone": "relogio",
+          "titulo": "Atendimento pontual",
+          "texto": "Consulta com hora marcada e atendimento no horário combinado."
+         },
+         {
+          "icone": "brilho",
+          "titulo": "Consultório organizado",
+          "texto": "Consultório limpo e organizado, no bairro Funcionários."
+         },
+         {
+          "icone": "carro",
+          "titulo": "Estacionamento",
+          "texto": "Estacionamento pago no local."
+         }
+        ]
+       },
+       "passos": {
+        "rotulo": "Agendamento",
+        "titulo": "Como marcar a sua consulta",
+        "itens": [
+         {
+          "titulo": "Escolha o motivo",
+          "texto": "Avaliação, limpeza ou outro tratamento."
+         },
+         {
+          "titulo": "Envie o pedido",
+          "texto": "A mensagem vai pronta, com o melhor dia e período."
+         },
+         {
+          "titulo": "Confirme o horário",
+          "texto": "A clínica responde e confirma a sua consulta."
+         }
+        ]
+       },
+       "sobre": {
+        "rotulo": "A clínica",
+        "titulo": "Um consultório organizado, no Funcionários",
+        "texto": "A Dra. Helena Prado fica na Avenida do Contorno, no bairro Funcionários, com consultório limpo e organizado e atendimento com hora marcada.",
+        "destaque": "Cada etapa explicada antes de começar."
+       },
+       "galeria": {
+        "rotulo": "A clínica",
+        "titulo": "Por dentro da Dra. Helena Prado"
+       },
+       "perguntas": {
+        "rotulo": "Dúvidas",
+        "titulo": "Perguntas frequentes",
+        "itens": [
+         {
+          "pergunta": "Como faço para agendar?",
+          "resposta": "Pelo formulário do site: escolha o motivo e o melhor período, e a clínica confirma o horário."
+         },
+         {
+          "pergunta": "Tem estacionamento?",
+          "resposta": "Sim, há estacionamento pago no local."
+         },
+         {
+          "pergunta": "Quais formas de pagamento a clínica aceita?",
+          "resposta": "Cartão de crédito e cartão de débito."
+         }
+        ]
+       },
+       "formulario": {
+        "rotulo": "Agendamento",
+        "titulo": "Agende a sua avaliação",
+        "texto": "Escolha o motivo e o melhor horário. A mensagem vai pronta.",
+        "botao": "Pedir horário"
+       },
+       "localizacao": {
+        "rotulo": "Onde estamos",
+        "titulo": "Avenida do Contorno, no Funcionários"
+       },
+       "final": {
+        "titulo": "Que tal marcar ainda esta semana?",
+        "texto": "Escolha o dia e o período e mande o pedido.",
+        "botao": "Agendar avaliação"
+       },
+       "seo": {
+        "titulo": "Dra. Helena Prado: dentista no Funcionários, BH",
+        "descricao": "Clínica odontológica no bairro Funcionários, em Belo Horizonte. Veja os tratamentos e peça o seu horário."
+       }
+      },
+      "arte": {
+       "versao": 1,
+       "topo": "imersiva",
+       "secoes": [
+        {
+         "tipo": "tratamentos",
+         "modulo": "lista"
+        },
+        {
+         "tipo": "momentos",
+         "modulo": "cartoes"
+        },
+        {
+         "tipo": "clinica",
+         "modulo": "lado"
+        },
+        {
+         "tipo": "agende",
+         "modulo": "destaque"
+        },
+        {
+         "tipo": "localizacao",
+         "modulo": "mapa"
+        },
+        {
+         "tipo": "duvidas",
+         "modulo": "acordeao"
+        },
+        {
+         "tipo": "final",
+         "modulo": "dividido"
+        }
+       ],
+       "registro": {
+        "pedido": "tratamentos:lista > clinica:lado > equipe > estrutura > momentos:cartoes > agende > duvidas > localizacao > final:dividido",
+        "trocas": [
+         "tratamentos: lista → abas (um trecho longo ficava sem foto)",
+         "ordem: tratamentos > clinica > momentos > agende > duvidas > localizacao → tratamentos > clinica > momentos > agende > localizacao > duvidas (padrão mínimo)",
+         "sem repetir: tratamentos abas → lista (parecida com um site recente em 4 pontos)",
+         "aviso: um trecho sem foto continua (faltam fotos para intercalar)"
+        ]
+       }
+      }
+     },
+     "fotos": [],
+     "contato": {
+      "nome": "Gabriel",
+      "wa": "5511900000000"
+     },
+     "criadaEm": "2026-12-02T13:20:00.000Z",
+     "expiraEm": "2027-01-01T13:20:00.000Z"
+    }
+   },
+   "oficial": {
+    "consultorio": {
+     "responsavel": "Helena Prado Costa",
+     "cro": "CRO-MG 23456",
+     "especialidades": "",
+     "formacao": ""
+    },
+    "fotosAutorizadas": {
+     "rt": {
+      "aut": true,
+      "id": "a1a1a1a1a1a1",
+      "w": 900,
+      "h": 1200,
+      "luz": 0.4,
+      "dh": "",
+      "alt": "Retrato de Helena Prado Costa",
+      "autorizadoEm": "2026-12-03T13:20:00.000Z",
+      "tipo": "retrato",
+      "quem": "rt",
+      "nome": "Helena Prado Costa"
+     },
+     "profs": [],
+     "consultorio": [
+      {
+       "aut": true,
+       "id": "b1b1b1b1b1b1",
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.4,
+       "dh": "",
+       "alt": "Sala de atendimento do consultório",
+       "autorizadoEm": "2026-12-03T13:20:00.000Z",
+       "tipo": "consultorio",
+       "local": "sala"
+      },
+      {
+       "aut": true,
+       "id": "b2b2b2b2b2b2",
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.4,
+       "dh": "",
+       "alt": "Recepção do consultório",
+       "autorizadoEm": "2026-12-03T13:20:00.000Z",
+       "tipo": "consultorio",
+       "local": "recepcao"
+      },
+      {
+       "aut": true,
+       "id": "b3b3b3b3b3b3",
+       "w": 900,
+       "h": 1200,
+       "luz": 0.4,
+       "dh": "",
+       "alt": "Foto do consultório",
+       "autorizadoEm": "2026-12-03T13:20:00.000Z",
+       "tipo": "consultorio",
+       "local": "ambiente"
+      },
+      {
+       "aut": true,
+       "id": "b4b4b4b4b4b4",
+       "w": 700,
+       "h": 700,
+       "luz": 0.4,
+       "dh": "",
+       "alt": "Foto do consultório",
+       "autorizadoEm": "2026-12-03T13:20:00.000Z",
+       "tipo": "consultorio",
+       "local": "equipamentos"
+      },
+      {
+       "aut": true,
+       "id": "b5b5b5b5b5b5",
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.4,
+       "dh": "",
+       "alt": "Foto do consultório",
+       "autorizadoEm": "2026-12-03T13:20:00.000Z",
+       "tipo": "consultorio",
+       "local": "fachada"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "rotulo": "oficial/clinica-outro-rt",
+   "lead": {
+    "id": "arte-oficial-clinica-outro-rt",
+    "name": "Clínica Sorriso Leve",
+    "segment": "odontologia",
+    "category": "Dentista",
+    "phone": "(31) 3333-4444",
+    "mobile": false,
+    "address": "Avenida do Contorno, 5000 - Funcionários, Belo Horizonte - MG, 30110-000",
+    "bairro": "Funcionários",
+    "city": "Belo Horizonte",
+    "uf": "MG",
+    "rating": 4.9,
+    "ratingCount": 86,
+    "hours": [
+     "segunda-feira: 08:00 – 18:00",
+     "terça-feira: 08:00 – 18:00",
+     "quarta-feira: 08:00 – 18:00",
+     "quinta-feira: 08:00 – 18:00",
+     "sexta-feira: 08:00 – 18:00",
+     "sábado: Fechado",
+     "domingo: Fechado"
+    ],
+    "services": [],
+    "payment": [
+     {
+      "label": "Cartão de crédito",
+      "value": true
+     },
+     {
+      "label": "Cartão de débito",
+      "value": true
+     }
+    ],
+    "parking": [
+     {
+      "label": "Estacionamento pago no local",
+      "value": true
+     }
+    ],
+    "mapsUrl": "https://maps.google.com/?cid=1000000000000000003",
+    "website": "",
+    "photos": [
+     {
+      "name": "places/x/photos/F1",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F2",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F3",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Consultório"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F4",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Cliente Teste"
+       }
+      ]
+     },
+     {
+      "name": "places/x/photos/F5",
+      "width": 1600,
+      "height": 1200,
+      "authorAttributions": [
+       {
+        "displayName": "Cliente Teste"
+       }
+      ]
+     }
+    ],
+    "reviews": [
+     {
+      "rating": 5,
+      "when": "há 1 mês",
+      "text": "Fiz clareamento e adorei o resultado. A doutora explica tudo com calma."
+     },
+     {
+      "rating": 5,
+      "when": "há 2 meses",
+      "text": "Consultório muito limpo e organizado, atendimento pontual."
+     },
+     {
+      "rating": 4,
+      "when": "há 4 meses",
+      "text": "Ótima limpeza, sem dor nenhuma."
+     }
+    ],
+    "previa": {
+     "versao": 2,
+     "slug": "arte-oficial-clinica-outro-rt-abc123",
+     "projeto": {
+      "versao": 2,
+      "analise": {
+       "segmento": "clínica odontológica no bairro Funcionários",
+       "publico": "Adultos que trabalham na região e procuram dentista com hora marcada durante a semana.",
+       "dor": "Insegurança na primeira consulta e não saber quais tratamentos a clínica faz.",
+       "acao": "agendamento",
+       "posicionamento": "Clínica organizada e pontual, com explicação clara de cada tratamento.",
+       "oportunidades": [
+        "Sem site: os tratamentos não aparecem em lugar nenhum.",
+        "Sem um jeito simples de pedir horário fora do telefone."
+       ],
+       "argumento": "Um site que apresenta os tratamentos e deixa o paciente pedir o horário em poucos toques."
+      },
+      "direcao": {
+       "estilo": "Moderna, azul e branco, tipografia limpa.",
+       "fontes": "clinico",
+       "paleta": "oceano",
+       "corMarca": "",
+       "cantos": "suaves",
+       "abertura": "dividida",
+       "topo": "solido",
+       "capa": 1,
+       "foco": "centro",
+       "fotos": [
+        {
+         "n": 1,
+         "uso": "galeria",
+         "alt": "Foto 1 do consultório"
+        },
+        {
+         "n": 2,
+         "uso": "sobre",
+         "alt": "Foto 2 do consultório"
+        },
+        {
+         "n": 3,
+         "uso": "galeria",
+         "alt": "Foto 3 do consultório"
+        },
+        {
+         "n": 4,
+         "uso": "galeria",
+         "alt": "Foto 4 do consultório"
+        },
+        {
+         "n": 5,
+         "uso": "galeria",
+         "alt": "Foto 5 do consultório"
+        }
+       ]
+      },
+      "secoes": [
+       {
+        "tipo": "tratamentos",
+        "variante": "lista"
+       },
+       {
+        "tipo": "clinica",
+        "variante": "lado"
+       },
+       {
+        "tipo": "equipe",
+        "variante": ""
+       },
+       {
+        "tipo": "estrutura",
+        "variante": ""
+       },
+       {
+        "tipo": "momentos",
+        "variante": "cartoes"
+       },
+       {
+        "tipo": "agende",
+        "variante": ""
+       },
+       {
+        "tipo": "duvidas",
+        "variante": ""
+       },
+       {
+        "tipo": "localizacao",
+        "variante": ""
+       },
+       {
+        "tipo": "final",
+        "variante": "dividido"
+       }
+      ],
+      "textos": {
+       "abertura": {
+        "rotulo": "Odontologia · Funcionários",
+        "titulo": "Tratamento explicado com calma, *do primeiro dia*",
+        "subtitulo": "Clínica no bairro Funcionários, com hora marcada. Peça o seu horário pelo site.",
+        "cta": "Agendar avaliação"
+       },
+       "catalogo": {
+        "rotulo": "Tratamentos",
+        "titulo": "O que a clínica faz",
+        "texto": "Tudo começa com uma avaliação, para entender o que você precisa.",
+        "categorias": [
+         "Tratamentos"
+        ],
+        "itens": [
+         {
+          "nome": "Avaliação",
+          "descricao": "Primeira consulta para entender o que você precisa.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Limpeza",
+          "descricao": "Remoção de tártaro e prevenção, sem pressa.",
+          "categoria": "Tratamentos",
+          "icone": "brilho",
+          "origem": "citado"
+         },
+         {
+          "nome": "Clareamento",
+          "descricao": "Dentes mais claros, com acompanhamento.",
+          "categoria": "Tratamentos",
+          "icone": "sorriso",
+          "origem": "citado"
+         },
+         {
+          "nome": "Restauração",
+          "descricao": "Recupera a forma e a função do dente.",
+          "categoria": "Tratamentos",
+          "icone": "dente",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Tratamento de canal",
+          "descricao": "Para aliviar a dor e salvar o dente.",
+          "categoria": "Tratamentos",
+          "icone": "escudo",
+          "origem": "exemplo"
+         },
+         {
+          "nome": "Aparelho ortodôntico",
+          "descricao": "Alinhamento dos dentes e da mordida.",
+          "categoria": "Tratamentos",
+          "icone": "aparelho",
+          "origem": "exemplo"
+         }
+        ]
+       },
+       "beneficios": {
+        "rotulo": "Por que a Sorriso Leve",
+        "titulo": "Consulta sem surpresa",
+        "itens": [
+         {
+          "icone": "conversa",
+          "titulo": "Tudo explicado",
+          "texto": "Cada etapa do tratamento é explicada com calma, antes de começar."
+         },
+         {
+          "icone": "relogio",
+          "titulo": "Atendimento pontual",
+          "texto": "Consulta com hora marcada e atendimento no horário combinado."
+         },
+         {
+          "icone": "brilho",
+          "titulo": "Consultório organizado",
+          "texto": "Consultório limpo e organizado, no bairro Funcionários."
+         },
+         {
+          "icone": "carro",
+          "titulo": "Estacionamento",
+          "texto": "Estacionamento pago no local."
+         }
+        ]
+       },
+       "passos": {
+        "rotulo": "Agendamento",
+        "titulo": "Como marcar a sua consulta",
+        "itens": [
+         {
+          "titulo": "Escolha o motivo",
+          "texto": "Avaliação, limpeza ou outro tratamento."
+         },
+         {
+          "titulo": "Envie o pedido",
+          "texto": "A mensagem vai pronta, com o melhor dia e período."
+         },
+         {
+          "titulo": "Confirme o horário",
+          "texto": "A clínica responde e confirma a sua consulta."
+         }
+        ]
+       },
+       "sobre": {
+        "rotulo": "A clínica",
+        "titulo": "Um consultório organizado, no Funcionários",
+        "texto": "A Sorriso Leve fica na Avenida do Contorno, no bairro Funcionários, com consultório limpo e organizado e atendimento com hora marcada.",
+        "destaque": "Cada etapa explicada antes de começar."
+       },
+       "galeria": {
+        "rotulo": "A clínica",
+        "titulo": "Por dentro da Sorriso Leve"
+       },
+       "perguntas": {
+        "rotulo": "Dúvidas",
+        "titulo": "Perguntas frequentes",
+        "itens": [
+         {
+          "pergunta": "Como faço para agendar?",
+          "resposta": "Pelo formulário do site: escolha o motivo e o melhor período, e a clínica confirma o horário."
+         },
+         {
+          "pergunta": "Tem estacionamento?",
+          "resposta": "Sim, há estacionamento pago no local."
+         },
+         {
+          "pergunta": "Quais formas de pagamento a clínica aceita?",
+          "resposta": "Cartão de crédito e cartão de débito."
+         }
+        ]
+       },
+       "formulario": {
+        "rotulo": "Agendamento",
+        "titulo": "Agende a sua avaliação",
+        "texto": "Escolha o motivo e o melhor horário. A mensagem vai pronta.",
+        "botao": "Pedir horário"
+       },
+       "localizacao": {
+        "rotulo": "Onde estamos",
+        "titulo": "Avenida do Contorno, no Funcionários"
+       },
+       "final": {
+        "titulo": "Que tal marcar ainda esta semana?",
+        "texto": "Escolha o dia e o período e mande o pedido.",
+        "botao": "Agendar avaliação"
+       },
+       "seo": {
+        "titulo": "Clínica Sorriso Leve: dentista no Funcionários, BH",
+        "descricao": "Clínica odontológica no bairro Funcionários, em Belo Horizonte. Veja os tratamentos e peça o seu horário."
+       }
+      },
+      "arte": {
+       "versao": 1,
+       "topo": "arco",
+       "secoes": [
+        {
+         "tipo": "tratamentos",
+         "modulo": "lista"
+        },
+        {
+         "tipo": "clinica",
+         "modulo": "lado"
+        },
+        {
+         "tipo": "equipe",
+         "modulo": "placas"
+        },
+        {
+         "tipo": "estrutura",
+         "modulo": "galeria"
+        },
+        {
+         "tipo": "momentos",
+         "modulo": "cartoes"
+        },
+        {
+         "tipo": "agende",
+         "modulo": "destaque"
+        },
+        {
+         "tipo": "localizacao",
+         "modulo": "mapa"
+        },
+        {
+         "tipo": "duvidas",
+         "modulo": "acordeao"
+        },
+        {
+         "tipo": "final",
+         "modulo": "dividido"
+        }
+       ],
+       "registro": {
+        "pedido": "tratamentos:lista > clinica:lado > equipe > estrutura > momentos:cartoes > agende > duvidas > localizacao > final:dividido",
+        "trocas": [
+         "ordem: tratamentos > clinica > equipe > estrutura > momentos > agende > duvidas > localizacao → tratamentos > clinica > equipe > estrutura > momentos > agende > localizacao > duvidas (padrão mínimo)",
+         "sem repetir: abertura dividida → arco (parecida com um site recente em 4 pontos)"
+        ]
+       }
+      }
+     },
+     "fotos": [
+      {
+       "i": 0,
+       "name": "places/x/photos/F1",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "0f0f0f0f0f0f0f0f112233"
+      },
+      {
+       "i": 1,
+       "name": "places/x/photos/F2",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "f0f0f0f0f0f0f0f0445566"
+      },
+      {
+       "i": 2,
+       "name": "places/x/photos/F3",
+       "autor": "Consultório",
+       "daEmpresa": true,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "00ff00ff00ff00ff778899"
+      },
+      {
+       "i": 3,
+       "name": "places/x/photos/F4",
+       "autor": "Cliente Teste",
+       "daEmpresa": false,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "ffff0000ffff0000aabbcc"
+      },
+      {
+       "i": 4,
+       "name": "places/x/photos/F5",
+       "autor": "Cliente Teste",
+       "daEmpresa": false,
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.55,
+       "dh": "3c3c3c3c3c3c3c3cddeeff"
+      }
+     ],
+     "contato": {
+      "nome": "Gabriel",
+      "wa": "5511900000000"
+     },
+     "criadaEm": "2026-12-02T13:20:00.000Z",
+     "expiraEm": "2027-01-01T13:20:00.000Z"
+    }
+   },
+   "oficial": {
+    "consultorio": {
+     "responsavel": "Rafael Nunes Lima",
+     "cro": "CRO-MG 34567"
+    },
+    "fotosAutorizadas": {
+     "rt": {
+      "aut": true,
+      "id": "a1a1a1a1a1a1",
+      "w": 900,
+      "h": 1200,
+      "luz": 0.4,
+      "dh": "",
+      "alt": "Retrato de Rafael Nunes Lima",
+      "autorizadoEm": "2026-12-03T13:20:00.000Z",
+      "tipo": "retrato",
+      "quem": "rt",
+      "nome": "Rafael Nunes Lima"
+     },
+     "profs": [],
+     "consultorio": [
+      {
+       "aut": true,
+       "id": "b1b1b1b1b1b1",
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.4,
+       "dh": "",
+       "alt": "Sala de atendimento do consultório",
+       "autorizadoEm": "2026-12-03T13:20:00.000Z",
+       "tipo": "consultorio",
+       "local": "sala"
+      },
+      {
+       "aut": true,
+       "id": "b2b2b2b2b2b2",
+       "w": 1600,
+       "h": 1200,
+       "luz": 0.4,
+       "dh": "",
+       "alt": "Recepção do consultório",
+       "autorizadoEm": "2026-12-03T13:20:00.000Z",
+       "tipo": "consultorio",
+       "local": "recepcao"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}
