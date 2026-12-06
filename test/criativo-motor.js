@@ -15,6 +15,8 @@
  * 6. A página das 12 clínicas do acervo (criativo-casos.js), na demonstração e na oficial: um h1, os selos das imagens
  *    ilustrativas, as etiquetas "exemplo", sem avaliações, as marcas da conferência, o CRO e só os tratamentos
  *    confirmados no oficial;
+ * 6b. O .zip oficial de duas clínicas do motor novo: o criativo.css no lugar da base de sempre, as fontes da direção,
+ *    nenhum arquivo faltando, só as imagens ilustrativas usadas, o responsável técnico e o estilo exclusivo no tema;
  * 7. A IA simulada (prompt.js e ia.projetarSiteV3): as instruções em cache, o pedido, o formato, a resposta normal e
  *    as respostas recusada, fora do formato e cortada (o site sai sem IA, com a primeira da lista curta, sem chamar a
  *    IA de novo).
@@ -939,6 +941,52 @@ function respostaDaIA(lead, criativo) {
   check('6. oficial: o final por último e o rodapé depois dele, cada seção uma vez e nada de agende abrindo a página', !ordemOficial.length, lista(ordemOficial));
   check('6. sem sorteio: a mesma clínica dá a mesma página (demonstração e oficial)', casos.slice(0, 4).every(c => pagina.pagina(c.lead, { base: 'https://exemplo.com.br', agora: AGORA }) === c.demo && pagina.pagina(c.lead, { modo: 'oficial', rotas: pagina.ROTAS_EXPORTACAO, agora: AGORA, consultorio: RT }) === c.oficial));
   check('6. nada até aqui chamou a IA (o servidor falso não recebeu nenhum pedido)', IA.pedidos.length === 0, IA.pedidos.length);
+
+  // ─── 6b. O .zip oficial de uma clínica do motor novo ───────────────────────────
+  console.log('\n6b. O .zip oficial de duas clínicas do motor novo');
+  {
+    const contas = require('../src/agenda/contas');
+    const exportar = require('../src/site/exportar');
+    const ilustrativas = require('../src/site/ilustrativas');
+    const rotas = pagina.ROTAS_EXPORTACAO;
+    // Uma clínica com fotos do Google e o estilo exclusivo (luxo) e uma só com imagens do banco (moderna)
+    const fotoFalsa = path.join(process.env.DATA_DIR, 'foto-falsa.jpg');
+    fs.writeFileSync(fotoFalsa, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+    for (const id of ['luxo-ponta', 'moderna-dividida']) {
+      const c = casos.find(x => x.caso.id === id);
+      const lead = JSON.parse(JSON.stringify(c.lead));
+      lead.photos = (lead.photos || []).length ? lead.photos : (lead.previa.fotos || []).map((f, k) => ({ name: `places/teste/photos/${k}` }));
+      const x = await contas.consultorios.ativar(lead, { agora: AGORA, consultorio: { responsavel: 'Rafael Nunes Lima', cro: 'mg 34567' } });
+      lead.oficial = { codigo: x.conta.codigo, ativadaEm: x.conta.criadaEm };
+      const { arquivos, zip } = await exportar.exportar(lead, { agora: AGORA, baixar: async () => ({ file: fotoFalsa }) });
+      const zs = zip.toString('utf8'); // o index.html vai sem compressão no .zip
+      const html = zs.slice(zs.indexOf('<!doctype html>'), zs.indexOf('</html>') + 7);
+      const tema = pagina.css(lead, { rotas });
+      const leia = exportar.leiaMe(lead);
+      const dna = D.criativoDe(lead.previa.projeto);
+      const daFonte = fontes.fontesDe(dna.tipografia, dna.detalhe, '').arquivos.map(a => `assets/${a}`);
+      const fontesNoZip = arquivos.filter(a => /\.woff2?$/.test(a));
+      check(`6b. ${id}: o .zip leva o estilo das páginas novas (criativo.css), o script de todos e o da odontologia, o tema e o ícone, e não a base de sempre (site.css, odontologia.css)`,
+        ['index.html', rotas.criativo, 'assets/site.js', 'assets/odontologia.js', 'assets/tema.css', 'assets/icone.svg', 'LEIA-ME.txt'].every(n => arquivos.includes(n)) &&
+        !arquivos.includes('assets/site.css') && !arquivos.includes('assets/odontologia.css'), arquivos.join(', '));
+      check(`6b. ${id}: as fontes da direção (no máximo 2 famílias e 4 arquivos), nem uma a mais`,
+        fontesNoZip.length >= 1 && fontesNoZip.length <= 4 && fontesNoZip.length === daFonte.length && daFonte.every(a => arquivos.includes(a)), `${fontesNoZip.join(', ')} × ${daFonte.join(', ')}`);
+      const locais = [...html.matchAll(/(?:href|src)="([^"#:]+)"/g)].map(m => m[1]).concat([...html.matchAll(/srcset="([^"]+)"/g)].flatMap(m => m[1].split(',').map(s => s.trim().split(/\s+/)[0])))
+        .filter(u => !/^(?:https?:|mailto:|tel:|data:|\/\/)/.test(u)).map(u => u.replace(/&amp;/g, '&').split('?')[0]);
+      const doTema = [...tema.matchAll(/url\(["']?([^"')]+)["']?\)/g)].map(m => m[1]).filter(u => !/^data:/.test(u)).map(u => `assets/${u.split('?')[0]}`);
+      const faltam = [...new Set(locais.concat(doTema))].filter(u => !arquivos.includes(u));
+      check(`6b. ${id}: tudo o que a página e o tema pedem está no .zip (nada do sistema da GBL, nenhum arquivo faltando)`,
+        locais.length >= 5 && !faltam.length && !/\/p\/arquivos|"\/p\//.test(html), `faltam: ${faltam.join(', ')}`);
+      const usadas = ilustrativas.usadas(html + tema);
+      check(`6b. ${id}: só as imagens ilustrativas que a página usa`, usadas.length > 0 && arquivos.filter(a => a.startsWith('assets/ilustrativas/')).length === usadas.length, `${usadas.length}`);
+      check(`6b. ${id}: o oficial com o responsável técnico e o CRO, sem etiqueta "exemplo" e sem aviso de demonstração`,
+        html.includes('<p class="od-rt-rodape">Responsável técnico: Rafael Nunes Lima · <span class="od-cro">CRO-MG 34567</span></p>') && !/\betq-ex\b|Demonstração não oficial|noindex/.test(html));
+      check(`6b. ${id}: o LEIA-ME cita o criativo.css (e não a base de sempre)`, /assets\/: estilo \(criativo\.css e tema\.css\)/.test(leia) && !/site\.css|odontologia\.css/.test(leia), leia.slice(leia.indexOf('ARQUIVOS')));
+      if (c.caso.bruto.css) {
+        check(`6b. ${id}: o estilo exclusivo da IA vai no tema do .zip, já conferido (preso ao site)`, /@keyframes ia-brilho\{/.test(tema) && /html\.v3 \.c-valor-marca:where\([^{]*\)\{animation:ia-brilho /.test(tema), tema.slice(-600));
+      }
+    }
+  }
 
   // ─── 7. A IA simulada ────────────────────────────────────────────────────────
   console.log('\n7. A IA simulada (prompt.js e ia.projetarSiteV3)');
