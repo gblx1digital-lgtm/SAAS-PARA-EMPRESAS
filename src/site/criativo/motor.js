@@ -1,7 +1,7 @@
 /**
  * O motor de direção criativa no fluxo das prévias (src/previa.js):
- * - a chave de cada nicho: desligada até a conferência visual do nicho. Desligada, nada muda (o pedido, a estrutura e a
- *   página de sempre);
+ * - a chave de cada nicho: ligada na odontologia (depois da conferência visual das clínicas); os outros nichos ficam
+ *   desligados até a conferência deles. Desligada, nada muda (o pedido, a estrutura e a página de sempre);
  * - o contexto do pedido: a lista curta de direções pelos dados da empresa (sinais.js) e os DNAs dos últimos sites;
  * - criar: o DNA conferido com os fatos do nicho (sem outra chamada à IA), a direção de hoje que acompanha (as páginas
  *   de agendamento e do painel e o .zip usam) e a estrutura de hoje montada pelo plano;
@@ -19,7 +19,7 @@ const S = require('./semelhanca');
 const { adaptadorDe } = require('./pagina');
 
 // Os nichos com o motor novo ligado (cada um é ligado depois da conferência visual dele)
-const LIGADOS = new Set([]);
+const LIGADOS = new Set(['odontologia']);
 // Os nichos com banco de imagens ilustrativas (a direção imersiva cabe mesmo sem foto da empresa)
 const COM_BANCO = ['odontologia'];
 const RECENTES = 20;

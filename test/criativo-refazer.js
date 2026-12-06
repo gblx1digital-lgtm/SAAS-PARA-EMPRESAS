@@ -157,7 +157,9 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
     [a, b, aprovada, editada, foiPadrao].every(l => l.previa.situacao === 'publicada' && !D.criativoDe(l.previa.projeto)) && !a.previa.projeto.arte && b.previa.projeto.arte && IA.v3 === 0,
     [a, b].map(l => `${l.previa.situacao} ${l.previa.linkErro || ''}`).join(' | '));
 
-  // 1. Motor desligado (como hoje): ninguém espera o motor novo e o robô do padrão novo continua como era
+  // 1. Motor desligado (como era antes de ligar a odontologia, e a volta atrás, se precisar): ninguém espera o motor novo
+  // e o robô do padrão novo continua como era
+  motor.ligar('odontologia', false);
   check('motor desligado: ninguém espera o motor novo, a aba Aprovar não mostra nada e o robô do padrão novo continua valendo',
     ![a, b, ...fora].some(l => previa.esperaMotorNovo(l)) && previa.painelMotor() === null && previa.proximaMotorNovo(autosend.queue(cfg())) === null &&
     previa.esperaPadraoNovo(a) && !previa.esperaPadraoNovo(b) && previa.info(a).esperaMotor === false);

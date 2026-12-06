@@ -232,7 +232,9 @@ const textoDo = (body) => {
   const c = body.messages?.[0]?.content;
   return Array.isArray(c) ? c.filter(b => b.type === 'text').map(b => b.text).join('\n') : String(c || '');
 };
-const tipoDoPedido = (body) => (/diretora de arte/.test(sistemaDe(body)) ? 'projeto' : /diretor de criação/.test(sistemaDe(body)) ? 'revisao' : 'mensagem');
+// O pedido do projeto: o de sempre (diretora de arte) ou o do motor de direção criativa (diretora de criação e redatora)
+const v3 = (body) => /diretora de criação e redatora/.test(sistemaDe(body));
+const tipoDoPedido = (body) => (/diretora de arte/.test(sistemaDe(body)) || v3(body) ? 'projeto' : /diretor de criação/.test(sistemaDe(body)) ? 'revisao' : 'mensagem');
 function mensagemFalsa(body) {
   const user = String(body.messages?.[0]?.content || '');
   const nome = (user.match(/Como chamar a empresa: (.+)/) || [])[1] || 'Empresa';
@@ -267,8 +269,27 @@ function mensagemFalsa(body) {
     frase_saida: frase, argumento: `facilidade de contato (${seg})`, dados_usados: [`nome: ${nome}`]
   };
 }
+/**
+ * Motor de direção criativa (o pedido novo, com a lista curta): a resposta no formato dele (SCHEMA_V3), com a primeira
+ * direção da lista curta, um plano curto e um estilo exclusivo pequeno; os textos e as fotos do projeto de sempre.
+ */
+function projetoFalsoV3(body) {
+  const p = projetoFalsoDeSempre(body);
+  const direcao = (textoDo(body).match(/^1\. ([a-z]+) /m) || [])[1] || '';
+  const vazios = Object.fromEntries(['modo', 'cor_fundo', 'cor_texto', 'cor_marca', 'cor_destaque', 'cor_escura', 'tipografia', 'detalhe', 'primeira_dobra', 'cabecalho',
+    'barra_celular', 'titulos', 'botao_forma', 'botao_preenchimento', 'botao_caixa', 'separador', 'ritmo', 'respiro', 'grade', 'cantos', 'movimento', 'intensidade',
+    'foto_tratamento', 'foto_enquadramento'].map(k => [k, '']));
+  return {
+    analise: p.analise,
+    criativo: { ...vazios, direcao, conceito: 'Cuidado perto de casa', resumo: 'Uma clínica de bairro com agenda aberta.', porque: 'Atende no centro, perto de quem mora e trabalha ali.',
+      personalidade: 'direta e gentil', sensacao: 'confiança', elementos: [], secundario: 'whatsapp', plano: [], css: '.c-h2{letter-spacing:.01em}' },
+    fotos: { capa: p.direcao.capa, foco: 'centro', itens: p.direcao.fotos },
+    textos: p.textos, titulos_secoes: []
+  };
+}
+const projetoFalso = (body) => (v3(body) ? projetoFalsoV3(body) : projetoFalsoDeSempre(body));
 /** O projeto de exemplo do nicho, com as fotos classificadas (a IA real vê as fotos). */
-function projetoFalso(body) {
+function projetoFalsoDeSempre(body) {
   const texto = textoDo(body);
   const n = (body.messages?.[0]?.content || []).filter(b => b.type === 'image').length;
   const base = /Segmento: Pizzaria/.test(texto) ? fx.PROJETO_PIZZARIA : /Segmento: Barbearia/.test(texto) ? fx.PROJETO_BARBEARIA
@@ -1083,16 +1104,19 @@ async function testesDaPrevia() {
     check('site: nota 9 em tudo → publicado, com o link validado', pv1.situacao === 'publicada' && pv1.qualidade.media === 9 && pv1.qualidade.minima === 9 &&
       pv1.qualidade.notas.length === 10 && pv1.qualidade.notas.every(n => n.nome && n.nota === 9) && pv1.validadaEm && pv1.pronta === true && !pv1.linkErro, JSON.stringify(pv1).slice(0, 500));
     check('site: link próprio, difícil de adivinhar, no endereço público', /^clinica-sorriso-leve-[a-z0-9]{6}$/.test(slug1) && pv1.url === `${BASE}/p/${slug1}`, pv1.url);
-    // Odontologia: a combinação mostra a estrutura própria do site (a abertura em tela cheia é a da foto escolhida pela IA)
+    // Odontologia (motor de direção criativa): a combinação mostra a estrutura do site, e a ficha, a direção criativa da IA
     check('site: estratégia da IA na ficha (dor, ação, oportunidades) e a combinação visual com a estrutura do site', pv1.analise && pv1.analise.acao === 'agendamento' && pv1.analise.oportunidades.length === 2 &&
-      /estrutura: abertura tela cheia · tratamentos /.test(pv1.combinacao) && pv1.fotos === 5 && pv1.origem === 'ia', JSON.stringify({ a: pv1.analise, c: pv1.combinacao }));
+      /estrutura: abertura [^·]+ · /.test(pv1.combinacao) && pv1.fotos === 5 && pv1.origem === 'ia', JSON.stringify({ a: pv1.analise, c: pv1.combinacao }));
+    check('consultório (motor novo): a ficha mostra a direção criativa da IA (a primeira da lista curta, o conceito, as fontes, a primeira dobra e a ordem das seções)',
+      pv1.criativo && pv1.criativo.origem === 'ia' && pv1.criativo.conceito === 'Cuidado perto de casa' && pv1.criativo.direcao && pv1.criativo.fontes && pv1.criativo.primeiraDobra &&
+      pv1.criativo.ordem.length >= 6 && pv1.criativo.paleta.cores.length >= 3, JSON.stringify(pv1.criativo));
     check('site: o custo da IA fica guardado no site', pv1.custo > 0, pv1.custo);
     const tipos1 = pv1.historico.map(h => h.tipo);
     check('site: histórico (criado, conferido, nota, publicado, link validado, mensagem)', ['criado', 'conferido', 'nota', 'publicado', 'link', 'mensagem'].every(t => tipos1.includes(t)), tipos1.join());
-    const est1 = pv1.historico.find(h => h.tipo === 'estrutura'); // o histórico da ficha vem do mais novo ao mais velho
-    check('consultório: a estrutura própria do site fica no histórico, logo depois de "criado" (o pedido da IA, com os nomes da odontologia, e o que ficou)',
-      est1 && tipos1.indexOf('estrutura') === tipos1.indexOf('criado') - 1 && /^Pedido: tratamentos:cartoes > clinica:lado > /.test(est1.detalhe) && /\. Ficou: abertura tela cheia · tratamentos /.test(est1.detalhe),
-      est1 ? est1.detalhe : tipos1.join());
+    const est1 = pv1.historico.filter(h => h.tipo === 'estrutura'); // o histórico da ficha vem do mais novo ao mais velho
+    check('consultório (motor novo): a direção criativa e o plano ficam no histórico, logo depois de "criado" (a direção, a lista curta, o plano e a estrutura que ficou)',
+      est1.length === 2 && tipos1.indexOf('criado') - tipos1.indexOf('estrutura') === 2 && /^Direção criativa: [^.]+ — Cuidado perto de casa\. Lista curta: [a-z]+(?:, [a-z]+){2,3}\./.test(est1[1].detalhe) &&
+      /^Plano: [a-z_]+ [a-z_]+(?: > [a-z_]+ [a-z_]+){5,}\. Estrutura: abertura /.test(est1[0].detalhe), est1.length ? est1.map(h => h.detalhe).join(' | ') : tipos1.join());
     check('site: a tela mostrou as etapas', etapasVistas.size >= 1, [...etapasVistas].join());
     const msg1 = f.mensagemIA.texto || '';
     check('site: a mensagem já vem com o link, numa linha própria', msg1.split('\n').some(l => l.trim() === pv1.url) && !msg1.includes('[['), msg1);
@@ -1126,7 +1150,8 @@ async function testesDaPrevia() {
     const arquivosPg = [...new Set([...pg.text.matchAll(/(?:href|src)="(\/p\/[^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&')))];
     const respostas = await Promise.all(arquivosPg.map(async a => [a, (await fetch(`${BASE}${a}`, { headers: { Cookie: ck } })).status]));
     check('página: estilo, script, fontes, ícone e fotos respondem', respostas.length >= 5 && respostas.every(([, st]) => st === 200) &&
-      ['/p/arquivos/v2/site.css', `/p/${slug1}/estilo.css`, `/p/${slug1}/icone.svg`].every(a => arquivosPg.includes(a)) && arquivosPg.some(a => /\/foto\/\d+\/\d+$/.test(a)), JSON.stringify(respostas));
+      [`/p/${slug1}/estilo.css`, `/p/${slug1}/icone.svg`].every(a => arquivosPg.includes(a)) && arquivosPg.some(a => /^\/p\/arquivos\/v2\/criativo\.css(?:\?v=[0-9a-f]+)?$/.test(a)) &&
+      !arquivosPg.some(a => /^\/p\/arquivos\/v2\/(?:site|odontologia)\.css/.test(a)) && arquivosPg.some(a => /\/foto\/\d+\/\d+$/.test(a)), JSON.stringify(respostas));
     const foto = await fetch(`${BASE}/p/${slug1}/foto/0/480`);
     check('página: fotos em 480, 800 e 1200 px, e só as do site', foto.status === 200 && /image\/jpeg/.test(foto.headers.get('content-type')) && (await publico(`/p/${slug1}/foto/9/480`)).s === 404 &&
       (await publico(`/p/${slug1}/foto/abc/480`)).s === 404 && /srcset="[^"]*480w[^"]*800w[^"]*1200w/.test(pg.text));
@@ -1379,8 +1404,9 @@ async function testesDaPrevia() {
       zip.readUInt32LE(0) === 0x04034b50, `${zr.status} ${zr.headers.get('content-disposition')}`);
     check('exportar: modo oficial (WhatsApp real da empresa, indexável, sem a faixa da GBL)', zs.includes(`wa.me/55${phone(601)}`) && zs.includes('data-modo="oficial"') &&
       /content="index, follow"/.test(zs) && !zs.includes('class="gbl"') && !zs.includes('data-demo='), '');
-    check('exportar: estilo, script, tema, ícone, fontes, fotos e LEIA-ME', ['index.html', 'assets/site.css', 'assets/site.js', 'assets/tema.css', 'assets/icone.svg', 'fotos/foto-1-480.jpg', 'fotos/foto-1-1200.jpg', 'LEIA-ME.txt'].every(n => zs.includes(n)) &&
-      /assets\/fontes\/[a-z0-9-]+\.woff2/.test(zs) && /CRO/.test(zs));
+    // A clínica é do motor de direção criativa: o estilo das páginas novas (criativo.css) no lugar da base de sempre
+    check('exportar: estilo, script, tema, ícone, fontes, fotos e LEIA-ME', ['index.html', 'assets/criativo.css', 'assets/site.js', 'assets/odontologia.js', 'assets/tema.css', 'assets/icone.svg', 'fotos/foto-1-480.jpg', 'fotos/foto-1-1200.jpg', 'LEIA-ME.txt'].every(n => zs.includes(n)) &&
+      !zs.includes('assets/site.css') && /assets\/fontes\/[a-z0-9-]+\.woff2/.test(zs) && /CRO/.test(zs));
     check('exportar (consultório): o rodapé do .zip leva o responsável técnico e o CRO', zip.toString('utf8').replace(/<[^>]+>/g, '').includes('Responsável técnico: Helena Prado Costa · CRO-SC 12345'));
     check('exportar: fica no histórico', (await fichaDe('emp-601')).previa.historico.some(h => h.tipo === 'exportado'));
     r = await c('GET', '/api/leads/emp-999/previa/exportar.zip');

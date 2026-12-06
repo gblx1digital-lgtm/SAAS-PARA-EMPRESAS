@@ -149,6 +149,9 @@ const problemasDe = (medidas) => QO.avaliar(medidas).problemas;
   const qa = require('../src/site/qa');
   const leads = require('../src/leads');
   const previa = require('../src/previa');
+  // O caminho de antes do motor de direção criativa, com a chave da odontologia desligada (os sites feitos antes
+  // dele e a volta atrás, se precisar). O motor novo tem os testes dele (criativo-*.js)
+  require('../src/site/criativo/motor').ligar('odontologia', false);
   const fotos = require('../src/site/fotos');
 
   // IA simulada: o projeto pedido (ou um erro, para entrar o projeto padrão) e a revisão com nota 9 em tudo

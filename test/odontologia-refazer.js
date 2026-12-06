@@ -42,6 +42,9 @@ const pausa = (ms) => new Promise(r => setTimeout(r, ms));
   const storage = require('../src/storage');
   const leads = require('../src/leads');
   const previa = require('../src/previa');
+  // O caminho de antes do motor de direção criativa, com a chave da odontologia desligada (os sites feitos antes
+  // dele e a volta atrás, se precisar). O motor novo tem os testes dele (criativo-*.js)
+  require('../src/site/criativo/motor').ligar('odontologia', false);
   const fotos = require('../src/site/fotos');
   const autosend = require('../src/autosend');
   const padraoQ = require('../src/site/padrao');
