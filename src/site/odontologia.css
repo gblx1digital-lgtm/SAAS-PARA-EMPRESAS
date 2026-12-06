@@ -962,6 +962,9 @@
 /* ── Clínica em faixa: a foto de ponta a ponta (com parallax leve, no recorte da passagem entre as seções) e o
    cartão do texto sobre a borda dela; no celular, a foto e o cartão logo abaixo ── */
 .od .od-m-faixa { padding-top: 0; }
+/* Logo depois do agendamento em cartão (recuado e arredondado), a foto não encosta nele: o mesmo respiro das laterais */
+.od .od-agende.od-inv + .od-m-faixa { margin-top: clamp(8px, 2vw, 28px); }
+.od.id-altopadrao .od-agende.od-inv + .od-m-faixa { margin-top: 0; }
 .od .od-faixa-foto { position: relative; height: clamp(240px, 64vw, 420px); margin: 0; overflow: hidden; border-radius: inherit; background: var(--alt); }
 .od .od-faixa-foto .od-par { position: absolute; inset: -9% 0; height: auto; margin: 0; }
 .od .od-faixa-foto img { width: 100%; height: 100%; object-fit: cover; }
@@ -1073,9 +1076,8 @@
   .od .od-ml-item { grid-template-columns: 84px minmax(0, 1fr); gap: 18px; padding: 32px 0 22px; }
   .od .od-ml.n3 .od-ml-item { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .od .od-ml-n { font-size: calc(2.5rem * var(--tit-escala)); }
-  .od.od-espelho .od-ml-grade { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
-  .od.od-espelho .od-ml-lado > .cab { grid-column: 2; }
-  .od.od-espelho .od-ml-lado > .acoes { grid-column: 1; justify-self: start; }
+  /* Sem foto, não há lado para espelhar: o título fica sempre à esquerda (o agendar sozinho à esquerda, antes do
+     título, quebrava a leitura) */
 }
 
 /* ── Final dividido: a foto no recorte da identidade e o convite com os próximos horários, na cor da marca ── */

@@ -167,6 +167,20 @@ check('com o nome de um dentista: nenhuma foto de profissional na experiência',
 const uns = new Set();
 for (let i = 0; i < 40; i++) uns.add(il.escolher({ chave: `k${i}`, idt: 'moderna', tratamentos: [{ id: 'implantes', tema: 'modelo' }] }).tratamentos[0].id);
 check('o mesmo tratamento varia de foto entre clínicas', uns.size >= 2, [...uns].join(','));
+{
+  // Clínica em faixa (de ponta a ponta, só na estrutura própria): a foto com o arquivo de 1920 px, sem deixar o final sem foto
+  let largas = 0, total = 0, finalSumiu = 0;
+  for (let i = 0; i < 30; i++) for (const idt of ['acolhedora', 'familiar', 'moderna']) {
+    const q = { chave: `f${i}`, idt, sobre: true, sobreDeitada: true, final: true, experiencia: true, poupar: true };
+    const r = il.escolher(q);
+    const sem = il.escolher({ ...q, sobreDeitada: false });
+    if (!r.sobre) continue;
+    total++;
+    if (r.sobre.arquivos['1920']) largas++;
+    if (!r.final && sem.final) finalSumiu++;
+  }
+  check('clínica em faixa: a foto com 1920 px (e o final continua com foto)', total > 0 && largas / total >= 0.9 && finalSumiu === 0, `${largas}/${total}, final sem foto ${finalSumiu}`);
+}
 check('créditos do .zip: licença e a página de cada foto', (() => { const l = il.creditos([cat.fotos[0], cat.fotos[1]]); return l.join('\n').includes('licença') && l.join('\n').includes(cat.fotos[1].pagina) && l.join('\n').includes('Imagem ilustrativa'); })());
 check('usadas(): acha os arquivos do banco num HTML, sem repetir e sem inventar', (() => { const n2 = cat.fotos[1].arquivos['800']; const u = il.usadas(`<img src="assets/ilustrativas/${umNome}"><img srcset="x/${n2} 800w, x/${umNome} 480w"> sala-1-abcdef12-480.webp`); return u.length === 2 && u[0] === umNome && u[1] === n2; })());
 

@@ -672,6 +672,8 @@ button.pn-item:hover { background: var(--alt); transform: translateX(2px); }
 .of-form { display: grid; gap: 16px; margin: 0; }
 .of-form .btn-bloco { justify-content: center; }
 .of-cartao .ag-nota { margin-top: 22px; }
+/* Consultório: o botão de ligar não encosta no endereço logo acima (página "em preparação") */
+[data-nicho="odontologia"] .of-cartao .ag-nota + p { margin-top: 20px; }
 .of-cartao .ag-alerta, .of-cartao .ag-sucesso { margin-bottom: 18px; }
 .of-texto { max-width: 720px; margin-inline: auto; padding: 32px var(--g) 80px; }
 .of-texto p { color: var(--tinta-2); max-width: 66ch; }

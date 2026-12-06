@@ -206,7 +206,19 @@ function escolher({ chave, idt, pessoa = false, topo = [], extrasTopo = 0, sobre
     if (f) r.extras.push(usar(f));
   }
   if (experiencia) r.experiencia = usar(melhor(poupando(candidatas('experiencia', 'experiencia'), [serveSobre, serveFinal]), 'experiencia'));
-  if (sobre) r.sobre = usar(melhor(poupando(candidatas('sobre', 'sobre', sobreDeitada ? deitada : undefined), [serveFinal]), 'sobre'));
+  if (sobre) {
+    const todas = candidatas('sobre', 'sobre', sobreDeitada ? deitada : undefined);
+    let lista = poupando(todas, [serveFinal]);
+    // A clínica em faixa (de ponta a ponta, só na estrutura própria) prefere as fotos com o arquivo de 1920 px, para
+    // não perder a nitidez nas telas grandes; uma que serve ao final só quando sobra outra para ele
+    if (sobreDeitada && poupar) {
+      const finais = final ? candidatas('final', 'final', finalDeitada ? deitada : undefined) : [];
+      const sobraFinal = (f) => !final || finais.some(g => g !== f && !(f.serie && g.serie === f.serie) && distancia(f.dh, g.dh) > 10);
+      const largas = todas.filter(f => f.arquivos[1920] && (lista.includes(f) || sobraFinal(f)));
+      if (largas.length) lista = largas;
+    }
+    r.sobre = usar(melhor(lista, 'sobre'));
+  }
   if (final) r.final = usar(melhor(candidatas('final', 'final', finalDeitada ? deitada : undefined), 'final'));
   for (const t of tratamentos) {
     const id = String((t && t.id) || 'geral');
