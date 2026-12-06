@@ -39,7 +39,9 @@ const PACOTES = {
   'odontologia.css': { tipo: CSS, partes: ['../site/odontologia.css'] },
   'odontologia.js': { tipo: JS, partes: ['../site/odontologia-navegador.js'] },
   // Acabamento da página de agendamento da odontologia (monograma e quadro ao lado); o agenda.css não muda
-  'odontologia-agenda.css': { tipo: CSS, partes: ['../site/odontologia-agenda.css'] }
+  'odontologia-agenda.css': { tipo: CSS, partes: ['../site/odontologia-agenda.css'] },
+  // Estilo das páginas do motor de direção criativa (src/site/criativo.css): só os sites com projeto.criativo o carregam
+  'criativo.css': { tipo: CSS, partes: ['../site/criativo.css'] }
 };
 const cache = new Map();
 /** Conteúdo do pacote (lido uma vez por processo) e a versão (pedaço do hash do conteúdo). */

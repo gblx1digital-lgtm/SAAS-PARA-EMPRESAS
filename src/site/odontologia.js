@@ -1581,7 +1581,7 @@ function faltasDaArte(lead, opts = {}) {
  * restricoes: { evitar: ['clinica:manifesto'...], faixa: true } (a correção automática da montagem).
  * Devolve projeto.arte.
  */
-function estruturaDaClinica(lead, { recentes = [], restricoes = {} } = {}) {
+function estruturaDaClinica(lead, { recentes = [], restricoes = {}, livre = false } = {}) {
   const projeto = { ...lead.previa.projeto };
   delete projeto.arte;
   const semArte = { ...lead, previa: { ...lead.previa, projeto } };
@@ -1590,7 +1590,7 @@ function estruturaDaClinica(lead, { recentes = [], restricoes = {} } = {}) {
   const semFoto = [];
   let arte = null;
   for (let i = 0; i < 4; i++) {
-    arte = E.montar(projeto, f, { recentes, restricoes: { ...restricoes, evitar } });
+    arte = E.montar(projeto, f, { recentes, restricoes: { ...restricoes, evitar }, livre });
     const faltam = faltasDaArte({ ...semArte, previa: { ...semArte.previa, projeto: { ...projeto, arte } } }).filter(x => !evitar.includes(x));
     if (!faltam.length) break;
     // O mosaico do banco gasta 3 fotos: quando o final fica sem a dele, sai o mosaico (a abertura continua com foto)
@@ -1658,4 +1658,14 @@ function cssTema(lead) {
 module.exports = {
   pagina, cssTema, identidadeDe, composicaoDe, variacaoDe, agendamento, monogramaDe, IDENTIDADES, FORA_DO_MONOGRAMA,
   arteDe, contextoOd, fatosDaClinica, faltasDaArte, estruturaDaClinica
+};
+
+// Peças que o motor novo (src/site/criativo/odontologia.js) reaproveita: o conteúdo, as fotos, os dados legais e os
+// blocos da odontologia (o desenho de cada peça é do motor novo). Só leitura: a página de sempre não muda.
+module.exports.interno = {
+  ESPECIAIS, TAMANHOS_ARTE, destino, cta, nota, agendarDe, ehBanco, ehAut, imgAut, srcsetAut, imagem, focoDe, seloDe,
+  funcionamentoDoSite, proximos, quandoDe, linksDeHora, selos, miniAgenda, destaqueDe, iconeDo, comEtiqueta, acoesDoItem,
+  filtroDe, setasDoCarrossel, janelasDosTratamentos, rtEhAPessoa, cartaoProfissional, blocoRt, situacoesDaPagina,
+  fotoDoSobre, legendaDoSobre, iniciaisDe, confirmacoes, mapaIlustrado, fatoLinha, textoDoFinal, fotoDoFinal,
+  moduloDaPagina, moduloPedido, blocosDaArte, deitada, veuDe, logoMono
 };

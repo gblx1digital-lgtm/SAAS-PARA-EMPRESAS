@@ -594,6 +594,9 @@ const RENDER = { provas, catalogo, beneficios, passos, sobre, galeria, perguntas
 
 /** HTML completo do site. modo: 'demo' (prévia) ou 'oficial' (exportação). */
 function pagina(lead, opts = {}) {
+  // Motor de direção criativa: só os projetos com projeto.criativo (o DNA) de um nicho que já tem o motor novo
+  const criativo = require('./criativo/pagina');
+  if (criativo.dnaDe(lead)) return criativo.pagina(lead, opts);
   // Barbearia e odontologia: site próprio (src/site/barbearia.js e src/site/odontologia.js); os outros nichos continuam aqui
   const site = pj.segmentoDe(lead).site;
   if (site === 'barbearia') return require('./barbearia').pagina(lead, opts);
@@ -669,6 +672,9 @@ function cssDoSite(lead) {
 
 function css(lead, { rotas } = {}) {
   const pv = lead.previa || {};
+  // Motor de direção criativa: o CSS próprio do site sai do DNA (as variáveis de sempre continuam em :root)
+  const criativo = require('./criativo/pagina');
+  if (criativo.dnaDe(lead)) return criativo.css(lead, { r: rotas || rotasPrevia(pv.slug) });
   const d = pv.projeto.direcao;
   const r = rotas || rotasPrevia(pv.slug);
   const par = temas.PARES[d.fontes] || temas.PARES.editorial;

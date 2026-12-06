@@ -241,7 +241,7 @@ function pedidoDe(secoes) {
  * - custo: distância da ordem pedida, trechos longos sem foto, cartões seguidos e convites para agendar longe.
  * Desempate: a ordem pedida (a busca começa por ela). Devolve { ordem, custo, falhas }.
  */
-function melhorOrdem(secoes, pedida, f, { topoComFoto, finalSec }) {
+function melhorOrdem(secoes, pedida, f, { topoComFoto, finalSec, livre = false }) {
   const n = secoes.length;
   const posPedida = new Map(pedida.map((t, i) => [t, i]));
   const itens = [...secoes].sort((a, b) => posPedida.get(a.tipo) - posPedida.get(b.tipo));
@@ -280,6 +280,8 @@ function melhorOrdem(secoes, pedida, f, { topoComFoto, finalSec }) {
   }
   function pode(i, k) {
     const t = tipos[i];
+    // O motor de direção criativa (livre): a ordem é a do plano; valem só as regras dos convites e da clínica que abre
+    if (livre) return podeLivre(i, k, t);
     if (t === 'tratamentos' && k > 2) return false;
     if (k === 0 && (t === 'agende' || t === 'faixa_agenda' || (t === 'clinica' && (!f.clinicaAbre || itens[i].modulo === 'faixa')) || t === 'localizacao' || t === 'duvidas')) return false;
     if (t === 'duvidas' && iTrat >= 0 && !usado[iTrat]) return false;
@@ -298,6 +300,16 @@ function melhorOrdem(secoes, pedida, f, { topoComFoto, finalSec }) {
     // sobrou espaço para a localização e para os tratamentos?
     if (iLoc >= 0 && !usado[iLoc] && t !== 'localizacao' && k >= n - 1) return false;
     if (iTrat >= 0 && !usado[iTrat] && t !== 'tratamentos' && k >= 2) return false;
+    return true;
+  }
+  function podeLivre(i, k, t) {
+    if (k === 0 && (t === 'agende' || t === 'faixa_agenda' || (t === 'clinica' && (!f.clinicaAbre || itens[i].modulo === 'faixa')))) return false;
+    if (t === 'agende' && k === n - 1 && n > 3) return false;
+    if (t === 'faixa_agenda' && k === n - 1) return false;
+    if (k > 0) {
+      const ant = tipos[ordem[k - 1]];
+      if ((t === 'faixa_agenda' && ant === 'agende') || (t === 'agende' && ant === 'faixa_agenda')) return false;
+    }
     return true;
   }
   function buscar(k, custoAte) {
@@ -364,7 +376,7 @@ const iguais = (a, b) => PONTOS.filter(p => a[p] && a[p] === b[p]).length;
  * mediram mal e a faixa de agendamento obrigatória).
  * Devolve { versao: 1, topo, secoes: [{ tipo, modulo }], registro: { pedido, trocas } }.
  */
-function montar(projeto, f, { recentes = [], restricoes = {} } = {}) {
+function montar(projeto, f, { recentes = [], restricoes = {}, livre = false } = {}) {
   const trocas = [];
   const evitar = new Set(restricoes.evitar || []);
   // A correção automática: as seções que a conferência mediu sem foto e o padrão mínimo mais exigente
@@ -384,6 +396,8 @@ function montar(projeto, f, { recentes = [], restricoes = {} } = {}) {
   for (const tipo of ['topo', 'tratamentos', 'clinica', 'momentos', 'final']) {
     const quer = pediu.get(tipo);
     if (tipo === 'topo' && !f.google.capa && !Object.values(f.banco.topo).some(Boolean)) { escolha.topo = 'painel'; continue; }
+    // O motor de direção criativa pediu a primeira dobra tipográfica (sem foto)
+    if (tipo === 'topo' && restricoes.topoPainel) { escolha.topo = 'painel'; continue; }
     if (tipo === 'tratamentos' && !f.nTrat) continue;
     if (quer && cabe(tipo, quer, f, evitar)) { escolha[tipo] = quer; doPedido.add(tipo); continue; }
     let m = quer ? reserva(tipo, f, evitar) : melhorModulo(tipo, f, { evitar });
@@ -421,7 +435,7 @@ function montar(projeto, f, { recentes = [], restricoes = {} } = {}) {
   const topoComFoto = escolha.topo !== 'painel';
   const arrumar = (lista) => {
     const secoes = lista.map(t => ({ tipo: t, modulo: modulo(t) }));
-    return melhorOrdem(secoes, lista, f, { topoComFoto, finalSec });
+    return melhorOrdem(secoes, lista, f, { topoComFoto, finalSec, livre });
   };
   let { ordem, custo } = arrumar(partida);
   let lista = partida;

@@ -265,6 +265,27 @@ const DIRECOES = {
   }
 };
 
+/**
+ * Os desenhos de seção que mais combinam com cada direção (em ordem): a reserva quando a IA não pede um desenho, pede
+ * um que a empresa não comporta ou quando a comparação pede outro. A IA pode escolher qualquer desenho da família.
+ */
+const PREFERE = {
+  luxo: { oferta: ['indice', 'lista', 'destaque', 'carrossel'], sobre: ['manifesto', 'faixa', 'tipografico'], processo: ['numerado', 'linha_tempo'], equipe: ['lista', 'retratos'], galeria: ['mosaico', 'tira'], convite: ['tipografico', 'dividido', 'cartao'], duvidas: ['indice', 'acordeao'], local: ['dividido', 'compacta'], final: ['cartao', 'foto', 'tipografico'], rodape: ['gigante', 'escuro'] },
+  minimalista: { oferta: ['lista', 'tabela', 'indice'], sobre: ['tipografico', 'lado', 'valores'], processo: ['numerado', 'linha_tempo'], equipe: ['lista', 'placas'], galeria: ['grade', 'tira'], convite: ['cartao', 'tipografico'], duvidas: ['acordeao', 'colunas'], local: ['compacta', 'dividido'], final: ['tipografico', 'faixa_cor'], rodape: ['claro', 'colunas'] },
+  editorial: { oferta: ['indice', 'lista', 'mosaico'], sobre: ['manifesto', 'colagem', 'faixa'], processo: ['numerado', 'linha_tempo'], equipe: ['lista', 'retratos'], galeria: ['mosaico', 'tira'], convite: ['tipografico', 'dividido'], duvidas: ['indice', 'colunas'], local: ['dividido', 'ponta'], final: ['tipografico', 'dividido', 'foto'], rodape: ['gigante', 'colunas'] },
+  moderna: { oferta: ['cartoes', 'carrossel', 'abas', 'mosaico'], sobre: ['lado', 'faixa', 'colagem'], processo: ['cartoes', 'faixa'], equipe: ['placas', 'horizontais'], galeria: ['carrossel', 'grade'], convite: ['dividido', 'destaque', 'cartao'], duvidas: ['acordeao', 'cartoes'], local: ['cartao', 'dividido'], final: ['dividido', 'foto', 'faixa_cor'], rodape: ['escuro', 'colunas'] },
+  classica: { oferta: ['lista', 'destaque', 'tabela'], sobre: ['lado', 'valores', 'manifesto'], processo: ['numerado', 'linha_tempo'], equipe: ['placas', 'lista'], galeria: ['grade', 'mosaico'], convite: ['destaque', 'cartao'], duvidas: ['acordeao', 'colunas'], local: ['dividido', 'cartao'], final: ['foto', 'cartao'], rodape: ['colunas', 'escuro'] },
+  urbana: { oferta: ['mosaico', 'carrossel', 'tabela'], sobre: ['colagem', 'tipografico', 'faixa'], processo: ['faixa', 'cartoes'], equipe: ['retratos', 'horizontais'], galeria: ['tira', 'mosaico'], convite: ['tipografico', 'dividido'], duvidas: ['cartoes', 'colunas'], local: ['ponta', 'compacta'], final: ['faixa_cor', 'tipografico', 'foto'], rodape: ['gigante', 'escuro'] },
+  tecnologica: { oferta: ['tabela', 'abas', 'cartoes'], sobre: ['valores', 'lado', 'tipografico'], processo: ['linha_tempo', 'numerado', 'cartoes'], equipe: ['horizontais', 'placas'], galeria: ['grade', 'carrossel'], convite: ['dividido', 'cartao'], duvidas: ['indice', 'colunas'], local: ['compacta', 'dividido'], final: ['faixa_cor', 'dividido'], rodape: ['colunas', 'escuro'] },
+  humanizada: { oferta: ['cartoes', 'carrossel', 'destaque'], sobre: ['lado', 'colagem', 'faixa'], processo: ['cartoes', 'linha_tempo'], equipe: ['retratos', 'placas'], galeria: ['carrossel', 'mosaico'], convite: ['cartao', 'destaque'], duvidas: ['cartoes', 'acordeao'], local: ['cartao', 'dividido'], final: ['cartao', 'foto'], rodape: ['claro', 'escuro'] },
+  organica: { oferta: ['cartoes', 'mosaico', 'carrossel'], sobre: ['colagem', 'lado', 'faixa'], processo: ['cartoes', 'linha_tempo'], equipe: ['retratos', 'horizontais'], galeria: ['mosaico', 'carrossel'], convite: ['cartao', 'dividido'], duvidas: ['acordeao', 'cartoes'], local: ['cartao', 'ponta'], final: ['foto', 'cartao'], rodape: ['claro', 'colunas'] },
+  industrial: { oferta: ['tabela', 'mosaico', 'lista'], sobre: ['tipografico', 'faixa', 'valores'], processo: ['numerado', 'faixa'], equipe: ['horizontais', 'lista'], galeria: ['tira', 'grade'], convite: ['tipografico', 'destaque'], duvidas: ['colunas', 'indice'], local: ['ponta', 'compacta'], final: ['faixa_cor', 'foto'], rodape: ['gigante', 'escuro'] },
+  artesanal: { oferta: ['lista', 'cartoes', 'destaque'], sobre: ['colagem', 'lado', 'manifesto'], processo: ['linha_tempo', 'numerado'], equipe: ['placas', 'retratos'], galeria: ['mosaico', 'tira'], convite: ['cartao', 'destaque'], duvidas: ['acordeao', 'cartoes'], local: ['cartao', 'dividido'], final: ['foto', 'cartao'], rodape: ['colunas', 'claro'] },
+  imersiva: { oferta: ['carrossel', 'mosaico', 'indice'], sobre: ['faixa', 'colagem', 'manifesto'], processo: ['faixa', 'cartoes'], equipe: ['retratos', 'horizontais'], galeria: ['tira', 'carrossel', 'mosaico'], convite: ['dividido', 'destaque'], duvidas: ['acordeao', 'indice'], local: ['ponta', 'cartao'], final: ['foto', 'cartao'], rodape: ['escuro', 'gigante'] },
+  fotografica: { oferta: ['mosaico', 'carrossel', 'cartoes'], sobre: ['faixa', 'lado', 'colagem'], processo: ['cartoes', 'faixa'], equipe: ['retratos', 'horizontais'], galeria: ['mosaico', 'tira', 'grade'], convite: ['dividido', 'cartao'], duvidas: ['colunas', 'acordeao'], local: ['ponta', 'dividido'], final: ['foto', 'dividido'], rodape: ['claro', 'gigante'] },
+  institucional: { oferta: ['abas', 'cartoes', 'tabela', 'destaque'], sobre: ['valores', 'lado', 'faixa'], processo: ['numerado', 'cartoes'], equipe: ['placas', 'lista'], galeria: ['grade', 'carrossel'], convite: ['destaque', 'dividido'], duvidas: ['colunas', 'acordeao'], local: ['dividido', 'cartao'], final: ['dividido', 'faixa_cor'], rodape: ['colunas', 'escuro'] }
+};
+
 /** A escolha da lista que combina com a direção (o padrão quando o pedido não combina). */
 function permitido(direcao, campo, valor) {
   const d = DIRECOES[direcao];
@@ -277,4 +298,4 @@ function catalogoParaIA() {
   return Object.entries(DIRECOES).map(([id, d]) => `- ${id} (${d.nome}): ${d.resumo}`).join('\n');
 }
 
-module.exports = { OPCOES, DESENHOS, DIRECOES, permitido, catalogoParaIA };
+module.exports = { OPCOES, DESENHOS, DIRECOES, PREFERE, permitido, catalogoParaIA };

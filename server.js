@@ -95,7 +95,9 @@ const ARQUIVOS_PREVIA = {
   // nomes antigos (páginas abertas antes da atualização)
   'site.css': ['text/css; charset=utf-8', path.join(__dirname, 'src', 'site', 'estilo.css')],
   'site.js': ['application/javascript; charset=utf-8', path.join(__dirname, 'src', 'site', 'site.js')],
-  ...Object.fromEntries(Object.entries(temas.arquivosDeFontes()).map(([nome, arq]) => [nome, ['font/woff2', arq]]))
+  ...Object.fromEntries(Object.entries(temas.arquivosDeFontes()).map(([nome, arq]) => [nome, ['font/woff2', arq]])),
+  // As fontes novas do motor de direção criativa (src/site/criativo/fontes.js); as de sempre continuam acima
+  ...Object.fromEntries(Object.entries(require('./src/site/criativo/fontes').arquivosNovos()).map(([nome, arq]) => [nome, ['font/woff2', arq]]))
 };
 app.get(/^\/p\/arquivos\/(.+)$/, previaLimiter, (req, res) => {
   // Agendamento online das barbearias: motor + tela num arquivo só (a versão vai no endereço: ?v=...)

@@ -59,7 +59,12 @@ function normalizar(p = {}, reserva = {}) {
   // No colorido, um fundo sem cor nenhuma (cinza) não é colorido: vira o claro
   const modoFinal = modo === 'colorido' && hsl(fundo).s < 0.12 ? 'claro' : modo;
   if (modoFinal !== modo && luminancia(fundo) < FAIXA.claro[0]) fundo = ate(fundo, FAIXA.claro[0], '#FFFFFF');
-  const tinta = pick('tinta', modoFinal === 'escuro' ? '#F2EFEA' : '#1A1A1A');
+  let tinta = pick('tinta', modoFinal === 'escuro' ? '#F2EFEA' : '#1A1A1A');
+  // O texto precisa ler sobre o fundo (o fundo pode ter mudado de faixa ou de modo): o da reserva ou o padrão do modo
+  if (contraste(tinta, fundo) < 4.5) {
+    const padrao = modoFinal === 'escuro' ? '#F2EFEA' : '#1A1A1A';
+    tinta = [hexOk(reserva.tinta), padrao].find(x => x && contraste(x, fundo) >= 4.5) || (luminancia(fundo) > 0.18 ? '#111111' : '#FFFFFF');
+  }
   const marca = pick('marca', '#1F5F8B');
   const acento = pick('acento', marca);
   let escuro = pick('escuro', modoFinal === 'escuro' ? '#000000' : '#16181B');

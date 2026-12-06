@@ -87,26 +87,42 @@ function opcoesDaDirecao(direcao, campo) {
  * um), com a cor da marca tirada das fotos reais quando uma delas tem uma cor forte.
  * ctx: { nicho, chave, recentes (DNAs, do mais novo ao mais velho), fotos (sinais.leituraDasFotos) }.
  */
+/** A paleta da direção num modo; fora do colorido, a cor forte das fotos da empresa vira a cor da marca. */
+function paletaDaDirecao(d, modo, fotos = {}) {
+  const p = { modo, ...d.padrao.paleta[modo] };
+  const forte = modo === 'colorido' ? null : (fotos.cores || []).map(hex => ({ hex, ...cores.hsl(hex) })).find(x => x.s >= 0.38 && x.l >= 0.2 && x.l <= 0.65);
+  if (forte) p.marca = forte.hex;
+  return p;
+}
+
 function reservaDe(direcao, ctx = {}) {
   const d = F.DIRECOES[direcao] || F.DIRECOES.moderna;
   const op = { recentes: ctx.recentes || [], nicho: ctx.nicho || '', chave: ctx.chave || '' };
   const r = { direcao };
   for (const campo of CAMPOS) r[campo] = menosUsada(opcoesDaDirecao(direcao, campo).padrao, campo, op);
+  // A primeira dobra precisa caber nas fotos da empresa (o adaptador do nicho sabe; a tipográfica sempre cabe)
+  const cabe = dobraCabeDe(ctx);
+  if (!cabe(r.primeira_dobra)) {
+    const { padrao, todas } = opcoesDaDirecao(direcao, 'primeira_dobra');
+    const lista = padrao.filter(cabe).length ? padrao.filter(cabe) : todas.filter(cabe);
+    r.primeira_dobra = menosUsada(lista.length ? lista : ['tipografica'], 'primeira_dobra', op);
+  }
   r.tipografia = menosUsada(d.padrao.tipografia.filter(t => fontes.TIPOGRAFIAS[t]), 'tipografia', op);
   r.detalhe = menosUsada(d.padrao.detalhe.filter(x => !x || fontes.detalheCabe(r.tipografia, x)), 'detalhe', op) || '';
   r.elementos = menosUsada(d.padrao.elementos, 'elementos', op);
   const modos = Object.keys(d.padrao.paleta);
   const f = ctx.fotos || {};
   const modo = f.total && f.luz && f.luz < 0.22 && modos.includes('escuro') ? 'escuro' : modos[0];
-  const p = { modo, ...d.padrao.paleta[modo] };
-  const forte = (f.cores || []).map(hex => ({ hex, ...cores.hsl(hex) })).find(x => x.s >= 0.38 && x.l >= 0.2 && x.l <= 0.65);
-  if (forte) p.marca = forte.hex;
+  const p = paletaDaDirecao(d, modo, f);
   Object.assign(r, { modo: p.modo, cor_fundo: p.fundo, cor_texto: p.tinta, cor_marca: p.marca, cor_destaque: p.acento, cor_escura: p.escuro });
   r.secundario = '';
   r.plano = [];
   r.css = '';
   return r;
 }
+
+/** A primeira dobra cabe nas fotos da empresa? (pelo adaptador do nicho; sem ele, todas cabem) */
+const dobraCabeDe = (ctx = {}) => (ctx.adaptador && ctx.adaptador.dobraCabe ? (v) => ctx.adaptador.dobraCabe(v, ctx) : () => true);
 
 // ─── Conferência ──────────────────────────────────────────────────────────────
 /**
@@ -135,6 +151,10 @@ function normalizar(bruto = {}, ctx = {}) {
     escolha[campo] = reserva[campo];
     if (v) trocas.push(`${campo}: ${texto(v, 30)} → ${reserva[campo]} (${valido ? `não combina com ${d.nome.toLowerCase()}` : 'opção desconhecida'})`);
   }
+  if (!dobraCabeDe(ctx)(escolha.primeira_dobra)) {
+    trocas.push(`primeira_dobra: ${escolha.primeira_dobra} → ${reserva.primeira_dobra} (as fotos da empresa não comportam essa composição)`);
+    escolha.primeira_dobra = reserva.primeira_dobra;
+  }
   // Tipografia: da direção (ou do padrão dela) e não proibida; o detalhe só quando combina e cabe
   let tipografia = fontes.TIPOGRAFIAS[b.tipografia] ? b.tipografia : '';
   const tipCombina = (t) => (fontes.TIPOGRAFIAS[t].estilos.includes(direcao) || d.padrao.tipografia.includes(t)) && F.permitido(direcao, 'tipografia', t);
@@ -155,7 +175,11 @@ function normalizar(bruto = {}, ctx = {}) {
   if (!elementos.length) elementos = [...reserva.elementos];
   // Paleta: as 5 cores conferidas (o contraste é garantido nos tons: cores.js)
   const pedida = { modo: b.modo, fundo: b.cor_fundo, tinta: b.cor_texto, marca: b.cor_marca, acento: b.cor_destaque, escuro: b.cor_escura };
-  const reservaPaleta = { modo: reserva.modo, fundo: reserva.cor_fundo, tinta: reserva.cor_texto, marca: reserva.cor_marca, acento: reserva.cor_destaque, escuro: reserva.cor_escura };
+  // A IA pediu outro modo que a direção tem (escuro, colorido): a reserva passa a ser a paleta da direção nesse modo
+  const outroModo = b.modo && b.modo !== reserva.modo && d.padrao.paleta[b.modo];
+  const reservaPaleta = outroModo
+    ? paletaDaDirecao(d, b.modo, ctx.fotos || {})
+    : { modo: reserva.modo, fundo: reserva.cor_fundo, tinta: reserva.cor_texto, marca: reserva.cor_marca, acento: reserva.cor_destaque, escuro: reserva.cor_escura };
   const paleta = cores.normalizar(pedida, reservaPaleta);
   if (b.modo && paleta.modo !== b.modo) trocas.push(`paleta: modo ${texto(b.modo, 12)} → ${paleta.modo} (o fundo não tinha cor para o modo colorido ou o modo não existe)`);
   const secundario = F.OPCOES.secundario.includes(b.secundario) ? b.secundario : '';
