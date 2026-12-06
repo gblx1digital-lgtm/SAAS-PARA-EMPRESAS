@@ -359,7 +359,29 @@ function previaHtml(l) {
     </div>
     <div class="actions">${acoesSiteHtml(l, p)}<span class="muted small" id="d-previa-msg" aria-live="polite"></span></div>
     <p class="muted small">Você abrindo por aqui não conta como abertura. Refazer mantém o mesmo link (e pede aprovação de novo).</p>
+    ${padraoHtml(p)}
     ${historicoHtml(p)}`;
+}
+
+/** Odontologia: o padrão de qualidade da revisão (este site é o padrão, ou usar este site como padrão). */
+function padraoHtml(p) {
+  const pd = p.padrao;
+  if (!pd || p.versao !== 2) return '';
+  if (pd.capturando) {
+    return `<div class="montando padrao-box"><span class="spin" aria-hidden="true"></span><div><strong>Guardando este site como padrão de qualidade</strong>
+      <div class="muted small">O sistema confere o site no navegador e guarda as capturas e as medições (leva cerca de 1 minuto).</div></div></div>`;
+  }
+  const botao = (acao, texto) => `<button class="btn btn-ghost btn-sm" type="button" data-site="${acao}">${texto}</button>`;
+  const desde = (a) => `desde ${esc(dataCurta(a.marcadoEm))}${a.automatico ? ', marcado sozinho pelo nome' : ''}`;
+  const texto = pd.esteSite
+    ? `<strong>Este site é o padrão de qualidade da odontologia</strong> (${desde(pd.atual)}): a revisão compara o acabamento de cada site novo de odontologia com ele.`
+    : pd.atual ? `Padrão de qualidade da odontologia: <strong>${esc(pd.atual.nome)}</strong> (${desde(pd.atual)}).`
+      : 'Ainda não há padrão de qualidade da odontologia: a revisão dos sites novos não tem com o que comparar.';
+  const acao = pd.esteSite ? botao('tirar-padrao', 'Tirar padrão') : !pd.motivo && !pd.outroCapturando ? botao('padrao', 'Usar como padrão de qualidade') : '';
+  const porque = !pd.esteSite && !pd.atual && pd.motivo ? `<p class="muted small">Este site não pode ser o padrão agora: ${esc(pd.motivo)}</p>` : '';
+  return `<div class="padrao-box"><p class="small">${texto}</p>${porque}
+    ${pd.erro ? `<p class="ap-erro small">Não deu para guardar este site como padrão: ${esc(pd.erro)}</p>` : ''}
+    ${acao ? `<div class="actions">${acao}</div>` : ''}</div>`;
 }
 
 const waLink = (l, texto) => `https://wa.me/55${encodeURIComponent(l.phone)}?text=${encodeURIComponent(texto)}`;
@@ -830,7 +852,7 @@ function atualizarFicha(l, { forcar = false, oficial = false } = {}) {
 function acompanharFicha() {
   clearTimeout(fichaTimer);
   const l = CURRENT;
-  if (!l || !l.previa || !(l.previa.montando || (l.mensagemIA && l.mensagemIA.escrevendo))) return;
+  if (!l || !l.previa || !(l.previa.montando || (l.previa.padrao && l.previa.padrao.capturando) || (l.mensagemIA && l.mensagemIA.escrevendo))) return;
   fichaTimer = setTimeout(async () => {
     if (!$('#detail').open || CURRENT !== l) return;
     try {
@@ -854,9 +876,13 @@ async function acaoSite(t, acao) {
   if (acao === 'refazer' && p.existe && !confirm(`Refazer o site da ${l.name}? A IA monta de novo (cerca de US$ 0,20 a 0,30), o link continua o mesmo e a mensagem precisa ser aprovada de novo.`)) return;
   if (acao === 'desativar' && !confirm('Desativar o site? O link passa a mostrar "demonstração indisponível" e a empresa sai do envio até você reativar.')) return;
   if (acao === 'aprovar' && p.situacao === 'abaixo_do_padrao' && !confirm('Este site ficou abaixo de 9 em algum critério. Aprovar mesmo assim?')) return;
+  const atualPadrao = p.padrao && p.padrao.atual;
+  if (acao === 'padrao' && !confirm(`Usar o site da ${l.name} como padrão de qualidade da odontologia? A revisão de cada site novo de odontologia passa a comparar o acabamento com ele${atualPadrao ? ` (no lugar de ${atualPadrao.nome})` : ''}.`)) return;
+  if (acao === 'tirar-padrao' && !confirm('Tirar este site do padrão de qualidade? A revisão dos sites novos de odontologia deixa de comparar com ele.')) return;
   const rotas = {
     refazer: `/api/leads/${id}/previa`, validar: `/api/leads/${id}/previa/validar`, desativar: `/api/leads/${id}/previa/desativar`,
-    reativar: `/api/leads/${id}/previa/reativar`, aprovar: `/api/leads/${id}/aprovar`, desaprovar: `/api/leads/${id}/desaprovar`
+    reativar: `/api/leads/${id}/previa/reativar`, aprovar: `/api/leads/${id}/aprovar`, desaprovar: `/api/leads/${id}/desaprovar`,
+    padrao: `/api/leads/${id}/padrao`, 'tirar-padrao': `/api/leads/${id}/padrao/tirar`
   };
   if (!rotas[acao]) return;
   t.disabled = true;
@@ -865,7 +891,7 @@ async function acaoSite(t, acao) {
     const body = acao === 'aprovar' && $('#d-ia-texto') ? { mensagem: $('#d-ia-texto').value } : undefined;
     const novo = await api(rotas[acao], { method: 'POST', body });
     atualizarFicha(novo, { forcar: acao === 'aprovar' || acao === 'desaprovar' || acao === 'refazer' });
-    out({ validar: 'Link funcionando ✓', aprovar: 'Aprovada ✓', desativar: 'Site desativado.', reativar: 'Site no ar de novo ✓' }[acao] || '');
+    out({ validar: 'Link funcionando ✓', aprovar: 'Aprovada ✓', desativar: 'Site desativado.', reativar: 'Site no ar de novo ✓', 'tirar-padrao': 'Padrão retirado.' }[acao] || '');
   } catch (err) {
     t.disabled = false;
     if (err.data && err.data.ficha) atualizarFicha(err.data.ficha);
@@ -1699,6 +1725,17 @@ function renderAprovar(d, forcar = '') {
     d.aprovarAntes ? 'Com <strong>Aprovar antes</strong> ligado, o robô só envia as empresas que você aprovar aqui.' : '<strong>Aprovar antes</strong> está desligado: o robô envia sozinho só os sites com nota 9 ou mais em tudo (e os que você aprovar aqui).',
     d.ligada ? `Sites montados hoje: <strong>${d.sitesHoje} de ${d.sitesPorDia}</strong>. Com o robô ligado, ele deixa até ${d.aFrente} empresas preparadas à frente.` : 'O link do site está desligado (em Mensagens e IA): aqui aparecem só as mensagens.'
   ].join(' ');
+  // Odontologia: o padrão de qualidade que a revisão usa (ou por que ainda não há)
+  const pd = d.padrao;
+  const elP = $('#ap-padrao');
+  if (elP) {
+    elP.hidden = !pd;
+    elP.className = pd && !pd.atual && !pd.capturando ? 'small ap-aviso' : 'muted small';
+    elP.innerHTML = !pd ? '' : pd.atual
+      ? `Padrão de qualidade da odontologia: <strong>${esc(pd.atual.nome)}</strong> (desde ${esc(dataCurta(pd.atual.marcadoEm))}). A revisão de cada site novo de odontologia compara o acabamento com ele.`
+      : pd.capturando ? 'Guardando o padrão de qualidade da odontologia (leva cerca de 1 minuto)...'
+        : `<strong>Ainda não há padrão de qualidade da odontologia.</strong> ${pd.motivo ? `${esc(pd.motivo)} ` : ''}Abra a ficha de um site de odontologia no ar e clique em <strong>Usar como padrão de qualidade</strong>.`;
+  }
   reconciliar($('#ap-falhas'), falhas, cardFalha, forcar);
   reconciliar($('#ap-montando'), d.montando, cardMontando, forcar);
   reconciliar($('#ap-lista'), d.aguardando, cardAprovar, forcar);

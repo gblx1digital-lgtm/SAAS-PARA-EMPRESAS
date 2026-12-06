@@ -465,6 +465,29 @@ app.post('/api/leads/:id/previa/:acao(desativar|reativar|validar)', async (req, 
   }
 });
 
+// Padrão de qualidade da odontologia (src/site/padrao.js): o site desta empresa vira a referência da revisão dos
+// próximos sites. O site é conferido e capturado de novo em segundo plano (a ficha acompanha).
+app.post('/api/leads/:id/padrao', (req, res) => {
+  const lead = leads.find(req.params.id);
+  if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
+  try {
+    previa.marcarPadrao(lead).catch(e => console.error('[padrão]', lead.id, e.message));
+    res.json(fichaCompleta(lead.id));
+  } catch (e) {
+    res.status(e.status || 500).json({ error: e.message });
+  }
+});
+app.post('/api/leads/:id/padrao/tirar', (req, res) => {
+  const lead = leads.find(req.params.id);
+  if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
+  try {
+    previa.tirarPadrao(lead);
+    res.json(fichaCompleta(lead.id));
+  } catch (e) {
+    res.status(e.status || 500).json({ error: e.message });
+  }
+});
+
 // O site em modo oficial (.zip) para publicar no domínio definitivo da empresa
 app.get('/api/leads/:id/previa/exportar.zip', async (req, res) => {
   const lead = leads.find(req.params.id);
@@ -871,6 +894,7 @@ app.listen(PORT, () => {
   if (v.railway && !previa.configurada()) console.warn('⚠️  Gere um domínio no Railway (Settings → Networking) ou defina PREVIA_URL: sem endereço público, as mensagens saem sem o link do site.');
   apagarNichosAntigos(); // nicho que saiu da busca: apaga as empresas dele que nunca tiveram contato
   previa.iniciar();      // prévias antigas ganham o visual novo; montagens interrompidas viram erro
+  previa.padraoAutomatico(); // odontologia: a primeira marcação do padrão de qualidade, pelo nome (em segundo plano)
   whatsapp.autoStart();  // reconecta se já leu o QR antes
   autosend.start();      // motor de envio (só envia se estiver ligado na tela)
 });

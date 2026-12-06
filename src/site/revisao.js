@@ -120,9 +120,41 @@ function capturasParaIA(pasta) {
 // Odontologia: as imagens do banco (com o selo) são de propósito; o que conta é onde aparecem (só neste nicho)
 const NOTA_ODONTO = 'Odontologia: as imagens com o selo "Imagem ilustrativa" vêm de um banco de imagens licenciado e são de propósito (sem foto boa do consultório, o site usa uma imagem marcada). Não desconte por serem ilustrativas. Desconte em personalização e em textos se uma delas aparecer no lugar do dentista, da equipe ou da estrutura do consultório, como resultado de tratamento, ou sem o selo. Sem retrato autorizado, o dentista aparece num bloco tipográfico e a equipe em placas numeradas, sem rosto: também é de propósito.';
 
-/** Conteúdo do pedido de revisão: as capturas (com legenda) e o texto. */
-function pedido(lead, projeto, qa, capturas) {
+// Odontologia com o padrão de qualidade (src/site/padrao.js): a régua e as capturas do padrão vão no começo do pedido,
+// iguais em todas as revisões (guardadas em cache por 1 hora), antes das capturas do site novo
+const REGUA_ODONTO = `Régua da odontologia (padrão de qualidade da GBL).
+As capturas marcadas como "Padrão", a seguir, são de um site de odontologia que o dono da GBL aprovou como o nível mínimo de qualidade. O padrão é uma régua de acabamento, não um modelo: cada clínica deve ter estrutura, composição e identidade próprias. Não desconte porque a estrutura, a ordem das seções, as cores, as fontes ou as fotos são diferentes das do padrão: isso é o esperado.
+
+Compare o site novo com o padrão nos mesmos 10 critérios:
+- impacto: primeira dobra com impacto visual (foto profissional ou composição forte) e o botão de agendar à vista;
+- personalizacao: estrutura e textos pensados para esta clínica (tratamentos, público, posicionamento), e não um modelo com o nome trocado;
+- identidade: fotos de qualidade que transmitem confiança, higiene, cuidado e conforto; humanização; paleta escolhida com estratégia e cores em harmonia; tipografia moderna e legível;
+- fluidez: alinhamentos, espaçamentos, alternância de fundos e composições e continuidade entre as seções;
+- mobile, funcionalidades, animacoes e desempenho: pelas medições, com os botões e o agendamento funcionando;
+- textos: veracidade, nada inventado e nenhum erro;
+- comercial: chamadas para agendar destacadas ao longo da página; o dono da clínica teria vontade de contratar.
+
+Desconte, mesmo que o padrão também tenha o problema: grande espaço vazio, conteúdo espremido no centro com as laterais vazias, trecho longo sem foto, cara de sistema ou de painel administrativo, cartões demais e botão de agendar escondido.
+
+Regra: abaixo do padrão em qualquer critério = nota abaixo de 9 nesse critério, com o motivo e a correção. No nível do padrão ou acima: 9 ou 10.`;
+const FIM_DO_PADRAO = 'Fim das capturas do padrão. A seguir, as capturas e os dados do site a revisar.';
+
+/**
+ * Conteúdo do pedido de revisão: as capturas (com legenda) e o texto. padrao (só odontologia): { capturas: [{ legenda,
+ * base64 }] } do padrão de qualidade, que vai antes, com a régua (sem ele, o pedido fica como sempre).
+ */
+function pedido(lead, projeto, qa, capturas, { padrao = null } = {}) {
   const blocos = [];
+  const comPadrao = Boolean(lead && lead.segment === 'odontologia' && padrao && padrao.capturas && padrao.capturas.length);
+  if (comPadrao) {
+    blocos.push({ type: 'text', text: REGUA_ODONTO });
+    padrao.capturas.forEach((c, i) => {
+      blocos.push({ type: 'text', text: `Padrão ${i + 1}: ${c.legenda}` });
+      blocos.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: c.base64 } });
+    });
+    // Até aqui é igual em todas as revisões: fica em cache (as seguintes, na mesma hora, pagam bem menos por isso)
+    blocos.push({ type: 'text', text: FIM_DO_PADRAO, cache_control: { type: 'ephemeral', ttl: '1h' } });
+  }
   capturas.forEach((c, i) => {
     blocos.push({ type: 'text', text: `Captura ${i + 1}: ${c.legenda}` });
     blocos.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: c.base64 } });
@@ -135,7 +167,7 @@ function pedido(lead, projeto, qa, capturas) {
       `<projeto>\n${JSON.stringify(proj)}\n</projeto>`,
       `<medicoes>\n${resumoDaConferencia(qa)}\n</medicoes>`,
       ...(lead && lead.segment === 'odontologia' ? [NOTA_ODONTO] : []),
-      capturas.length ? 'Revise o site e dê as notas.' : 'Não há capturas: avalie pelo projeto e pelas medições, com mais cautela nas notas visuais.'
+      capturas.length ? `Revise o site e dê as notas${comPadrao ? ', comparando o acabamento com o do padrão' : ''}.` : 'Não há capturas: avalie pelo projeto e pelas medições, com mais cautela nas notas visuais.'
     ].join('\n\n')
   });
   return blocos;
@@ -187,16 +219,18 @@ function situacao(qa, q) {
   return 'publicada';
 }
 
-/** Problemas para a IA refazer o projeto (notas abaixo de 9 e erros técnicos). */
-function problemasParaRefazer(q, qa) {
-  const lista = [];
-  for (const e of (qa && qa.erros) || []) lista.push(`Erro técnico: ${e}`);
-  for (const a of (qa && qa.avisos) || []) lista.push(`Medição: ${a}`);
-  for (const id of (q && q.abaixo) || []) {
+/**
+ * Problemas para a IA refazer o projeto (notas abaixo de 9 e erros técnicos). notasAntes (odontologia): as notas da
+ * revisão vêm antes dos avisos das medições, que são muitos e empurrariam as notas para fora da lista.
+ */
+function problemasParaRefazer(q, qa, { notasAntes = false } = {}) {
+  const erros = ((qa && qa.erros) || []).map(e => `Erro técnico: ${e}`);
+  const medicoes = ((qa && qa.avisos) || []).map(a => `Medição: ${a}`);
+  const notas = ((q && q.abaixo) || []).map(id => {
     const n = q.notas[id];
-    lista.push(`${NOMES[id]} (nota ${n.nota}): ${n.motivo}${n.correcao ? ` Correção: ${n.correcao}` : ''}`);
-  }
-  return lista.slice(0, 16);
+    return `${NOMES[id]} (nota ${n.nota}): ${n.motivo}${n.correcao ? ` Correção: ${n.correcao}` : ''}`;
+  });
+  return (notasAntes ? [...erros, ...notas, ...medicoes] : [...erros, ...medicoes, ...notas]).slice(0, 16);
 }
 
 /** Melhor de duas rodadas: menos erros, depois a menor nota maior, depois a média. */
@@ -209,4 +243,4 @@ function melhor(a, b) {
   return b; // empate: fica a mais nova (já corrigida)
 }
 
-module.exports = { SISTEMA, SCHEMA, CRITERIOS, IDS, NOMES, META, CAPTURAS, pedido, capturasParaIA, resumoDaConferencia, combinar, situacao, problemasParaRefazer, melhor };
+module.exports = { SISTEMA, SCHEMA, CRITERIOS, IDS, NOMES, META, CAPTURAS, REGUA_ODONTO, FIM_DO_PADRAO, pedido, capturasParaIA, resumoDaConferencia, combinar, situacao, problemasParaRefazer, melhor };

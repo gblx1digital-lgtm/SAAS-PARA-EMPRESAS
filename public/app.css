@@ -486,3 +486,7 @@ dl.estrategia ul { margin: 0; padding-left: 16px; }
   .of-foto img { width: 72px; height: 54px; }
   .of-foto .btn { grid-column: 1 / -1; justify-self: start; }
 }
+/* Odontologia: o padrão de qualidade da revisão, na ficha do site */
+.padrao-box { margin: 14px 0 6px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: #f9fafb; }
+.padrao-box p { margin: 4px 0; }
+.padrao-box .actions { margin-top: 8px; }

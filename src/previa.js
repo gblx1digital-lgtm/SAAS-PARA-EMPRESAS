@@ -38,6 +38,7 @@ const revisao = require('./site/revisao');
 const exportador = require('./site/exportar');
 const agendaExemplo = require('./agenda/exemplo');
 const E = require('./site/odontologia-estrutura');
+const padraoQ = require('./site/padrao');
 
 const VALIDADE_MS = 30 * 86400000;
 const MAX_FOTOS = 8;
@@ -146,7 +147,7 @@ const EVENTOS = {
   mensagem: 'Mensagem escrita', mensagem_erro: 'Mensagem com erro', aprovado: 'Aprovado', enviado: 'Enviado',
   aberto: 'Primeira abertura', aberto_painel: 'Painel aberto', desativado: 'Desativado', reativado: 'Reativado', exportado: 'Exportado',
   pulado: 'Empresa pulada', interrompido: 'Montagem interrompida', erro: 'Erro', falha: 'Não deu para montar',
-  estrutura: 'Estrutura do site'
+  estrutura: 'Estrutura do site', padrao: 'Padrão de qualidade'
 };
 function evento(lead, tipo, detalhe = '') {
   if (!lead.previa) return;
@@ -248,7 +249,7 @@ async function ajustarEstrutura(lead, projeto, conf, { slug, pasta, restricoes =
   storage.save('leads');
   const pasta2 = `${pasta}-ajuste`;
   fs.rmSync(pasta2, { recursive: true, force: true });
-  const conf2 = await qa.conferir(urlLocal(slug), { pasta: pasta2, odonto: true, tempoMax: QA_TEMPO_ODONTO });
+  const conf2 = await qa.conferir(urlLocal(slug), { pasta: pasta2, odonto: true, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: padraoQ.limites() });
   const depois = conf2.disponivel && conf2.odonto && !conf2.odonto.erro ? QO.gravidade(conf2.odonto) : Infinity;
   if (!(depois < antes) || (conf2.erros || []).length > (conf.erros || []).length) {
     lead.previa.projeto = projeto;
@@ -460,7 +461,8 @@ async function montar(lead, { motivo }) {
     etapa(lead, 'conferindo', n);
     const pasta = path.join(fotos.pastaDaPrevia(slug), `rodada-${n}`);
     fs.rmSync(pasta, { recursive: true, force: true });
-    let conf = await qa.conferir(urlLocal(slug), { pasta, ...(ehOdonto(lead) ? { odonto: true, tempoMax: QA_TEMPO_ODONTO } : {}) });
+    // Odontologia: os limites das medições se ajustam ao padrão de qualidade, quando há (nunca mais exigentes que ele)
+    let conf = await qa.conferir(urlLocal(slug), { pasta, ...(ehOdonto(lead) ? { odonto: true, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: padraoQ.limites() } : {}) });
     // Odontologia, na primeira rodada: os problemas de estrutura medidos são corrigidos sem IA e o site é conferido
     // de novo (fica a versão que mediu melhor); só depois vem a revisão
     if (n === 1 && conf.disponivel && ehOdonto(lead) && atual.arte && leads.find(lead.id) === lead) {
@@ -469,10 +471,12 @@ async function montar(lead, { motivo }) {
     }
     let rev = null;
     let revErro = '';
+    // Odontologia: a revisão compara com o padrão de qualidade, quando há (a régua e as capturas dele vão antes)
+    const padrao = ehOdonto(lead) ? padraoQ.paraRevisao() : null;
     if (conf.disponivel) {
       etapa(lead, 'revisando', n);
       try {
-        const r = await ia.revisarSite(lead, { projeto: atual, qa: conf, capturas: revisao.capturasParaIA(pasta) });
+        const r = await ia.revisarSite(lead, { projeto: atual, qa: conf, capturas: revisao.capturasParaIA(pasta), padrao });
         rev = r.json;
         custo += r.custo;
       } catch (e) {
@@ -484,10 +488,10 @@ async function montar(lead, { motivo }) {
     const situacao = revisao.situacao(conf, qualidade);
     rodadas.push({ n, projeto: atual, origem, qa: conf, qualidade, situacao, pasta, revErro });
     evento(lead, 'conferido', `Rodada ${n}: ${conf.disponivel ? (conf.ok ? 'sem erros técnicos' : `${conf.erros.length} erro(s) técnico(s)`) : 'sem navegador no servidor'}${conf.avisos.length ? `, ${conf.avisos.length} aviso(s)` : ''}.`);
-    if (qualidade.media !== null) evento(lead, 'nota', `Rodada ${n}: média ${String(qualidade.media).replace('.', ',')}, menor ${qualidade.minima}${qualidade.abaixo.length ? ` (abaixo de 9: ${qualidade.abaixo.map(id => revisao.NOMES[id]).join(', ')})` : ''}.`);
+    if (qualidade.media !== null) evento(lead, 'nota', `Rodada ${n}: média ${String(qualidade.media).replace('.', ',')}, menor ${qualidade.minima}${qualidade.abaixo.length ? ` (abaixo de 9: ${qualidade.abaixo.map(id => revisao.NOMES[id]).join(', ')})` : ''}.${padrao ? ' Comparada com o padrão de qualidade.' : ''}`);
     else if (revErro) evento(lead, 'erro', `Revisão da IA: ${revErro}`);
     if (situacao === 'publicada' || n === MAX_RODADAS || fatal || !conf.disponivel || leads.find(lead.id) !== lead) break;
-    const problemas = revisao.problemasParaRefazer(qualidade, conf);
+    const problemas = revisao.problemasParaRefazer(qualidade, conf, { notasAntes: ehOdonto(lead) });
     if (!problemas.length || (origem === 'padrao' && !rev)) break;
     etapa(lead, 'melhorando', n);
     try {
@@ -761,14 +765,137 @@ function info(lead) {
     analise: pr.analise ? { segmento: pr.analise.segmento, publico: pr.analise.publico, dor: pr.analise.dor, acao: pr.analise.acao, posicionamento: pr.analise.posicionamento, oportunidades: pr.analise.oportunidades } : null,
     estilo: pr.direcao ? pr.direcao.estilo : '', combinacao: pj.combinacao(pr, lead),
     aprovada: aprovada(lead), aprovadaEm: lead.aprovacao ? lead.aprovacao.em : null,
+    ...(ehOdonto(lead) ? { padrao: infoPadrao(lead) } : {}),
     historico: (p.historico || []).slice(-40).reverse().map(h => ({ ...h, titulo: EVENTOS[h.tipo] || h.tipo }))
   };
+}
+
+// ─── Padrão de qualidade da odontologia (src/site/padrao.js) ──────────────────
+// A primeira marcação é automática, pelo nome: o site de odontologia que o dono da GBL aprovou como referência
+const NOME_PADRAO_INICIAL = 'Ortoclin';
+const semAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const dataBR = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }); };
+let padraoEmCaptura = null; // { leadId, desde }: um por vez (só em memória)
+const errosPadrao = new Map(); // id → por que a última tentativa de marcar não deu certo (só em memória)
+
+/** Por que o site desta empresa não pode virar o padrão de qualidade agora ('' = pode). */
+function motivoSemPadrao(lead) {
+  const p = lead && lead.previa;
+  if (!lead || !ehOdonto(lead)) return 'O padrão de qualidade é só da odontologia.';
+  if (!p || p.versao !== 2) return 'Esta empresa ainda não tem o site novo.';
+  if (montando(lead)) return 'O site ainda está sendo montado.';
+  if (p.desativadaEm) return 'O site está desativado.';
+  if (!valida(lead) || p.arquivosApagados) return `O site venceu em ${dataBR(p.expiraEm)}: o padrão precisa de um site no ar.`;
+  if (p.situacao === 'com_erro') return 'O site está com erro.';
+  if (!(p.capturas || []).length) return 'O site ainda não tem as capturas da conferência.';
+  return '';
+}
+
+/**
+ * Marca o site desta empresa como o padrão de qualidade da odontologia: confere o site de novo no navegador (as capturas
+ * da página inteira e as medições, no formato de hoje) e guarda uma cópia (src/site/padrao.js), que não some quando a
+ * prévia vence. Lança na hora quando o site não pode ser o padrão; a captura segue em segundo plano (devolve a promessa).
+ */
+function marcarPadrao(lead, { automatico = false } = {}) {
+  const motivo = motivoSemPadrao(lead);
+  if (motivo) throw erro('', motivo, 409);
+  if (padraoEmCaptura) throw erro('', 'Já há um site sendo guardado como padrão. Aguarde um pouco.', 409);
+  padraoEmCaptura = { leadId: lead.id, desde: new Date().toISOString() };
+  errosPadrao.delete(lead.id);
+  const slug = lead.previa.slug;
+  const pasta = path.join(fotos.pastaDaPrevia(slug), 'padrao-captura');
+  return (async () => {
+    try {
+      fs.rmSync(pasta, { recursive: true, force: true });
+      const conf = await qa.conferir(urlLocal(slug), { pasta, odonto: true, tempoMax: QA_TEMPO_ODONTO });
+      if (!conf.disponivel) throw new Error('Sem navegador no servidor: não deu para capturar o site.');
+      if (!conf.ok) throw new Error(`O site está com erro na conferência (${(conf.erros || []).slice(0, 2).join(' | ')}).`);
+      if (!conf.odonto || conf.odonto.erro || !Object.keys(conf.odonto.medidas || {}).length) {
+        throw new Error(`As medições do site não ficaram prontas${conf.odonto && conf.odonto.erro ? ` (${conf.odonto.erro})` : ''}.`);
+      }
+      if (!lead.previa || lead.previa.slug !== slug || leads.find(lead.id) !== lead) throw new Error('O site mudou durante a captura.');
+      const q = lead.previa.qualidade;
+      const novo = padraoQ.guardar(pasta, {
+        leadId: lead.id, nome: lead.name, slug, automatico,
+        nota: q ? { media: q.media, minima: q.minima } : null, medidas: conf.odonto.medidas
+      });
+      if (!automatico) padraoQ.registrarAutomatico({ feito: true, manual: true });
+      evento(lead, 'padrao', `${automatico ? 'Marcado sozinho (pelo nome)' : 'Marcado'} como padrão de qualidade da odontologia: a revisão dos próximos sites compara o acabamento com este.`);
+      return novo;
+    } catch (e) {
+      errosPadrao.set(lead.id, String(e.message || e).slice(0, 200));
+      throw e;
+    } finally {
+      fs.rmSync(pasta, { recursive: true, force: true });
+      padraoEmCaptura = null;
+    }
+  })();
+}
+
+/** Tira o padrão de qualidade (só pela ficha do site que é o padrão). A revisão volta a não comparar. */
+function tirarPadrao(lead) {
+  const a = padraoQ.atual();
+  if (!a || !lead || a.leadId !== lead.id) throw erro('', 'Este site não é o padrão de qualidade.', 409);
+  padraoQ.tirar();
+  padraoQ.registrarAutomatico({ feito: true, manual: true }); // a marcação automática não volta a marcar
+  evento(lead, 'padrao', 'Deixou de ser o padrão de qualidade da odontologia.');
+}
+
+/**
+ * A primeira marcação, sozinha (ao iniciar o sistema): sem padrão guardado, e sem você ter marcado ou tirado um antes,
+ * o site de odontologia mais recente cuja empresa tem o nome do padrão inicial. Quando não dá (o site venceu, por
+ * exemplo), o motivo aparece na aba Aprovar e você marca outro na ficha. Devolve a promessa da captura, ou null.
+ */
+function padraoAutomatico({ nome = NOME_PADRAO_INICIAL } = {}) {
+  if (padraoQ.atual() || padraoEmCaptura) return null;
+  const est = padraoQ.automatico();
+  if (est && est.feito) return null;
+  const alvo = semAcento(nome);
+  const lead = leads.all()
+    .filter(l => ehOdonto(l) && l.previa && l.previa.versao === 2 && semAcento(l.name).includes(alvo))
+    .sort((a, b) => String(b.previa.criadaEm || '').localeCompare(String(a.previa.criadaEm || '')))[0];
+  if (!lead) {
+    padraoQ.registrarAutomatico({ feito: false, motivo: `Nenhum site de odontologia com "${nome}" no nome.` });
+    return null;
+  }
+  const motivo = motivoSemPadrao(lead);
+  if (motivo) {
+    padraoQ.registrarAutomatico({ feito: false, leadId: lead.id, nome: lead.name, motivo });
+    return null;
+  }
+  return marcarPadrao(lead, { automatico: true }).then(
+    (r) => { padraoQ.registrarAutomatico({ feito: true, leadId: lead.id, nome: lead.name }); return r; },
+    (e) => { padraoQ.registrarAutomatico({ feito: false, leadId: lead.id, nome: lead.name, motivo: String(e.message || e).slice(0, 200) }); return null; }
+  );
+}
+
+/** O padrão na ficha de um site de odontologia (null nos outros nichos). */
+function infoPadrao(lead) {
+  if (!ehOdonto(lead)) return null;
+  const a = padraoQ.atual();
+  return {
+    atual: a ? { nome: a.nome, marcadoEm: a.marcadoEm, automatico: a.automatico } : null,
+    esteSite: Boolean(a && a.leadId === lead.id),
+    capturando: Boolean(padraoEmCaptura && padraoEmCaptura.leadId === lead.id),
+    outroCapturando: Boolean(padraoEmCaptura && padraoEmCaptura.leadId !== lead.id),
+    motivo: motivoSemPadrao(lead),
+    erro: errosPadrao.get(lead.id) || ''
+  };
+}
+
+/** O padrão na aba Aprovar: o atual, ou por que a marcação automática não deu certo. */
+function painelPadrao(now = Date.now()) {
+  const a = padraoQ.atual();
+  if (a) return { atual: { nome: a.nome, marcadoEm: a.marcadoEm, automatico: a.automatico }, capturando: Boolean(padraoEmCaptura) };
+  const est = padraoQ.automatico();
+  return { atual: null, capturando: Boolean(padraoEmCaptura), motivo: est && !est.feito ? est.motivo || '' : '' };
 }
 
 module.exports = {
   base, configurada, ligada, aprovarAntes, sitesPorDia, sitesHoje, limiteDoDia, valida, pronta, desativada, urlPublica, urlDe, urlEnviavel, urlPainel, urlPainelEnviavel, porSlug, escolherFotos,
   preparar, montando, criando: montando, prepararTudo, validarLink, revalidar, iniciar, limparVencidas,
   aprovada, aprovar, desaprovar, desativar, reativar, exportar, registrarAbertura, registrarAberturaPainel, registrarEnvio, arquivoCaptura, info, evento, estruturar, recentesArte,
+  marcarPadrao, tirarPadrao, padraoAutomatico, infoPadrao, painelPadrao, motivoSemPadrao,
   pagina: (lead) => pagina.pagina(lead, { base: base() }),
   css: (lead) => pagina.css(lead),
   icone: (lead) => pagina.iconeSvg(lead),

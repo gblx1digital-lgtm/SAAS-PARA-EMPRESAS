@@ -301,7 +301,8 @@ function painelAprovar(now = Date.now()) {
     montando: lista(l => previa.montando(l)),
     falhas: lista(falhou),
     aguardando: lista(l => !previa.montando(l) && !falhou(l) && !previa.aprovada(l)),
-    aprovadas: lista(l => !previa.montando(l) && !falhou(l) && previa.aprovada(l))
+    aprovadas: lista(l => !previa.montando(l) && !falhou(l) && previa.aprovada(l)),
+    padrao: previa.painelPadrao() // odontologia: o padrão de qualidade da revisão (ou por que ainda não há)
   };
 }
 
