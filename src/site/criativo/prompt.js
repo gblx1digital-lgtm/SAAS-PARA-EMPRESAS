@@ -154,7 +154,7 @@ Plano de navegação (campo criativo.plano):
   - final (obrigatória, sempre a última): "foto", "dividido", "cartao", "tipografico" (sem foto) ou "faixa_cor" (faixa de cor, sem foto).
   - rodape: "escuro", "claro", "gigante" (com o nome em letra gigante) ou "colunas".
 - Primeira dobra: "ponta", "cartao" e "revista" pedem uma foto deitada forte; "colagem" pede 3 fotos boas. Sem foto boa do consultório, o sistema abre com uma imagem ilustrativa na composição pedida, ou escolha "tipografica".
-- Monte a ordem pela jornada deste paciente: o que ele precisa ver primeiro para confiar e agendar. Em geral, os tratamentos ficam entre as 3 primeiras seções, as dúvidas depois dos tratamentos e a localização perto do fim. faixa_agenda ajuda quando o agende fica longe do começo.
+- Monte a ordem pela jornada deste paciente: o que ele precisa ver primeiro para confiar e agendar. A ordem da lista acima não é a ordem do site: parta da jornada da direção escolhida (no catálogo de direções) e ajuste aos dados desta clínica. Em geral, os tratamentos ficam entre as 3 primeiras seções, as dúvidas depois dos tratamentos e a localização perto do fim. faixa_agenda ajuda quando o agende fica longe do começo.
 - O sistema confere: troca o desenho que não cabe no conteúdo e completa as seções que você não citar.
 - Os textos continuam nos mesmos campos: catalogo (tratamentos), sobre e beneficios (clinica), galeria (estrutura), perguntas (duvidas), localizacao e final. passos e formulario não aparecem neste site: deixe os textos deles vazios.`;
 

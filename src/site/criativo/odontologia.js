@@ -50,8 +50,35 @@ const NOME = {
   tratamentos: 'tratamentos', clinica: 'clínica', momentos: '"Para cada momento"', equipe: 'equipe', estrutura: 'estrutura',
   agende: 'agendamento', faixa_agenda: 'faixa de agendamento', duvidas: 'dúvidas', localizacao: 'localização', final: 'final', rodape: 'rodapé'
 };
-// A ordem de sempre (as seções que o plano não citou entram nela)
+// A ordem de sempre da estrutura de hoje (referência; o plano do motor novo segue a jornada da direção)
 const CANONICA = ['tratamentos', 'clinica', 'momentos', 'equipe', 'estrutura', 'agende', 'faixa_agenda', 'duvidas', 'localizacao', 'final'];
+// A família de cada seção → a seção da clínica (para ler a jornada das direções: familias.js NARRATIVA)
+const SECAO_DA_FAMILIA = Object.fromEntries(Object.entries(FAMILIA).map(([secao, fam]) => [fam, secao]));
+/** A jornada da direção com os nomes das seções da clínica (sem a faixa de agendamento, que é opcional). */
+function jornada(direcao) {
+  const n = F.NARRATIVA[direcao] || F.NARRATIVA.moderna;
+  return n.ordem.map(fam => SECAO_DA_FAMILIA[fam]).filter(Boolean);
+}
+/**
+ * Onde a seção entra na lista: o ponto com menos seções fora da ordem da jornada (as que ficariam antes dela e na
+ * jornada vêm depois, e o contrário); no empate, o mais perto da posição dela na jornada. As seções fora da jornada
+ * (a faixa de agendamento) não contam.
+ */
+function posicaoNaJornada(lista, secao, ordem) {
+  const k = ordem.indexOf(secao);
+  const alvo = Math.round((k / Math.max(1, ordem.length - 1)) * lista.length);
+  let melhor = 0;
+  let menor = Infinity;
+  for (let i = 0; i <= lista.length; i++) {
+    let fora = 0;
+    lista.forEach((s, j) => {
+      const p = ordem.indexOf(s.secao);
+      if (p >= 0 && ((j < i && p > k) || (j >= i && p < k))) fora++;
+    });
+    if (fora < menor || (fora === menor && Math.abs(i - alvo) < Math.abs(melhor - alvo))) { menor = fora; melhor = i; }
+  }
+  return melhor;
+}
 
 // Desenho do motor → o módulo da estrutura de hoje mais próximo (as fotos e a correção automática seguem o módulo)
 const LEGADO = {
@@ -68,6 +95,34 @@ const LEGADO = {
   final: { foto: 'foto', dividido: 'dividido', cartao: 'cartao', tipografico: 'cor', faixa_cor: 'cor' }
 };
 const SEM_FOTO_FINAL = ['tipografico', 'faixa_cor'];
+// Os desenhos mais próximos de cada um, em ordem (quando a montagem precisa trocar o módulo, por foto ou porque o
+// conteúdo não comporta, fica o que mais se parece com o pedido: a lista numerada vira a faixa de passos, não cartões)
+const PERTO = {
+  oferta: {
+    lista: ['tabela', 'indice', 'destaque', 'abas', 'cartoes', 'mosaico', 'carrossel'],
+    tabela: ['lista', 'indice', 'destaque', 'abas', 'cartoes', 'mosaico', 'carrossel'],
+    indice: ['lista', 'tabela', 'destaque', 'mosaico', 'cartoes', 'abas', 'carrossel'],
+    cartoes: ['mosaico', 'carrossel', 'destaque', 'abas', 'lista', 'indice', 'tabela'],
+    destaque: ['mosaico', 'cartoes', 'indice', 'lista', 'abas', 'carrossel', 'tabela'],
+    abas: ['tabela', 'cartoes', 'destaque', 'lista', 'mosaico', 'carrossel', 'indice'],
+    carrossel: ['cartoes', 'mosaico', 'destaque', 'abas', 'lista', 'indice', 'tabela'],
+    mosaico: ['cartoes', 'destaque', 'carrossel', 'abas', 'indice', 'lista', 'tabela']
+  },
+  sobre: {
+    lado: ['colagem', 'faixa', 'valores', 'manifesto', 'tipografico'],
+    faixa: ['lado', 'colagem', 'manifesto', 'valores', 'tipografico'],
+    manifesto: ['tipografico', 'valores', 'lado', 'colagem', 'faixa'],
+    colagem: ['lado', 'faixa', 'manifesto', 'valores', 'tipografico'],
+    valores: ['manifesto', 'tipografico', 'lado', 'colagem', 'faixa'],
+    tipografico: ['manifesto', 'valores', 'lado', 'colagem', 'faixa']
+  },
+  processo: {
+    numerado: ['linha_tempo', 'faixa', 'cartoes'],
+    linha_tempo: ['numerado', 'faixa', 'cartoes'],
+    cartoes: ['faixa', 'numerado', 'linha_tempo'],
+    faixa: ['cartoes', 'linha_tempo', 'numerado']
+  }
+};
 // Primeira dobra do motor → a abertura da estrutura de hoje (a família das fotos da abertura)
 const TOPO_LEGADO = {
   ponta: 'imersiva', cartao: 'imersiva', revista: 'imersiva', dividida: 'dividida', moldura: 'dividida', assimetrica: 'dividida',
@@ -185,8 +240,8 @@ function reservaDesenho(secao, f, dna, { recentes = [], chave = '' } = {}, evita
 /**
  * O plano conferido. bruto: o plano da IA ([{ secao, desenho, tom }]); dna: o DNA em montagem (a direção); ctx:
  * { fatos (fatos()), recentes (DNAs), chave }. Seções inválidas ou repetidas saem; sem conteúdo, saem; desenho que
- * não cabe vira a reserva; as que a clínica tem e o plano não citou entram na posição de sempre; o final fica por
- * último e o rodapé depois dele. Devolve { plano, trocas }.
+ * não cabe vira a reserva; as que a clínica tem e o plano não citou entram pela jornada da direção (sem plano, a ordem
+ * inteira é a da jornada); o final fica por último e o rodapé depois dele. Devolve { plano, trocas }.
  */
 function normalizarPlano(bruto, dna, ctx = {}) {
   const f = ctx.fatos || {};
@@ -216,12 +271,13 @@ function normalizarPlano(bruto, dna, ctx = {}) {
     }
     lista.push({ secao, desenho, tom: D.TONS.includes(s && s.tom) ? s.tom : '' });
   }
-  // As seções que a clínica tem e o plano não citou: na posição de sempre (depois da anterior que já está no plano)
-  for (const secao of CANONICA) {
+  // As seções que a clínica tem e o plano não citou: pela jornada da direção, no ponto que menos contraria a jornada em
+  // relação às que o plano já tem (a localização e as dúvidas vão para o fim, não para o meio). Sem plano, a ordem sai
+  // inteira da jornada.
+  const ordem = jornada(dna.direcao);
+  for (const secao of ordem) {
     if (!tem.has(secao) || vistos.has(secao)) continue;
-    const antes = CANONICA.slice(0, CANONICA.indexOf(secao)).reverse().find(x => lista.some(s => s.secao === x));
-    const i = antes ? lista.findIndex(s => s.secao === antes) + 1 : 0;
-    lista.splice(i, 0, { secao, desenho: reservaDesenho(secao, f, dna, op), tom: '' });
+    lista.splice(posicaoNaJornada(lista, secao, ordem), 0, { secao, desenho: reservaDesenho(secao, f, dna, op), tom: '' });
     vistos.add(secao);
   }
   // O final sempre por último
@@ -269,7 +325,23 @@ function desenhoPara(secao, modulo, pedido, dna, f = null) {
   const fam = FAMILIA[secao];
   const opcoes = desenhosDe(secao).filter(d => mapa[d] === modulo && (!f || cabeDesenho(secao, d, f)));
   const pref = ((F.PREFERE[dna.direcao] || {})[fam] || []).filter(d => opcoes.includes(d));
-  return pref[0] || opcoes[0] || (secao === 'final' ? 'faixa_cor' : pedido || desenhosDe(secao)[0]);
+  const perto = ((PERTO[fam] || {})[pedido] || []).filter(d => opcoes.includes(d));
+  return pref[0] || perto[0] || opcoes[0] || (secao === 'final' ? 'faixa_cor' : pedido || desenhosDe(secao)[0]);
+}
+
+/**
+ * Para a montagem: em cada seção que ela pode trocar (tratamentos, clínica e "Para cada momento"), os módulos de hoje na
+ * ordem do desenho pedido e dos mais próximos dele (PERTO). Devolve { tratamentos: ['lista', 'destaque', ...], ... }.
+ */
+function preferenciasDoPlano(dna) {
+  const r = {};
+  for (const s of dna.plano || []) {
+    if (!['tratamentos', 'clinica', 'momentos'].includes(s.secao)) continue;
+    const mapa = LEGADO[s.secao];
+    const ordem = [s.desenho, ...((PERTO[FAMILIA[s.secao]] || {})[s.desenho] || []), ...desenhosDe(s.secao)];
+    r[s.secao] = [...new Set(ordem.map(d => mapa[d]).filter(Boolean))];
+  }
+  return r;
 }
 
 /** A primeira dobra do motor para a abertura que as fotos permitiram. */
@@ -312,7 +384,7 @@ function estrutura(lead, { restricoes = {}, fatosDaClinica = null } = {}) {
   const dna = D.criativoDe(projeto);
   const comPedido = { ...lead, previa: { ...lead.previa, projeto: { ...projeto, secoes: pedidoDaEstrutura(dna) } } };
   const semFoto = dna.primeira_dobra === 'tipografica' ? { topoPainel: true } : {};
-  const arte = od.estruturaDaClinica(comPedido, { recentes: [], restricoes: { ...restricoes, ...semFoto }, livre: true });
+  const arte = od.estruturaDaClinica(comPedido, { recentes: [], restricoes: { ...restricoes, ...semFoto, preferencias: preferenciasDoPlano(dna) }, livre: true });
   const finalPedido = ((dna.plano || []).find(s => s.secao === 'final') || {}).desenho;
   if (SEM_FOTO_FINAL.includes(finalPedido)) arte.secoes = arte.secoes.map(s => (s.tipo === 'final' ? { ...s, modulo: 'cor' } : s));
   const r = reconciliar(dna, arte, fatosDaClinica);
@@ -697,6 +769,6 @@ ${janelas}
 }
 
 module.exports = {
-  FAMILIA, NOME, LEGADO, TOPO_LEGADO, CANONICA, SEM_FOTO_FINAL, desenhosDe, fatos, dobraCabe, presentes, motivoNaoCabe, cabeDesenho,
+  FAMILIA, NOME, LEGADO, TOPO_LEGADO, CANONICA, SEM_FOTO_FINAL, PERTO, jornada, preferenciasDoPlano, desenhosDe, fatos, dobraCabe, presentes, motivoNaoCabe, cabeDesenho,
   reservaDesenho, normalizarPlano, variarPlano, pedidoDaEstrutura, desenhoPara, dobraPara, reconciliar, estrutura, tonsDaPagina, pagina
 };

@@ -308,9 +308,32 @@ function permitido(direcao, campo, valor) {
   return !((d.proibido[campo] || []).includes(valor));
 }
 
-/** O resumo das direções para as instruções da IA. */
+/**
+ * A jornada de cada direção: a ordem das famílias de seção depois da primeira dobra (o argumento comercial de cada uma).
+ * É a ordem do plano quando a IA não manda plano (sem IA) e a posição das seções que o plano da IA não citou; a IA vê o
+ * porquê no catálogo e monta a ordem dela pela empresa. A oferta fica sempre entre as 3 primeiras e o convite nunca
+ * logo antes do final.
+ */
+const NARRATIVA = {
+  luxo: { ordem: ['sobre', 'oferta', 'galeria', 'equipe', 'convite', 'processo', 'duvidas', 'local', 'final'], porque: 'a experiência antes da lista: o lugar, a oferta e o ambiente' },
+  minimalista: { ordem: ['oferta', 'sobre', 'convite', 'processo', 'equipe', 'galeria', 'duvidas', 'local', 'final'], porque: 'direto ao ponto: o que faz, quem é e como agendar' },
+  editorial: { ordem: ['sobre', 'equipe', 'oferta', 'processo', 'galeria', 'duvidas', 'convite', 'local', 'final'], porque: 'a história primeiro: o lugar e as pessoas, depois a oferta' },
+  moderna: { ordem: ['oferta', 'processo', 'convite', 'sobre', 'equipe', 'galeria', 'duvidas', 'local', 'final'], porque: 'a oferta e o convite logo no começo, o resto depois' },
+  classica: { ordem: ['oferta', 'equipe', 'sobre', 'processo', 'galeria', 'convite', 'duvidas', 'local', 'final'], porque: 'confiança: a oferta, quem atende e a trajetória' },
+  urbana: { ordem: ['oferta', 'convite', 'galeria', 'sobre', 'processo', 'equipe', 'local', 'duvidas', 'final'], porque: 'rápida: a oferta, o convite e o ambiente' },
+  tecnologica: { ordem: ['oferta', 'galeria', 'processo', 'sobre', 'equipe', 'convite', 'duvidas', 'local', 'final'], porque: 'precisão: a oferta, a estrutura e como funciona' },
+  humanizada: { ordem: ['processo', 'oferta', 'equipe', 'sobre', 'convite', 'galeria', 'duvidas', 'local', 'final'], porque: 'o cliente primeiro: cada momento dele, a oferta e quem cuida' },
+  organica: { ordem: ['sobre', 'processo', 'oferta', 'galeria', 'equipe', 'convite', 'duvidas', 'local', 'final'], porque: 'o lugar e o cuidado: o espaço, cada momento e a oferta' },
+  industrial: { ordem: ['oferta', 'galeria', 'equipe', 'convite', 'sobre', 'processo', 'local', 'duvidas', 'final'], porque: 'o essencial e a estrutura: a oferta, o ambiente e a equipe' },
+  artesanal: { ordem: ['sobre', 'oferta', 'processo', 'convite', 'equipe', 'galeria', 'duvidas', 'local', 'final'], porque: 'o cuidado feito à mão: o lugar, a oferta e como é cada atendimento' },
+  imersiva: { ordem: ['sobre', 'galeria', 'oferta', 'equipe', 'processo', 'convite', 'local', 'duvidas', 'final'], porque: 'o ambiente em primeiro plano: o lugar, as fotos e a oferta' },
+  fotografica: { ordem: ['galeria', 'oferta', 'sobre', 'equipe', 'processo', 'convite', 'local', 'duvidas', 'final'], porque: 'as fotos contam a história: o ambiente, a oferta e o lugar' },
+  institucional: { ordem: ['oferta', 'equipe', 'galeria', 'sobre', 'duvidas', 'processo', 'convite', 'local', 'final'], porque: 'credenciais: a oferta organizada, a equipe e a estrutura' }
+};
+
+/** O resumo das direções para as instruções da IA (com a jornada de cada uma). */
 function catalogoParaIA() {
-  return Object.entries(DIRECOES).map(([id, d]) => `- ${id} (${d.nome}): ${d.resumo}`).join('\n');
+  return Object.entries(DIRECOES).map(([id, d]) => `- ${id} (${d.nome}): ${d.resumo}. Jornada: ${NARRATIVA[id].porque}`).join('\n');
 }
 
-module.exports = { OPCOES, NOMES_DOBRA, NOMES_DESENHO, DESENHOS, DIRECOES, PREFERE, permitido, catalogoParaIA };
+module.exports = { OPCOES, NOMES_DOBRA, NOMES_DESENHO, DESENHOS, DIRECOES, PREFERE, NARRATIVA, permitido, catalogoParaIA };

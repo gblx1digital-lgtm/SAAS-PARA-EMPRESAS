@@ -94,6 +94,8 @@ const TELA = 900;
 const SEM_FOTO_MAX = 1.65 * TELA; // trecho seguido de seções sem foto
 const SEM_CONVITE_MAX = 1.8 * TELA; // trecho seguido de seções sem botão de agendar
 const APERTO = 0.7; // a correção automática: o trecho que a conferência mediu longo pede um limite menor na estimativa
+// O motor de direção criativa: o custo de cada posição que uma seção anda em relação ao plano (a ordem de hoje: 3)
+const PESO_ORDEM_LIVRE = 25;
 function alturaDe(s, f) {
   const n = f.nTrat || 0;
   switch (s.tipo) {
@@ -198,6 +200,9 @@ function pontosDosDados(tipo, modulo, f) {
 const PESO_PREF = [100, 80, 60, 40, 20, 10];
 /** O módulo da seção sem pedido (ou como reserva): preferência da identidade + dados + variação da clínica. */
 function melhorModulo(tipo, f, { evitar, excluir = [] } = {}) {
+  // O motor de direção criativa: os módulos mais próximos do desenho que o plano pediu, em ordem (o primeiro que cabe)
+  const perto = f.preferencias && f.preferencias[tipo];
+  if (perto) return perto.find(m => !excluir.includes(m) && cabe(tipo, m, f, evitar)) || null;
   const pref = (PREFERENCIAS[f.id] || PREFERENCIAS.moderna)[tipo] || CATALOGO[tipo];
   let melhor = null;
   let pontos = -Infinity;
@@ -210,7 +215,7 @@ function melhorModulo(tipo, f, { evitar, excluir = [] } = {}) {
 }
 /** Reserva quando o pedido não cabe: o mais próximo na preferência da identidade (o primeiro que cabe). */
 function reserva(tipo, f, evitar, excluir = []) {
-  const pref = (PREFERENCIAS[f.id] || PREFERENCIAS.moderna)[tipo] || CATALOGO[tipo];
+  const pref = (f.preferencias && f.preferencias[tipo]) || (PREFERENCIAS[f.id] || PREFERENCIAS.moderna)[tipo] || CATALOGO[tipo];
   return pref.find(m => !excluir.includes(m) && cabe(tipo, m, f, evitar)) || null;
 }
 
@@ -240,9 +245,13 @@ function pedidoDe(secoes) {
  *   agende e nunca fica logo antes do final;
  * - custo: distância da ordem pedida, trechos longos sem foto, cartões seguidos e convites para agendar longe.
  * Desempate: a ordem pedida (a busca começa por ela). Devolve { ordem, custo, falhas }.
+ * livre (o motor de direção criativa): valem só as regras dos convites e da clínica que abre, e cada posição que uma
+ * seção anda custa PESO_ORDEM_LIVRE: a ordem é a do plano da direção, e só muda quando um trecho sem foto ou sem
+ * convite pesa mais que a mudança (o resto a montagem resolve trocando o desenho, e a conferência mede no navegador).
  */
 function melhorOrdem(secoes, pedida, f, { topoComFoto, finalSec, livre = false }) {
   const n = secoes.length;
+  const pesoOrdem = livre ? PESO_ORDEM_LIVRE : 3;
   const posPedida = new Map(pedida.map((t, i) => [t, i]));
   const itens = [...secoes].sort((a, b) => posPedida.get(a.tipo) - posPedida.get(b.tipo));
   const alt = itens.map(s => alturaDe(s, f));
@@ -324,7 +333,7 @@ function melhorOrdem(secoes, pedida, f, { topoComFoto, finalSec, livre = false }
       if (usado[i] || !pode(i, k)) continue;
       usado[i] = true;
       ordem.push(i);
-      let c = Math.abs(k - i) * 3;
+      let c = Math.abs(k - i) * pesoOrdem;
       if (k > 0 && ehCartoes(itens[i]) && ehCartoes(itens[ordem[k - 1]])) c += 30;
       buscar(k + 1, custoAte + c);
       ordem.pop();
@@ -373,7 +382,9 @@ const iguais = (a, b) => PONTOS.filter(p => a[p] && a[p] === b[p]).length;
  * Monta projeto.arte a partir do projeto (secoes: o pedido da IA) e dos fatos da clínica (odontologia.fatosDaClinica).
  * recentes: as estruturas (arte) dos últimos sites de odontologia, do mais novo para o mais velho.
  * restricoes: { evitar: ['clinica:manifesto', ...], faixa: true } (a correção automática da montagem: módulos que
- * mediram mal e a faixa de agendamento obrigatória).
+ * mediram mal e a faixa de agendamento obrigatória); o motor de direção criativa manda também preferencias
+ * ({ tratamentos: ['lista', 'destaque', ...] }: os módulos mais próximos do desenho do plano, para as reservas e as trocas
+ * por foto) e topoPainel.
  * Devolve { versao: 1, topo, secoes: [{ tipo, modulo }], registro: { pedido, trocas } }.
  */
 function montar(projeto, f, { recentes = [], restricoes = {}, livre = false } = {}) {
@@ -388,6 +399,7 @@ function montar(projeto, f, { recentes = [], restricoes = {}, livre = false } = 
       ...(restricoes.apertar && restricoes.apertar.convite ? { semConviteMax: Math.round(SEM_CONVITE_MAX * APERTO) } : {})
     };
   }
+  if (restricoes.preferencias) f = { ...f, preferencias: restricoes.preferencias };
   const pedido = pedidoDe(projeto && projeto.secoes);
   const pediu = new Map(pedido.map(s => [s.tipo, s.modulo]));
   const doPedido = new Set();
