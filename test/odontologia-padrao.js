@@ -94,8 +94,9 @@ const b64 = (s) => Buffer.from(s).toString('base64');
   const storage = require('../src/storage');
   const previa = require('../src/previa');
   // O caminho de antes do motor de direção criativa, com a chave da odontologia desligada (os sites feitos antes
-  // dele e a volta atrás, se precisar). O motor novo tem os testes dele (criativo-*.js)
-  require('../src/site/criativo/motor').ligar('odontologia', false);
+  // dele e a volta atrás, se precisar). A pizzaria daqui também segue o caminho de antes. O motor novo tem os testes
+  // dele (criativo-*.js)
+  for (const nicho of ['odontologia', 'pizzaria']) require('../src/site/criativo/motor').ligar(nicho, false);
   const fotos = require('../src/site/fotos');
 
   // IA simulada: o projeto da clínica e a revisão com 9 em tudo (guarda o padrão que recebeu)

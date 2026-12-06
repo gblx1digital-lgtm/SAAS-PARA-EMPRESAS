@@ -431,11 +431,14 @@ const urb = caso('urbana-letreiro');
   check('assinaturas que faltam: no site seguinte, a que ficou sem navegador e a próxima (a vencida e a marcada ficam de fora)',
     QA.lotes.length === 1 && QA.lotes[0].join() === [velhos[3], velhos[4]].map(l => l.previa.slug).join(), JSON.stringify(QA.lotes));
 
-  // e) Os sites de hoje (motor novo desligado no nicho): só guardam a assinatura, sem comparação e sem lote
+  // e) Os sites de hoje (motor novo desligado no nicho, aqui a pizzaria): só guardam a assinatura, sem comparação e
+  // sem lote
   reiniciar([sig('pz-dividida')]);
   const pz = { ...copia(fx.PIZZARIA), id: 'sem-pizza', name: 'Pizzaria Teste', photos: [] };
   leads.all().push(pz);
-  await previa.preparar(pz, { motivo: 'manual' });
+  const pizzariaLigada = motor.LIGADOS.has('pizzaria');
+  motor.ligar('pizzaria', false);
+  try { await previa.preparar(pz, { motivo: 'manual' }); } finally { motor.ligar('pizzaria', pizzariaLigada); }
   check('sites de hoje: a assinatura fica guardada (para a comparação dos sites novos), sem comparação, sem correção e sem lote',
     IA.velho === 1 && IA.v3 === 0 && QA.chamadas.length === 1 && pz.previa.assinatura && !pz.previa.semelhanca && !pz.previa.projeto.criativo && QA.lotes.length === 0 &&
     !historico(pz, 'semelhanca').length, `${JSON.stringify(QA.chamadas)}; ${JSON.stringify(pz.previa.semelhanca)}`);

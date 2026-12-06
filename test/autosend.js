@@ -1180,7 +1180,9 @@ async function testesDaPrevia() {
     check('site: a mensagem (1 link) descreve o que o site tem e usa o argumento da análise', /JÁ ESTÁ PRONTA/.test(pedMsg2) && /pedido pelo WhatsApp/.test(pedMsg2) &&
       /Argumento sugerido pela análise do site/.test(pedMsg2) && !pedMsg2.includes(regras.TOKEN_PAINEL), pedMsg2.slice(-700));
     const refazer = ch2[2] ? textoDo(ch2[2].body) : '';
-    check('melhoria: o pedido leva o projeto anterior, os problemas e a correção pedida', /<projeto_anterior>/.test(refazer) && /pouco contraste/.test(refazer) && /Escurecer a foto/.test(refazer), refazer.slice(-500));
+    // A pizzaria é do motor de direção criativa: a melhoria leva o resumo da direção e os textos (não o projeto inteiro)
+    check('melhoria: o pedido leva a direção e os textos anteriores, os problemas e a correção pedida', /<direcao_anterior>/.test(refazer) && /<textos_anteriores>/.test(refazer) &&
+      !/<projeto_anterior>/.test(refazer) && /pouco contraste/.test(refazer) && /Escurecer a foto/.test(refazer), refazer.slice(-500));
     check('melhoria: sem fotos, abertura tipográfica e nenhuma imagem para a IA', /abertura tipografica/.test(f.previa.combinacao) && imagensDo(ch2[0].body).length === 0 && f.previa.fotos === 0, f.previa.combinacao);
     check('melhoria: o histórico registra a melhoria', f.previa.historico.some(h => h.tipo === 'melhorado'));
 
@@ -1439,7 +1441,8 @@ async function testesDaPrevia() {
       ultimoTexto(chF[1]).includes('"analise":{"segmento"') && chF[1].body.output_config.effort === 'medium' && /"notas":\{"impacto":\{"nota":0/.test(ultimoTexto(chF[3])), ultimoTexto(chF[1]).slice(-300));
     check('formato recusado: o JSON entre ``` é lido e o site sai com o projeto da IA, nota e mensagem', f.previa.situacao === 'publicada' && f.previa.origem === 'ia' && !f.previa.falha &&
       f.previa.qualidade && f.previa.qualidade.media === 9 && (f.mensagemIA.texto || '').includes(f.previa.url), JSON.stringify({ s: f.previa.situacao, o: f.previa.origem, falha: f.previa.falha, q: f.previa.qualidade && f.previa.qualidade.media }));
-    check('formato recusado: o servidor registra a troca', /A API recusou o formato do pedido \(projeto do site\)/.test(log) && /A API recusou o formato do pedido \(revisão do site\)/.test(log), log.slice(-800));
+    // A pizzaria é do motor de direção criativa: o pedido do projeto é o dele
+    check('formato recusado: o servidor registra a troca', /A API recusou o formato do pedido \(projeto do site \(direção criativa\)\)/.test(log) && /A API recusou o formato do pedido \(revisão do site\)/.test(log), log.slice(-800));
     n1 = IA.calls.length;
     await c('POST', '/api/leads/emp-612/previa', {});
     f = await esperarSite('emp-612');

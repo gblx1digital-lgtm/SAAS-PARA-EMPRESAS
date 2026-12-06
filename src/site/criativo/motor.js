@@ -1,7 +1,7 @@
 /**
  * O motor de direção criativa no fluxo das prévias (src/previa.js):
- * - a chave de cada nicho: ligada na odontologia e na barbearia (cada uma depois da conferência visual do nicho); a
- *   pizzaria fica desligada até a conferência dela. Desligada, nada muda (o pedido, a estrutura e a página de sempre);
+ * - a chave de cada nicho: ligada na odontologia, na barbearia e na pizzaria (cada uma depois da conferência visual
+ *   do nicho). Desligada, nada muda (o pedido, a estrutura e a página de sempre);
  * - o contexto do pedido: a lista curta de direções pelos dados da empresa (sinais.js) e os DNAs dos últimos sites;
  * - criar: o DNA conferido com os fatos do nicho (sem outra chamada à IA), a direção de hoje que acompanha (as páginas
  *   de agendamento e do painel e o .zip usam) e a estrutura de hoje montada pelo plano;
@@ -19,7 +19,7 @@ const S = require('./semelhanca');
 const { adaptadorDe } = require('./pagina');
 
 // Os nichos com o motor novo ligado (cada um é ligado depois da conferência visual dele)
-const LIGADOS = new Set(['odontologia', 'barbearia']);
+const LIGADOS = new Set(['odontologia', 'barbearia', 'pizzaria']);
 // Os nichos com banco de imagens ilustrativas (a direção imersiva cabe mesmo sem foto da empresa)
 const COM_BANCO = ['odontologia'];
 const RECENTES = 20;
@@ -90,7 +90,7 @@ function estruturar(lead, projeto, { restricoes = {} } = {}) {
     const alvo = comProjeto(lead, semArte);
     const r = A.estrutura(alvo, { restricoes, fatosDaClinica: A.fatos(alvo) });
     const plano = `Plano: ${r.criativo.plano.map(s => `${s.secao} ${s.desenho}`).join(' > ')}.`;
-    // Os nichos sem a estrutura de hoje (a barbearia): só o plano
+    // Os nichos sem a estrutura de hoje (a barbearia e a pizzaria): só o plano
     if (!r.arte) return { projeto: { ...semArte, criativo: r.criativo }, evento: ['estrutura', `${plano}${r.trocas.length ? ` Trocas: ${r.trocas.join('; ')}.` : ''}`] };
     const E = require('../odontologia-estrutura');
     const tr = r.trocas.concat(r.arte.registro ? r.arte.registro.trocas : []);
