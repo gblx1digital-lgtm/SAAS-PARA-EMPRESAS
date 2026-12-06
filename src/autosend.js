@@ -219,6 +219,8 @@ function podeEnviar(l) {
   if (previa.aprovada(l)) return true; // aprovada por você (vale também no modo automático)
   if (previa.aprovarAntes()) return false;
   if (!previa.ligada()) return true;
+  // Odontologia: o site antigo espera ser refeito com o padrão novo antes de sair sozinho (se não der, as regras de sempre)
+  if (previa.esperaPadraoNovo(l)) return false;
   return Boolean(l.previa && l.previa.versao === 2 && l.previa.situacao === 'publicada');
 }
 
@@ -237,7 +239,8 @@ function motivoParaParar(l) {
 
 /**
  * Mantém até 5 empresas preparadas à frente, uma por vez (só com o robô ligado):
- * primeiro a mensagem que faltou num site pronto; depois o site da próxima empresa da fila.
+ * primeiro a mensagem que faltou num site pronto; depois, na odontologia, os sites antigos que esperam aprovação,
+ * refeitos com o padrão novo (com o padrão de qualidade guardado); depois o site da próxima empresa da fila.
  */
 function prepararAFrente(cfg, now = Date.now()) {
   if (!cfg.enabled || now < prepararDepois || !volume.atual().persistente || !ia.configurada() || messages.missingSenderName(storage.read('settings', {})) || ia.limiteAtingido(now)) return;
@@ -246,6 +249,13 @@ function prepararAFrente(cfg, now = Date.now()) {
   const semMensagem = fila.find(l => preparada(l) && previa.pronta(l) && !ia.pronta(l) && !l.contactedAt);
   if (previa.ligada() && semMensagem) {
     ia.preparar(semMensagem, { motivo: 'envio' }).catch(e => falhaDaIA(semMensagem, e));
+    return;
+  }
+  // Odontologia: um site antigo por vez, refeito com o padrão novo (com cópia do anterior), dentro do limite do dia
+  const antiga = previa.ligada() ? previa.proximaPadraoNovo(fila, now) : null;
+  if (antiga) {
+    if (previa.limiteDoDia(now) || leads.all().some(l => previa.montando(l))) return;
+    previa.refazerComPadrao(antiga).catch(e => falhaDaIA(antiga, e));
     return;
   }
   if (fila.filter(preparada).length >= PREPARAR_A_FRENTE) return;
@@ -552,5 +562,6 @@ function start() {
 
 module.exports = {
   start, tick, describe, config, saveConfig, queue, available, preview, painelAprovar, preparada, podeEnviar, falhaPendente, log, replies, handleIncoming, handleOutgoing,
+  prepararAFrente,
   phoneVariants, LIMITS: { MIN_GAP_MS, HOUR_MS, MAX_PER_HOUR_CEILING, MAX_PER_DAY_CEILING, RECOMMENDED, SCALE, PREPARAR_A_FRENTE }
 };

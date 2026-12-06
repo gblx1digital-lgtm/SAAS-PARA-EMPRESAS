@@ -1731,10 +1731,12 @@ function renderAprovar(d, forcar = '') {
   if (elP) {
     elP.hidden = !pd;
     elP.className = pd && !pd.atual && !pd.capturando ? 'small ap-aviso' : 'muted small';
+    const n = pd ? pd.esperando || 0 : 0;
+    const sites = `${n} site${n === 1 ? '' : 's'} de odontologia`;
     elP.innerHTML = !pd ? '' : pd.atual
-      ? `Padrão de qualidade da odontologia: <strong>${esc(pd.atual.nome)}</strong> (desde ${esc(dataCurta(pd.atual.marcadoEm))}). A revisão de cada site novo de odontologia compara o acabamento com ele.`
+      ? `Padrão de qualidade da odontologia: <strong>${esc(pd.atual.nome)}</strong> (desde ${esc(dataCurta(pd.atual.marcadoEm))}). A revisão de cada site novo de odontologia compara o acabamento com ele.${n ? ` Com o robô ligado, ele refaz ${sites} do modelo anterior com o padrão novo, um por vez (o link continua o mesmo).` : ''}`
       : pd.capturando ? 'Guardando o padrão de qualidade da odontologia (leva cerca de 1 minuto)...'
-        : `<strong>Ainda não há padrão de qualidade da odontologia.</strong> ${pd.motivo ? `${esc(pd.motivo)} ` : ''}Abra a ficha de um site de odontologia no ar e clique em <strong>Usar como padrão de qualidade</strong>.`;
+        : `<strong>${n ? `Esperando o padrão de qualidade para refazer ${sites}.` : 'Ainda não há padrão de qualidade da odontologia.'}</strong> ${pd.motivo ? `${esc(pd.motivo)} ` : ''}Abra a ficha de um site de odontologia no ar e clique em <strong>Usar como padrão de qualidade</strong>.`;
   }
   reconciliar($('#ap-falhas'), falhas, cardFalha, forcar);
   reconciliar($('#ap-montando'), d.montando, cardMontando, forcar);

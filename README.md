@@ -421,6 +421,46 @@ Nos sites de **odontologia**, o botão principal **Agendar avaliação** abre o 
 - **Movimento:** o título do topo entra palavra por palavra, as fotos se revelam ao rolar, há um parallax leve no computador e os botões e cartões reagem ao toque. Com "reduzir movimento" ligado no aparelho, tudo fica parado e visível.
 - **Computador:** o conteúdo ocupa até 1280 px de largura (1400 px nas telas grandes), com textos maiores.
 
+### Padrão premium: estrutura própria, conferência e padrão de qualidade
+
+**Cada clínica com a sua estrutura.** A IA monta a estrutura de cada site pela análise da clínica (público, tratamentos, posicionamento, fotos e se é uma dentista ou uma clínica). Ela escolhe a ordem das seções e o desenho de cada uma num catálogo:
+- **abertura:** dividida, arco, orgânica, editorial, mosaico ou tela cheia;
+- **tratamentos:** lista, cartões, destaque, **abas** (as áreas, como Prevenção e Estética, com uma foto no painel) ou **carrossel** (cartões altos com foto; no celular, o próximo aparece pela metade);
+- **clínica:** foto ao lado, **faixa** (foto de ponta a ponta com o texto num cartão) ou **manifesto** (o texto em letra grande e os diferenciais numerados);
+- **"Para cada momento":** cartões ou **lista**;
+- **final:** foto, **dividido** (com os próximos horários) ou **cartão**;
+- **faixa de agendamento** no meio da página, quando os botões de agendar ficariam longe.
+
+O sistema confere cada escolha:
+- o conteúdo precisa comportar o desenho (abas pedem 5 tratamentos ou mais em 2 áreas; o carrossel, 4 ou mais);
+- o padrão mínimo: foto a cada duas seções, fundos alternados e nunca duas seções de cartões seguidas;
+- a estrutura não pode repetir a dos últimos 8 sites de odontologia.
+
+O histórico do site mostra o que a IA pediu, o que ficou e o motivo de cada troca. Sem JavaScript, abas e carrossel mostram tudo em sequência; com "reduzir movimento", tudo fica parado.
+
+**Conferência automática antes de Aprovar.** Além das capturas e da nota, o navegador mede:
+- espaço vazio, inclusive nas laterais;
+- trecho longo sem foto;
+- a distância entre os botões de agendar e o botão na primeira dobra;
+- foto esticada;
+- texto pequeno e acessibilidade.
+
+O que é de estrutura o sistema corrige sozinho e confere de novo, sem gastar IA ("Estrutura ajustada pelas medições", no histórico). Depois, a revisão da IA vê a página inteira legível, no computador e no celular.
+
+**Padrão de qualidade (Ortoclin).** A revisão de cada site novo de odontologia compara o acabamento com um site de referência. Compara o acabamento, não o layout: a estrutura de cada clínica continua própria.
+- **Na primeira vez, sozinho:** o sistema marca o site de odontologia mais recente com "Ortoclin" no nome. O site precisa estar no ar: ele é conferido de novo no navegador, e uma cópia das capturas e das medições fica guardada, mesmo depois que o site vencer.
+- **Para trocar:** na ficha de outro site de odontologia, **Usar como padrão de qualidade**. Na ficha do padrão, **Tirar padrão**. A aba **Aprovar** mostra o padrão atual, ou avisa quando ainda não há (e por quê).
+- **Abaixo do padrão** em qualquer critério, a nota fica abaixo de 9: o site aparece em Aprovar com o aviso e nunca sai sozinho pelo envio automático.
+- **Limites das medições:** se ajustam ao padrão, nunca mais exigentes que ele.
+- **Custo:** as capturas do padrão ficam em cache por 1 hora. Normalmente, US$ 0,03 a 0,05 a mais por site.
+
+**Sites de odontologia do modelo anterior.** Com o padrão guardado e o robô ligado, ele refaz com o padrão novo, um por vez e dentro do limite de sites por dia, os sites de odontologia do modelo anterior que aparecem em **Aprovar**: não aprovados, não enviados e sem mensagem editada por você.
+- O link continua o mesmo, e a mensagem é reescrita com ele (como no **Refazer site**).
+- **Antes, ele guarda uma cópia.** O site anterior volta, e o histórico explica, quando a montagem falha, quando a IA não monta o projeto, quando o site novo sai com erro ou quando o sistema reinicia no meio. Nesses casos, ele não tenta de novo.
+- Sem crédito, sem chave ou no limite do dia, o site anterior fica e o robô tenta de novo depois.
+- **Não mudam:** os aprovados, os enviados e o padrão. Para refazer um deles, clique em **Refazer site**.
+- Enquanto não houver padrão, a aba Aprovar mostra quantos esperam. Com o envio automático sem aprovação, esses sites esperam ser refeitos antes de sair.
+
 ### Imagens ilustrativas (banco do sistema)
 
 Sem foto boa da clínica, o site usa o **banco de imagens ilustrativas** que já vem no sistema: 37 fotos do Pexels (uso comercial liberado, sem custo), escolhidas e conferidas uma a uma, em `src/site/ilustrativas/odontologia/`. Nenhuma visita ao site chama o Pexels.
@@ -469,6 +509,7 @@ Funciona como a das barbearias: o mesmo quadro **Versão oficial** na ficha, a s
   3. em **Funcionamento**, confere o horário;
   4. clica em **Abrir agenda para pacientes**.
 - **Pedidos:** o atendimento que o consultório confirma grava como "Aguardando confirmação", já segurando o horário. Confirmar e recusar ficam no **Início** do painel. O motivo da recusa fica só no histórico do consultório; o paciente vê apenas que o consultório não pôde confirmar.
+- **A tela de confirmação segue o pedido:** se o consultório recusa ou cancela depois, o paciente que volta a ela vê "O consultório não pôde confirmar este horário" ou "Este agendamento foi cancelado", com **Escolher outro horário** (e sem os botões de agenda do celular).
 - **Sem horário duplicado:** como na barbearia, 20 pedidos ao mesmo tempo para o mesmo horário confirmam só 1, nos dois tipos de confirmação. O pedido que aguarda conta no limite de 4 agendamentos futuros por WhatsApp.
 - **CRO no site:** o responsável técnico e o CRO aparecem no rodapé, na página de privacidade, na seção do profissional e na equipe.
 - **Exportar .zip:** só sai com o CRO preenchido. Os botões **Agendar** levam ao agendamento de verdade, e só os atendimentos ativos aparecem.
@@ -544,6 +585,10 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
   - o .zip.
 - O `test/odontologia.js` e o `test/odontologia-agenda.js` conferem o site de odontologia (as 7 identidades, as imagens ilustrativas sempre com o selo e longe da equipe e da estrutura, as fotos autorizadas só no oficial, as regras dos textos, nada de avaliação) e o agendamento e o painel da demonstração.
 - O `test/ilustrativas.js` confere o banco de imagens ilustrativas: os arquivos do catálogo e seus limites de tamanho, as regras de onde cada foto pode aparecer e a escolha fixa por clínica e variada entre clínicas.
+- O `test/odontologia-estrutura.js` e o `test/odontologia-modulos.js` conferem a estrutura própria da odontologia: cada módulo nas 7 identidades (demonstração e oficial), abas e carrossel sem JavaScript, as regras do montador, 50 clínicas com estruturas variadas, a mesma clínica dando sempre a mesma página e a correção automática pelas medições.
+- O `test/odontologia-padrao.js` confere o padrão de qualidade: a régua e as capturas do padrão antes das do site na revisão (com cache), o pedido igual ao de sempre sem padrão e nos outros nichos, marcar e tirar com login, a cópia que sobrevive ao vencimento e a marcação automática (com um nome fictício).
+- O `test/odontologia-refazer.js` confere o robô refazendo os sites do modelo anterior: quem é refeito e quem não é, um por vez, o limite do dia, a cópia que volta (falha, projeto padrão, site com erro e reinício no meio) e o modo automático.
+- O `test/regressao.js` confere que o HTML dos outros nichos e o das prévias de odontologia do modelo anterior continuam idênticos.
 - O `test/consultorio-oficial.js` confere a versão oficial do consultório, também com um servidor de verdade:
   - ativação só com o responsável técnico e o CRO;
   - 20 pedidos ao mesmo tempo para o mesmo horário: só 1, nos dois tipos de confirmação;
@@ -555,7 +600,8 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
 
 Para testar o agendamento e o painel num navegador de verdade, no celular e no computador (usa o mesmo Chromium da conferência):
 - barbearia: a demonstração (`test/agenda-navegador.js`) e a versão oficial (`test/oficial-navegador.js`: duas abas disputando o mesmo horário, internet caindo, login e painel do dono);
-- odontologia: a demonstração (`test/odontologia-navegador.js`) e a versão oficial (`test/consultorio-navegador.js`: o paciente nos dois tipos de confirmação, o consultório confirma e recusa no painel e o paciente vê a resposta, duas abas disputando o mesmo horário);
+- odontologia: a demonstração (`test/odontologia-navegador.js`), os módulos da estrutura própria (`test/odontologia-modulos-navegador.js`: abas e carrossel com clique e teclado, fotos e selos, botão na primeira dobra, movimento reduzido, de 360 a 1440 px) e a versão oficial (`test/consultorio-navegador.js`: o paciente nos dois tipos de confirmação, o consultório confirma e recusa no painel e o paciente vê a resposta, a resposta que se perde no caminho, duas abas disputando o mesmo horário);
+- a conferência completa dos sites (`test/qa-navegador.js`), com as medições da odontologia;
 - nos dois nichos, a mesma rotina com que a conferência dos sites percorre o agendamento.
 
 ```bash

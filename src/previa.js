@@ -147,7 +147,7 @@ const EVENTOS = {
   mensagem: 'Mensagem escrita', mensagem_erro: 'Mensagem com erro', aprovado: 'Aprovado', enviado: 'Enviado',
   aberto: 'Primeira abertura', aberto_painel: 'Painel aberto', desativado: 'Desativado', reativado: 'Reativado', exportado: 'Exportado',
   pulado: 'Empresa pulada', interrompido: 'Montagem interrompida', erro: 'Erro', falha: 'Não deu para montar',
-  estrutura: 'Estrutura do site', padrao: 'Padrão de qualidade'
+  estrutura: 'Estrutura do site', padrao: 'Padrão de qualidade', padrao_novo: 'Padrão novo'
 };
 function evento(lead, tipo, detalhe = '') {
   if (!lead.previa) return;
@@ -572,6 +572,11 @@ async function montar(lead, { motivo }) {
 function iniciar() {
   let mudou = false;
   for (const l of leads.all()) {
+    // Odontologia: o sistema reiniciou no meio de um "refazer com o padrão novo": o site anterior volta (refazerComPadrao)
+    if (l.refazerPadrao && l.refazerPadrao.copia) {
+      voltarCopia(l, 'o sistema reiniciou no meio');
+      mudou = true;
+    }
     if (l.montagem) {
       l.previaFalha = {
         em: new Date().toISOString(), inicio: l.montagem.inicio || null, etapa: '', tipo: 'interrompida',
@@ -820,6 +825,7 @@ function marcarPadrao(lead, { automatico = false } = {}) {
         nota: q ? { media: q.media, minima: q.minima } : null, medidas: conf.odonto.medidas
       });
       if (!automatico) padraoQ.registrarAutomatico({ feito: true, manual: true });
+      lead.previa.foiPadrao = true; // o robô nunca refaz um site que foi o padrão (refazerComPadrao)
       evento(lead, 'padrao', `${automatico ? 'Marcado sozinho (pelo nome)' : 'Marcado'} como padrão de qualidade da odontologia: a revisão dos próximos sites compara o acabamento com este.`);
       return novo;
     } catch (e) {
@@ -886,16 +892,110 @@ function infoPadrao(lead) {
 /** O padrão na aba Aprovar: o atual, ou por que a marcação automática não deu certo. */
 function painelPadrao(now = Date.now()) {
   const a = padraoQ.atual();
-  if (a) return { atual: { nome: a.nome, marcadoEm: a.marcadoEm, automatico: a.automatico }, capturando: Boolean(padraoEmCaptura) };
+  const esperando = leads.all().filter(l => esperaPadraoNovo(l, now)).length; // sites antigos esperando ser refeitos
+  if (a) return { atual: { nome: a.nome, marcadoEm: a.marcadoEm, automatico: a.automatico }, capturando: Boolean(padraoEmCaptura), esperando };
   const est = padraoQ.automatico();
-  return { atual: null, capturando: Boolean(padraoEmCaptura), motivo: est && !est.feito ? est.motivo || '' : '' };
+  return { atual: null, capturando: Boolean(padraoEmCaptura), motivo: est && !est.feito ? est.motivo || '' : '', esperando };
+}
+
+// ─── Refazer com o padrão novo (odontologia antiga que espera aprovação) ──────
+const pastaCopia = (slug) => path.join(storage.DATA_DIR, 'copias-padrao', slug);
+const clone = (o) => (o === undefined ? undefined : JSON.parse(JSON.stringify(o)));
+/** Site de odontologia feito antes do padrão novo (sem estrutura própria)? */
+const antigaOdonto = (l) => Boolean(l && ehOdonto(l) && l.previa && l.previa.versao === 2 && l.previa.projeto && !l.previa.projeto.arte);
+
+/**
+ * Espera ser refeito com o padrão novo: site antigo de odontologia (sem estrutura própria) que aparece em Aprovar, no ar
+ * e dentro da validade, não aprovado, não enviado, com a mensagem sem edição sua, sem falha pendente nem montagem em
+ * andamento, que não é (nem foi) o padrão de qualidade e que ainda não foi tentado.
+ */
+function esperaPadraoNovo(l, now = Date.now()) {
+  if (!antigaOdonto(l) || l.contactedAt || l.autoSkip || l.status !== 'novo') return false;
+  if (l.aprovacao || (l.ia && l.ia.editada) || l.refazerPadrao || l.previaFalha) return false;
+  if (!valida(l, now) || desativada(l) || montando(l) || l.previa.situacao === 'montando') return false;
+  const a = padraoQ.atual();
+  return !((a && a.leadId === l.id) || l.previa.foiPadrao || semAcento(l.name).includes(semAcento(NOME_PADRAO_INICIAL)));
+}
+
+/**
+ * O próximo site antigo a refazer com o padrão novo (o robô, um por vez): só com o padrão de qualidade guardado. As da
+ * fila do robô vêm primeiro, na ordem dela; depois as outras que aparecem em Aprovar, das mais antigas para as novas.
+ */
+function proximaPadraoNovo(fila = [], now = Date.now()) {
+  if (!padraoQ.atual()) return null;
+  const naFila = fila.find(l => esperaPadraoNovo(l, now));
+  if (naFila) return naFila;
+  const ids = new Set(fila.map(l => l.id));
+  return leads.all().filter(l => !ids.has(l.id) && esperaPadraoNovo(l, now))
+    .sort((a, b) => String(a.previa.criadaEm || '').localeCompare(String(b.previa.criadaEm || '')))[0] || null;
+}
+
+/**
+ * Refaz com o padrão novo: guarda uma cópia do site (a prévia, a mensagem e os arquivos) e monta de novo, com o mesmo
+ * link (a mensagem é reescrita com ele, como no Refazer site). A cópia volta quando a montagem falha, quando a IA não
+ * monta o projeto (o site anterior é melhor que o projeto padrão), quando o site novo sai com erro e quando o sistema
+ * reinicia no meio (iniciar). Falta de crédito, de chave ou o limite do dia: a cópia volta e o robô tenta de novo
+ * depois (o erro sobe para ele); nos outros casos, uma vez só.
+ */
+async function refazerComPadrao(lead) {
+  const slug = lead.previa.slug;
+  const dir = pastaCopia(slug);
+  fs.rmSync(dir, { recursive: true, force: true });
+  if (fs.existsSync(fotos.pastaDaPrevia(slug))) fs.cpSync(fotos.pastaDaPrevia(slug), dir, { recursive: true });
+  lead.refazerPadrao = { inicio: new Date().toISOString(), copia: { previa: clone(lead.previa), ia: clone(lead.ia) } };
+  storage.save('leads');
+  storage.flush(); // a cópia precisa estar no disco antes de a montagem trocar o site
+  let falha = null;
+  try { await preparar(lead, { motivo: 'padrao' }); } catch (e) { falha = e; }
+  if (leads.find(lead.id) !== lead) { fs.rmSync(dir, { recursive: true, force: true }); return null; } // excluída no meio
+  const n = lead.previa;
+  const motivo = falha ? String(falha.message || falha).slice(0, 200)
+    : !n || !n.projeto || !n.projeto.arte ? 'a montagem não terminou'
+      : n.origem === 'padrao' ? 'a IA não montou o projeto, e o site anterior é melhor que o projeto padrão'
+        : n.situacao === 'com_erro' ? `o site novo saiu com erro${n.linkErro ? ` (${n.linkErro})` : ''}` : '';
+  if (!motivo) {
+    lead.refazerPadrao = { tentadoEm: new Date().toISOString(), resultado: 'refeito' };
+    fs.rmSync(dir, { recursive: true, force: true });
+    evento(lead, 'padrao_novo', 'Refeito com o padrão novo: estrutura própria, conferência completa e revisão comparada com o padrão de qualidade. O link continua o mesmo.');
+    storage.save('leads');
+    return lead.previa;
+  }
+  const deNovo = Boolean(falha && FATAIS.includes(falha.tipo)); // crédito, chave ou limite: tenta de novo depois
+  voltarCopia(lead, deNovo ? '' : motivo);
+  if (deNovo) throw falha;
+  return lead.previa;
+}
+
+/** Devolve o site anterior (a cópia de refazerComPadrao). motivo vazio: o robô tenta de novo depois. */
+function voltarCopia(lead, motivo) {
+  const c = lead.refazerPadrao && lead.refazerPadrao.copia;
+  if (!c || !c.previa) { delete lead.refazerPadrao; return; }
+  const slug = c.previa.slug;
+  const dir = pastaCopia(slug);
+  if (fs.existsSync(dir)) {
+    fotos.apagar(slug);
+    fs.mkdirSync(path.dirname(fotos.pastaDaPrevia(slug)), { recursive: true });
+    fs.renameSync(dir, fotos.pastaDaPrevia(slug));
+  }
+  lead.previa = c.previa;
+  if (c.ia === undefined) delete lead.ia; else lead.ia = c.ia;
+  delete lead.previaFalha;
+  delete lead.montagem;
+  delete lead.aprovacao;
+  if (motivo) {
+    lead.refazerPadrao = { tentadoEm: new Date().toISOString(), resultado: 'mantido', motivo };
+    evento(lead, 'padrao_novo', `Não deu para refazer com o padrão novo (${motivo}); o site anterior continua.`);
+  } else {
+    delete lead.refazerPadrao;
+  }
+  storage.save('leads');
 }
 
 module.exports = {
   base, configurada, ligada, aprovarAntes, sitesPorDia, sitesHoje, limiteDoDia, valida, pronta, desativada, urlPublica, urlDe, urlEnviavel, urlPainel, urlPainelEnviavel, porSlug, escolherFotos,
   preparar, montando, criando: montando, prepararTudo, validarLink, revalidar, iniciar, limparVencidas,
   aprovada, aprovar, desaprovar, desativar, reativar, exportar, registrarAbertura, registrarAberturaPainel, registrarEnvio, arquivoCaptura, info, evento, estruturar, recentesArte,
-  marcarPadrao, tirarPadrao, padraoAutomatico, infoPadrao, painelPadrao, motivoSemPadrao,
+  marcarPadrao, tirarPadrao, padraoAutomatico, infoPadrao, painelPadrao, motivoSemPadrao, esperaPadraoNovo, proximaPadraoNovo, refazerComPadrao,
   pagina: (lead) => pagina.pagina(lead, { base: base() }),
   css: (lead) => pagina.css(lead),
   icone: (lead) => pagina.iconeSvg(lead),
