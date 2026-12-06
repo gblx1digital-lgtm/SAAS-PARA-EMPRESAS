@@ -1155,6 +1155,11 @@ function blocosDe(c) {
 
 // ─── Estrutura própria (projeto.arte) ─────────────────────────────────────────
 /** A estrutura própria guardada no projeto ou null (as prévias de antes dela montam a página de sempre). */
+/** As fotos do banco que os últimos sites mostravam quando este foi criado (só no motor de direção criativa). */
+function bancoRecentesDe(projeto) {
+  const dna = projeto && projeto.criativo;
+  return dna && Array.isArray(dna.banco_recentes) ? dna.banco_recentes.filter(x => typeof x === 'string') : [];
+}
 function arteDe(projeto) {
   const a = projeto && projeto.arte;
   return a && a.versao === 1 && typeof a.topo === 'string' && Array.isArray(a.secoes) && a.secoes.length ? a : null;
@@ -1360,7 +1365,10 @@ function fotosDaPagina(c, { chave, id, pessoa, vr, arte = null }) {
     finalDeitada: mod('final') !== 'dividido',
     tratamentos: c.vitrine.map(x => ({ id: x.info.id, tema: x.info.foto })),
     evitar,
-    ...(arte ? { poupar: true } : {})
+    ...(arte ? { poupar: true } : {}),
+    // Motor de direção criativa: as fotos do banco dos últimos sites, guardadas no DNA quando o site foi criado (a
+    // página não muda depois, quando outros sites saem)
+    recentes: bancoRecentesDe(c.projeto)
   }) : null;
   let capa = aut && aut.topo ? aut.topo : comp === 'painel' ? null : c.capa;
   let extrasTopo = fotos.hero;

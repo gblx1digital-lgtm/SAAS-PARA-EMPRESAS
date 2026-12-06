@@ -154,10 +154,12 @@ function serveNaAbertura(f, comp) {
  * - tratamentos: [{ id, tema }] na ordem da página (id da biblioteca; tema da foto);
  * - evitar: assinaturas (dh) das fotos reais da página (nada quase igual a elas);
  * - poupar (só a estrutura própria): os lugares escolhidos antes preferem as fotos que não servem aos seguintes (a
- *   clínica e o final), para o banco pequeno de uma identidade não deixar o final sem foto.
+ *   clínica e o final), para o banco pequeno de uma identidade não deixar o final sem foto;
+ * - recentes (só o motor de direção criativa): os ids das fotos do banco que os últimos sites mostram, do site mais novo
+ *   ao mais velho. Cada lugar prefere uma foto fora da lista e, sem ela, a usada há mais tempo (nada deixa de caber).
  * Devolve { comp, topo, extras, sobre, experiencia, final, tratamentos: [foto|null], usadas: [foto] }.
  */
-function escolher({ chave, idt, pessoa = false, topo = [], extrasTopo = 0, sobre = false, sobreDeitada = false, experiencia = false, final = false, finalDeitada = true, tratamentos = [], evitar = [], poupar = false } = {}) {
+function escolher({ chave, idt, pessoa = false, topo = [], extrasTopo = 0, sobre = false, sobreDeitada = false, experiencia = false, final = false, finalDeitada = true, tratamentos = [], evitar = [], poupar = false, recentes = [] } = {}) {
   const vazio = { comp: null, topo: null, extras: [], sobre: null, experiencia: null, final: null, tratamentos: tratamentos.map(() => null), usadas: [] };
   const cat = catalogo();
   if (!cat) return vazio;
@@ -174,7 +176,16 @@ function escolher({ chave, idt, pessoa = false, topo = [], extrasTopo = 0, sobre
     return true;
   };
   const candidatas = (papel, uso, extra = () => true) => cat.fotos.filter(f => f.usos.includes(uso) && f.identidades.includes(idt) && podePessoa(f, papel) && livre(f) && extra(f));
-  const melhor = (lista, papel) => lista.reduce((a, f) => (!a || pontuacao(chaveTxt, papel, f.id) > pontuacao(chaveTxt, papel, a.id) ? f : a), null);
+  // recentes: a foto usada num site mais novo fica para depois (posição na lista; fora dela, nunca usada)
+  const idade = new Map();
+  (recentes || []).forEach((id, i) => { if (!idade.has(id)) idade.set(id, i); });
+  const semUso = (lista) => {
+    if (!idade.size || !lista.length) return lista;
+    const nota = (f) => (idade.has(f.id) ? idade.get(f.id) : Infinity);
+    const max = Math.max(...lista.map(nota));
+    return lista.filter(f => nota(f) === max);
+  };
+  const melhor = (lista, papel) => semUso(lista).reduce((a, f) => (!a || pontuacao(chaveTxt, papel, f.id) > pontuacao(chaveTxt, papel, a.id) ? f : a), null);
   const usar = (f) => {
     if (!f) return null;
     usadas.push(f);

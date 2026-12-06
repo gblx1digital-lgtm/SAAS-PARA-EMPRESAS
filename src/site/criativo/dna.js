@@ -345,8 +345,9 @@ function iguaisEm(a, b) {
 }
 
 /**
- * Troca os campos pedidos por outra opção da mesma direção (a correção da semelhança, sem IA): em cada campo, a opção
- * aceita pela direção, diferente da do site parecido, e a menos usada nos recentes. campos: nomes de CAMPOS e
+ * Troca os campos pedidos por outra opção da mesma direção (a correção da semelhança, sem IA): em cada campo, uma
+ * opção do padrão da direção (o que mais combina com ela) e, sem opção nova nele, uma das outras que ela aceita;
+ * sempre diferente da atual e da do site parecido, e a menos usada nos recentes. campos: nomes de CAMPOS e
  * 'tipografia', 'paleta' (gira a cor da marca para o destaque e troca o modo quando a direção tem outro), 'elementos'
  * e 'plano' (o adaptador troca o desenho das seções iguais). parecido: o DNA do site parecido.
  * Devolve { dna, trocas }.
@@ -359,11 +360,13 @@ function mutar(dna, campos, { parecido = null, recentes = [], adaptador = null, 
   for (const campo of campos) {
     if (CAMPOS.includes(campo)) {
       const atual = valorDe(novo, campo);
-      const { todas } = opcoesDaDirecao(dna.direcao, campo);
+      const { padrao, todas } = opcoesDaDirecao(dna.direcao, campo);
       const evitar = [atual, valorDe(parecido, campo)].filter(Boolean);
       // A primeira dobra só troca entre as que a empresa comporta (o adaptador sabe das fotos)
-      const lista = campo === 'primeira_dobra' && adaptador ? todas.filter(v => adaptador.dobraCabe(v, ctx)) : todas;
-      const v = menosUsada(lista.length ? lista : todas, campo, { ...op, evitar });
+      const cabe = (v) => campo !== 'primeira_dobra' || !adaptador || adaptador.dobraCabe(v, ctx);
+      const daDirecao = padrao.filter(v => cabe(v) && !evitar.includes(v));
+      const outras = todas.filter(v => cabe(v) && !evitar.includes(v));
+      const v = daDirecao.length ? menosUsada(daDirecao, campo, op) : outras.length ? menosUsada(outras, campo, op) : null;
       if (!v || v === atual) continue;
       aplicar(novo, campo, v);
       trocas.push(`${NOMES_CAMPO[campo] || campo}: ${atual} → ${v}`);

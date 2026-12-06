@@ -41,6 +41,7 @@ const E = require('./site/odontologia-estrutura');
 const padraoQ = require('./site/padrao');
 const motor = require('./site/criativo/motor');
 const DNA = require('./site/criativo/dna');
+const SEM = require('./site/criativo/semelhanca');
 
 const VALIDADE_MS = 30 * 86400000;
 const MAX_FOTOS = 8;
@@ -149,13 +150,14 @@ const EVENTOS = {
   mensagem: 'Mensagem escrita', mensagem_erro: 'Mensagem com erro', aprovado: 'Aprovado', enviado: 'Enviado',
   aberto: 'Primeira abertura', aberto_painel: 'Painel aberto', desativado: 'Desativado', reativado: 'Reativado', exportado: 'Exportado',
   pulado: 'Empresa pulada', interrompido: 'Montagem interrompida', erro: 'Erro', falha: 'Não deu para montar',
-  estrutura: 'Estrutura do site', padrao: 'Padrão de qualidade', padrao_novo: 'Padrão novo'
+  estrutura: 'Estrutura do site', padrao: 'Padrão de qualidade', padrao_novo: 'Padrão novo', semelhanca: 'Comparação com os anteriores'
 };
 function evento(lead, tipo, detalhe = '') {
   if (!lead.previa) return;
   const h = lead.previa.historico || (lead.previa.historico = []);
-  // A estrutura do site (odontologia) leva o pedido da IA, o que ficou e o motivo de cada troca
-  h.push({ em: new Date().toISOString(), tipo, detalhe: String(detalhe || '').slice(0, tipo === 'estrutura' ? 700 : 300) });
+  // A estrutura do site (odontologia) leva o pedido da IA, o que ficou e o motivo de cada troca; a comparação com os
+  // anteriores, em quê ficou parecido, o que a correção trocou e o resultado
+  h.push({ em: new Date().toISOString(), tipo, detalhe: String(detalhe || '').slice(0, tipo === 'estrutura' || tipo === 'semelhanca' ? 700 : 300) });
   if (h.length > 80) h.splice(0, h.length - 80);
   storage.save('leads');
 }
@@ -231,20 +233,29 @@ function estruturar(lead, projeto, { restricoes } = {}) {
  * problemas de estrutura medidos (espaço vazio, laterais vazias, trecho sem foto, convites longe e foto esticada) viram
  * restrições para o montador (E.correcoes); com uma estrutura diferente, o site é conferido de novo, numa pasta à
  * parte, e fica a versão que mediu melhor (menos problemas de estrutura e nenhum erro técnico a mais). Uma vez por
- * site. Devolve { projeto, conf, restricoes } quando a versão ajustada ficou (a conferência dela passa para a pasta
+ * site. Devolve { projeto, conf, restricoes, sem } quando a versão ajustada ficou (a conferência dela passa para a pasta
  * da rodada); null quando nada mudou (a página e a conferência continuam as de antes).
+ * Motor novo (sem: a comparação com os sites anteriores): parecido demais com um deles entra na mesma reconferência. O
+ * DNA troca o que mais pesa na semelhança, dentro da direção escolhida (motor.variar), e fica a versão melhor: a
+ * estrutura não piora, nenhum erro técnico a mais e menos parecida pelo que a página mostra (ou com menos problemas
+ * de estrutura). Um site que não era parecido não pode ficar parecido.
  */
-async function ajustarEstrutura(lead, projeto, conf, { slug, pasta, restricoes = {} }) {
+async function ajustarEstrutura(lead, projeto, conf, { slug, pasta, restricoes = {}, sem = null }) {
   const QO = require('./site/qa-odontologia');
-  const antes = QO.gravidade(conf.odonto);
-  if (!antes || !projeto || !projeto.arte) return null;
-  const problemas = conf.odonto.problemas.filter(QO.deEstrutura);
+  const antes = conf.odonto ? QO.gravidade(conf.odonto) : 0;
+  const parecido = Boolean(sem && sem.parecido && DNA.criativoDe(projeto));
+  if ((!antes && !parecido) || !projeto || !projeto.arte) return null;
+  const problemas = antes ? conf.odonto.problemas.filter(QO.deEstrutura) : [];
   const porque = problemas.map(QO.curto).join('; ');
-  const cor = E.correcoes(projeto.arte, problemas, restricoes);
-  if (!cor) return null;
-  const est = estruturar(lead, projeto, { restricoes: cor.restricoes });
+  const cor = antes ? E.correcoes(projeto.arte, problemas, restricoes) : null;
+  const novas = cor ? cor.restricoes : restricoes;
+  const v = parecido ? motor.variar(lead, projeto, sem, { restricoes: novas }) : null;
+  if (parecido && !v) evento(lead, 'semelhanca', `${maiuscula(SEM.texto(sem))}. Nada a trocar sem sair da direção escolhida; a melhoria da IA tenta.`);
+  if (!cor && !v) return null;
+  const est = v ? { projeto: v.projeto } : estruturar(lead, projeto, { restricoes: novas });
   const difs = est.projeto.arte ? E.diferencas(projeto.arte, est.projeto.arte) : [];
-  if (!difs.length) {
+  const trocas = v ? v.trocas : [];
+  if (!difs.length && !trocas.length) {
     evento(lead, 'estrutura', `Medições: ${porque}. Não há outra estrutura possível com o conteúdo desta clínica; a revisão da IA decide.`);
     return null;
   }
@@ -253,20 +264,84 @@ async function ajustarEstrutura(lead, projeto, conf, { slug, pasta, restricoes =
   storage.save('leads');
   const pasta2 = `${pasta}-ajuste`;
   fs.rmSync(pasta2, { recursive: true, force: true });
-  const conf2 = await qa.conferir(urlLocal(slug), { pasta: pasta2, odonto: true, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: padraoQ.limites() });
-  const depois = conf2.disponivel && conf2.odonto && !conf2.odonto.erro ? QO.gravidade(conf2.odonto) : Infinity;
-  if (!(depois < antes) || (conf2.erros || []).length > (conf.erros || []).length) {
+  const conf2 = await qa.conferir(urlLocal(slug), { pasta: pasta2, ...opcoesDaConferencia(lead) });
+  // Com as medições da odontologia na primeira conferência, a segunda precisa delas (sem elas, não mediu melhor)
+  const depois = !conf2.disponivel ? Infinity : conf.odonto ? (conf2.odonto && !conf2.odonto.erro ? QO.gravidade(conf2.odonto) : Infinity) : 0;
+  const sem2 = semelhancaDe(lead, est.projeto, conf2);
+  // Menos parecida pelo que a página mostra (sem o DNA: trocar só o que foi declarado não conta como melhora)
+  const chave = (m) => (m ? Math.max(m.pagina ?? m.total, m.dobra * SEM.LIMITES.total / SEM.LIMITES.dobra) : Infinity);
+  const melhorou = parecido ? depois <= antes && (depois < antes || chave(sem2) < chave(sem) - 0.01) : depois < antes;
+  const ficouParecido = !parecido && sem2 && sem2.parecido;
+  const resumoTrocas = trocas.length ? `${trocas.slice(0, 5).join('; ')}${trocas.length > 5 ? ` e mais ${trocas.length - 5}` : ''}` : '';
+  if (!melhorou || ficouParecido || (conf2.erros || []).length > (conf.erros || []).length) {
     lead.previa.projeto = projeto;
     storage.save('leads');
     fs.rmSync(pasta2, { recursive: true, force: true });
-    evento(lead, 'estrutura', `Medições: ${porque}. A estrutura ajustada (${difs.join('; ')}) não mediu melhor; ficou a anterior.`);
+    if (cor) evento(lead, 'estrutura', `Medições: ${porque}. A estrutura ajustada (${difs.join('; ')}) não mediu melhor; ficou a anterior.`);
+    if (parecido) evento(lead, 'semelhanca', `${maiuscula(SEM.texto(sem))}. O ajuste sem IA (${resumoTrocas}) não ficou melhor; ficou a versão anterior.`);
     return null;
   }
   fs.rmSync(pasta, { recursive: true, force: true });
   fs.renameSync(pasta2, pasta);
-  const restam = conf2.odonto.problemas.filter(QO.deEstrutura).map(QO.curto);
-  evento(lead, 'estrutura', `Estrutura ajustada pelas medições (${porque}): ${difs.join('; ')}.${restam.length ? ` Depois do ajuste: ${restam.join('; ')}.` : ' Depois do ajuste, as medições de estrutura passaram.'}`);
-  return { projeto: est.projeto, conf: conf2, restricoes: cor.restricoes };
+  if (cor) {
+    const restam = conf2.odonto.problemas.filter(QO.deEstrutura).map(QO.curto);
+    evento(lead, 'estrutura', `Estrutura ajustada pelas medições (${porque}): ${difs.join('; ')}.${restam.length ? ` Depois do ajuste: ${restam.join('; ')}.` : ' Depois do ajuste, as medições de estrutura passaram.'}`);
+  }
+  if (parecido) {
+    evento(lead, 'semelhanca', `${maiuscula(SEM.texto(sem))}. Ajuste sem IA: ${resumoTrocas}. Depois: ${sem2 ? SEM.texto(sem2) : 'sem a comparação'}.`);
+    if (v.evento && !cor) evento(lead, ...v.evento);
+  }
+  return { projeto: est.projeto, conf: conf2, restricoes: novas, sem: sem2 };
+}
+
+const maiuscula = (t) => (t ? t[0].toUpperCase() + t.slice(1) : '');
+
+/** As opções da conferência no navegador: as medições da odontologia e a assinatura visual (a comparação). */
+function opcoesDaConferencia(lead) {
+  return { ...(ehOdonto(lead) ? { odonto: true, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: padraoQ.limites() } : {}), assinatura: { nome: lead.name } };
+}
+
+/**
+ * Motor novo: o site mais parecido entre os anteriores (src/site/criativo/semelhanca.js: os últimos 20 de todos os
+ * nichos e os 10 do nicho), pela assinatura medida na conferência. null nos sites de antes do motor novo, sem
+ * assinatura ou sem sites anteriores com assinatura.
+ */
+function semelhancaDe(lead, projeto, conf) {
+  const dna = DNA.criativoDe(projeto);
+  if (!dna || !conf || !conf.assinatura) return null;
+  return SEM.maisParecido(conf.assinatura, dna, SEM.vizinhos(lead, leads.all()));
+}
+
+/** A melhor rodada (revisao.melhor); no motor novo, a que não ficou parecida com um site anterior vem antes, sem erro e com a nota perto. */
+function melhorRodada(a, b) {
+  if (a && b && a.sem && b.sem && Boolean(a.sem.parecido) !== Boolean(b.sem.parecido) && a.situacao !== 'com_erro' && b.situacao !== 'com_erro') {
+    const [p, np] = a.sem.parecido ? [a, b] : [b, a];
+    if ((np.qualidade.minima ?? -1) >= (p.qualidade.minima ?? -1) - 1) return np;
+  }
+  return revisao.melhor(a, b);
+}
+
+const ASSINAR_POR_SITE = 4;
+/**
+ * Motor novo: os sites anteriores sem assinatura (feitos antes da comparação) que entram na comparação ganham a
+ * assinatura agora, os mais novos primeiro, até 4 por site novo (cerca de 3 s cada), na fila da conferência. Só os que
+ * ainda abrem (válidos e ativos). Devolve quantos ganharam.
+ */
+async function completarAssinaturas(lead, max = ASSINAR_POR_SITE) {
+  const todos = leads.all().filter(l => l !== lead && l.id !== lead.id && l.previa && l.previa.versao === 2 && l.previa.projeto)
+    .sort((a, b) => String(b.previa.criadaEm).localeCompare(String(a.previa.criadaEm)));
+  const janela = [...new Set([...todos.slice(0, SEM.RECENTES), ...todos.filter(l => l.segment === lead.segment).slice(0, SEM.DO_NICHO)])];
+  const faltam = janela.filter(l => !(l.previa.assinatura && l.previa.assinatura.v === 1) && !l.previa.assinaturaFalhou && valida(l) && !desativada(l) && !l.montagem && l.previa.situacao !== 'montando').slice(0, max);
+  if (!faltam.length) return 0;
+  const r = await qa.assinaturas(faltam.map(l => ({ url: urlLocal(l.previa.slug), nome: l.name })));
+  let n = 0;
+  r.forEach((x, i) => {
+    const l = faltam[i];
+    if (leads.find(l.id) !== l || !l.previa || l.previa.slug !== new URL(x.url).pathname.split('/').pop()) return;
+    if (x.assinatura) { l.previa.assinatura = x.assinatura; n++; } else if (!/sem navegador/.test(x.erro || '')) l.previa.assinaturaFalhou = new Date().toISOString();
+  });
+  storage.save('leads');
+  return n;
 }
 
 // ─── Validação do link público ────────────────────────────────────────────────
@@ -466,20 +541,27 @@ async function montar(lead, { motivo }) {
   let fatal = null;
   let atual = projeto;
   let restricoes = {}; // odontologia: o que a correção automática da estrutura pediu (vale também na melhoria)
+  // Motor novo: os sites anteriores sem assinatura ganham a deles antes da comparação (poucos por vez)
+  if (DNA.criativoDe(projeto)) await completarAssinaturas(lead);
   for (let n = 1; n <= MAX_RODADAS; n++) {
     lead.previa.projeto = atual;
     storage.save('leads');
     etapa(lead, 'conferindo', n);
     const pasta = path.join(fotos.pastaDaPrevia(slug), `rodada-${n}`);
     fs.rmSync(pasta, { recursive: true, force: true });
-    // Odontologia: os limites das medições se ajustam ao padrão de qualidade, quando há (nunca mais exigentes que ele)
-    let conf = await qa.conferir(urlLocal(slug), { pasta, ...(ehOdonto(lead) ? { odonto: true, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: padraoQ.limites() } : {}) });
+    // Odontologia: os limites das medições se ajustam ao padrão de qualidade, quando há (nunca mais exigentes que ele).
+    // Todos: a assinatura visual do site (a comparação com os sites anteriores)
+    let conf = await qa.conferir(urlLocal(slug), { pasta, ...opcoesDaConferencia(lead) });
+    // Motor novo: o site mais parecido entre os anteriores
+    let sem = semelhancaDe(lead, atual, conf);
     // Odontologia, na primeira rodada: os problemas de estrutura medidos são corrigidos sem IA e o site é conferido
-    // de novo (fica a versão que mediu melhor); só depois vem a revisão
-    if (n === 1 && conf.disponivel && ehOdonto(lead) && atual.arte && leads.find(lead.id) === lead) {
-      const aj = await ajustarEstrutura(lead, atual, conf, { slug, pasta, restricoes });
-      if (aj) ({ projeto: atual, conf, restricoes } = aj);
+    // de novo (fica a versão que mediu melhor); só depois vem a revisão. Motor novo: o parecido demais também
+    if (n === 1 && conf.disponivel && (ehOdonto(lead) || DNA.criativoDe(atual)) && atual.arte && leads.find(lead.id) === lead) {
+      const aj = await ajustarEstrutura(lead, atual, conf, { slug, pasta, restricoes, sem });
+      if (aj) ({ projeto: atual, conf, restricoes, sem } = aj);
     }
+    if (sem) evento(lead, 'semelhanca', `Rodada ${n}: ${SEM.texto(sem)}.`);
+    const parecido = Boolean(sem && sem.parecido);
     let rev = null;
     let revErro = '';
     // Odontologia: a revisão compara com o padrão de qualidade, quando há (a régua e as capturas dele vão antes)
@@ -497,12 +579,14 @@ async function montar(lead, { motivo }) {
     }
     const qualidade = revisao.combinar(rev, conf);
     const situacao = revisao.situacao(conf, qualidade);
-    rodadas.push({ n, projeto: atual, origem, qa: conf, qualidade, situacao, pasta, revErro });
+    rodadas.push({ n, projeto: atual, origem, qa: conf, qualidade, situacao, pasta, revErro, sem });
     evento(lead, 'conferido', `Rodada ${n}: ${conf.disponivel ? (conf.ok ? 'sem erros técnicos' : `${conf.erros.length} erro(s) técnico(s)`) : 'sem navegador no servidor'}${conf.avisos.length ? `, ${conf.avisos.length} aviso(s)` : ''}.`);
     if (qualidade.media !== null) evento(lead, 'nota', `Rodada ${n}: média ${String(qualidade.media).replace('.', ',')}, menor ${qualidade.minima}${qualidade.abaixo.length ? ` (abaixo de 9: ${qualidade.abaixo.map(id => revisao.NOMES[id]).join(', ')})` : ''}.${padrao ? ' Comparada com o padrão de qualidade.' : ''}`);
     else if (revErro) evento(lead, 'erro', `Revisão da IA: ${revErro}`);
-    if (situacao === 'publicada' || n === MAX_RODADAS || fatal || !conf.disponivel || leads.find(lead.id) !== lead) break;
+    // Motor novo: parecido demais com um site anterior também pede a melhoria (com o motivo)
+    if ((situacao === 'publicada' && !parecido) || n === MAX_RODADAS || fatal || !conf.disponivel || leads.find(lead.id) !== lead) break;
     const problemas = revisao.problemasParaRefazer(qualidade, conf, { notasAntes: ehOdonto(lead) });
+    if (parecido) problemas.push(`O site ficou ${SEM.texto(sem, { semNome: true })}.`);
     if (!problemas.length || (origem === 'padrao' && !rev)) break;
     etapa(lead, 'melhorando', n);
     try {
@@ -511,7 +595,7 @@ async function montar(lead, { motivo }) {
       let estM;
       if (DNA.criativoDe(atual)) {
         const ctx = ctxV3 || motor.contexto(lead, { fotos: prontas });
-        const r = await ia.projetarSiteV3(lead, { fotos: prontas, imagens, contexto: ctx, anterior: { criativo: atual.criativo, textos: atual.textos }, problemas, revisao: rev ? rev.resumo : '', motivo: 'melhoria' });
+        const r = await ia.projetarSiteV3(lead, { fotos: prontas, imagens, contexto: ctx, anterior: { criativo: atual.criativo, textos: atual.textos }, problemas, revisao: rev ? rev.resumo : '', parecido: parecido ? SEM.paraIA(sem) : '', motivo: 'melhoria' });
         custo += r.custo;
         estM = motor.criar(lead, r.projeto, { bruto: r.bruto, ctx, origem: 'ia', restricoes });
       } else {
@@ -531,8 +615,8 @@ async function montar(lead, { motivo }) {
   }
   if (leads.find(lead.id) !== lead) return null;
 
-  // A melhor rodada fica (com as capturas dela)
-  const escolhida = rodadas.reduce((m, r) => revisao.melhor(m, r), null);
+  // A melhor rodada fica (com as capturas dela); no motor novo, a que não ficou parecida com um site anterior vem antes
+  const escolhida = rodadas.reduce((m, r) => melhorRodada(m, r), null);
   const dirCapturas = path.join(fotos.pastaDaPrevia(slug), 'capturas');
   fs.rmSync(dirCapturas, { recursive: true, force: true });
   if (fs.existsSync(escolhida.pasta)) fs.renameSync(escolhida.pasta, dirCapturas);
@@ -555,8 +639,14 @@ async function montar(lead, { motivo }) {
     },
     capturas: c.capturas || [],
     aviso: avisos.join(' '),
-    custo: Math.round(custo * 1e6) / 1e6
+    custo: Math.round(custo * 1e6) / 1e6,
+    // A assinatura visual (só ela, cerca de 2 KB: as imagens vencem com o site) e, no motor novo, o mais parecido
+    ...(c.assinatura ? { assinatura: c.assinatura } : {}),
+    ...(DNA.criativoDe(escolhida.projeto) && escolhida.sem ? { semelhanca: SEM.paraGuardar(escolhida.sem) } : {})
   });
+  if (escolhida.sem && escolhida.sem.parecido && DNA.criativoDe(escolhida.projeto)) {
+    evento(lead, 'semelhanca', `Ficou ${SEM.texto(escolhida.sem)}. O site aparece em Aprovar com o aviso e não sai sozinho pelo envio automático.`);
+  }
   storage.save('leads');
 
   // 6. Publicação: o link público precisa abrir de verdade

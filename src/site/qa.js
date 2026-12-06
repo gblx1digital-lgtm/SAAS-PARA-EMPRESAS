@@ -110,8 +110,11 @@ async function falsa(url, { odonto = false } = {}) {
  * acessibilidade), que viram avisos e tetos de nota, e a página inteira legível para a revisão: o computador em até 4
  * partes e o celular em até 2 folhas de colunas (fora do painel). limitesOdonto: os limites ajustados ao padrão de
  * qualidade (sem eles, os de sempre). Devolve também odonto: { medidas, problemas, avisos, erro }.
+ * assinatura ({ nome }: o nome da empresa): a assinatura visual do site em 360 e 1440 px (src/site/qa-assinatura.js),
+ * para a comparação com os sites anteriores, medida com a página já rolada até o fim. Devolve também assinatura (ou
+ * null, quando a medição falhou).
  */
-async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdonto = null } = {}) {
+async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdonto = null, assinatura = null } = {}) {
   if (process.env.NODE_ENV === 'test' && process.env.QA_FALSO === '1') return falsa(url, { odonto });
   const executavel = caminhoChromium();
   if (!executavel) return { disponivel: false, ok: true, erros: [], avisos: ['Sem conferência visual: o Chromium não está instalado no servidor.'], tetos: {}, medidas: {}, interacoes: {}, capturas: [] };
@@ -135,6 +138,8 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
   const QO = odonto ? require('./qa-odontologia') : null;
   const medOd = {};
   const errosOd = [];
+  const QA_A = assinatura ? require('./qa-assinatura') : null;
+  const medA = {};
 
   const browser = await puppeteer.launch({
     executablePath: executavel, headless: true,
@@ -218,8 +223,19 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
     }
     // Odontologia: as medições de src/site/qa-odontologia.js (uma falha fica registrada e a conferência segue)
     async function medirOdonto(page, tela) {
-      if (!QO) return;
-      try { medOd[tela.largura] = await QO.medir(page, tela, { foco: !tela.movel }); } catch (e) { errosOd.push(`medições em ${tela.largura} px: ${String(e && e.message || e).slice(0, 100)}`); }
+      if (QO) {
+        try { medOd[tela.largura] = await QO.medir(page, tela, { foco: !tela.movel }); } catch (e) { errosOd.push(`medições em ${tela.largura} px: ${String(e && e.message || e).slice(0, 100)}`); }
+      }
+      await medirAssinatura(page, tela);
+    }
+    // A assinatura visual (a comparação com os sites anteriores): mede a partir do topo e devolve a página onde estava
+    async function medirAssinatura(page, tela) {
+      if (!QA_A) return;
+      try {
+        const y = await page.evaluate(() => window.scrollY);
+        medA[tela.largura] = await QA_A.medir(page, tela.largura, { nome: assinatura.nome || '' });
+        await page.evaluate((v) => window.scrollTo(0, v), y);
+      } catch (e) { /* sem assinatura nesta largura: o site só não é comparado por ela */ }
     }
     // Odontologia: a página inteira legível para a revisão (fora da lista do painel), por recortes: uma captura só de
     // página muito longa sai deformada. Cada imagem com até 1,15 megapixel e 1.568 px no lado maior (o que a IA lê
@@ -624,7 +640,19 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
     for (const x of a.avisos) avisos.add(x);
     od = { medidas: medOd, problemas: a.problemas, avisos: a.avisos, erro: errosOd.join(' | ') };
   }
-  return { disponivel: true, ok: erros.size === 0, erros: [...erros], avisos: [...avisos], tetos, motivosTeto, medidas, interacoes, capturas, ...(od ? { odonto: od } : {}), duracaoMs: Date.now() - inicio };
+  const ass = QA_A ? (Object.keys(medA).length ? QA_A.juntar(medA) : null) : undefined;
+  return { disponivel: true, ok: erros.size === 0, erros: [...erros], avisos: [...avisos], tetos, motivosTeto, medidas, interacoes, capturas, ...(od ? { odonto: od } : {}), ...(ass !== undefined ? { assinatura: ass } : {}), duracaoMs: Date.now() - inicio };
 }
 
-module.exports = { conferir, disponivel, ehConferencia, cabecalhos, caminhoChromium, percorrerAgendamento, CABECALHO };
+/**
+ * As assinaturas de sites já prontos (src/site/qa-assinatura.js: os sites anteriores ainda sem assinatura), na mesma
+ * fila da conferência (um navegador por vez). lista: [{ url, nome }]. Devolve [{ url, assinatura | erro }].
+ */
+function assinaturas(lista, opts = {}) {
+  const falsa = process.env.NODE_ENV === 'test' && process.env.QA_FALSO === '1';
+  const r = fila.then(() => (falsa || !caminhoChromium() ? lista.map(x => ({ url: x.url, erro: 'sem navegador' })) : require('./qa-assinatura').assinaturas(lista, opts)));
+  fila = r.catch(() => {});
+  return r;
+}
+
+module.exports = { conferir, assinaturas, disponivel, ehConferencia, cabecalhos, caminhoChromium, percorrerAgendamento, CABECALHO };

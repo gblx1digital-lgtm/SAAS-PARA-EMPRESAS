@@ -5,14 +5,17 @@
  * - o contexto do pedido: a lista curta de direções pelos dados da empresa (sinais.js) e os DNAs dos últimos sites;
  * - criar: o DNA conferido com os fatos do nicho (sem outra chamada à IA), a direção de hoje que acompanha (as páginas
  *   de agendamento e do painel e o .zip usam) e a estrutura de hoje montada pelo plano;
- * - estruturar: a estrutura de novo (a correção automática pelas medições e a melhoria).
+ * - estruturar: a estrutura de novo (a correção automática pelas medições e a melhoria);
+ * - variar: a correção sem IA de um site parecido demais com um anterior (troca o que mais pesa, dentro da direção).
  * Sem IA, criar monta a primeira direção da lista curta, com as escolhas menos usadas nos sites recentes.
+ * Nos nichos com banco de imagens, o DNA guarda as fotos do banco dos últimos sites (a página prefere outras).
  */
 const leads = require('../../leads');
 const F = require('./familias');
 const D = require('./dna');
 const sinais = require('./sinais');
 const pv3 = require('./prompt');
+const S = require('./semelhanca');
 const { adaptadorDe } = require('./pagina');
 
 // Os nichos com o motor novo ligado (cada um é ligado depois da conferência visual dele)
@@ -20,6 +23,7 @@ const LIGADOS = new Set([]);
 // Os nichos com banco de imagens ilustrativas (a direção imersiva cabe mesmo sem foto da empresa)
 const COM_BANCO = ['odontologia'];
 const RECENTES = 20;
+const BANCO_RECENTES = 6; // os últimos sites do nicho cujas fotos do banco o site novo evita
 
 /** O motor novo vale para esta empresa? (a chave do nicho ligada, com adaptador e guia prontos) */
 function ligado(lead) {
@@ -39,12 +43,35 @@ function recentes(lead, n = RECENTES) {
     .slice(0, n).map(l => l.previa.projeto.criativo);
 }
 
-/** O contexto do pedido: { nicho, curta (a lista curta), recentes (DNAs) }. fotos: as fotos preparadas da prévia. */
+/**
+ * Os ids das fotos do banco ilustrativo que os últimos sites do nicho mostram (do site mais novo ao mais velho), lidos
+ * das páginas deles (inclusive os de antes do motor novo).
+ */
+function bancoRecente(lead, n = BANCO_RECENTES) {
+  const il = require('../ilustrativas');
+  const pagina = require('../pagina');
+  const ids = [];
+  const lista = leads.all()
+    .filter(l => l !== lead && l.id !== lead.id && l.segment === lead.segment && l.previa && l.previa.versao === 2 && l.previa.projeto)
+    .sort((a, b) => String(b.previa.criadaEm).localeCompare(String(a.previa.criadaEm)))
+    .slice(0, n);
+  for (const l of lista) {
+    try {
+      for (const f of il.fotosDosArquivos(il.usadas(pagina.pagina(l, { base: '' })))) if (!ids.includes(f.id)) ids.push(f.id);
+    } catch (e) { /* um site que não monta não conta */ }
+  }
+  return ids.slice(0, 60);
+}
+
+/**
+ * O contexto do pedido: { nicho, curta (a lista curta), recentes (DNAs), banco (as fotos do banco dos últimos sites) }.
+ * fotos: as fotos preparadas da prévia.
+ */
 function contexto(lead, { fotos = [] } = {}) {
   const nicho = lead.segment;
   const rec = recentes(lead);
   const curta = sinais.listaCurta(lead, { fotos, nicho, recentes: rec, fotosDoBanco: COM_BANCO.includes(nicho) });
-  return { nicho, curta, recentes: rec };
+  return { nicho, curta, recentes: rec, banco: COM_BANCO.includes(nicho) ? bancoRecente(lead) : [] };
 }
 
 const comProjeto = (lead, projeto) => ({ ...lead, previa: { ...lead.previa, projeto } });
@@ -96,6 +123,7 @@ function criar(lead, projeto, { bruto = {}, ctx, origem = 'ia', restricoes = {} 
     nicho, adaptador: A, fatos, curta, permitidas: curta.permitidas, recentes: ctx.recentes, fotos: curta.fotos,
     chave: lead.previa.slug || lead.id, origem
   });
+  if (COM_BANCO.includes(nicho)) dna.banco_recentes = (ctx.banco || []).slice(0, 60);
   const d = p.direcao;
   p = { ...p, criativo: dna, direcao: { ...d, ...D.paraDirecao(dna, nicho, { capa: d.capa, foco: d.foco, fotos: d.fotos, lead }) } };
   const est = estruturar(lead, p, { restricoes });
@@ -107,4 +135,29 @@ function criar(lead, projeto, { bruto = {}, ctx, origem = 'ia', restricoes = {} 
   return { projeto: est.projeto, eventos, trocas };
 }
 
-module.exports = { LIGADOS, COM_BANCO, ligado, ligar, recentes, contexto, criar, estruturar };
+/**
+ * A correção sem IA de um site parecido demais com um anterior (m: semelhanca.maisParecido): troca, dentro da direção
+ * escolhida, o que mais pesa na semelhança (a primeira dobra e o cabeçalho, o plano, os botões, os títulos, as fontes ou
+ * as cores), com as escolhas menos usadas nos sites recentes e diferentes das do site parecido, e monta a estrutura de
+ * novo (restricoes: as da correção da estrutura, na mesma reconferência). Devolve null (nada a trocar) ou
+ * { projeto, trocas, evento }.
+ */
+function variar(lead, projeto, m, { restricoes = {} } = {}) {
+  const dna0 = D.criativoDe(projeto);
+  const A = adaptadorDe(lead.segment);
+  if (!dna0 || !A || !m) return null;
+  const campos = S.camposParaTrocar(m);
+  if (!campos.length) return null;
+  const semArte = { ...projeto };
+  delete semArte.arte;
+  const fatos = A.fatos(comProjeto(lead, semArte));
+  const { dna, trocas } = D.mutar(dna0, campos, { parecido: m.dnaDele || null, recentes: recentes(lead), adaptador: A, ctx: { chave: lead.previa.slug || lead.id, fatos } });
+  if (!trocas.length) return null;
+  const d = semArte.direcao;
+  const p = { ...semArte, criativo: dna, direcao: { ...d, ...D.paraDirecao(dna, lead.segment, { capa: d.capa, foco: d.foco, fotos: d.fotos, lead }) } };
+  const est = estruturar(lead, p, { restricoes });
+  if (!D.criativoDe(est.projeto)) return null; // a estrutura nova não montou: fica a anterior
+  return { projeto: est.projeto, trocas, evento: est.evento };
+}
+
+module.exports = { LIGADOS, COM_BANCO, ligado, ligar, recentes, bancoRecente, contexto, criar, estruturar, variar };
