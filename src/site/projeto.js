@@ -924,7 +924,7 @@ function provasDe(l) {
 }
 
 // ─── Projeto padrão (quando a IA falha): completo, só com fatos ──────────────
-function perguntasPadrao(l, acao, pd = {}) {
+function perguntasPadrao(l, acao, pd = {}, legado = false) {
   const zap = 'é só chamar a gente no WhatsApp.';
   const pagamento = sim(l.payment);
   const delivery = servico(l, 'Delivery');
@@ -934,12 +934,30 @@ function perguntasPadrao(l, acao, pd = {}) {
   const itens = [
     { pergunta: 'Onde vocês ficam?', resposta: endereco ? `Estamos em ${endereco}. Use o botão "Como chegar" para abrir o mapa.` : `Para saber o endereço, ${zap}` }
   ];
-  if (acao === 'pedido') itens.push({ pergunta: 'Vocês fazem entrega?', resposta: delivery ? (delivery.value ? 'Sim, fazemos delivery. Peça pelo WhatsApp e informe o seu endereço.' : 'No momento, não fazemos entrega. Peça pelo WhatsApp e retire no local.') : `Para saber sobre entrega, ${zap}` });
+  // A pizzaria sem entrega e sem retirada (só o salão) não manda retirar no local (legado: o texto de antes, para as
+  // páginas já feitas que completam as dúvidas com o projeto padrão)
+  const semRetirada = !legado && l.segment === 'pizzaria' && servico(l, 'Retirada no local') && !servico(l, 'Retirada no local').value;
+  if (acao === 'pedido') itens.push({ pergunta: 'Vocês fazem entrega?', resposta: delivery ? (delivery.value ? 'Sim, fazemos delivery. Peça pelo WhatsApp e informe o seu endereço.' : semRetirada ? 'No momento, não fazemos entrega nem retirada. Chame no WhatsApp para combinar.' : 'No momento, não fazemos entrega. Peça pelo WhatsApp e retire no local.') : `Para saber sobre entrega, ${zap}` });
   else if (acao === 'agendamento') itens.push({ pergunta: 'Como faço para agendar?', resposta: pd.comoAgendar || 'Pelo WhatsApp: escolha o melhor dia e período e a gente confirma o seu horário.' });
   else itens.push({ pergunta: 'Como faço para falar com vocês?', resposta: 'Pelo WhatsApp: conte o que você precisa e a gente responde.' });
   if (!pd.semPagamento) itens.push({ pergunta: 'Quais formas de pagamento vocês aceitam?', resposta: pagamento.length ? `Aceitamos: ${pagamento.join(', ')}.` : `Para saber as formas de pagamento, ${zap}` });
   for (const q of pd.perguntas || []) itens.push({ ...q });
   return itens.map(q => ({ ...q, resposta: q.resposta.length > LIM.resposta ? `${q.resposta.slice(0, LIM.resposta - 1)}…` : q.resposta }));
+}
+
+/**
+ * O último passo do pedido no projeto padrão. Na pizzaria, com o que a ficha diz (sem prometer entrega a quem não
+ * entrega nem retirada a quem só tem salão); sem a informação, nos outros nichos e no legado, o de sempre.
+ */
+function ultimoPassoDoPedido(l, legado = false) {
+  const dl = servico(l, 'Delivery');
+  const rt = servico(l, 'Retirada no local');
+  const entrega = !dl || dl.value;
+  const retira = !rt || rt.value;
+  if (legado || l.segment !== 'pizzaria' || (entrega && retira)) return { titulo: 'Receba ou retire', texto: 'Confirmamos o pedido e você recebe em casa ou retira no local.' };
+  if (entrega) return { titulo: 'Receba em casa', texto: 'Confirmamos o pedido e você recebe em casa.' };
+  if (retira) return { titulo: 'Retire no local', texto: 'Confirmamos o pedido e você passa para retirar no local.' };
+  return { titulo: 'Confirmamos o pedido', texto: 'Respondemos pelo WhatsApp e combinamos os detalhes com você.' };
 }
 
 /** Benefício da ação principal no projeto padrão (o nicho pode ter o seu, em padrao.beneficio). */
@@ -956,7 +974,11 @@ function fotosPadrao(totalFotos, nome) {
   return Array.from({ length: totalFotos }, (_, i) => ({ n: i + 1, uso: i === 1 ? 'sobre' : 'galeria', alt: `Foto ${i + 1} de ${nome}, publicada no Google Maps` }));
 }
 
-function projetoPadrao(lead, { totalFotos = 0 } = {}) {
+/**
+ * O projeto padrão do nicho, sem IA. legado: os textos de antes (sem a ficha de entrega e retirada da pizzaria), para
+ * as páginas e as prévias antigas que completam os textos com ele: elas continuam iguais.
+ */
+function projetoPadrao(lead, { totalFotos = 0, legado = false } = {}) {
   const l = lead || {};
   const seg = segmentoDe(l);
   const acao = seg.acao;
@@ -1018,7 +1040,7 @@ function projetoPadrao(lead, { totalFotos = 0 } = {}) {
       passos: {
         rotulo: 'Simples e rápido', titulo: pd.passosTitulo || (comida ? 'Como pedir' : 'Como funciona'),
         itens: pd.passos ? pd.passos.map(x => ({ ...x })) : comida
-          ? [{ titulo: 'Escolha no cardápio', texto: 'Veja as opções e escolha o que vai pedir.' }, { titulo: 'Peça pelo WhatsApp', texto: 'Preencha o pedido aqui no site: a mensagem já vai pronta.' }, { titulo: 'Receba ou retire', texto: 'Confirmamos o pedido e você recebe em casa ou retira no local.' }]
+          ? [{ titulo: 'Escolha no cardápio', texto: 'Veja as opções e escolha o que vai pedir.' }, { titulo: 'Peça pelo WhatsApp', texto: 'Preencha o pedido aqui no site: a mensagem já vai pronta.' }, ultimoPassoDoPedido(l, legado)]
           : [{ titulo: 'Chame no WhatsApp', texto: 'Mande a sua dúvida ou o que você precisa.' }, { titulo: 'Combine o horário', texto: 'Encontramos o melhor dia e período para você.' }, { titulo: 'Venha até a gente', texto: 'Atendimento com calma e explicação clara de cada passo.' }]
       },
       sobre: {
@@ -1027,7 +1049,7 @@ function projetoPadrao(lead, { totalFotos = 0 } = {}) {
         destaque: comida ? 'Peça do jeito mais simples: direto com a gente.' : 'Atendimento direto, sem complicação.'
       },
       galeria: { rotulo: 'Fotos', titulo: `Um pouco da ${n}`.slice(0, LIM.titulo) },
-      perguntas: { rotulo: 'Dúvidas', titulo: 'Perguntas frequentes', itens: perguntasPadrao(l, acao, pd) },
+      perguntas: { rotulo: 'Dúvidas', titulo: 'Perguntas frequentes', itens: perguntasPadrao(l, acao, pd, legado) },
       formulario: { rotulo: 'Pelo WhatsApp', titulo: at.form, texto: 'Preencha e a sua mensagem já vai pronta para o nosso WhatsApp.', botao: 'Enviar pelo WhatsApp' },
       localizacao: { rotulo: 'Onde estamos', titulo: 'Venha nos visitar' },
       final: { titulo: pd.final || (comida ? 'Bateu a fome?' : 'Vamos conversar?'), texto: pd.finalTexto || `${at.verbo} pelo WhatsApp em poucos toques.`, botao: pd.cta || at.cta },
@@ -1039,7 +1061,7 @@ function projetoPadrao(lead, { totalFotos = 0 } = {}) {
 
 /** Prévias antigas (só textos, sem versão): vira projeto com a direção padrão do segmento, sem IA. */
 function projetoDeTextos(lead, textos, { totalFotos = 0 } = {}) {
-  const base = projetoPadrao(lead, { totalFotos });
+  const base = projetoPadrao(lead, { totalFotos, legado: true });
   const t = textos || {};
   const seg = segmentoDe(lead);
   const tx = base.textos;

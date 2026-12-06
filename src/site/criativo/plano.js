@@ -52,11 +52,13 @@ function usoNaFamilia(fam, desenho, recentes = [], nicho = '') {
  *   opcionais: { secao: (f) => cabe } (as que só entram quando o plano pede ou a correção põe: a faixa de agendamento),
  *   motivoNaoCabe(secao, desenho, f): '' (cabe) ou o motivo,
  *   temFoto(secao, desenho, f): a seção mostra foto (a estimativa da correção do trecho sem foto),
- *   convida(secao, desenho, f): a seção tem convite para agendar (a estimativa da correção dos convites longe)
+ *   convida(secao, desenho, f): a seção tem convite para agendar (a estimativa da correção dos convites longe),
+ *   verbo: o que os convites pedem, nos textos da correção ('agendar' na barbearia; 'pedir' na pizzaria)
  * }. f: os fatos da empresa (o adaptador do nicho).
  */
 function criar(t) {
   const { FAMILIA, APELIDOS = {}, NOME, nicho } = t;
+  const verbo = t.verbo || 'agendar';
   const opcionais = t.opcionais || {};
   // A seção do nicho de cada família (para ler a jornada das direções: familias.js NARRATIVA)
   const SECAO_DA_FAMILIA = Object.fromEntries(Object.entries(FAMILIA).filter(([s]) => !opcionais[s]).map(([secao, fam]) => [fam, secao]));
@@ -241,7 +243,7 @@ function criar(t) {
       const meio = meioDoTrecho(corpo(), convida, alvoDe(rest.faixa));
       lista.splice(meio >= 0 ? meio : Math.ceil(corpo().length / 2), 0, { secao: faixa, desenho: 'convite', tom: '' });
       vistos.add(faixa);
-      trocas.push(`plano: ${NOME[faixa]} entrou (convites para agendar longe)`);
+      trocas.push(`plano: ${NOME[faixa]} entrou (convites para ${verbo} longe)`);
     }
     const apertar = rest.apertar || {};
     if (apertar.convite) {
@@ -249,7 +251,7 @@ function criar(t) {
       const i = lista.findIndex(s => s.secao === convite);
       const outros = corpo().filter(s => s.secao !== convite);
       const meio = meioDoTrecho(outros, convida, alvoDe(apertar.convite));
-      if (i >= 0 && meio >= 0) { mover(lista, i, meio); trocas.push(`plano: ${NOME[convite]} foi para o meio do trecho sem convite`); }
+      if (i >= 0 && meio >= 0 && meio !== i) { mover(lista, i, meio); trocas.push(`plano: ${NOME[convite]} foi para o meio do trecho sem convite`); }
     }
     if (apertar.foto) {
       const fin = lista.find(s => FAMILIA[s.secao] === 'final');
@@ -305,6 +307,7 @@ function criar(t) {
     const doTrecho = (secoes, antes = []) => [...new Set([...alvoDe(antes), ...secoes.map(r => String(r).split(':')[0]).filter(s => atual.has(s))])];
     const ja = { foto: Boolean(apertar.foto), faixa: Boolean(faixa), convite: Boolean(apertar.convite) };
     const faixaNoPlano = dna.plano.some(s => FAMILIA[s.secao] === 'faixa');
+    const secaoDaFaixa = Object.keys(FAMILIA).find(s => FAMILIA[s] === 'faixa');
     // A seção da página que o plano pode trocar (o rótulo 'secao:desenho' de uma seção com outro desenho possível)
     const trocavel = (rotulo) => {
       const [secao, desenho] = String(rotulo || '').split(':');
@@ -328,10 +331,10 @@ function criar(t) {
         apertar.foto = doTrecho(secoes, apertar.foto);
       } else if (p.tipo === 'convites') {
         if (!ja.faixa && !faixaNoPlano) {
-          if (!faixa) motivos.push(`faixa de agendamento entra (convites para agendar longe ${onde})`);
+          if (!faixa) motivos.push(`${NOME[secaoDaFaixa]} entra (convites para ${verbo} longe ${onde})`);
           faixa = doTrecho(secoes, faixa);
         } else if (!ja.convite) {
-          if (!apertar.convite) motivos.push(`convites para agendar longe ${onde}: o convite vai para o meio`);
+          if (!apertar.convite) motivos.push(`convites para ${verbo} longe ${onde}: o convite vai para o meio`);
           apertar.convite = doTrecho(secoes, apertar.convite);
         }
       }

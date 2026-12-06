@@ -64,7 +64,7 @@ function contexto(lead, { base = '', agora = new Date(), modo = 'demo', rotas, a
   // O site não fala de avaliações e mostra o horário só no cartão de localização. Os projetos novos já
   // chegam limpos (conferência); os guardados antes da regra são limpos aqui, com o projeto padrão de reserva.
   let t = projeto.textos;
-  if (pj.limparTextos(t).removidos.length) t = pj.limparTextos(t, pj.projetoPadrao(l, { totalFotos: (pv.fotos || []).length }).textos).textos;
+  if (pj.limparTextos(t).removidos.length) t = pj.limparTextos(t, pj.projetoPadrao(l, { totalFotos: (pv.fotos || []).length, legado: true }).textos).textos;
   const d = projeto.direcao;
   const acao = projeto.analise.acao;
   const seg = pj.segmentoDe(l);

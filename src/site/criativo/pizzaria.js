@@ -81,6 +81,18 @@ function entrega(c) {
   const d = pj.servico(c.l, 'Delivery');
   return !d || Boolean(d.value);
 }
+/** A pizzaria tem retirada? (sem a informação no Google, sim: o formulário de sempre oferece) */
+function retirada(c) {
+  const r = pj.servico(c.l, 'Retirada no local');
+  return !r || Boolean(r.value);
+}
+/** Como o pedido chega (o último passo e a vantagem do pedido): só o que a ficha diz que a pizzaria faz. */
+function comoChega(c) {
+  if (entrega(c) && retirada(c)) return ['moto', 'Entrega ou retirada', 'Você escolhe no pedido.'];
+  if (entrega(c)) return ['moto', 'Entrega', 'Informe o endereço no pedido.'];
+  if (retirada(c)) return ['sacola', 'Retirada no local', 'Peça antes e passe para retirar.'];
+  return ['mais', 'Dúvidas na mesma conversa', 'Pergunte o que precisar.'];
+}
 // Como a pizzaria atende (entrega, retirada e salão), com o rótulo curto de cada um
 const COMO_ATENDE = { moto: 'Delivery', sacola: 'Retirada no local', garfo: 'Para comer no local' };
 const atendimentos = (c) => pj.provasDe(c.l).filter(f => COMO_ATENDE[f.icone]).map(f => ({ icone: f.icone, texto: COMO_ATENDE[f.icone] }));
@@ -165,7 +177,7 @@ function convida(secao, desenho) {
 }
 
 const plano = PL.criar({
-  nicho: 'pizzaria', empresa: 'a pizzaria', FAMILIA, APELIDOS, NOME,
+  nicho: 'pizzaria', empresa: 'a pizzaria', FAMILIA, APELIDOS, NOME, verbo: 'pedir',
   presentes, opcionais: { faixa_pedido: () => true }, motivoNaoCabe, temFoto, convida
 });
 
@@ -260,10 +272,7 @@ function formulario(c) {
 /** O que o pedido pelo site tem de bom (fatos do canal, sem promessa sobre a pizzaria). */
 function vantagens(c) {
   const pronta = ['check', 'Mensagem pronta', 'É só conferir e tocar em enviar.'];
-  if (c.acao === 'pedido') {
-    return [['conversa', 'Direto com a pizzaria', 'Sem taxa de aplicativo no pedido.'], pronta,
-      entrega(c) ? ['moto', 'Entrega ou retirada', 'Você escolhe no pedido.'] : ['sacola', 'Retirada no local', 'Peça antes e passe para retirar.']];
-  }
+  if (c.acao === 'pedido') return [['conversa', 'Direto com a pizzaria', 'Sem taxa de aplicativo no pedido.'], pronta, comoChega(c)];
   return [['conversa', 'Direto com a pizzaria', 'Sem aplicativo no meio.'], pronta, ['mais', 'Dúvidas na mesma conversa', 'Pergunte o que precisar.']];
 }
 
@@ -294,7 +303,7 @@ const SECOES = {
     const t = c.t.passos || {};
     const passos = t.itens || [];
     if (!passos.length) return '';
-    const icones = [c.seg.icone || 'pizza', 'conversa', c.acao === 'pedido' ? (entrega(c) ? 'moto' : 'sacola') : 'check'];
+    const icones = [c.seg.icone || 'pizza', 'conversa', c.acao === 'pedido' && comoChega(c)[0] !== 'mais' ? comoChega(c)[0] : 'check'];
     return C.processo(m, {
       id: 'como-funciona', titId: 'passos-tit', arte: it.arte, tom: it.tom, n: it.n,
       cab: { rotulo: t.rotulo || acaoDe(c).como, titulo: t.titulo || acaoDe(c).como, texto: t.texto || '' },
