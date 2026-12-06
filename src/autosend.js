@@ -211,7 +211,8 @@ function falhaPendente(l) {
 
 /**
  * Pode sair agora: mensagem pronta, site pronto (montado, sem erro, link validado, ativo) e aprovado
- * por você. Sem a aprovação ligada, só site com nota 9 ou mais em tudo ("publicada").
+ * por você. Sem a aprovação ligada, só site com nota 9 ou mais em tudo ("publicada") e que não ficou parecido demais
+ * com um site anterior.
  */
 function podeEnviar(l) {
   if (!ia.pronta(l)) return false;
@@ -221,6 +222,8 @@ function podeEnviar(l) {
   if (!previa.ligada()) return true;
   // Odontologia: o site antigo espera ser refeito com o padrão novo antes de sair sozinho (se não der, as regras de sempre)
   if (previa.esperaPadraoNovo(l)) return false;
+  // Motor novo: o site parecido demais com um anterior espera você (como o abaixo do padrão)
+  if (previa.parecidaDemais(l)) return false;
   return Boolean(l.previa && l.previa.versao === 2 && l.previa.situacao === 'publicada');
 }
 
@@ -354,7 +357,7 @@ function describe(now = Date.now()) {
   const semMontar = falhas ? ` ${falhas === 1 ? '1 empresa não deu' : `${falhas} empresas não deram`} para montar: veja o motivo na aba Aprovar e clique em Tentar de novo.` : '';
   const aPreparar = fila.some(l => !preparada(l) && !previa.desativada(l) && !falhaPendente(l));
   if (esperando && (esperando >= PREPARAR_A_FRENTE || !aPreparar)) {
-    return { ...base, state: 'aguardando_aprovacao', message: (previa.aprovarAntes() ? aprovar.trim() : `Nenhum site com nota 9 ou mais para enviar sozinho.${aprovar}`) + semMontar };
+    return { ...base, state: 'aguardando_aprovacao', message: (previa.aprovarAntes() ? aprovar.trim() : `Nenhum site com nota 9 ou mais (e diferente dos anteriores) para enviar sozinho.${aprovar}`) + semMontar };
   }
   if (!aPreparar && falhas) return { ...base, state: 'falha_montagem', message: semMontar.trim() };
   // O limite de gasto só segura sites e mensagens novos: um já pronto (e pago) ainda sai

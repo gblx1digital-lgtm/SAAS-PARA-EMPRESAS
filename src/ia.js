@@ -404,14 +404,15 @@ async function projetarSiteV3(lead, { fotos = [], imagens = [], contexto = {}, a
 
 /**
  * Revisão do site com nota (src/site/revisao.js): capturas, projeto e medições do navegador. padrao (odontologia): as
- * capturas do padrão de qualidade, que vão antes, com a régua (src/site/padrao.js).
+ * capturas do padrão de qualidade, que vão antes, com a régua (src/site/padrao.js). vizinhos (motor novo): a primeira
+ * dobra dos sites anteriores mais parecidos, para a personalização.
  */
-async function revisarSite(lead, { projeto, qa, capturas = [], padrao = null } = {}) {
+async function revisarSite(lead, { projeto, qa, capturas = [], padrao = null, vizinhos = [] } = {}) {
   if (!configurada()) throw erro('config', SEM_CHAVE);
   const modelo = modeloSite();
   try {
     const r = await chamarIA({
-      modelo, system: revisao.SISTEMA, schema: revisao.SCHEMA, user: revisao.pedido(lead, projeto, qa, capturas, { padrao }),
+      modelo, system: revisao.SISTEMA, schema: revisao.SCHEMA, user: revisao.pedido(lead, projeto, qa, capturas, { padrao, vizinhos }),
       motivo: 'revisao', leadId: lead.id, maxTokens: 12000, stream: true
     });
     if (!r.json.notas || typeof r.json.notas !== 'object') throw erro('empresa', 'A revisão da IA veio fora do formato combinado.');

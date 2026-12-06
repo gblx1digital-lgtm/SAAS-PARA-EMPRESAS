@@ -259,7 +259,7 @@ function estrategiaHtml(p) {
       ${a.acao ? `<dt>Ação principal</dt><dd>${esc(ACAO_LABEL[a.acao] || a.acao)}</dd>` : ''}
       ${a.posicionamento ? `<dt>Posicionamento</dt><dd>${esc(a.posicionamento)}</dd>` : ''}
       ${a.oportunidades && a.oportunidades.length ? `<dt>Oportunidades</dt><dd><ul>${a.oportunidades.map(o => `<li>${esc(o)}</li>`).join('')}</ul></dd>` : ''}
-      ${p.estilo ? `<dt>Visual</dt><dd>${esc(p.estilo)}</dd>` : ''}
+      ${p.estilo && !p.criativo ? `<dt>Visual</dt><dd>${esc(p.estilo)}</dd>` : ''}
     </dl>`;
 }
 
@@ -268,6 +268,44 @@ function historicoHtml(p) {
   if (!h.length) return '';
   return `<details class="small hist"><summary>Histórico do site (${h.length})</summary>
     <ul>${h.map(e => `<li><span class="muted">${esc(when(e.em))}</span> <strong>${esc(e.titulo)}</strong>${e.detalhe ? ` · ${esc(e.detalhe)}` : ''}</li>`).join('')}</ul></details>`;
+}
+
+/**
+ * Motor novo: a direção criativa do site (o conceito, por que combina, a paleta, as fontes, a primeira dobra e a ordem
+ * das seções) e o site anterior mais parecido. As cores vão em SVG (a política de segurança não deixa estilo no HTML).
+ */
+function criativoHtml(p) {
+  const c = p.criativo;
+  if (!c) return '';
+  const cor = (h) => `<svg class="cor" width="14" height="14" viewBox="0 0 14 14" role="img" aria-label="${esc(h)}"><rect x="0.5" y="0.5" width="13" height="13" rx="3" fill="${esc(h)}" stroke="#9ca3af"/></svg>`;
+  const modo = { escuro: 'fundo escuro', colorido: 'fundo colorido' }[c.paleta.modo] || 'fundo claro';
+  const s = p.semelhanca;
+  const outro = s ? (s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.nome)}</a>` : esc(s.nome)) : '';
+  return `<div class="criativo-box"><p class="small"><strong>Direção criativa</strong>${c.origem === 'padrao' ? ' <span class="muted">(sem IA: a primeira da lista curta)</span>' : ''}</p>
+    <dl class="info estrategia">
+      <dt>Conceito</dt><dd><strong>${esc(c.direcao)}</strong>${c.conceito && c.conceito !== c.direcao ? ` · ${esc(c.conceito)}` : ''}${c.resumo ? `<br><span class="muted">${esc(c.resumo)}</span>` : ''}</dd>
+      ${c.porque ? `<dt>Por que combina</dt><dd>${esc(c.porque)}</dd>` : ''}
+      <dt>Paleta</dt><dd class="cores">${(c.paleta.cores || []).map(cor).join('')} <span class="muted">${modo}</span></dd>
+      <dt>Fontes</dt><dd>${esc(c.fontes)}</dd>
+      <dt>Primeira dobra</dt><dd>${esc(c.primeiraDobra)}</dd>
+      <dt>Ordem</dt><dd>${(c.ordem || []).map(esc).join(' › ')}</dd>
+      ${s ? `<dt>Mais parecido com</dt><dd>${outro} (${s.pct}%)${s.parecido ? ' · <strong>parecido demais</strong>' : ''}</dd>` : ''}
+    </dl></div>`;
+}
+
+/** Motor novo: o aviso do site parecido demais com um anterior (ele não sai sozinho pelo envio automático). */
+function parecidoHtml(p) {
+  const s = p.semelhanca;
+  if (!s || !s.parecido) return '';
+  return `<p class="ap-aviso small"><strong>Parecido demais com o site de ${esc(s.nome)} (${s.pct}%)</strong>${s.iguais && s.iguais.length ? ` em: ${esc(s.iguais.slice(0, 5).join(', '))}` : ''}. Não sai sozinho pelo envio automático: refaça o site ou aprove assim mesmo.</p>`;
+}
+
+/** O que confirmar antes de aprovar ('' = nada): o site abaixo do padrão e o parecido demais com um anterior. */
+function confirmarAprovar(p) {
+  const partes = [];
+  if (p.situacao === 'abaixo_do_padrao') partes.push('ficou abaixo de 9 em algum critério (veja as notas)');
+  if (p.semelhanca && p.semelhanca.parecido) partes.push(`ficou parecido demais com o site de ${p.semelhanca.nome} (${p.semelhanca.pct}%)`);
+  return partes.length ? `Este site ${partes.join(' e ')}. Aprovar mesmo assim?` : '';
 }
 
 /** O .zip do site: o do consultório só sai com a versão oficial ativada, com o responsável técnico e o CRO (CFO). */
@@ -351,11 +389,12 @@ function previaHtml(l) {
     ${antiga ? '<p class="notice small">Site do modelo antigo (sem projeto da IA, conferência e nota). Clique em <strong>Refazer site</strong> para ganhar o visual novo; o link continua o mesmo.</p>' : ''}
     ${falhaHtml(p)}
     ${p.aviso ? `<p class="ap-aviso small">${esc(p.aviso)}</p>` : ''}
+    ${parecidoHtml(p)}
     ${p.linkErro ? `<p class="ap-erro small">${esc(p.linkErro)}</p>` : ''}
     ${p.origem === 'padrao' && !antiga ? '<p class="muted small">Projeto padrão do nicho (a IA não conseguiu montar o projeto).</p>' : ''}
     <div class="site-cols">
       <div>${capturasHtml(p)}</div>
-      <div>${notasHtml(p.qualidade)}${estrategiaHtml(p)}</div>
+      <div>${notasHtml(p.qualidade)}${estrategiaHtml(p)}${criativoHtml(p)}</div>
     </div>
     <div class="actions">${acoesSiteHtml(l, p)}<span class="muted small" id="d-previa-msg" aria-live="polite"></span></div>
     <p class="muted small">Você abrindo por aqui não conta como abertura. Refazer mantém o mesmo link (e pede aprovação de novo).</p>
@@ -411,7 +450,7 @@ function aprovacaoHtml(l) {
   const bloqueio = bloqueioAprovar(p);
   if (bloqueio) return `<p class="ap-erro small">${esc(bloqueio)}</p>`;
   return `<div class="actions"><button class="btn btn-primary btn-sm" type="button" data-site="aprovar">Aprovar ${p.ligada ? 'site e mensagem' : 'mensagem'}</button>
-      <span class="muted small">${p.situacao === 'abaixo_do_padrao' ? 'O site ficou abaixo de 9 em algum critério (veja as notas).' : 'O texto da caixa vai como está.'}</span></div>`;
+      <span class="muted small">${p.situacao === 'abaixo_do_padrao' ? 'O site ficou abaixo de 9 em algum critério (veja as notas).' : p.semelhanca && p.semelhanca.parecido ? 'O site ficou parecido demais com um site anterior (veja o aviso).' : 'O texto da caixa vai como está.'}</span></div>`;
 }
 
 /** Mensagem de prospecção escrita pela IA para esta empresa. */
@@ -875,7 +914,7 @@ async function acaoSite(t, acao) {
   }
   if (acao === 'refazer' && p.existe && !confirm(`Refazer o site da ${l.name}? A IA monta de novo (cerca de US$ 0,20 a 0,30), o link continua o mesmo e a mensagem precisa ser aprovada de novo.`)) return;
   if (acao === 'desativar' && !confirm('Desativar o site? O link passa a mostrar "demonstração indisponível" e a empresa sai do envio até você reativar.')) return;
-  if (acao === 'aprovar' && p.situacao === 'abaixo_do_padrao' && !confirm('Este site ficou abaixo de 9 em algum critério. Aprovar mesmo assim?')) return;
+  if (acao === 'aprovar' && confirmarAprovar(p) && !confirm(confirmarAprovar(p))) return;
   const atualPadrao = p.padrao && p.padrao.atual;
   if (acao === 'padrao' && !confirm(`Usar o site da ${l.name} como padrão de qualidade da odontologia? A revisão de cada site novo de odontologia passa a comparar o acabamento com ele${atualPadrao ? ` (no lugar de ${atualPadrao.nome})` : ''}.`)) return;
   if (acao === 'tirar-padrao' && !confirm('Tirar este site do padrão de qualidade? A revisão dos sites novos de odontologia deixa de comparar com ele.')) return;
@@ -1625,10 +1664,11 @@ function cardAprovar(n) {
         ${linkPainelHtml(p, 'previa-link small')}
         ${falhaHtml(p)}
         ${p.aviso ? `<p class="ap-aviso small">${esc(p.aviso)}</p>` : ''}
+        ${parecidoHtml(p)}
         ${p.linkErro ? `<p class="ap-erro small">${esc(p.linkErro)}</p>` : ''}
         <div class="actions">${acoesSiteHtml(n, p, { attr: 'data-ap' })}</div>
       </div>
-      <div class="ap-info">${notasHtml(q)}${estrategiaHtml(p)}</div>
+      <div class="ap-info">${notasHtml(q)}${estrategiaHtml(p)}${criativoHtml(p)}</div>
     </div>` : ''}
     <div class="ap-mensagem">
       ${n.message ? `<label class="block"><strong>Mensagem para a empresa</strong>
@@ -1797,7 +1837,7 @@ document.querySelector('.subpanel[data-sub="aprovar"]').addEventListener('click'
     refazer: `Refazer o site da ${n.name}? A IA monta de novo (cerca de US$ 0,20 a 0,30) e o link continua o mesmo.`,
     desativar: 'Desativar o site? O link passa a mostrar "demonstração indisponível" e a empresa não é enviada até você reativar.',
     pular: `Pular a ${n.name}? Ela sai do envio automático (dá para voltar na ficha, em "Suas anotações").`,
-    aprovar: p.situacao === 'abaixo_do_padrao' ? 'Este site ficou abaixo de 9 em algum critério (veja as notas). Aprovar mesmo assim?' : ''
+    aprovar: confirmarAprovar(p)
   }[acao];
   if (confirmar && !confirm(confirmar)) return;
   const enc = encodeURIComponent(id);

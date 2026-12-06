@@ -17,6 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const regras = require('../ia-regras');
+const DNA = require('./criativo/dna');
 
 const META = 9;
 const CRITERIOS = [
@@ -139,11 +140,18 @@ Desconte, mesmo que o padrão também tenha o problema: grande espaço vazio, co
 Regra: abaixo do padrão em qualquer critério = nota abaixo de 9 nesse critério, com o motivo e a correção. No nível do padrão ou acima: 9 ou 10.`;
 const FIM_DO_PADRAO = 'Fim das capturas do padrão. A seguir, as capturas e os dados do site a revisar.';
 
+// Motor novo: a primeira dobra dos sites anteriores mais parecidos (para a personalização) e a direção criativa
+const VIZINHOS = 'A seguir, só para comparar a personalização: a primeira dobra (computador) dos sites anteriores da GBL mais parecidos com este, pelas medições. São de outras empresas: não são modelos a seguir.';
+const NOTA_VIZINHOS = 'Personalização: compare com os sites anteriores mostrados. Desconte se este site parecer do mesmo modelo que um deles (a mesma composição da primeira dobra, o mesmo cabeçalho, os mesmos botões, a mesma ordem e o mesmo desenho das seções), mesmo com outras cores, fotos e textos: cores, fotos e textos diferentes não bastam para um site ser pensado para esta empresa.';
+const NOTA_DIRECAO = 'A direção criativa acima foi escolhida para esta empresa. Em identidade e em personalização, confira se o site a transmite e se ela combina com a empresa.';
+
 /**
  * Conteúdo do pedido de revisão: as capturas (com legenda) e o texto. padrao (só odontologia): { capturas: [{ legenda,
- * base64 }] } do padrão de qualidade, que vai antes, com a régua (sem ele, o pedido fica como sempre).
+ * base64 }] } do padrão de qualidade, que vai antes, com a régua (sem ele, o pedido fica como sempre). Motor novo: o
+ * resumo da direção criativa (sem o estilo exclusivo) e vizinhos ([{ legenda, base64 }]: a primeira dobra dos sites
+ * anteriores mais parecidos), depois das capturas do site (fora do bloco em cache do padrão).
  */
-function pedido(lead, projeto, qa, capturas, { padrao = null } = {}) {
+function pedido(lead, projeto, qa, capturas, { padrao = null, vizinhos = [] } = {}) {
   const blocos = [];
   const comPadrao = Boolean(lead && lead.segment === 'odontologia' && padrao && padrao.capturas && padrao.capturas.length);
   if (comPadrao) {
@@ -159,14 +167,25 @@ function pedido(lead, projeto, qa, capturas, { padrao = null } = {}) {
     blocos.push({ type: 'text', text: `Captura ${i + 1}: ${c.legenda}` });
     blocos.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: c.base64 } });
   });
+  const dna = DNA.criativoDe(projeto);
+  const viz = dna ? (vizinhos || []).filter(v => v && v.base64) : [];
+  if (viz.length) {
+    blocos.push({ type: 'text', text: VIZINHOS });
+    viz.forEach((c) => {
+      blocos.push({ type: 'text', text: c.legenda });
+      blocos.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: c.base64 } });
+    });
+  }
   const proj = { analise: projeto.analise, direcao: projeto.direcao, secoes: projeto.secoes, textos: projeto.textos };
   blocos.push({
     type: 'text',
     text: [
       `<ficha>\n${regras.ficha(lead)}\n</ficha>`,
       `<projeto>\n${JSON.stringify(proj)}\n</projeto>`,
+      ...(dna ? [`<direcao_criativa>\n${DNA.resumo(dna)}\n</direcao_criativa>`, NOTA_DIRECAO] : []),
       `<medicoes>\n${resumoDaConferencia(qa)}\n</medicoes>`,
       ...(lead && lead.segment === 'odontologia' ? [NOTA_ODONTO] : []),
+      ...(viz.length ? [NOTA_VIZINHOS] : []),
       capturas.length ? `Revise o site e dê as notas${comPadrao ? ', comparando o acabamento com o do padrão' : ''}.` : 'Não há capturas: avalie pelo projeto e pelas medições, com mais cautela nas notas visuais.'
     ].join('\n\n')
   });

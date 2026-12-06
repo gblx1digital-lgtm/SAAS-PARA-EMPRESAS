@@ -321,6 +321,30 @@ function melhorRodada(a, b) {
   return revisao.melhor(a, b);
 }
 
+const MINIATURA = 720; // a largura das miniaturas dos sites anteriores na revisão (menos imagem para a IA ler)
+/**
+ * Motor novo: a primeira dobra (computador) dos 2 sites anteriores mais parecidos, em miniatura, para a revisão da IA
+ * descontar em personalização se o site novo parecer do mesmo modelo. Só os que ainda têm as capturas (elas vencem
+ * com o site). Devolve [{ legenda, base64 }] (vazio nos sites de antes do motor novo).
+ */
+async function vizinhosParaRevisao(lead, projeto, conf) {
+  const dna = DNA.criativoDe(projeto);
+  if (!dna || !conf || !conf.assinatura) return [];
+  const lista = [];
+  for (const m of SEM.maisParecidos(conf.assinatura, dna, SEM.vizinhos(lead, leads.all()), 2)) {
+    const arq = path.join(fotos.pastaDaPrevia(m.slug), 'capturas', 'computador-topo.jpg');
+    try {
+      if (!fs.existsSync(arq)) continue;
+      const { Jimp } = require('jimp');
+      const img = await Jimp.read(arq);
+      if (img.bitmap.width > MINIATURA) img.resize({ w: MINIATURA });
+      const buf = await img.getBuffer('image/jpeg', { quality: 72 });
+      lista.push({ legenda: `Site anterior ${lista.length + 1} (de outra empresa), computador, primeira dobra`, base64: buf.toString('base64') });
+    } catch (e) { /* a captura que não abre fica de fora */ }
+  }
+  return lista;
+}
+
 const ASSINAR_POR_SITE = 4;
 /**
  * Motor novo: os sites anteriores sem assinatura (feitos antes da comparação) que entram na comparação ganham a
@@ -569,7 +593,9 @@ async function montar(lead, { motivo }) {
     if (conf.disponivel) {
       etapa(lead, 'revisando', n);
       try {
-        const r = await ia.revisarSite(lead, { projeto: atual, qa: conf, capturas: revisao.capturasParaIA(pasta), padrao });
+        // Motor novo: a revisão vê também a primeira dobra dos 2 sites anteriores mais parecidos
+        const vizinhos = await vizinhosParaRevisao(lead, atual, conf);
+        const r = await ia.revisarSite(lead, { projeto: atual, qa: conf, capturas: revisao.capturasParaIA(pasta), padrao, vizinhos });
         rev = r.json;
         custo += r.custo;
       } catch (e) {
@@ -881,7 +907,45 @@ function info(lead) {
     estilo: pr.direcao ? pr.direcao.estilo : '', combinacao: pj.combinacao(pr, lead),
     aprovada: aprovada(lead), aprovadaEm: lead.aprovacao ? lead.aprovacao.em : null,
     ...(ehOdonto(lead) ? { padrao: infoPadrao(lead) } : {}),
+    ...infoCriativo(lead),
     historico: (p.historico || []).slice(-40).reverse().map(h => ({ ...h, titulo: EVENTOS[h.tipo] || h.tipo }))
+  };
+}
+
+/** Motor novo: o site ficou parecido demais com um site anterior (aparece em Aprovar com o aviso e não sai sozinho). */
+function parecidaDemais(lead) {
+  const p = lead && lead.previa;
+  return Boolean(p && p.versao === 2 && DNA.criativoDe(p.projeto) && p.semelhanca && p.semelhanca.parecido);
+}
+
+/**
+ * Motor novo, na ficha: a direção criativa (o conceito, por que combina, a paleta, as fontes, a primeira dobra e a
+ * ordem das seções) e o site anterior mais parecido ({} nos sites de antes do motor novo).
+ */
+function infoCriativo(lead) {
+  const p = lead.previa;
+  const dna = DNA.criativoDe(p.projeto);
+  if (!dna) return {};
+  const F = require('./site/criativo/familias');
+  const fontes = require('./site/criativo/fontes');
+  const A = require('./site/criativo/pagina').adaptadorDe(dna.nicho);
+  const tip = fontes.TIPOGRAFIAS[dna.tipografia];
+  const nomeSecao = (s) => (A && A.NOME && A.NOME[s]) || s.replace(/_/g, ' ');
+  const s = p.semelhanca;
+  const outro = s && s.id ? leads.find(s.id) : null;
+  return {
+    criativo: {
+      direcao: F.DIRECOES[dna.direcao].nome, conceito: dna.conceito.nome, resumo: dna.conceito.resumo, porque: dna.conceito.porque,
+      paleta: { modo: dna.paleta.modo, cores: [...new Set([dna.paleta.fundo, dna.paleta.tinta, dna.paleta.marca, dna.paleta.acento].filter(c => /^#[0-9a-f]{6}$/i.test(c || '')).map(c => c.toLowerCase()))] },
+      fontes: tip ? `${tip.nome} (${[tip.tit[0], tip.txt[0]].map(f => (fontes.FAMILIAS[f] || {}).css || f).join(' e ')})` : dna.tipografia,
+      primeiraDobra: F.NOMES_DOBRA[dna.primeira_dobra] || dna.primeira_dobra,
+      ordem: (dna.plano || []).filter(x => x.secao !== 'rodape').map(x => `${nomeSecao(x.secao)} (${F.NOMES_DESENHO[x.desenho] || String(x.desenho).replace(/_/g, ' ')})`),
+      origem: dna.origem === 'ia' ? 'ia' : 'padrao'
+    },
+    semelhanca: s ? {
+      nome: s.nome, pct: SEM.pct(s), parecido: Boolean(s.parecido), iguais: s.iguais || [],
+      url: outro && outro.previa && outro.previa.slug === s.slug ? urlDe(outro) : ''
+    } : null
   };
 }
 
@@ -1105,7 +1169,7 @@ module.exports = {
   base, configurada, ligada, aprovarAntes, sitesPorDia, sitesHoje, limiteDoDia, valida, pronta, desativada, urlPublica, urlDe, urlEnviavel, urlPainel, urlPainelEnviavel, porSlug, escolherFotos,
   preparar, montando, criando: montando, prepararTudo, validarLink, revalidar, iniciar, limparVencidas,
   aprovada, aprovar, desaprovar, desativar, reativar, exportar, registrarAbertura, registrarAberturaPainel, registrarEnvio, arquivoCaptura, info, evento, estruturar, recentesArte,
-  marcarPadrao, tirarPadrao, padraoAutomatico, infoPadrao, painelPadrao, motivoSemPadrao, esperaPadraoNovo, proximaPadraoNovo, refazerComPadrao,
+  marcarPadrao, tirarPadrao, padraoAutomatico, infoPadrao, painelPadrao, motivoSemPadrao, esperaPadraoNovo, proximaPadraoNovo, refazerComPadrao, parecidaDemais,
   pagina: (lead) => pagina.pagina(lead, { base: base() }),
   css: (lead) => pagina.css(lead),
   icone: (lead) => pagina.iconeSvg(lead),

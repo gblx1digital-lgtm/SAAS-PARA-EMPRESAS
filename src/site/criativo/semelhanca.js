@@ -183,21 +183,22 @@ function vizinhos(lead, todos) {
 }
 
 /**
- * O site mais parecido entre os vizinhos. assinatura: a do site novo; dna: o DNA dele (ou null).
- * Devolve null (sem vizinhos) ou { id, nome, slug, total, dobra, partes, iguais, campos, parecido, dnaDele }.
+ * Os n sites mais parecidos entre os vizinhos, do mais parecido ao menos (pelo total ou pela primeira dobra, o que
+ * chegar mais perto do limite). assinatura: a do site novo; dna: o DNA dele (ou null).
+ * Devolve [{ id, nome, slug, total, pagina, dobra, partes, iguais, campos, parecido, dnaDele }].
  */
-function maisParecido(assinatura, dna, lista) {
-  let melhor = null;
-  for (const l of lista) {
+function maisParecidos(assinatura, dna, lista, n = 2) {
+  const r = lista.map((l) => {
     const dnaDele = D.criativoDe(l.previa.projeto);
-    const r = comparar(assinatura, l.previa.assinatura, { dnaA: dna, dnaB: dnaDele });
-    const chave = Math.max(r.total, r.dobra * LIMITES.total / LIMITES.dobra);
-    if (!melhor || chave > melhor.chave) melhor = { chave, l, r, dnaDele };
-  }
-  if (!melhor) return null;
-  const { l, r, dnaDele } = melhor;
-  return { id: l.id, nome: l.name, slug: l.previa.slug, ...r, parecido: parecidoDemais(r), dnaDele };
+    const c = comparar(assinatura, l.previa.assinatura, { dnaA: dna, dnaB: dnaDele });
+    return { chave: Math.max(c.total, c.dobra * LIMITES.total / LIMITES.dobra), l, c, dnaDele };
+  });
+  // sort estável: no empate, fica o mais novo (a lista vem do mais novo ao mais velho)
+  return r.sort((a, b) => b.chave - a.chave).slice(0, n)
+    .map(({ l, c, dnaDele }) => ({ id: l.id, nome: l.name, slug: l.previa.slug, ...c, parecido: parecidoDemais(c), dnaDele }));
 }
+/** O site mais parecido entre os vizinhos (maisParecidos), ou null sem vizinhos. */
+const maisParecido = (assinatura, dna, lista) => maisParecidos(assinatura, dna, lista, 1)[0] || null;
 
 /** O resumo para guardar no site (sem o DNA do outro). */
 function paraGuardar(m) {
@@ -242,4 +243,4 @@ function camposParaTrocar(m) {
   return campos.slice(0, 6);
 }
 
-module.exports = { PESOS, LIMITES, PARTES, RECENTES, DO_NICHO, grade, sequencia, secao, imagem, titulos, direcaoMedida, comparar, parecidoDemais, vizinhos, maisParecido, paraGuardar, texto, paraIA, camposParaTrocar, hamming, pct };
+module.exports = { PESOS, LIMITES, PARTES, RECENTES, DO_NICHO, grade, sequencia, secao, imagem, titulos, direcaoMedida, comparar, parecidoDemais, vizinhos, maisParecidos, maisParecido, paraGuardar, texto, paraIA, camposParaTrocar, hamming, pct };

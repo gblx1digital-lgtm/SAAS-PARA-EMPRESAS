@@ -247,7 +247,9 @@ function identidadeOd(dna, lead = {}) {
  */
 function estiloLegado(direcao, nicho, lead = {}, conceito = '') {
   const dir = F.DIRECOES[direcao] || F.DIRECOES.moderna;
-  let estilo = `${dir.nome}${conceito ? `: ${conceito}` : ''}`;
+  // O conceito só entra quando diz algo além do nome da direção (sem IA, os dois são iguais)
+  const extra = conceito && conceito.trim().toLowerCase() !== dir.nome.toLowerCase() ? `: ${conceito.trim()}` : '';
+  let estilo = `${dir.nome}${extra}`;
   if (nicho === 'odontologia') estilo = `${PALAVRA_OD[identidadeOd({ direcao }, lead)]} · ${estilo}`;
   return estilo.slice(0, 140);
 }

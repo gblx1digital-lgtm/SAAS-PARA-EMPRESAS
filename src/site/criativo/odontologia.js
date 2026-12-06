@@ -697,6 +697,6 @@ ${janelas}
 }
 
 module.exports = {
-  FAMILIA, LEGADO, TOPO_LEGADO, CANONICA, SEM_FOTO_FINAL, desenhosDe, fatos, dobraCabe, presentes, motivoNaoCabe, cabeDesenho,
+  FAMILIA, NOME, LEGADO, TOPO_LEGADO, CANONICA, SEM_FOTO_FINAL, desenhosDe, fatos, dobraCabe, presentes, motivoNaoCabe, cabeDesenho,
   reservaDesenho, normalizarPlano, variarPlano, pedidoDaEstrutura, desenhoPara, dobraPara, reconciliar, estrutura, tonsDaPagina, pagina
 };

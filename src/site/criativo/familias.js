@@ -32,6 +32,21 @@ const OPCOES = {
   elementos: ['linhas', 'grade', 'numerais', 'geometricas', 'organicas', 'textura', 'selos', 'sublinhado', 'molduras', 'diagonais'],
   secundario: ['whatsapp', 'ligar', 'mapa', 'catalogo', 'nenhum']
 };
+// Os nomes das primeiras dobras, em palavras (a ficha do site)
+const NOMES_DOBRA = {
+  ponta: 'foto de ponta a ponta', dividida: 'dividida (texto e foto)', editorial: 'editorial (título gigante)', tipografica: 'tipográfica (sem foto)',
+  colagem: 'colagem de fotos', moldura: 'foto em moldura', arco: 'foto em arco', cartao: 'cartão sobre a foto', panoramica: 'panorâmica',
+  assimetrica: 'assimétrica com informações', revista: 'capa de revista', letreiro: 'letreiro em movimento'
+};
+// Os nomes dos desenhos das seções para a ficha (o id fica sem acento no DNA)
+const NOMES_DESENHO = {
+  lista: 'lista', cartoes: 'cartões', destaque: 'destaque', abas: 'abas', carrossel: 'carrossel', mosaico: 'mosaico', tabela: 'tabela',
+  indice: 'índice', lado: 'lado a lado', faixa: 'faixa', manifesto: 'manifesto', colagem: 'colagem', valores: 'valores numerados',
+  tipografico: 'tipográfico', placas: 'placas', retratos: 'retratos', horizontais: 'cartões horizontais', numerado: 'numerado',
+  linha_tempo: 'linha do tempo', cartao: 'cartão', dividido: 'dividido', acordeao: 'acordeão', colunas: 'colunas',
+  ponta: 'de ponta a ponta', compacta: 'compacta', foto: 'foto', faixa_cor: 'faixa de cor', escuro: 'escuro', claro: 'claro',
+  gigante: 'nome gigante', tira: 'tira', grade: 'grade', convite: 'convite'
+};
 // Desenhos de cada peça das seções (o adaptador do nicho diz quais seções existem e o que cada uma comporta)
 const DESENHOS = {
   oferta: ['lista', 'cartoes', 'destaque', 'abas', 'carrossel', 'mosaico', 'tabela', 'indice'],
@@ -298,4 +313,4 @@ function catalogoParaIA() {
   return Object.entries(DIRECOES).map(([id, d]) => `- ${id} (${d.nome}): ${d.resumo}`).join('\n');
 }
 
-module.exports = { OPCOES, DESENHOS, DIRECOES, PREFERE, permitido, catalogoParaIA };
+module.exports = { OPCOES, NOMES_DOBRA, NOMES_DESENHO, DESENHOS, DIRECOES, PREFERE, permitido, catalogoParaIA };

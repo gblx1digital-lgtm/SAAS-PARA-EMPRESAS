@@ -12,7 +12,10 @@
  * - as fotos do banco: o site novo evita as dos sites recentes;
  * - na montagem: parecido demais → corrige sozinho na mesma reconferência (fica a versão melhor); se não der, a melhoria
  *   da IA recebe o motivo; se ainda assim ficar parecido, o site guarda o aviso (Aprovar e o envio automático usam);
- *   os sites anteriores sem assinatura ganham a deles (poucos por vez); os sites de hoje só guardam a assinatura.
+ *   os sites anteriores sem assinatura ganham a deles (poucos por vez); os sites de hoje só guardam a assinatura;
+ * - a revisão da IA: o resumo da direção criativa e a primeira dobra dos sites anteriores mais parecidos, depois do
+ *   bloco em cache do padrão (os sites de hoje: o pedido de sempre);
+ * - a ficha (a direção criativa e o mais parecido) e o envio automático (o site parecido demais não sai sozinho).
  */
 const fs = require('fs');
 const os = require('os');
@@ -203,7 +206,33 @@ const urb = caso('urbana-letreiro');
   check('página do motor novo: a mesma prévia dá sempre a mesma página', pagina.pagina(comRecentes, { base: '' }) === html2);
 }
 
-// ─── 6. Na montagem (IA e conferência simuladas) ─────────────────────────────
+// ─── 6. O pedido da revisão: a direção criativa e os sites anteriores mais parecidos ──
+{
+  const revisao = require('../src/site/revisao');
+  const falsa = (legenda) => ({ legenda, base64: Buffer.from(`jpg:${legenda}`).toString('base64') });
+  const qa = { disponivel: true, ok: true, erros: [], avisos: [], tetos: {}, medidas: {} };
+  const padrao = { capturas: [falsa('Padrão: computador, primeira dobra')] };
+  const caps = [falsa('Celular (360 px), primeira dobra')];
+  const viz = [falsa('Site anterior 1 (de outra empresa), computador, primeira dobra'), falsa('Site anterior 2 (de outra empresa), computador, primeira dobra')];
+  const blocos = revisao.pedido(hum, hum.previa.projeto, qa, caps, { padrao, vizinhos: viz });
+  const textoDe = (b) => (b.type === 'text' ? b.text : `[imagem ${Buffer.from(b.source.data, 'base64').toString()}]`);
+  const linhas = blocos.map(textoDe);
+  const iCache = blocos.findIndex(b => b.cache_control);
+  const iSite = linhas.indexOf('[imagem jpg:Celular (360 px), primeira dobra]');
+  const iViz = linhas.findIndex(t => /^A seguir, só para comparar a personalização/.test(t));
+  const iViz2 = linhas.indexOf(`[imagem jpg:${viz[1].legenda}]`);
+  const fim = linhas[linhas.length - 1];
+  check('revisão (motor novo): o padrão em cache primeiro, depois as capturas do site e, por último, a primeira dobra dos sites anteriores mais parecidos (um bloco em cache só)',
+    blocos.filter(b => b.cache_control).length === 1 && iCache >= 0 && iCache < iSite && iSite < iViz && iViz < iViz2 && iViz2 < linhas.length - 1, linhas.map(t => t.slice(0, 60)).join(' | '));
+  check('revisão (motor novo): o texto leva o resumo da direção criativa (sem o estilo exclusivo) e o pedido para descontar em personalização o site do mesmo modelo',
+    /<direcao_criativa>\nDireção: .+\n[\s\S]*<\/direcao_criativa>/.test(fim) && fim.includes('Personalização: compare com os sites anteriores mostrados') && !fim.includes(hum.previa.projeto.criativo.css || '@@nada@@'), fim.slice(0, 600));
+  const legado = { ...hum, previa: { ...hum.previa, projeto: { ...hum.previa.projeto, criativo: undefined } } };
+  check('revisão (sites de hoje): o pedido de sempre (sem a direção criativa e sem os vizinhos, mesmo se vierem)',
+    JSON.stringify(revisao.pedido(legado, legado.previa.projeto, qa, caps, { padrao, vizinhos: viz })) === JSON.stringify(revisao.pedido(legado, legado.previa.projeto, qa, caps, { padrao })) &&
+    !JSON.stringify(revisao.pedido(legado, legado.previa.projeto, qa, caps, { padrao })).includes('direcao_criativa'));
+}
+
+// ─── 7. Na montagem (IA e conferência simuladas) ─────────────────────────────
 (async () => {
   const ia = require('../src/ia');
   const qa = require('../src/site/qa');
@@ -212,7 +241,7 @@ const urb = caso('urbana-letreiro');
   motor.ligar('odontologia');
 
   // IA simulada: a direção criativa de uma clínica moderna e a revisão com nota 9 em tudo
-  const IA = { v3: 0, melhorias: 0, velho: 0, opts: [] };
+  const IA = { v3: 0, melhorias: 0, velho: 0, opts: [], revisoes: [] };
   ia.configurada = () => true;
   ia.preparar = async () => {};
   ia.projetarSite = async (lead) => { IA.velho++; return { projeto: pj.conferir(copia(fx.PROJETO_PIZZARIA), lead, { totalFotos: 0 }).projeto, custo: 0 }; };
@@ -240,7 +269,7 @@ const urb = caso('urbana-letreiro');
     return { projeto: c.projeto, bruto: c.bruto, trocas: c.trocas, custo: 0 };
   };
   const notas9 = { notas: Object.fromEntries(revisao.IDS.map(id => [id, { nota: 9, motivo: 'Atende ao padrão.', correcao: '' }])), resumo: 'Bom.' };
-  ia.revisarSite = async () => ({ json: copia(notas9), custo: 0 });
+  ia.revisarSite = async (lead, opts = {}) => { IA.revisoes.push(opts); return { json: copia(notas9), custo: 0 }; };
 
   // Conferência simulada: devolve a assinatura que o teste escolhe (a lista vai sendo consumida; a última se repete),
   // e, na odontologia, as medições pedidas para a clínica (nenhum problema, a não ser que o teste peça)
@@ -268,7 +297,7 @@ const urb = caso('urbana-letreiro');
     return lista.map((x, i) => (QA.respostasLote ? { url: x.url, ...QA.respostasLote(i) } : { url: x.url, assinatura: sig('bb-editorial') }));
   };
   const reiniciar = (assinaturas, vazio = () => false) => {
-    Object.assign(IA, { v3: 0, melhorias: 0, velho: 0, opts: [] });
+    Object.assign(IA, { v3: 0, melhorias: 0, velho: 0, opts: [], revisoes: [] });
     Object.assign(QA, { chamadas: [], assinaturas: assinaturas.map(copia), vazio, lotes: [], respostasLote: null });
   };
   const novo = (id, nome) => { const l = { ...copia(fx.CLINICA), id, name: nome, photos: [] }; leads.all().push(l); return l; };
@@ -281,6 +310,12 @@ const urb = caso('urbana-letreiro');
   anterior.previa.assinatura = sig('organica-colagem-v3teste');
   anterior.previa.situacao = 'publicada';
   leads.all().push(anterior);
+  // As capturas dele: a revisão de cada site novo vê a primeira dobra em miniatura
+  const { Jimp } = require('jimp');
+  const fotos = require('../src/site/fotos');
+  const capAnterior = path.join(fotos.pastaDaPrevia(anterior.previa.slug), 'capturas');
+  fs.mkdirSync(capAnterior, { recursive: true });
+  fs.writeFileSync(path.join(capAnterior, 'computador-topo.jpg'), await new Jimp({ width: 1440, height: 900, color: 0x336699ff }).getBuffer('image/jpeg'));
 
   // a) Parecido demais na primeira conferência; a correção sem IA deixa diferente: fica a correção, sem a IA
   reiniciar([sig('organica-colagem-v3teste'), sig('urbana-letreiro-v3teste')]);
@@ -298,6 +333,12 @@ const urb = caso('urbana-letreiro');
     a.previa.assinatura && JSON.stringify(a.previa.assinatura['1440'].g) === JSON.stringify(sig('urbana-letreiro-v3teste')['1440'].g) && !('dnaDele' in a.previa.semelhanca),
     JSON.stringify(a.previa.semelhanca));
   check('montagem: o aviso de Aprovar não aparece', !historico(a, 'semelhanca').some(h => /aparece em Aprovar/.test(h)));
+  const rev = IA.revisoes[0] || {};
+  const mini = (rev.vizinhos || [])[0];
+  const dim = mini ? (await Jimp.read(Buffer.from(mini.base64, 'base64'))).bitmap : {};
+  check('revisão: recebe a primeira dobra do site anterior mais parecido em miniatura (720 px), sem o nome da outra empresa',
+    (rev.vizinhos || []).length === 1 && dim.width === 720 && dim.height === 450 && !mini.legenda.includes(anterior.name) && /^Site anterior 1 \(de outra empresa\)/.test(mini.legenda),
+    JSON.stringify((rev.vizinhos || []).map(v => v.legenda)));
   tirar(a);
 
   // b) Continua parecido depois da correção sem IA: volta a versão anterior; a melhoria da IA recebe o motivo (sem o
@@ -318,6 +359,38 @@ const urb = caso('urbana-letreiro');
     QA.chamadas.length === 3 && b.previa.semelhanca && b.previa.semelhanca.parecido === true && b.previa.semelhanca.nome === anterior.name &&
     hb.some(h => /^Ficou parecido demais com o site de .+\. O site aparece em Aprovar com o aviso e não sai sozinho pelo envio automático\.$/.test(h)),
     `${QA.chamadas.length}; ${JSON.stringify(b.previa.semelhanca)}`);
+  const inf = previa.info(b);
+  check('ficha: a direção criativa (o conceito, a paleta, as fontes, a primeira dobra e a ordem) e o site mais parecido, com o link dele',
+    inf.criativo && inf.criativo.direcao === F.DIRECOES[b.previa.projeto.criativo.direcao].nome && inf.criativo.conceito && inf.criativo.paleta.cores.length >= 2 &&
+    inf.criativo.paleta.cores.every(c => /^#[0-9a-f]{6}$/.test(c)) && inf.criativo.fontes && inf.criativo.primeiraDobra && !/_/.test(inf.criativo.ordem.join()) && inf.criativo.ordem.length >= 5 &&
+    inf.semelhanca && inf.semelhanca.parecido === true && inf.semelhanca.nome === anterior.name && inf.semelhanca.url === previa.urlDe(anterior) && inf.semelhanca.pct >= 63,
+    JSON.stringify({ c: inf.criativo, s: inf.semelhanca }));
+  check('ficha: os desenhos da ordem com os nomes em português (sem o id do DNA) e as fontes com os nomes das famílias',
+    inf.criativo.ordem.every(o => /^.+ \((?:[a-zà-ú ]+)\)$/.test(o)) && !/\((?:cartao|cartoes|acordeao|indice|tipografico|linha tempo|faixa cor)\)/.test(inf.criativo.ordem.join()) &&
+    / \(.+ e .+\)$/.test(inf.criativo.fontes), JSON.stringify({ o: inf.criativo.ordem, f: inf.criativo.fontes }));
+  const D2 = require('../src/site/criativo/dna');
+  check('o estilo de hoje não repete o conceito quando ele é o próprio nome da direção (sem IA)',
+    D2.estiloLegado('humanizada', 'odontologia', {}, 'Estética humanizada') === 'Acolhedora · Estética humanizada' &&
+    D2.estiloLegado('humanizada', 'odontologia', {}, 'Casa de bairro') === 'Acolhedora · Estética humanizada: Casa de bairro');
+  check('ficha: os sites de hoje não têm a direção criativa', !('criativo' in previa.info(anterior.previa ? { ...anterior, previa: { ...anterior.previa, projeto: { ...anterior.previa.projeto, criativo: undefined } } } : anterior)));
+  // O envio automático sem "aprovar antes": o site parecido demais não sai sozinho; o mesmo site sem o aviso sai
+  const autosend = require('../src/autosend');
+  const storage = require('../src/storage');
+  const st = storage.read('settings', {});
+  st.aprovarAntes = false;
+  storage.save('settings');
+  const prontaAntes = ia.pronta;
+  ia.pronta = (l) => (l && l.ia && l.ia.mensagem) || null;
+  Object.assign(b, { status: 'novo', ia: { mensagem: 'Mensagem de teste.' } });
+  Object.assign(b.previa, { situacao: 'publicada', validadaEm: new Date().toISOString() });
+  const sai = autosend.podeEnviar(b);
+  b.previa.semelhanca.parecido = false;
+  const saiSemAviso = autosend.podeEnviar(b);
+  b.previa.semelhanca.parecido = true;
+  check('envio automático: o site parecido demais não sai sozinho (o mesmo site sem o aviso sai)', previa.parecidaDemais(b) && !sai && saiSemAviso, `${sai} ${saiSemAviso}`);
+  delete st.aprovarAntes;
+  storage.save('settings');
+  ia.pronta = prontaAntes;
   tirar(b);
 
   // c) Não parecido, mas com espaço vazio: a correção da estrutura que deixaria o site parecido com um anterior volta atrás

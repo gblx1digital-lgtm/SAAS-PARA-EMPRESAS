@@ -487,6 +487,10 @@ dl.estrategia ul { margin: 0; padding-left: 16px; }
   .of-foto .btn { grid-column: 1 / -1; justify-self: start; }
 }
 /* Odontologia: o padrão de qualidade da revisão, na ficha do site */
+.criativo-box { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.criativo-box p { margin: 0 0 6px; }
+.criativo-box dd.cores { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.criativo-box svg.cor { display: inline-block; vertical-align: middle; }
 .padrao-box { margin: 14px 0 6px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: #f9fafb; }
 .padrao-box p { margin: 4px 0; }
 .padrao-box .actions { margin-top: 8px; }
