@@ -24,7 +24,12 @@
  * - as 8 barbearias do acervo (test/fixtures/criativo-casos-barbearia.js), na demonstração: as mesmas conferências de
  *   cada cabeçalho, primeira dobra e página inteira; os convites para agendar (o botão principal, o "Agendar" de cada
  *   serviço, a equipe e os próximos horários) abrem o agendamento no ponto certo; as páginas de agendamento e de painel
- *   com as cores e as fontes da barbearia.
+ *   com as cores e as fontes da barbearia;
+ * - as 8 pizzarias do acervo (test/fixtures/criativo-casos-pizzaria.js), na demonstração: as mesmas conferências de
+ *   cada cabeçalho, primeira dobra e página inteira (a barra do celular leva ao pedido); os convites para pedir levam ao
+ *   formulário do pedido; o pedido vazio não sai (os campos marcados e o erro à vista); a escolha entre entrega e
+ *   retirada mostra e esconde o endereço; o pedido preenchido abre a janela da demonstração com a mensagem pronta, sem
+ *   abrir o WhatsApp.
  */
 const fs = require('fs');
 const os = require('os');
@@ -48,6 +53,7 @@ const QE = require('../src/site/qa-estilo');
 const cssIA = require('../src/site/criativo/css-ia');
 const { CASOS, leadDe } = require('./fixtures/criativo-casos');
 const BB = require('./fixtures/criativo-casos-barbearia');
+const PZ = require('./fixtures/criativo-casos-pizzaria');
 
 let ok = 0;
 let falhas = 0;
@@ -66,10 +72,13 @@ delete EDITORIAL.bruto.css;
 const PRONTOS = [...CASOS, EDITORIAL].map(c => ({ c, ...leadDe(c) }));
 // As 8 barbearias do acervo (uma por direção), na demonstração
 const BARBEARIAS = BB.CASOS.map(c => ({ c, ...BB.leadDe(c) }));
-const TODOS = [...PRONTOS, ...BARBEARIAS];
+// As 8 pizzarias do acervo (uma por direção), na demonstração
+const PIZZARIAS = PZ.CASOS.map(c => ({ c, ...PZ.leadDe(c) }));
+const TODOS = [...PRONTOS, ...BARBEARIAS, ...PIZZARIAS];
 const url = (x, resto = '') => `${BASE}/p/${x.slug}${resto}`;
 const porId = (id) => PRONTOS.find(x => x.c.id === id);
 const barbearia = (id) => BARBEARIAS.find(x => x.c.id === id);
+const pizzaria = (id) => PIZZARIAS.find(x => x.c.id === id);
 
 /** As fotos falsas das clínicas com fotos (as três larguras de cada uma), em cores diferentes. */
 async function fotosFalsas() {
@@ -315,6 +324,8 @@ const problemasDaDobra = (d, largura) => {
 async function clinica(browser, x) {
   const { c } = x;
   const cls = `cab-${c.bruto.cabecalho} · dobra-${x.lead.previa.projeto.criativo.primeira_dobra}`;
+  // A barra do celular: agendar (clínicas e barbearias) ou pedir (pizzarias)
+  const barra = x.lead.segment === 'pizzaria' ? 'a barra do pedido' : 'a barra de agendar';
   for (const [tela, t] of Object.entries(TELAS)) {
     const pre = `${c.id} (${tela})`;
     const [l0, a0] = t.larguras[0];
@@ -337,19 +348,20 @@ async function clinica(browser, x) {
       await page.evaluate(() => window.scrollBy(0, 40));
       await pausa(600);
       const meio = await page.evaluate(barraNaPagina);
-      check(`${pre}: a barra de agendar à vista no meio da página, com o botão de 40 px ou mais e nada por cima`, meio && meio.visivel && meio.naTela && meio.descoberto && meio.altura >= 40, JSON.stringify(meio));
+      check(`${pre}: ${barra} à vista no meio da página, com o botão de 40 px ou mais e nada por cima`, meio && meio.visivel && meio.naTela && meio.descoberto && meio.altura >= 40, JSON.stringify(meio));
     }
     await rolarTudo(page);
     const pg = await page.evaluate(paginaNaPagina);
-    // A barbearia sem nenhuma foto (sem banco de imagens) abre tipográfica e não tem foto; as clínicas sempre têm
-    const minFotos = x.lead.segment === 'barbearia' && !(x.lead.photos || []).length ? 0 : 1;
+    // A barbearia e a pizzaria sem nenhuma foto (sem banco de imagens) abrem tipográficas e não têm foto; as clínicas
+    // sempre têm
+    const minFotos = ['barbearia', 'pizzaria'].includes(x.lead.segment) && !(x.lead.photos || []).length ? 0 : 1;
     check(`${pre}: a página inteira em ${li} px: tudo aparece depois de rolar e no lugar, sem cartões sobrepostos, as ${pg.total} fotos carregam, o selo em cada ilustrativa (${pg.ilus}), inteiro e sobre a própria foto, e sem rolagem lateral`,
       pg.total >= minFotos &&!pg.quebradas.length && !pg.semSelo.length && !pg.foraDaFoto.length && !pg.escondidos.length && !pg.deslocados.length && !pg.sobrepostos.length && !pg.rolagem, JSON.stringify(pg));
     if (t.movel) {
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await pausa(700);
       const fim = await page.evaluate(barraNaPagina);
-      check(`${pre}: no fim da página, a barra de agendar sai do caminho (o rodapé fica à vista)`, fim && !fim.visivel && fim.fora, JSON.stringify(fim));
+      check(`${pre}: no fim da página, ${barra} sai do caminho (o rodapé fica à vista)`, fim && !fim.visivel && fim.fora, JSON.stringify(fim));
     }
     const faltam = await page.evaluate(qa.marcasQueFaltam);
     check(`${pre}: as marcas que a conferência procura estão na página`, Array.isArray(faltam) && !faltam.length, JSON.stringify(faltam));
@@ -623,6 +635,95 @@ async function barbearias(browser) {
   for (const id of ['luxo-ponta', 'urbana-colagem']) await paginasDoSite(browser, barbearia(id), `barbearia ${id}`);
 }
 
+// ─── 6. As pizzarias ───────────────────────────────────────────────────────────
+/** Os convites para pedir na página da pizzaria (só os que aparecem nesta largura) e o que a demonstração não pode ter. */
+function convitesDoPedido() {
+  const vis = (a) => a.getClientRects().length > 0 && getComputedStyle(a).visibility !== 'hidden';
+  const form = document.getElementById('form-acao');
+  const secao = form && form.closest('section[id]');
+  return {
+    secao: secao ? secao.id : null,
+    convites: [...document.querySelectorAll('a[data-agendar]')].filter(vis).map(a => a.getAttribute('href')),
+    principal: (document.querySelector('#inicio .acoes .btn') || { getAttribute: () => null }).getAttribute('href'),
+    barra: (document.querySelector('#barra-agendar a.btn') || { getAttribute: () => null }).getAttribute('href'),
+    whatsapp: document.querySelectorAll('[data-demo="whatsapp"]').length,
+    waMe: document.querySelectorAll('a[href*="wa.me"], a[href*="whatsapp.com"]').length
+  };
+}
+/** O formulário depois de enviar: os campos obrigatórios à vista, os marcados e os com o erro à vista, e a janela. */
+function formularioNaPagina() {
+  const f = document.getElementById('form-acao');
+  const vis = (e) => Boolean(e) && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  const obrig = [...f.querySelectorAll('[data-obrigatorio]')].filter(c => !c.closest('[hidden]'));
+  const end = document.getElementById('campo-endereco');
+  return {
+    obrigatorios: obrig.map(c => c.name), marcados: obrig.filter(c => c.getAttribute('aria-invalid') === 'true').map(c => c.name),
+    comErro: obrig.filter(c => vis(document.getElementById(`e-${c.name}`))).map(c => c.name),
+    foco: document.activeElement && document.activeElement.id, endereco: end ? !end.hidden && vis(end) : null,
+    janela: document.getElementById('demo').open, msg: document.getElementById('demo-msg').textContent
+  };
+}
+
+async function pizzarias(browser) {
+  // A pizzaria com entrega (o celular) e a sem entrega (o computador)
+  for (const [id, largura, altura, movel] of [['artesanal-dividida', 390, 844, true], ['minimalista-tipografica', 1440, 900, false]]) {
+    const x = pizzaria(id);
+    const comEntrega = !x.c.semDelivery;
+    const pre = `pizzaria ${id} (${largura} px)`;
+    const { ctx, page, v } = await abrir(browser, url(x), { largura, altura, movel, nome: pre });
+    const c = await page.evaluate(convitesDoPedido);
+    check(`${pre}: os convites para pedir (o botão principal, a barra do celular e os das seções) levam ao formulário do pedido, e a demonstração não tem link do WhatsApp`,
+      c.secao === 'pedido' && c.principal === '#pedido' && c.barra === '#pedido' && c.convites.length >= 2 && c.convites.every(h => h === '#pedido') && c.whatsapp >= 1 && c.waMe === 0, JSON.stringify(c));
+    // O botão principal leva até o formulário (a rolagem é suave: espera)
+    await page.evaluate(() => document.querySelector('#inicio .acoes .btn').click());
+    const chegou = await page.waitForFunction(() => { const r = document.getElementById('form-acao').getBoundingClientRect(); return r.top < innerHeight * 0.9 && r.bottom > 0; }, { timeout: 4000 }).then(() => true, () => false);
+    check(`${pre}: o botão principal leva até o formulário do pedido`, chegou, await page.evaluate(() => Math.round(document.getElementById('form-acao').getBoundingClientRect().top)));
+    // Vazio: nada sai; os campos obrigatórios marcados, o erro de cada um à vista e o foco no primeiro
+    await page.evaluate(() => document.querySelector('#form-acao [type="submit"]').scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.click('#form-acao [type="submit"]');
+    await pausa(250);
+    const vazio = await page.evaluate(formularioNaPagina);
+    const esperados = comEntrega ? 'nome,pedido,endereco' : 'nome,pedido';
+    check(`${pre}: o pedido vazio não sai: ${esperados.replace(/,/g, ', ')} marcados (aria-invalid), com o erro à vista, e o foco no nome`,
+      vazio.obrigatorios.join() === esperados && vazio.marcados.join() === esperados && vazio.comErro.join() === esperados && vazio.foco === 'f-nome' && !vazio.janela, JSON.stringify(vazio));
+    // Entrega ou retirada: o endereço só aparece (e só é pedido) na entrega; sem entrega, o pedido é para retirar
+    if (comEntrega) {
+      await page.select('#f-entrega', 'Retirada');
+      await pausa(150);
+      const ret = await page.evaluate(formularioNaPagina);
+      await page.select('#f-entrega', 'Entrega');
+      await pausa(150);
+      const ent = await page.evaluate(formularioNaPagina);
+      check(`${pre}: a escolha entre entrega e retirada mostra e esconde o endereço (e só a entrega pede o endereço)`,
+        ret.endereco === false && ret.obrigatorios.join() === 'nome,pedido' && ent.endereco === true && ent.obrigatorios.join() === 'nome,pedido,endereco', JSON.stringify({ ret, ent }));
+    } else {
+      const sem = await page.evaluate(() => ({ select: Boolean(document.getElementById('f-entrega')), endereco: Boolean(document.getElementById('f-endereco')), entrega: (document.querySelector('#form-acao [name="entrega"]') || {}).value }));
+      check(`${pre}: sem entrega, o formulário não pergunta entrega nem endereço (o pedido é para retirar)`, !sem.select && !sem.endereco && sem.entrega === 'Retirada', JSON.stringify(sem));
+    }
+    // Preenchido: a janela da demonstração com a mensagem pronta, sem sair da página e sem abrir o WhatsApp
+    const paginas = (await ctx.pages()).length;
+    await page.type('#f-nome', 'Cliente de Teste');
+    await page.type('#f-pedido', '1 pizza de mussarela');
+    if (comEntrega) await page.type('#f-endereco', 'Rua das Flores, 10');
+    await page.click('#form-acao [type="submit"]');
+    await pausa(300);
+    const pronto = await page.evaluate(formularioNaPagina);
+    const fim = comEntrega ? 'Entrega no endereço: Rua das Flores, 10' : 'Vou retirar no local.';
+    check(`${pre}: o pedido preenchido abre a janela da demonstração com a mensagem pronta (o nome, o pedido e "${fim}"), sem abrir o WhatsApp`,
+      pronto.janela && !pronto.marcados.length && /^Olá! Quero fazer um pedido\./.test(pronto.msg) && pronto.msg.includes('Nome: Cliente de Teste') && pronto.msg.includes('Pedido: 1 pizza de mussarela') && pronto.msg.includes(fim)
+        && (await ctx.pages()).length === paginas && page.url().startsWith(url(x)), JSON.stringify(pronto));
+    await page.keyboard.press('Escape');
+    await pausa(250);
+    // Um botão do WhatsApp da demonstração: a janela, sem sair da página
+    const zap = await page.evaluate(() => { const b = [...document.querySelectorAll('[data-demo="whatsapp"]')].find(e => e.getClientRects().length); if (!b) return null; b.scrollIntoView({ block: 'center', behavior: 'instant' }); b.click(); return true; });
+    await pausa(300);
+    const jan = await page.evaluate(() => ({ aberta: document.getElementById('demo').open, tit: document.getElementById('demo-tit').textContent }));
+    check(`${pre}: o botão do WhatsApp na demonstração abre a janela de exemplo, sem sair da página`, zap && jan.aberta && /pelo WhatsApp/.test(jan.tit), JSON.stringify(jan));
+    check(`${pre}: sem erros no console`, !v.erros.length, v.erros.slice(0, 4).join('\n'));
+    await ctx.close();
+  }
+}
+
 (async () => {
   const inicio = Date.now();
   let browser = null;
@@ -646,6 +747,9 @@ async function barbearias(browser) {
     console.log('\n5. As barbearias: cada direção de 360 a 1920 px, os convites para agendar e as páginas de agendamento e de painel');
     for (const x of BARBEARIAS) await clinica(browser, x);
     await barbearias(browser);
+    console.log('\n6. As pizzarias: cada direção de 360 a 1920 px e o formulário do pedido (vazio, entrega ou retirada e a mensagem pronta)');
+    for (const x of PIZZARIAS) await clinica(browser, x);
+    await pizzarias(browser);
   } catch (e) {
     falhas++;
     console.log(`FALHA o teste parou: ${e.stack || e}`);
