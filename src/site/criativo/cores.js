@@ -133,6 +133,9 @@ function invertidasDe(p) {
     ? { base: 'claro', fundo: misturar(p.tinta, '#FFFFFF', 0.35), tinta: p.fundo, acento: p.acento, escuro: p.escuro }
     : { base: 'escuro', fundo: p.escuro, tinta: p.fundo, acento: p.acento, escuro: misturar(p.escuro, '#000000', 0.4) };
   inv.primaria = legivel(p.marca, inv.fundo, 3);
+  // Marca sem cor (preto ou cinza): clareada até ler sobre a faixa escura, ela vira um cinza médio, com cara de botão
+  // desligado. Aí o botão principal da faixa é o próprio texto dela (o claro; na faixa clara do modo escuro, o escuro)
+  if (hsl(inv.primaria).s < 0.12) inv.primaria = inv.tinta;
   const c = temas.coresDe(inv, inv.primaria);
   return { ...c, v: garantir(c.v) };
 }

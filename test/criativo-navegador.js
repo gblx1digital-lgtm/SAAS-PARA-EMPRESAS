@@ -8,12 +8,13 @@
  * - Cada cabeçalho e cada primeira dobra em 360, 390, 768, 1280, 1440 e 1920 px: sem rolagem lateral, sem peças da
  *   abertura sobrepostas, o título na primeira tela, o botão principal inteiro na primeira tela (40 px ou mais, à vista,
  *   com contraste) e o menu (o botão do menu ou os links);
- * - a página inteira (390 e 1440 px): tudo aparece depois de rolar, todas as fotos carregam, o selo em cada imagem
- *   ilustrativa, as marcas que a conferência procura (e a checagem que reprova quando falta uma) e, no celular, a barra
- *   de agendar no meio da página (e fora do caminho no fim);
+ * - a página inteira (390 e 1440 px): tudo aparece depois de rolar e volta para o lugar, os cartões de uma lista não
+ *   se sobrepõem, todas as fotos carregam, o selo em cada imagem ilustrativa (inteiro, sem nada por cima e sobre a
+ *   própria foto, não sobre o cartão ao lado), as marcas que a conferência procura (e a checagem que reprova quando
+ *   falta uma) e, no celular, a barra de agendar no meio da página (e fora do caminho no fim);
  * - sem erro no console e nenhuma requisição que falhe;
- * - teclado (o foco aparece, no computador e no celular), movimento reduzido (nada se mexe e tudo à vista), as janelas dos tratamentos, as abas e o
- *   carrossel;
+ * - teclado (o foco aparece, no computador e no celular), movimento reduzido (nada se mexe e tudo à vista), as janelas
+ *   dos tratamentos, as abas, o carrossel e o mosaico (o primeiro cartão grande, sem buraco na linha);
  * - o estilo exclusivo: um estilo "malicioso" passado pelo conferidor não esconde, não cobre e não apaga os selos, os
  *   avisos e os botões; injetado sem o conferidor, a conferência no navegador acusa; a conferência inteira
  *   (qa.conferir) mede o estilo em 360, 768 e 1440 px sem acusar nada;
@@ -174,7 +175,23 @@ function paginaNaPagina() {
   const vis = (e) => { const s = getComputedStyle(e); const r = e.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && Number(s.opacity) > 0 && r.width > 0 && r.height > 0; };
   const nome = (el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${el.classList.length ? `.${[...el.classList].slice(0, 2).join('.')}` : ''}`;
   const rolaDeLado = (el) => { for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) { const ox = getComputedStyle(a).overflowX; if ((ox === 'auto' || ox === 'scroll') && a.scrollWidth > a.clientWidth + 1) return true; } return false; };
+  // As transições da revelação terminam agora (as últimas ainda podiam estar no meio): mede o estado final
+  for (const a of document.getAnimations()) if (a instanceof CSSTransition) a.finish();
   const escondidos = [...document.querySelectorAll('.rv')].filter(e => !e.closest('[hidden], dialog') && getComputedStyle(e).opacity !== '1').map(nome);
+  // Revelado, cada bloco volta para o lugar (um deslocamento que fica sobrepõe os vizinhos e sai da margem)
+  const deslocados = [...document.querySelectorAll('.rv.visivel')].filter(e => !e.closest('[hidden], dialog') && getComputedStyle(e).transform !== 'none').map(nome);
+  // Os cartões de uma mesma lista não se sobrepõem
+  const sobrepostos = [];
+  for (const lista of document.querySelectorAll('main ul, main ol')) {
+    if (lista.closest('[hidden], dialog')) continue;
+    const itens = [...lista.children].filter(e => e.tagName === 'LI' && vis(e));
+    for (let a = 0; a < itens.length; a++) {
+      for (let b = a + 1; b < itens.length; b++) {
+        const p = itens[a].getBoundingClientRect(); const q = itens[b].getBoundingClientRect();
+        if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 4 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 4) sobrepostos.push(`${nome(lista)}: ${nome(itens[a])} × ${nome(itens[b])}`);
+      }
+    }
+  }
   // Só as que aparecem nesta largura (as de um trecho escondido nesta tela não carregam, de propósito)
   const imgs = [...document.querySelectorAll('main img, header img, footer img, .hero img')].filter(i => !i.closest('dialog') && i.getClientRects().length > 0);
   // As das listas que rolam de lado e as dos painéis fechados das abas carregam quando aparecem
@@ -187,7 +204,43 @@ function paginaNaPagina() {
     }
     return true;
   }).map(i => i.getAttribute('data-ilustrativa'));
-  return { total: imgs.length, quebradas: quebradas.slice(0, 4), ilus: ilus.length, semSelo: semSelo.slice(0, 4), escondidos: escondidos.slice(0, 4), rolagem: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 };
+  // Cada selo (e cada crédito de uma foto real, como "Foto: Consultório · Google Maps") inteiro à vista e sobre a
+  // própria foto: em três pontos da linha do meio dele (longe das pontas arredondadas), nada por cima (o cabeçalho e a
+  // barra presos na tela não contam), nada cortando (uma moldura redonda, por exemplo) e, embaixo, a própria foto, não
+  // o cartão, o texto ou a etiqueta ao lado. As camadas sem pintura (um invólucro transparente) não contam. O selo não
+  // recebe o ponteiro: ele entra na pilha só durante a medida.
+  const presa = (e) => { for (let a = e; a && a !== document.body; a = a.parentElement) { const p = getComputedStyle(a).position; if (p === 'fixed' || p === 'sticky') return true; } return false; };
+  const pinta = (e) => {
+    if (/^(IMG|VIDEO|CANVAS|svg)$/.test(e.tagName)) return true;
+    const s = getComputedStyle(e);
+    const a = s.backgroundColor.match(/[\d.]+/g);
+    return s.backgroundImage !== 'none' || Boolean(a && (a.length < 4 || Number(a[3]) > 0.05)) || [...e.childNodes].some(t => t.nodeType === 3 && t.textContent.trim());
+  };
+  const y0 = scrollY;
+  const foraDaFoto = [];
+  for (const selo of document.querySelectorAll('.od-aviso-ilus, .c-foto > figcaption')) {
+    if (selo.closest('dialog, [hidden]') || !vis(selo)) continue;
+    selo.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    const r = selo.getBoundingClientRect();
+    // Numa lista que rola de lado (o carrossel), o cartão pela metade na beira fica para quando a lista rolar
+    let lista = null;
+    for (let a = selo.parentElement; a && a !== document.body && !lista; a = a.parentElement) { const ox = getComputedStyle(a).overflowX; if ((ox === 'auto' || ox === 'scroll') && a.scrollWidth > a.clientWidth + 1) lista = a; }
+    if (lista) { const l = lista.getBoundingClientRect(); if (r.left < l.left || r.right > l.right) continue; }
+    const meio = r.top + r.height / 2;
+    const quem = `${nome(selo.parentElement)}${selo.closest('section[id]') ? ` (#${selo.closest('section[id]').id})` : ''}`;
+    selo.style.pointerEvents = 'auto';
+    for (const x of [r.left + r.height / 2 + 2, r.left + r.width / 2, r.right - r.height / 2 - 2]) {
+      const pilha = document.elementsFromPoint(x, meio);
+      const i = pilha.findIndex(e => selo.contains(e));
+      const cobre = i < 0 ? null : pilha.slice(0, i).find(e => !presa(e));
+      const embaixo = i < 0 ? null : pilha.slice(i + 1).find(e => !selo.contains(e) && pinta(e));
+      const problema = i < 0 ? 'cortado' : cobre ? `coberto por ${nome(cobre)}` : embaixo && !selo.parentElement.contains(embaixo) && !embaixo.closest('.c-ilus, .od-ilus') ? `sobre ${nome(embaixo)}` : '';
+      if (problema) { foraDaFoto.push(`${quem}: ${problema}`); break; }
+    }
+    selo.style.pointerEvents = '';
+  }
+  window.scrollTo({ top: y0, behavior: 'instant' });
+  return { total: imgs.length, quebradas: quebradas.slice(0, 4), ilus: ilus.length, semSelo: semSelo.slice(0, 4), foraDaFoto: foraDaFoto.slice(0, 4), escondidos: escondidos.slice(0, 4), deslocados: deslocados.slice(0, 4), sobrepostos: sobrepostos.slice(0, 4), rolagem: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 };
 }
 
 /** A barra de agendar do celular: à vista (e o botão dela com 40 px ou mais, sem nada por cima) ou fora do caminho. */
@@ -279,8 +332,8 @@ async function clinica(browser, x) {
     }
     await rolarTudo(page);
     const pg = await page.evaluate(paginaNaPagina);
-    check(`${pre}: a página inteira em ${li} px: tudo aparece depois de rolar, as ${pg.total} fotos carregam, o selo em cada ilustrativa (${pg.ilus}) e sem rolagem lateral`,
-      pg.total >= 1 && !pg.quebradas.length && !pg.semSelo.length && !pg.escondidos.length && !pg.rolagem, JSON.stringify(pg));
+    check(`${pre}: a página inteira em ${li} px: tudo aparece depois de rolar e no lugar, sem cartões sobrepostos, as ${pg.total} fotos carregam, o selo em cada ilustrativa (${pg.ilus}), inteiro e sobre a própria foto, e sem rolagem lateral`,
+      pg.total >= 1 && !pg.quebradas.length && !pg.semSelo.length && !pg.foraDaFoto.length && !pg.escondidos.length && !pg.deslocados.length && !pg.sobrepostos.length && !pg.rolagem, JSON.stringify(pg));
     if (t.movel) {
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await pausa(700);
@@ -379,6 +432,22 @@ async function interacoes(browser) {
     const x3 = await pos();
     check('carrossel: as setas à vista avançam e voltam; com o foco na lista, as setas do teclado rolam', setas && x0 <= 2 && x1 > x0 + 50 && x2 <= 2 && x3 > 20, JSON.stringify({ setas, x0, x1, x2, x3 }));
     check('carrossel: sem erros no console', !v.erros.length, v.erros.slice(0, 4).join('\n'));
+    await ctx.close();
+  }
+  // Mosaico (a clínica urbana): no computador, o primeiro cartão ocupa dois terços da largura e duas linhas, e a linha
+  // chega à margem direita (sem buraco)
+  {
+    const x = porId('urbana-letreiro');
+    const { ctx, page, v } = await abrir(browser, url(x), { largura: 1440, altura: 900, movel: false, nome: 'mosaico' });
+    await rolarTudo(page);
+    const m = await page.$eval('.c-ofm', l => {
+      for (const a of document.getAnimations()) if (a instanceof CSSTransition) a.finish();
+      const L = l.getBoundingClientRect();
+      const [a, b, c] = [...l.children].map(e => e.getBoundingClientRect());
+      return { largura: Math.round(a.width / L.width * 100), duasLinhas: Math.abs(a.bottom - c.bottom) < 3 && a.height > b.height * 1.6, sobra: Math.round(L.right - Math.max(b.right, c.right)) };
+    });
+    check('mosaico: no computador, o primeiro cartão ocupa dois terços da largura e duas linhas, e a linha chega à margem direita', m.largura >= 60 && m.largura <= 72 && m.duasLinhas && Math.abs(m.sobra) <= 2, JSON.stringify(m));
+    check('mosaico: sem erros no console', !v.erros.length, v.erros.slice(0, 4).join('\n'));
     await ctx.close();
   }
   // Movimento reduzido: nada se mexe (nem o título em movimento contínuo) e tudo aparece sem rolar
