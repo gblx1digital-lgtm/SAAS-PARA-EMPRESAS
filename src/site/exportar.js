@@ -158,8 +158,10 @@ function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem'
   // Odontologia: fotos autorizadas pelo consultório (só no site oficial) e imagens ilustrativas do banco do sistema
   linhas.push(...linhasAutorizadas(autorizadas));
   if (banco.length) linhas.push('', 'IMAGENS ILUSTRATIVAS', ...ilustrativas.creditos(banco));
-  const estilos = v3 ? `criativo.css${barbearia ? ', criativo-barbearia.css' : ''}` : `site.css${barbearia ? ', barbearia.css' : site === 'odontologia' ? ', odontologia.css' : ''}`;
-  const scripts = `site.js${site === 'odontologia' ? ' e odontologia.js' : v3 && barbearia ? ' e criativo.js' : ''}`;
+  // A pizzaria do motor novo (o nicho não tem montador próprio no site de sempre: o nome vem do DNA)
+  const pizzariaV3 = v3 && require('./criativo/pagina').dnaDe(lead).nicho === 'pizzaria';
+  const estilos = v3 ? `criativo.css${barbearia ? ', criativo-barbearia.css' : pizzariaV3 ? ', criativo-pizzaria.css' : ''}` : `site.css${barbearia ? ', barbearia.css' : site === 'odontologia' ? ', odontologia.css' : ''}`;
+  const scripts = `site.js${site === 'odontologia' ? ' e odontologia.js' : v3 && (barbearia || pizzariaV3) ? ' e criativo.js' : ''}`;
   linhas.push('', 'ARQUIVOS', '- index.html: a página.', `- assets/: estilo (${estilos} e tema.css), script (${scripts}), fontes e ícone.`, '- fotos/: as fotos em três tamanhos (o navegador escolhe a certa para cada tela).');
   if (banco.length) linhas.push('- assets/ilustrativas/: as imagens ilustrativas (WebP), nos tamanhos que a página usa.');
   linhas.push('');
@@ -204,6 +206,11 @@ async function exportar(lead, { agora = new Date(), baixar, base = '' } = {}) {
     // Barbearia: o que o nicho tem a mais (criativo-barbearia.css) e o script das peças (o mesmo da odontologia)
     if (site === 'barbearia') {
       add(rotas.criativoBb, fs.readFileSync(path.join(PASTA, 'criativo-barbearia.css')));
+      add(rotas.criativoJs, fs.readFileSync(path.join(PASTA, 'odontologia-navegador.js')));
+    }
+    // Pizzaria: o formulário do pedido e os selos de entrega (criativo-pizzaria.css) e o mesmo script das peças
+    if (dna.nicho === 'pizzaria') {
+      add(rotas.criativoPz, fs.readFileSync(path.join(PASTA, 'criativo-pizzaria.css')));
       add(rotas.criativoJs, fs.readFileSync(path.join(PASTA, 'odontologia-navegador.js')));
     }
   } else {

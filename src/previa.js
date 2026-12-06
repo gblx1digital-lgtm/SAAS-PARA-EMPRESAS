@@ -246,7 +246,7 @@ async function ajustarEstrutura(lead, projeto, conf, { slug, pasta, restricoes =
   const QO = require('./site/qa-odontologia');
   const antes = conf.odonto ? QO.gravidade(conf.odonto) : 0;
   const parecido = Boolean(sem && sem.parecido && DNA.criativoDe(projeto));
-  // Os nichos do motor novo sem a estrutura de hoje (a barbearia): a correção vai direto ao plano do DNA
+  // Os nichos do motor novo sem a estrutura de hoje (a barbearia e a pizzaria): a correção vai direto ao plano do DNA
   const doPlano = projeto && !projeto.arte && DNA.criativoDe(projeto) ? adaptadorDe(lead.segment) : null;
   if ((!antes && !parecido) || !projeto || (!projeto.arte && !doPlano)) return null;
   const problemas = antes ? conf.odonto.problemas.filter(QO.deEstrutura) : [];
@@ -324,12 +324,13 @@ async function semEstiloQueQuebra(lead, projeto, conf, { slug, pasta }) {
  */
 function opcoesDaConferencia(lead) {
   const v3 = !ehOdonto(lead) && Boolean(DNA.criativoDe(lead.previa && lead.previa.projeto));
-  const medicoes = ehOdonto(lead) ? { odonto: true, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: padraoQ.limites() } : v3 ? { odonto: pj.segmentoDe(lead).site, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: limitesSemBanco(lead) } : {};
+  // O nome do nicho: o do montador próprio (a barbearia) ou o do segmento (a pizzaria não tem montador próprio)
+  const medicoes = ehOdonto(lead) ? { odonto: true, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: padraoQ.limites() } : v3 ? { odonto: pj.segmentoDe(lead).site || lead.segment, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: limitesSemBanco(lead) } : {};
   return { ...medicoes, assinatura: { nome: lead.name } };
 }
 
 /**
- * Motor novo, nichos sem banco de imagens (a barbearia): o limite do trecho sem foto acompanha as partes da página que
+ * Motor novo, nichos sem banco de imagens (a barbearia e a pizzaria): o limite do trecho sem foto acompanha as partes da página que
  * podem mostrar foto da empresa (adaptador.partesComFoto). Com 4 ou mais, o de sempre; com menos, ele cresce (com uma
  * só, não há trecho a encurtar). Os outros limites ficam os de sempre.
  */
@@ -541,8 +542,9 @@ async function montar(lead, { motivo }) {
   // 1. Fotos (as já preparadas são reaproveitadas ao refazer)
   etapa(lead, 'fotos');
   let prontas = v2 && fotos.aindaValem(slug, lead, v2.fotos) ? v2.fotos : null;
-  // Barbearia: fotos preparadas antes da assinatura ganham a assinatura agora (lida do disco, sem baixar de novo)
-  if (prontas && pj.segmentoDe(lead).agenda && prontas.some(f => !f.dh)) {
+  // Barbearia e pizzaria do motor novo (ela também tira as fotos quase iguais pela assinatura): fotos preparadas antes
+  // da assinatura ganham a assinatura agora (lida do disco, sem baixar de novo). A odontologia segue como estava.
+  if (prontas && (pj.segmentoDe(lead).agenda || (lead.segment === 'pizzaria' && motor.ligado(lead))) && prontas.some(f => !f.dh)) {
     try { prontas = await fotos.assinar(slug, prontas); } catch (e) { /* sem assinatura: o site só não tira as quase iguais */ }
   }
   if (!prontas) {

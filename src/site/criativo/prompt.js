@@ -190,9 +190,50 @@ Plano de navegação (campo criativo.plano):
 - O sistema confere: troca o desenho que não cabe no conteúdo e completa as seções que você não citar.
 - Os textos continuam nos mesmos campos: catalogo (servicos), sobre e beneficios (sobre), galeria, perguntas (duvidas), localizacao e final. passos e formulario não aparecem neste site: deixe os textos deles vazios.`;
 
-const GUIAS_V3 = { odontologia: GUIA_ODONTOLOGIA, barbearia: GUIA_BARBEARIA };
+// Pizzaria: o site de sempre não tem guia próprio (só as regras comuns de texto); este é o primeiro. Sem banco de
+// imagens: só as fotos do Google, cada uma uma vez só. O pedido é o formulário da própria página (vai pelo WhatsApp)
+const GUIA_PIZZARIA = `## Guia deste nicho (pizzaria, com pedido pelo WhatsApp)
+- O site tem o pedido na própria página: o cliente escreve o nome e o que quer pedir, escolhe entrega ou retirada (quando a pizzaria entrega) e o site monta a mensagem pronta para o WhatsApp da pizzaria. Na demonstração, nada é enviado. O sistema monta sozinho o formulário, os botões que levam a ele, a faixa com entrega, retirada e o "Aberto agora" e o mapa.
+- Nos seus textos, pedir pelo WhatsApp é um fato deste site e pode aparecer. Fale de entrega ou delivery só quando a ficha diz que a pizzaria entrega; sem delivery na ficha, fale de retirada ou do salão. Não prometa tempo de entrega, taxa, frete grátis, área de entrega, preço, promoção, combo nem desconto.
+- Não invente o que a ficha e as fotos não mostram: forno a lenha, massa de fermentação natural, ingrediente importado, receita de família, ano de fundação ou prêmio só entram quando aparecem nelas.
+- cta: "Montar meu pedido" ou parecido (é o botão que leva ao formulário do pedido). Na pizzaria só de salão, com reservas na ficha (acao "reserva"): "Reservar mesa".
+- O site usa só as fotos da pizzaria (não há imagens ilustrativas neste nicho), cada uma uma vez só: a capa na primeira dobra e as outras no Sobre, na galeria e no final. Nenhuma foto ilustra um sabor do cardápio. Sem foto boa, a primeira dobra é a "tipografica".
+
+Tamanhos e conteúdo:
+- abertura.titulo: curto e específico, de 2 a 6 palavras, com algo desta pizzaria que a ficha ou as fotos mostram.
+- abertura.subtitulo: até 130 letras.
+- catalogo.itens: de 6 a 10 itens com nomes curtos (ex.: "Margherita", "Calabresa", "Quatro queijos", "Chocolate") e descrição de uma frase com os ingredientes comuns do sabor; categorias curtas, como "Salgadas", "Doces" e "Bebidas". Sem preço, sem tamanho (broto, média, grande) e sem número de fatias: o cardápio do site não mostra preço.
+- passos: os 3 passos do pedido por este site (escolher no cardápio, montar o pedido aqui e receber ou retirar), sem prazo de entrega. passos.rotulo e passos.titulo dão nome à seção (ex.: "Como pedir").
+- formulario: rotulo, titulo e texto da seção do pedido e o texto do botão de enviar (ex.: "Enviar pedido pelo WhatsApp").
+
+Fotos (campo fotos.itens):
+- O uso de cada foto é um destes: "galeria" (as pizzas, o forno, o salão, a fachada, os detalhes da casa), "sobre" (uma foto para a seção Sobre: o salão, o forno ou a equipe trabalhando, de longe) ou "nao_usar".
+- "nao_usar" para fotos com rosto em destaque (cliente ou funcionário de frente, em primeiro plano), cardápio ou preço fotografado, nota fiscal, embalagem ou tela de aplicativo de entrega e fotos de outro lugar.
+- O site não repete foto: se duas fotos mostram a mesma cena, marque a pior como "nao_usar".
+
+Títulos das seções que o sistema monta (campo titulos_secoes): faixa_pedido (a faixa estreita com entrega, retirada e o botão do pedido; hoje "Monte o seu pedido em poucos toques"). As mesmas regras dos outros títulos (nada de preço, promoção ou tempo de entrega).
+
+Plano de navegação (campo criativo.plano):
+- Seções e desenhos:
+  - cardapio (obrigatória; usa os textos de catalogo): "lista" (lista editorial), "cartoes" (cartões), "destaque" (um sabor em destaque e os outros ao lado: pede 3 ou mais), "abas" (os itens por categoria, uma por vez: pede 5 ou mais em 2 a 6 categorias), "carrossel" (cartões altos que rolam de lado: pede 4 ou mais), "mosaico" (blocos de tamanhos diferentes: pede 3 ou mais), "tabela" (linhas finas, como um cardápio impresso) ou "indice" (lista numerada em letra grande).
+  - sobre (obrigatória; usa os textos de sobre e de beneficios): "lado" (texto e foto lado a lado), "faixa" (foto de ponta a ponta com o texto num cartão: pede uma boa foto deitada), "manifesto" (o texto em letra grande e os diferenciais numerados), "colagem" (fotos sobrepostas), "valores" (os diferenciais em destaque) ou "tipografico" (só texto, em letra grande).
+  - como (como pedir; usa os textos de passos): "numerado", "linha_tempo", "cartoes" ou "faixa".
+  - galeria (as fotos da pizzaria: só com 3 ou mais fotos boas além da capa): "mosaico", "carrossel", "tira" ou "grade".
+  - pedido (obrigatória; o formulário do pedido, com os textos de formulario): "destaque" (o texto e o formulário lado a lado), "cartao" (tudo num cartão), "dividido" (o texto de um lado; as vantagens e o formulário do outro) ou "tipografico" (o título grande e o formulário embaixo).
+  - faixa_pedido (faixa estreita no meio da página, com entrega, retirada, o "Aberto agora" e o botão): "convite".
+  - duvidas: "acordeao", "colunas", "indice" (pede 3 perguntas ou mais) ou "cartoes".
+  - localizacao (obrigatória): "cartao" (mapa com um cartão), "ponta" (mapa de ponta a ponta), "dividido" (com os horários ao lado) ou "compacta".
+  - final (obrigatória, sempre a última): "foto" e "cartao" (pedem uma foto deitada que sobrou), "dividido" (pede uma foto que sobrou), "tipografico" (sem foto) ou "faixa_cor" (faixa de cor, sem foto).
+  - rodape: "escuro", "claro", "gigante" (com o nome em letra gigante) ou "colunas".
+- Primeira dobra: "ponta", "cartao", "revista", "panoramica" e "editorial" pedem uma capa deitada forte; "colagem" pede a capa e mais 2 fotos boas. Sem foto boa, escolha "tipografica".
+- Monte a ordem pela jornada de quem está com fome: ver o cardápio, saber se a pizzaria entrega e pedir. A ordem da lista acima não é a ordem do site: parta da jornada da direção escolhida (no catálogo de direções) e ajuste aos dados desta pizzaria. Em geral, o cardápio fica entre as 2 primeiras seções, o pedido logo depois do cardápio ou do como pedir (nunca no fim da página), as dúvidas depois do cardápio e a localização perto do fim. faixa_pedido ajuda quando o pedido fica longe do começo.
+- Ritmo: alterne as seções com foto (sobre com foto, galeria, final com foto e o mapa da localização) com as sem foto; com fotos para isso, não deixe mais de 2 seções sem foto seguidas. A galeria, as dúvidas e o como pedir em cartões não têm botão de pedir: com duas delas seguidas, ponha uma seção que convida (pedido, faixa_pedido, cardapio, sobre ou final) logo antes ou logo depois.
+- O sistema confere: troca o desenho que não cabe no conteúdo e completa as seções que você não citar.
+- Os textos continuam nos mesmos campos: catalogo (cardapio), sobre e beneficios (sobre), passos (como), formulario (pedido), galeria, perguntas (duvidas), localizacao e final.`;
+
+const GUIAS_V3 = { odontologia: GUIA_ODONTOLOGIA, barbearia: GUIA_BARBEARIA, pizzaria: GUIA_PIZZARIA };
 // As seções em que a IA pode dar o título (as outras o sistema monta com os textos de sempre)
-const TITULOS_LIVRES = { odontologia: ['momentos', 'equipe', 'agende', 'faixa_agenda'], barbearia: ['equipe', 'agende', 'faixa_agenda'] };
+const TITULOS_LIVRES = { odontologia: ['momentos', 'equipe', 'agende', 'faixa_agenda'], barbearia: ['equipe', 'agende', 'faixa_agenda'], pizzaria: ['faixa_pedido'] };
 
 /** As instruções do nicho: o bloco comum e o guia (cada um com o seu cache). */
 function sistemaV3(nicho) {
