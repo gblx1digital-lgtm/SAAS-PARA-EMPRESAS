@@ -419,9 +419,11 @@ const SECOES = {
   momentos(c, m, it, dna) {
     const cab = TX.cabecaDaExperiencia(c.od.chave, c.od.id);
     const foto = LEGADO.momentos[it.desenho] === 'cartoes' && c.od.banco ? c.od.banco.experiencia : null;
+    // O título na voz da marca (titulos_secoes da IA, já conferido), ou o do sistema
+    const tt = c.t.titulos || {};
     return C.processo(m, {
       id: 'experiencia', titId: 'exp-tit', arte: it.arte, tom: it.tom, n: it.n,
-      cab: { rotulo: cab.rotulo, titulo: cab.titulo, texto: cab.texto },
+      cab: { rotulo: cab.rotulo, titulo: tt.momentos || cab.titulo, texto: cab.texto },
       itens: I.situacoesDaPagina(c).map(s => ({ ico: icone(s.icone), titulo: s.titulo, texto: s.texto, href: s.href, rotulo: s.rotulo })),
       foto: fotoDe(c, foto), paralaxe: dna.movimento.estilo === 'nenhum' ? 0 : 0.06,
       cta: it.desenho === 'cartoes' ? '' : I.cta(c, c.t.abertura.cta, 'btn btn-cor')
@@ -489,7 +491,7 @@ const SECOES = {
     const px = I.proximos(c, 4);
     return C.faixaConvite(m, {
       id: 'agenda-faixa', titId: 'fagenda-tit', arte: it.arte, tom: it.tom,
-      rotulo: `${icone('calendario')}<span>${esc(TX.FAIXA.rotulo)}</span>`, titulo: TX.tituloDaFaixa(c.od.chave),
+      rotulo: `${icone('calendario')}<span>${esc(TX.FAIXA.rotulo)}</span>`, titulo: (c.t.titulos || {}).faixa_agenda || TX.tituloDaFaixa(c.od.chave),
       horas: px && px.horarios.length ? `<div class="od-fa-horas c-faixa-horas"><p class="od-fa-sub">${esc(px.servico.nome)} · ${esc(I.quandoDe(px))} <span class="etq etq-ex">exemplo</span></p><ul class="od-mini-horas od-fa-lista">${I.linksDeHora(c, px)}</ul></div>` : `<p class="od-fa-sub od-fa-convite">${esc(TX.FAIXA.texto)}</p>`,
       acao: I.cta(c, c.t.abertura.cta, 'btn btn-cor btn-lg')
     });

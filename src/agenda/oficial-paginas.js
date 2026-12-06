@@ -34,7 +34,7 @@ const css = (visual) => pagina.css(visual, { rotas: rotasOficiais(visual.previa.
 const iconeSvg = (visual) => pagina.iconeSvg(visual);
 
 function cabeca(c, { titulo, script = '', extra = '' }) {
-  const { preload } = temas.fontesDoPar(c.d.fontes, '');
+  const preload = paginas.fonteDoTitulo(c);
   const cores = temas.cores(c.d.paleta, c.d.corMarca);
   const codigo = c.pv.slug;
   return `<head>

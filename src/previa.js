@@ -39,6 +39,8 @@ const exportador = require('./site/exportar');
 const agendaExemplo = require('./agenda/exemplo');
 const E = require('./site/odontologia-estrutura');
 const padraoQ = require('./site/padrao');
+const motor = require('./site/criativo/motor');
+const DNA = require('./site/criativo/dna');
 
 const VALIDADE_MS = 30 * 86400000;
 const MAX_FOTOS = 8;
@@ -210,6 +212,8 @@ function recentesArte(lead, n = E.RECENTES) {
  * registro é o erro. Os outros nichos não passam por aqui.
  */
 function estruturar(lead, projeto, { restricoes } = {}) {
+  // O motor novo (projeto com direção criativa): a estrutura montada pelo plano do DNA (src/site/criativo/motor.js)
+  if (projeto && DNA.criativoDe(projeto)) return motor.estruturar(lead, projeto, { restricoes });
   if (!ehOdonto(lead) || !projeto) return { projeto, evento: null };
   const semArte = { ...projeto };
   delete semArte.arte;
@@ -410,13 +414,19 @@ async function montar(lead, { motivo }) {
   }
   const imagens = fotos.miniaturas(slug, prontas.length);
 
-  // 2. Projeto da IA (ou o padrão do nicho)
+  // 2. Projeto da IA (ou o padrão do nicho). Com o motor novo ligado no nicho, o pedido novo: a direção criativa
+  // própria da empresa, a partir da lista curta de direções pelos dados dela e dos DNAs dos últimos sites
   etapa(lead, 'projeto');
   let projeto;
   let origem = 'ia';
+  const ctxV3 = motor.ligado(lead) ? motor.contexto(lead, { fotos: prontas }) : null;
+  let bruto = {}; // a direção criativa como a IA mandou (o motor confere e completa)
   try {
-    const r = await ia.projetarSite(lead, { fotos: prontas, imagens, recentes: recentes(lead), motivo });
+    const r = ctxV3
+      ? await ia.projetarSiteV3(lead, { fotos: prontas, imagens, contexto: ctxV3, motivo })
+      : await ia.projetarSite(lead, { fotos: prontas, imagens, recentes: recentes(lead), motivo });
     projeto = r.projeto;
+    if (ctxV3) bruto = r.bruto || {};
     custo += r.custo;
   } catch (e) {
     if (FATAIS.includes(e.tipo)) { if (!antes) fotos.apagar(slug); throw e; }
@@ -443,12 +453,13 @@ async function montar(lead, { motivo }) {
     ultimaAberturaPainelEm: (antes && antes.ultimaAberturaPainelEm) || null
   };
   delete lead.aprovacao; // site novo: precisa de aprovação de novo
-  // Odontologia: a estrutura própria da clínica entra no projeto antes da primeira conferência
-  const est = estruturar(lead, projeto);
+  // Odontologia: a estrutura própria da clínica entra no projeto antes da primeira conferência. Motor novo: o DNA
+  // conferido (sem IA, a primeira direção da lista curta), a direção de hoje que o acompanha e a estrutura pelo plano
+  const est = ctxV3 ? motor.criar(lead, projeto, { bruto, ctx: ctxV3, origem }) : estruturar(lead, projeto);
   projeto = est.projeto;
   lead.previa.projeto = projeto;
   evento(lead, antes ? 'refeito' : 'criado', `${origem === 'ia' ? 'Projeto da IA' : 'Projeto padrão'}: ${pj.combinacao(projeto, lead)}`);
-  if (est.evento) evento(lead, ...est.evento);
+  for (const ev of est.eventos || (est.evento ? [est.evento] : [])) evento(lead, ...ev);
 
   // 4 e 5. Conferência no navegador e revisão com nota (até 2 rodadas)
   const rodadas = [];
@@ -495,14 +506,23 @@ async function montar(lead, { motivo }) {
     if (!problemas.length || (origem === 'padrao' && !rev)) break;
     etapa(lead, 'melhorando', n);
     try {
-      // Odontologia: a IA vê de novo as estruturas dos últimos sites, e o montador confere a estrutura nova
-      const r = await ia.projetarSite(lead, { fotos: prontas, imagens, anterior: atual, problemas, revisao: rev ? rev.resumo : '', motivo: 'melhoria', ...(ehOdonto(lead) ? { recentes: recentes(lead) } : {}) });
-      custo += r.custo;
-      const estM = estruturar(lead, r.projeto, { restricoes });
+      // Odontologia: a IA vê de novo as estruturas dos últimos sites, e o montador confere a estrutura nova. Motor
+      // novo: a IA recebe o resumo da direção (sem o estilo exclusivo) e os textos, e pode mudar a direção visual
+      let estM;
+      if (DNA.criativoDe(atual)) {
+        const ctx = ctxV3 || motor.contexto(lead, { fotos: prontas });
+        const r = await ia.projetarSiteV3(lead, { fotos: prontas, imagens, contexto: ctx, anterior: { criativo: atual.criativo, textos: atual.textos }, problemas, revisao: rev ? rev.resumo : '', motivo: 'melhoria' });
+        custo += r.custo;
+        estM = motor.criar(lead, r.projeto, { bruto: r.bruto, ctx, origem: 'ia', restricoes });
+      } else {
+        const r = await ia.projetarSite(lead, { fotos: prontas, imagens, anterior: atual, problemas, revisao: rev ? rev.resumo : '', motivo: 'melhoria', ...(ehOdonto(lead) ? { recentes: recentes(lead) } : {}) });
+        custo += r.custo;
+        estM = estruturar(lead, r.projeto, { restricoes });
+      }
       atual = estM.projeto;
       origem = 'ia';
       evento(lead, 'melhorado', `${problemas.length} ponto(s) para corrigir: ${problemas.slice(0, 3).join(' | ').slice(0, 240)}`);
-      if (estM.evento) evento(lead, ...estM.evento);
+      for (const ev of estM.eventos || (estM.evento ? [estM.evento] : [])) evento(lead, ...ev);
     } catch (e) {
       if (FATAIS.includes(e.tipo)) fatal = e;
       avisos.push(`A melhoria do projeto falhou (${String(e.message || e).slice(0, 120)}).`);

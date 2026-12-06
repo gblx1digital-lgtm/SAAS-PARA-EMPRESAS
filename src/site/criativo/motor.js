@@ -1,0 +1,110 @@
+/**
+ * O motor de direção criativa no fluxo das prévias (src/previa.js):
+ * - a chave de cada nicho: desligada até a conferência visual do nicho. Desligada, nada muda (o pedido, a estrutura e a
+ *   página de sempre);
+ * - o contexto do pedido: a lista curta de direções pelos dados da empresa (sinais.js) e os DNAs dos últimos sites;
+ * - criar: o DNA conferido com os fatos do nicho (sem outra chamada à IA), a direção de hoje que acompanha (as páginas
+ *   de agendamento e do painel e o .zip usam) e a estrutura de hoje montada pelo plano;
+ * - estruturar: a estrutura de novo (a correção automática pelas medições e a melhoria).
+ * Sem IA, criar monta a primeira direção da lista curta, com as escolhas menos usadas nos sites recentes.
+ */
+const leads = require('../../leads');
+const F = require('./familias');
+const D = require('./dna');
+const sinais = require('./sinais');
+const pv3 = require('./prompt');
+const { adaptadorDe } = require('./pagina');
+
+// Os nichos com o motor novo ligado (cada um é ligado depois da conferência visual dele)
+const LIGADOS = new Set([]);
+// Os nichos com banco de imagens ilustrativas (a direção imersiva cabe mesmo sem foto da empresa)
+const COM_BANCO = ['odontologia'];
+const RECENTES = 20;
+
+/** O motor novo vale para esta empresa? (a chave do nicho ligada, com adaptador e guia prontos) */
+function ligado(lead) {
+  const nicho = lead && lead.segment;
+  return LIGADOS.has(nicho) && Boolean(adaptadorDe(nicho)) && Boolean(pv3.GUIAS_V3[nicho]);
+}
+/** Liga ou desliga o motor novo num nicho (os testes usam; em produção, a lista LIGADOS acima). */
+function ligar(nicho, sim = true) {
+  if (sim) LIGADOS.add(nicho); else LIGADOS.delete(nicho);
+}
+
+/** Os DNAs dos últimos sites do motor novo (todos os nichos), do mais novo ao mais velho, sem a própria empresa. */
+function recentes(lead, n = RECENTES) {
+  return leads.all()
+    .filter(l => l !== lead && l.id !== lead.id && l.previa && l.previa.versao === 2 && D.criativoDe(l.previa.projeto))
+    .sort((a, b) => String(b.previa.criadaEm).localeCompare(String(a.previa.criadaEm)))
+    .slice(0, n).map(l => l.previa.projeto.criativo);
+}
+
+/** O contexto do pedido: { nicho, curta (a lista curta), recentes (DNAs) }. fotos: as fotos preparadas da prévia. */
+function contexto(lead, { fotos = [] } = {}) {
+  const nicho = lead.segment;
+  const rec = recentes(lead);
+  const curta = sinais.listaCurta(lead, { fotos, nicho, recentes: rec, fotosDoBanco: COM_BANCO.includes(nicho) });
+  return { nicho, curta, recentes: rec };
+}
+
+const comProjeto = (lead, projeto) => ({ ...lead, previa: { ...lead.previa, projeto } });
+
+/**
+ * A estrutura de hoje montada pelo plano do DNA (adaptador.estrutura) e o DNA reconciliado com ela (o desenho de cada
+ * seção combina com o módulo que coube nas fotos). restricoes: as da correção automática. Se o montador falhar, o
+ * projeto volta sem o DNA (a página de sempre, com a direção de hoje que o DNA preencheu) e o registro é o erro.
+ * Devolve { projeto, evento: [tipo, detalhe] }.
+ */
+function estruturar(lead, projeto, { restricoes = {} } = {}) {
+  const A = adaptadorDe(lead.segment);
+  const semArte = { ...projeto };
+  delete semArte.arte;
+  try {
+    const alvo = comProjeto(lead, semArte);
+    const r = A.estrutura(alvo, { restricoes, fatosDaClinica: A.fatos(alvo) });
+    const E = require('../odontologia-estrutura');
+    const tr = r.trocas.concat(r.arte.registro ? r.arte.registro.trocas : []);
+    return {
+      projeto: { ...semArte, arte: r.arte, criativo: r.criativo },
+      evento: ['estrutura', `Plano: ${r.criativo.plano.map(s => `${s.secao} ${s.desenho}`).join(' > ')}. Estrutura: ${E.resumo(r.arte)}.${tr.length ? ` Trocas: ${tr.join('; ')}.` : ''}`]
+    };
+  } catch (e) {
+    const sem = { ...semArte };
+    delete sem.criativo;
+    return { projeto: sem, evento: ['erro', `A estrutura do motor novo não foi montada (${String(e.message || e).slice(0, 160)}). O site saiu com a página de sempre.`] };
+  }
+}
+
+/**
+ * O projeto no motor novo. lead: com a prévia nova (as fotos e o slug); projeto: o conferido (textos, fotos e análise:
+ * prompt.conferirV3, ou o projeto padrão sem IA); bruto: a direção criativa da IA ({} sem IA); ctx: contexto(); origem:
+ * 'ia' ou 'padrao'; restricoes: as da correção automática.
+ * Devolve { projeto (com criativo, a direção de hoje e a estrutura), eventos: [[tipo, detalhe]...], trocas }.
+ */
+function criar(lead, projeto, { bruto = {}, ctx, origem = 'ia', restricoes = {} } = {}) {
+  const A = adaptadorDe(lead.segment);
+  const nicho = lead.segment;
+  const curta = ctx.curta;
+  const b = bruto && typeof bruto === 'object' ? bruto : {};
+  // A identidade de hoje (e as fotos do banco que vêm com ela) depende da direção: os fatos olham a que vai ficar
+  const provavel = F.DIRECOES[b.direcao] && curta.permitidas.includes(b.direcao) ? b.direcao : ((curta.lista[0] || {}).id || 'moderna');
+  let p = { ...projeto, direcao: { ...projeto.direcao, estilo: D.estiloLegado(provavel, nicho, lead) } };
+  delete p.arte;
+  delete p.criativo;
+  const fatos = A.fatos(comProjeto(lead, p));
+  const { dna, trocas } = D.normalizar(b, {
+    nicho, adaptador: A, fatos, curta, permitidas: curta.permitidas, recentes: ctx.recentes, fotos: curta.fotos,
+    chave: lead.previa.slug || lead.id, origem
+  });
+  const d = p.direcao;
+  p = { ...p, criativo: dna, direcao: { ...d, ...D.paraDirecao(dna, nicho, { capa: d.capa, foco: d.foco, fotos: d.fotos, lead }) } };
+  const est = estruturar(lead, p, { restricoes });
+  const nomes = curta.lista.map(x => x.id).join(', ');
+  const eventos = [
+    ['estrutura', `Direção criativa${origem === 'ia' ? '' : ' (sem IA)'}: ${F.DIRECOES[dna.direcao].nome}${dna.conceito.nome && dna.conceito.nome !== F.DIRECOES[dna.direcao].nome ? ` — ${dna.conceito.nome}` : ''}. Lista curta: ${nomes}.${trocas.length ? ` Ajustes: ${trocas.slice(0, 8).join('; ')}.` : ''}`],
+    est.evento
+  ];
+  return { projeto: est.projeto, eventos, trocas };
+}
+
+module.exports = { LIGADOS, COM_BANCO, ligado, ligar, recentes, contexto, criar, estruturar };

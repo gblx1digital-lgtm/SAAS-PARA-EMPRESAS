@@ -226,7 +226,7 @@ function desempate(chave, id) {
  * A lista curta: 3 ou 4 direções, da que mais combina para a que menos combina. Fica a 4ª só quando ela não está longe
  * das outras (até 5 pontos da primeira). imersiva precisa de foto (real ou do banco) e fotografica, de 4 fotos reais.
  * opcoes.fotosDoBanco: o nicho tem banco de imagens ilustrativas (odontologia).
- * Devolve { lista: [{ id, nome, pontos, motivos }], fotos, horarios }.
+ * Devolve { lista: [{ id, nome, pontos, motivos }], permitidas, fotos, horarios }.
  */
 function listaCurta(lead, { fotos = [], nicho = lead.segment || '', recentes = [], fotosDoBanco = false } = {}) {
   const r = pontuar(lead, { fotos, nicho, recentes });
@@ -242,6 +242,8 @@ function listaCurta(lead, { fotos = [], nicho = lead.segment || '', recentes = [
   if (ordem[3] && ordem[0].pontos - ordem[3].pontos <= 5) lista.push(ordem[3]);
   return {
     lista: lista.map(x => ({ id: x.id, nome: F.DIRECOES[x.id].nome, pontos: x.pontos, motivos: r.motivos[x.id].slice(0, 4), usadaRecentemente: r.usadas[x.id] })),
+    // As direções que a empresa comporta (a IA pode escolher outra da lista curta, se os dados sustentarem)
+    permitidas: IDS.filter(cabe),
     fotos: r.fotos,
     horarios: r.horarios
   };

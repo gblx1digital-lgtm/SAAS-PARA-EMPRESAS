@@ -1,0 +1,281 @@
+/**
+ * O pedido da IA no motor de direção criativa (só para os nichos com o motor ligado: src/site/criativo/motor.js).
+ * As instruções e o formato de hoje (src/site/projeto.js: SISTEMA, SCHEMA, pedido, conferir) continuam intactos para
+ * os sites antigos; este é um pedido à parte:
+ * - SISTEMA_V3: as instruções comuns aos nichos (as partes de fontes de informação, análise, textos e ícones são as de
+ *   hoje, lidas do SISTEMA de sempre, para as regras nunca ficarem diferentes) e a direção criativa, o plano de
+ *   navegação e o estilo exclusivo. GUIAS_V3: o guia de cada nicho (o conteúdo, as fotos e as seções). Os dois ficam
+ *   em cache de 1 hora (blocos separados: o comum serve aos três nichos);
+ * - SCHEMA_V3: a análise, a direção criativa em campos simples (cerca de 30), as fotos, os textos de sempre e os
+ *   títulos das seções que o sistema monta;
+ * - pedidoV3: a ficha, as fotos, a lista curta de direções (sinais.js), as direções dos últimos sites e, na melhoria,
+ *   o resumo da direção anterior (sem o CSS) com os problemas;
+ * - conferirV3: os textos passam pela conferência de sempre (que pede a reescrita quando precisa); a direção criativa
+ *   volta crua e é conferida depois, com os fatos do nicho (dna.normalizar), sem chamar a IA de novo.
+ */
+const pj = require('../projeto');
+const regras = require('../../ia-regras');
+const F = require('./familias');
+const fontes = require('./fontes');
+const sinais = require('./sinais');
+const D = require('./dna');
+
+const LIM = pj.LIM;
+
+/** Uma parte das instruções de sempre (src/site/projeto.js: SISTEMA), pelo começo do título dela. */
+function doSistema(titulo) {
+  const parte = pj.SISTEMA.split('\n## ').find(p => p.startsWith(titulo));
+  if (!parte) throw new Error(`Parte "${titulo}" não encontrada nas instruções do projeto.`);
+  return `## ${parte.trim()}`;
+}
+/** Um parágrafo do guia de sempre do nicho (src/site/projeto.js: guiaDoNicho), pelo começo dele. */
+function doGuia(segmento, comeco) {
+  const parte = pj.guiaDoNicho({ segment: segmento, name: '' }).split('\n\n').find(p => p.startsWith(comeco));
+  if (!parte) throw new Error(`Parágrafo "${comeco}" não encontrado no guia de ${segmento}.`);
+  return parte;
+}
+
+const tip = fontes.catalogoParaIA();
+
+const SISTEMA_V3 = `Você é a diretora de criação e redatora da GBL, uma agência que cria sites premium para negócios locais. Para cada empresa, você monta o PROJETO de um site de demonstração (uma prévia não oficial que a GBL mostra ao dono): análise do negócio, direção criativa, plano de navegação, textos e um estilo exclusivo. O sistema monta o site com um acervo grande de peças, seguindo as suas escolhas. Você não escreve HTML.
+
+O objetivo: o dono abrir o link e sentir que o site foi pensado para o negócio dele, como o trabalho de uma agência, e não um modelo com o nome trocado. Cada empresa recebe uma direção criativa própria, tirada dos dados reais dela. Não escolha estilos aleatoriamente apenas para gerar diversidade: o projeto precisa ser visualmente diferente dos outros sites e comercialmente coerente com a empresa. E precisa vender: deixar claro o que a empresa oferece, por que escolher ela e como agendar, pedir ou falar, em poucos toques no celular.
+
+Trabalhe nesta ordem: 1) analise a empresa pela ficha e pelas fotos; 2) a identidade que ela já tem (nome, cores, ambiente); 3) o posicionamento; 4) o público; 5) o que esse público precisa encontrar no site; 6) a direção criativa; 7) o plano de navegação; 8) os textos; 9) o estilo exclusivo.
+
+${doSistema('Fontes de informação')}
+
+${doSistema('Análise')}
+
+## Direção criativa (campo criativo)
+- direcao: o id de uma direção do catálogo abaixo. O pedido traz a lista curta: as direções que combinam com os dados desta empresa. Escolha uma delas; outra do catálogo só quando os dados da empresa também sustentarem.
+- conceito: o nome do conceito criativo deste site, em até 6 palavras, próprio desta empresa (ex.: "Luz de ateliê na Savassi").
+- resumo: a ideia visual em uma frase.
+- porque: por que essa direção combina com esta empresa, com fatos da ficha e das fotos (público, bairro, serviços, faixa de preço, nome, cores e luz das fotos). Nada de "porque é bonito" nem "para variar".
+- personalidade e sensacao: em poucas palavras, como a marca fala e o que o cliente deve sentir.
+- Paleta (modo, cor_fundo, cor_texto, cor_marca, cor_destaque, cor_escura), em hexadecimal #RRGGBB:
+  - modo: "claro" (fundo claro), "escuro" (fundo escuro) ou "colorido" (fundo com cor);
+  - parta das cores reais da marca quando elas aparecem nas fotos (fachada, letreiro, uniforme, cadeiras, parede);
+  - cor_escura: a cor mais escura da página (rodapé e véu sobre as fotos);
+  - o sistema confere o contraste e ajusta o tom quando precisa.
+- tipografia: um id da lista de tipografias. detalhe: "" ou um id da lista de detalhes (fonte só para pequenos rótulos).
+- foto_tratamento: "natural", "quente", "frio", "pb" (preto e branco), "duotono" (duas cores), "contraste" ou "suave". foto_enquadramento: "amplo", "fechado", "detalhe" ou "retrato".
+- elementos: até 3 elementos gráficos: "linhas" (filetes finos), "grade" (grade de fundo), "numerais" (números grandes), "geometricas" (formas geométricas), "organicas" (formas orgânicas), "textura", "selos", "sublinhado" (sublinhado feito à mão), "molduras" e "diagonais" (cortes diagonais).
+- primeira_dobra (a primeira tela):
+  - "ponta": foto de ponta a ponta com o texto por cima;
+  - "cartao": foto de ponta a ponta e o texto num cartão sobre ela;
+  - "revista": capa de revista, com o nome grande sobre a foto;
+  - "dividida": texto de um lado e foto do outro;
+  - "moldura": foto dentro de uma moldura, com o texto ao lado;
+  - "assimetrica": texto e foto desencontrados, com as informações da empresa ao lado;
+  - "arco": foto com recorte em arco ou forma orgânica;
+  - "editorial": título gigante e foto larga embaixo;
+  - "panoramica": texto numa faixa e foto panorâmica de ponta a ponta;
+  - "letreiro": título grande e uma faixa com nome e serviços em movimento contínuo;
+  - "colagem": texto e três fotos sobrepostas;
+  - "tipografica": só tipografia, sem foto.
+- cabecalho: "barra" (nome e menu numa barra), "centralizado" (o nome no meio e o menu embaixo), "minimo" (o nome e um botão que abre o menu em tela cheia), "transparente" (sobre a foto da primeira dobra: só com ponta, cartao ou revista), "faixa_info" (uma faixa fina com endereço e telefone acima da barra) ou "flutuante" (uma barra arredondada que flutua no alto).
+- barra_celular (a barra de ações fixa no celular): "botao" (só o botão principal), "dupla" (o botão principal e o WhatsApp), "pilula" (uma pílula flutuante) ou "icones" (o botão principal e ícones de ligar e mapa).
+- titulos (o padrão dos títulos de seção): "simples", "numerado" (01, 02...), "lateral" (o título numa coluna ao lado do conteúdo), "centralizado", "sublinhado" (com um traço de destaque) ou "gigante".
+- botao_forma ("pilula", "reto", "suave" ou "chanfrado"), botao_preenchimento ("solido", "contorno" ou "sublinhado") e botao_caixa ("normal" ou "alta", em maiúsculas).
+- separador (entre as seções): "nenhum", "linha", "curva", "diagonal", "onda" ou "sobreposicao".
+- ritmo (os fundos das seções): "alternado" (claro e um tom levemente diferente), "contraste" (claro e escuro), "continuo" (o mesmo fundo, separado por respiro) ou "blocos" (blocos de cor).
+- respiro ("compacto", "medio" ou "amplo"), grade ("centrada", "assimetrica" ou "larga") e cantos ("retos", "suaves" ou "redondos").
+- movimento ("nenhum", "suave", "deslizar", "revelar" ou "escala") e intensidade ("baixa" ou "media"). O movimento é curto e nunca prende a rolagem; com "reduzir movimento" no aparelho, tudo fica parado.
+- secundario: o convite secundário, ao lado do principal: "whatsapp", "ligar", "mapa", "catalogo" ou "nenhum".
+- plano: o plano de navegação, a ordem das seções depois da primeira dobra e o desenho de cada uma: [{secao, desenho, tom}]. As seções e os desenhos estão no guia do nicho. tom: o fundo da seção: "base", "alt", "escuro", "cor" ou "" (o sistema segue o ritmo).
+  - As únicas regras fixas: a primeira dobra no começo, com o convite principal; o final por último; o rodapé no fim (o sistema garante). O resto é você quem decide, pela jornada do cliente desta empresa.
+  - O sistema mede a página no navegador (espaço vazio, trecho longo sem foto, convites longe, foto esticada) e corrige o que não funcionar.
+- Cada direção tem o que não combina com ela (luxo não usa botão chanfrado nem letra manual, minimalismo não usa textura...): o sistema troca essas escolhas.
+
+## Catálogo de direções
+${F.catalogoParaIA()}
+
+## Tipografias (campo criativo.tipografia)
+${tip.tips}
+
+## Fontes de detalhe (campo criativo.detalhe)
+${tip.dets}
+
+## Estilo exclusivo (campo criativo.css)
+- Até 3 KB de CSS com detalhes só deste site: bordas, sombras, gradientes, recortes e filtros nas fotos, espaçamento e caixa das letras, transições e animações curtas.
+- Use só as classes do motor (começam com c-) e os elementos dentro delas, por exemplo: .c-topo, .c-dobra, .c-dobra-tit, .c-dobra-rot, .c-sec, .c-h2, .c-rot, .c-foto, .c-oft, .c-ofc, .c-membro, .c-faq, .c-final, .c-rodape, .btn, .btn-cor e .btn-linha.
+- Cores: hexadecimal ou as variáveis do site: var(--c-marca), var(--c-acento), var(--c-tinta), var(--c-tinta2), var(--c-fundo), var(--c-alt), var(--c-linha) e var(--c-escuro).
+- O sistema confere linha a linha e tira o que não pode: endereços e arquivos (url, @import, @font-face), texto escrito pelo CSS, o que esconde, encolhe, cobre ou prende na tela (display, visibility, opacity, position, z-index, overflow, margin, font-size, width e height), !important, seletores com id, atributo ou *, e animação sem fim.
+- Nunca mexa nos selos "Imagem ilustrativa", nas etiquetas "exemplo", no aviso da demonstração, na barra de agendar e nos dados legais.
+- Sem um detalhe que valha a pena, deixe vazio.
+
+## Fotos (campo fotos)
+- capa: o número da foto da empresa para a primeira dobra (0 se nenhuma for boa: o sistema usa uma imagem ilustrativa ou a dobra tipográfica). foco: a parte da foto que não pode ser cortada ("centro", "topo", "baixo", "esquerda" ou "direita").
+- itens: para cada foto recebida, {n, uso, alt}: o número, o uso (os usos de cada nicho estão no guia) e o texto alternativo (descrição objetiva do que aparece, para quem não vê a imagem).
+- "nao_usar" para fotos borradas, escuras, tortas, com pessoas em destaque, prints de tela, documentos, fotos de outro lugar e fotos que deixam o negócio com cara pior.
+
+${doSistema('Textos')}
+- titulos_secoes: os títulos das seções que o sistema monta sozinho (o guia do nicho diz quais), na voz desta marca: [{secao, titulo}]. Até ${LIM.titulo} letras, com algo desta empresa. Sem um bom título, deixe a lista vazia: o sistema usa o dele.
+
+${doSistema('Ícones')}
+
+Nos campos de opção (acao, direcao, modo, tipografia, detalhe, elementos, primeira_dobra, cabecalho, barra_celular, titulos, botões, separador, ritmo, respiro, grade, cantos, movimento, intensidade, foto_tratamento, foto_enquadramento, secundario, secao, desenho, tom, foco, uso, icone e origem), escreva exatamente um dos valores indicados, como está escrito.`;
+
+// ─── Guias dos nichos ─────────────────────────────────────────────────────────
+// Odontologia: as regras de texto e os tamanhos são os do guia de sempre (os do CFO incluídos); a identidade visual e
+// a estrutura de hoje dão lugar à direção criativa e ao plano de navegação
+const GUIA_ODONTOLOGIA = `## Guia deste nicho (odontologia, com agendamento de consultas)
+- O site de demonstração tem agendamento próprio: o paciente escolhe o tipo de atendimento, o dia e um horário livre. Alguns atendimentos são confirmados na hora e outros ficam aguardando a confirmação do consultório, que acompanha tudo num painel separado.
+- O sistema monta sozinho os botões de agendar, os próximos horários livres, o conteúdo das seções agende (a primeira consulta), momentos (dor, receio, dúvidas e pouco tempo) e equipe, o texto educativo de cada tratamento, as imagens ilustrativas e o mapa.
+- Nos seus textos, fale em agendar a avaliação ou a consulta sem dizer por onde: não escreva "pelo WhatsApp", "online" nem "pelo site" junto de agendar, e não escreva que o horário é confirmado pelo WhatsApp. O WhatsApp pode aparecer só para dúvidas.
+- cta: "Agendar avaliação" (é o botão que abre o agendamento).
+- Sem foto boa do consultório, o sistema usa imagens ilustrativas de um banco licenciado, sempre com o selo "Imagem ilustrativa" e nunca no lugar do dentista, da equipe ou do consultório.
+
+${doGuia('odontologia', 'Antes de escrever')}
+
+${doGuia('odontologia', 'Textos (saúde')}
+
+${doGuia('odontologia', 'Tamanhos:')}
+
+Fotos (campo fotos.itens):
+- O uso de cada foto é um destes: "ambiente" (recepção, sala de espera, consultório, cadeira, equipamentos, fachada, detalhes), "sobre" (uma foto do consultório para a seção da clínica) ou "nao_usar".
+- "nao_usar" para fotos com rosto de pessoa (paciente, dentista ou equipe), boca, dentes de perto, procedimento, "antes e depois", raio-x, documentos e telas.
+- O site não repete foto: se duas fotos mostram a mesma cena, marque a pior como "nao_usar".
+
+Títulos das seções que o sistema monta (campo titulos_secoes): momentos (hoje "Para cada momento"), equipe (hoje "Quem atende"), agende (hoje "Sua primeira consulta") e faixa_agenda (a faixa estreita com os próximos horários). As mesmas regras dos outros títulos (nada de promessa, preço, "sem dor" nem frase pronta).
+
+Plano de navegação (campo criativo.plano):
+- Seções e desenhos:
+  - tratamentos (obrigatória): "lista" (lista editorial, só texto), "cartoes" (cartões com foto), "destaque" (um tratamento em destaque e os outros ao lado: pede 3 ou mais), "abas" (os tratamentos por área, uma área por vez: pede 5 ou mais em 2 ou 3 categorias), "carrossel" (cartões altos que rolam de lado: pede 4 ou mais), "mosaico" (blocos de tamanhos diferentes: pede 3 ou mais), "tabela" (linhas finas, como um índice de serviços) ou "indice" (lista numerada com a foto ao lado).
+  - clinica (obrigatória; usa os textos de sobre e de beneficios): "lado" (texto e foto lado a lado), "faixa" (foto de ponta a ponta com o texto num cartão: pede uma boa foto deitada do consultório), "manifesto" (o texto em letra grande e os diferenciais numerados), "colagem" (fotos sobrepostas), "valores" (os diferenciais em destaque) ou "tipografico" (só texto, em letra grande).
+  - momentos ("Para cada momento"): "numerado", "linha_tempo", "cartoes" ou "faixa".
+  - equipe (só quando há profissionais): "placas", "retratos", "lista" ou "horizontais".
+  - estrutura (fotos do ambiente: só com 3 ou mais fotos boas): "mosaico", "carrossel", "tira" ou "grade".
+  - agende (obrigatória): "destaque", "cartao", "dividido" (com os próximos horários ao lado) ou "tipografico".
+  - faixa_agenda (faixa estreita no meio da página, com os próximos horários e o botão): "convite".
+  - duvidas: "acordeao", "colunas", "indice" (pede 3 perguntas ou mais) ou "cartoes".
+  - localizacao (obrigatória): "cartao" (mapa com um cartão), "ponta" (mapa de ponta a ponta), "dividido" (com os horários ao lado) ou "compacta".
+  - final (obrigatória, sempre a última): "foto", "dividido", "cartao", "tipografico" (sem foto) ou "faixa_cor" (faixa de cor, sem foto).
+  - rodape: "escuro", "claro", "gigante" (com o nome em letra gigante) ou "colunas".
+- Primeira dobra: "ponta", "cartao" e "revista" pedem uma foto deitada forte; "colagem" pede 3 fotos boas. Sem foto boa do consultório, o sistema abre com uma imagem ilustrativa na composição pedida, ou escolha "tipografica".
+- Monte a ordem pela jornada deste paciente: o que ele precisa ver primeiro para confiar e agendar. Em geral, os tratamentos ficam entre as 3 primeiras seções, as dúvidas depois dos tratamentos e a localização perto do fim. faixa_agenda ajuda quando o agende fica longe do começo.
+- O sistema confere: troca o desenho que não cabe no conteúdo e completa as seções que você não citar.
+- Os textos continuam nos mesmos campos: catalogo (tratamentos), sobre e beneficios (clinica), galeria (estrutura), perguntas (duvidas), localizacao e final. passos e formulario não aparecem neste site: deixe os textos deles vazios.`;
+
+const GUIAS_V3 = { odontologia: GUIA_ODONTOLOGIA };
+// As seções em que a IA pode dar o título (as outras o sistema monta com os textos de sempre)
+const TITULOS_LIVRES = { odontologia: ['momentos', 'equipe', 'agende', 'faixa_agenda'] };
+
+/** As instruções do nicho: o bloco comum e o guia (cada um com o seu cache). */
+function sistemaV3(nicho) {
+  if (!GUIAS_V3[nicho]) throw new Error(`O motor novo não tem guia para o nicho ${nicho}.`);
+  return [SISTEMA_V3, GUIAS_V3[nicho]];
+}
+
+// ─── Schema (structured outputs) ─────────────────────────────────────────────
+// Como o de sempre: só a estrutura, sem listas de opções e sem limites (a API compila o schema numa gramática com
+// limite de tamanho). As opções estão nas instruções e a conferência troca o que sair delas.
+const obj = (props) => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false });
+const str = { type: 'string' };
+const int = { type: 'integer' };
+const lista = (items) => ({ type: 'array', items });
+const SCHEMA_V3 = obj({
+  analise: pj.SCHEMA.properties.analise,
+  criativo: obj({
+    direcao: str, conceito: str, resumo: str, porque: str, personalidade: str, sensacao: str,
+    modo: str, cor_fundo: str, cor_texto: str, cor_marca: str, cor_destaque: str, cor_escura: str,
+    tipografia: str, detalhe: str, elementos: lista(str),
+    primeira_dobra: str, cabecalho: str, barra_celular: str, titulos: str,
+    botao_forma: str, botao_preenchimento: str, botao_caixa: str,
+    separador: str, ritmo: str, respiro: str, grade: str, cantos: str,
+    movimento: str, intensidade: str, foto_tratamento: str, foto_enquadramento: str,
+    secundario: str,
+    plano: lista(obj({ secao: str, desenho: str, tom: str })),
+    css: str
+  }),
+  fotos: obj({ capa: int, foco: str, itens: lista(obj({ n: int, uso: str, alt: str })) }),
+  textos: pj.SCHEMA.properties.textos,
+  titulos_secoes: lista(obj({ secao: str, titulo: str }))
+});
+
+// ─── Pedido de cada empresa ───────────────────────────────────────────────────
+/**
+ * O texto do pedido (as fotos vão antes, como imagens numeradas). curta: a lista curta (sinais.listaCurta); recentes:
+ * os DNAs dos últimos sites (do mais novo ao mais velho). Na melhoria: anterior ({ criativo, textos } do projeto
+ * anterior), problemas, revisao (o resumo da revisão) e parecido (o aviso da comparação com os sites anteriores).
+ * Na reescrita dos textos: resposta (a resposta anterior, crua) e problemas.
+ */
+function pedidoV3(lead, { fotos = [], curta = null, recentes = [], anterior = null, resposta = null, problemas = [], revisao = '', parecido = '' } = {}) {
+  const partes = [`<ficha>\n${regras.ficha(lead)}\n</ficha>`];
+  const nome = regras.nomeCurto(lead && lead.name);
+  if (pj.semPontoFinal(nome) !== nome) partes.push(`O nome da empresa termina com ponto ("${nome}"). Nos textos, escreva "${pj.semPontoFinal(nome)}", sem esse ponto, para não ficar um ponto no meio da frase.`);
+  partes.push(fotos.length
+    ? `Fotos recebidas (na ordem das imagens): ${fotos.map((f, i) => `Foto ${i + 1}${f.daEmpresa ? ' (publicada pela empresa)' : ' (publicada por cliente)'}`).join('; ')}. Use estes números em fotos.capa e em fotos.itens[].n.`
+    : 'Nenhuma foto da empresa: fotos.capa 0 e fotos.itens vazia. O sistema usa imagens ilustrativas onde couber; a primeira dobra "tipografica" também é uma boa escolha.');
+  const lf = curta && curta.fotos;
+  if (lf && lf.total) {
+    const luz = lf.luz < 0.22 ? 'escuras' : lf.luz > 0.6 ? 'claras' : 'de luz média';
+    partes.push(`Leitura das fotos boas (${lf.total}): ${luz}, tons ${lf.clima}${lf.cores.length ? `; cores médias ${lf.cores.join(', ')}` : ''}.`);
+  }
+  if (curta && curta.lista.length) {
+    partes.push(`Lista curta (as direções que combinam com os dados desta empresa, da que mais combina para a que menos combina). Escolha uma e justifique com fatos em criativo.porque:\n${sinais.paraIA(curta)}`);
+  }
+  if (recentes.length) {
+    partes.push(`Direções dos últimos sites da GBL. O seu precisa ficar visualmente diferente de todos (outra primeira dobra, outra paleta, outra tipografia e outros desenhos e outra ordem nas seções principais), sem deixar de combinar com esta empresa:\n${recentes.slice(0, 6).map(r => `- ${D.resumoCurto(r)}`).join('\n')}`);
+  }
+  if (resposta) {
+    partes.push(`A sua resposta anterior tem problemas nos textos:\n<resposta_anterior>\n${JSON.stringify(resposta)}\n</resposta_anterior>\nProblemas encontrados:\n${problemas.map(p => `- ${p}`).join('\n')}\nRefaça a resposta corrigindo esses pontos. A direção criativa pode continuar a mesma.`);
+  } else if (anterior) {
+    partes.push(`O projeto anterior precisa melhorar.\n<direcao_anterior>\n${D.resumo(anterior.criativo)}\n</direcao_anterior>\n<textos_anteriores>\n${JSON.stringify(anterior.textos)}\n</textos_anteriores>\nProblemas encontrados:\n${problemas.map(p => `- ${p}`).join('\n')}${revisao ? `\n<revisao>\n${revisao}\n</revisao>` : ''}${parecido ? `\n${parecido}` : ''}\nRefaça o projeto corrigindo esses pontos. Mantenha só o que está certo nos fatos e no funcionamento: a direção visual, o plano e os textos podem mudar.`);
+  } else {
+    partes.push('Monte o projeto do site desta empresa.');
+  }
+  return partes.join('\n\n');
+}
+
+// ─── Conferência ──────────────────────────────────────────────────────────────
+/**
+ * Os títulos das seções que o sistema monta (na voz da marca): só os das seções livres do nicho, com tamanho e sem
+ * quebrar as regras de sempre (avaliações, horário, chavões e, na odontologia, as do CFO e as frases prontas). O que não
+ * passa fica com o título do sistema (sem reescrita). Devolve { titulos: { secao: titulo }, trocas }.
+ */
+function titulosDasSecoes(bruto, lead, nicho) {
+  const livres = TITULOS_LIVRES[nicho] || [];
+  const titulos = {};
+  const trocas = [];
+  for (const x of Array.isArray(bruto) ? bruto.slice(0, 8) : []) {
+    const secao = String((x && x.secao) || '').trim();
+    const titulo = String((x && x.titulo) || '').replace(/[*<>{}[\]]/g, '').replace(/\s+/g, ' ').trim();
+    if (!livres.includes(secao) || !titulo || titulos[secao]) continue;
+    let motivo = '';
+    if (titulo.length > LIM.titulo) motivo = 'longo';
+    else if (pj.regraQuebrada(titulo)) motivo = 'fala de avaliação ou de horário';
+    else if (/https?:|www\.|\d{4,}|r\$/i.test(titulo) || regras.contaEmojis(titulo) > 0) motivo = 'link, número ou emoji';
+    else if (nicho === 'odontologia' && (pj.regrasOdontoQuebradas(titulo).length || pj.chavoesOdonto(titulo).length)) motivo = 'regra do CFO ou frase pronta';
+    if (motivo) { trocas.push(`título de ${secao}: "${titulo.slice(0, 50)}" saiu (${motivo}); ficou o do sistema`); continue; }
+    titulos[secao] = titulo;
+  }
+  return { titulos, trocas };
+}
+
+/**
+ * Confere a resposta: os textos, as fotos e a análise pela conferência de sempre (src/site/projeto.js: conferir, com
+ * a direção de hoje preenchida depois pelo DNA) e os títulos das seções. Devolve { projeto, bruto (a direção criativa
+ * crua, conferida depois com os fatos do nicho), problemas (os que pedem a reescrita dos textos), trocas }.
+ */
+function conferirV3(json, lead = {}, { totalFotos = 0 } = {}) {
+  const j = json || {};
+  const k = j.criativo && typeof j.criativo === 'object' ? j.criativo : {};
+  const ft = j.fotos && typeof j.fotos === 'object' ? j.fotos : {};
+  const nicho = pj.segmentoDe(lead).site || lead.segment || '';
+  const c = pj.conferir({
+    analise: j.analise,
+    // A direção de hoje sai do DNA (dna.paraDirecao); aqui só as fotos (capa, foco e o uso de cada uma)
+    direcao: { estilo: '', fontes: '', paleta: '', corMarca: '', cantos: k.cantos === 'retos' ? 'retos' : 'suaves', abertura: 'dividida', topo: 'solido', capa: ft.capa, foco: ft.foco, fotos: ft.itens },
+    secoes: [],
+    textos: j.textos
+  }, lead, { totalFotos });
+  const t = titulosDasSecoes(j.titulos_secoes, lead, nicho);
+  c.projeto.textos.titulos = t.titulos;
+  // Os problemas falam dos campos deste pedido (as fotos ficam em fotos.itens)
+  const problemas = c.problemas.map(p => p.replace(/direcao\.fotos/g, 'fotos.itens'));
+  return { projeto: c.projeto, bruto: k, problemas, trocas: t.trocas };
+}
+
+module.exports = { SISTEMA_V3, GUIAS_V3, TITULOS_LIVRES, SCHEMA_V3, sistemaV3, pedidoV3, conferirV3, titulosDasSecoes };

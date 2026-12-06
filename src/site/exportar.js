@@ -156,7 +156,10 @@ function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem'
   // Odontologia: fotos autorizadas pelo consultório (só no site oficial) e imagens ilustrativas do banco do sistema
   linhas.push(...linhasAutorizadas(autorizadas));
   if (banco.length) linhas.push('', 'IMAGENS ILUSTRATIVAS', ...ilustrativas.creditos(banco));
-  linhas.push('', 'ARQUIVOS', '- index.html: a página.', `- assets/: estilo (site.css${barbearia ? ', barbearia.css' : site === 'odontologia' ? ', odontologia.css' : ''} e tema.css), script (site.js${site === 'odontologia' ? ' e odontologia.js' : ''}), fontes e ícone.`, '- fotos/: as fotos em três tamanhos (o navegador escolhe a certa para cada tela).');
+  // Motor de direção criativa: o estilo das páginas novas (criativo.css) no lugar da base de sempre
+  const v3 = Boolean(require('./criativo/pagina').dnaDe(lead));
+  const estilos = v3 ? 'criativo.css' : `site.css${barbearia ? ', barbearia.css' : site === 'odontologia' ? ', odontologia.css' : ''}`;
+  linhas.push('', 'ARQUIVOS', '- index.html: a página.', `- assets/: estilo (${estilos} e tema.css), script (site.js${site === 'odontologia' ? ' e odontologia.js' : ''}), fontes e ícone.`, '- fotos/: as fotos em três tamanhos (o navegador escolhe a certa para cada tela).');
   if (banco.length) linhas.push('- assets/ilustrativas/: as imagens ilustrativas (WebP), nos tamanhos que a página usa.');
   linhas.push('');
   return linhas.join('\r\n');
@@ -191,13 +194,21 @@ async function exportar(lead, { agora = new Date(), baixar, base = '' } = {}) {
     for (const w of fc.LARGURAS) { const a = fc.arquivo(lead.oficial.codigo, id, w); if (a) add(rotas.odFoto(id, w), fs.readFileSync(a)); }
   }
   const autUsadas = usadasAut.map(id => listaAut.find(f => f.id === id)).filter(Boolean);
-  add('assets/site.css', fs.readFileSync(path.join(PASTA, 'estilo.css')));
-  add('assets/site.js', fs.readFileSync(path.join(PASTA, 'site.js')));
-  // Barbearia e odontologia: o estilo próprio do site (src/site/barbearia.css, src/site/odontologia.css)
-  if (site === 'barbearia') add('assets/barbearia.css', fs.readFileSync(path.join(PASTA, 'barbearia.css')));
-  if (site === 'odontologia') {
-    add('assets/odontologia.css', fs.readFileSync(path.join(PASTA, 'odontologia.css')));
-    add('assets/odontologia.js', fs.readFileSync(path.join(PASTA, 'odontologia-navegador.js')));
+  // Motor de direção criativa (projeto.criativo): o estilo das páginas novas no lugar da base de sempre
+  const dna = require('./criativo/pagina').dnaDe(lead);
+  if (dna) {
+    add(rotas.criativo, fs.readFileSync(path.join(PASTA, 'criativo.css')));
+    add('assets/site.js', fs.readFileSync(path.join(PASTA, 'site.js')));
+    if (site === 'odontologia') add('assets/odontologia.js', fs.readFileSync(path.join(PASTA, 'odontologia-navegador.js')));
+  } else {
+    add('assets/site.css', fs.readFileSync(path.join(PASTA, 'estilo.css')));
+    add('assets/site.js', fs.readFileSync(path.join(PASTA, 'site.js')));
+    // Barbearia e odontologia: o estilo próprio do site (src/site/barbearia.css, src/site/odontologia.css)
+    if (site === 'barbearia') add('assets/barbearia.css', fs.readFileSync(path.join(PASTA, 'barbearia.css')));
+    if (site === 'odontologia') {
+      add('assets/odontologia.css', fs.readFileSync(path.join(PASTA, 'odontologia.css')));
+      add('assets/odontologia.js', fs.readFileSync(path.join(PASTA, 'odontologia-navegador.js')));
+    }
   }
   const tema = pagina.css(lead, { rotas });
   add('assets/tema.css', tema);
@@ -205,8 +216,15 @@ async function exportar(lead, { agora = new Date(), baixar, base = '' } = {}) {
   const nomesBanco = site === 'odontologia' ? ilustrativas.usadas(html + tema) : [];
   for (const n of nomesBanco) add(rotas.odBanco(n), fs.readFileSync(ilustrativas.arquivo(n).caminho));
   add('assets/icone.svg', pagina.iconeSvg(lead));
-  const mapa = temas.arquivosDeFontes();
-  for (const a of temas.fontesDoPar(pv.projeto.direcao.fontes, '').arquivos) add(`assets/${a}`, fs.readFileSync(mapa[a]));
+  if (dna) {
+    // As fontes da tipografia da direção criativa (no máximo 2 famílias e 4 arquivos)
+    const fontes = require('./criativo/fontes');
+    const mapa = fontes.arquivosDeFontes();
+    for (const a of fontes.fontesDe(dna.tipografia, dna.detalhe, '').arquivos) add(`assets/${a}`, fs.readFileSync(mapa[a]));
+  } else {
+    const mapa = temas.arquivosDeFontes();
+    for (const a of temas.fontesDoPar(pv.projeto.direcao.fontes, '').arquivos) add(`assets/${a}`, fs.readFileSync(mapa[a]));
+  }
   // Fotos que o site usa (as marcadas "não usar" ficam de fora; a capa sempre entra)
   const d = pv.projeto.direcao;
   const semFotos = [];

@@ -212,7 +212,7 @@ function normalizar(bruto = {}, ctx = {}) {
   // O estilo exclusivo: conferido aqui, uma vez, e guardado já conferido
   const c = cssIA.conferir(b.css);
   dna.css = c.css;
-  if (c.removidos.length) trocas.push(`estilo exclusivo: ${c.removidos.length} regra${c.removidos.length > 1 ? 's' : ''} fora do permitido saíram (${c.removidos.slice(0, 3).join('; ')})`);
+  if (c.removidos.length) trocas.push(`estilo exclusivo: ${c.removidos.length} ${c.removidos.length > 1 ? 'regras fora do permitido saíram' : 'regra fora do permitido saiu'} (${c.removidos.slice(0, 3).join('; ')})`);
   dna.trocas = trocas.slice(0, 20);
   return { dna, trocas };
 }
@@ -242,17 +242,25 @@ function identidadeOd(dna, lead = {}) {
 }
 
 /**
+ * O estilo da direção de hoje: o nome da direção e o conceito; na odontologia, a palavra da identidade de hoje vem
+ * primeiro (ela escolhe as fotos do banco e os textos de orientação).
+ */
+function estiloLegado(direcao, nicho, lead = {}, conceito = '') {
+  const dir = F.DIRECOES[direcao] || F.DIRECOES.moderna;
+  let estilo = `${dir.nome}${conceito ? `: ${conceito}` : ''}`;
+  if (nicho === 'odontologia') estilo = `${PALAVRA_OD[identidadeOd({ direcao }, lead)]} · ${estilo}`;
+  return estilo.slice(0, 140);
+}
+
+/**
  * A direção de hoje que acompanha o DNA (o que as páginas de agendamento, do painel e o .zip leem: paleta, cor da
  * marca, fontes, cantos, abertura e o estilo, que leva à identidade de hoje). fotos: { capa, foco, fotos } do pedido.
  */
 function paraDirecao(dna, nicho, { capa = 0, foco = 'centro', fotos = [], lead = {} } = {}) {
-  const dir = F.DIRECOES[dna.direcao];
   let abertura = ABERTURA[dna.primeira_dobra] || 'dividida';
   if (!capa && abertura !== 'tipografica') abertura = 'tipografica';
-  let estilo = `${dir.nome}: ${dna.conceito.nome}`;
-  if (nicho === 'odontologia') estilo = `${PALAVRA_OD[identidadeOd(dna, lead)]} · ${estilo}`;
   return {
-    estilo: estilo.slice(0, 140),
+    estilo: estiloLegado(dna.direcao, nicho, lead, dna.conceito.nome),
     fontes: fontes.parLegado(dna.tipografia, nicho),
     paleta: cores.paletaLegada(dna.paleta, nicho),
     corMarca: dna.paleta.marca,
@@ -286,6 +294,14 @@ function resumo(dna) {
     `Fotos: ${dna.foto.tratamento}, ${dna.foto.enquadramento}. Elementos: ${dna.elementos.join(', ')}.`,
     dna.plano.length ? `Plano: ${dna.plano.map(s => `${s.secao} (${s.desenho}${s.tom && s.tom !== 'base' ? `, fundo ${s.tom}` : ''})`).join(' > ')}.` : ''
   ].filter(Boolean).join('\n');
+}
+
+/** O DNA numa linha (o pedido da IA lista assim as direções dos últimos sites). */
+function resumoCurto(dna) {
+  if (!dna) return '';
+  const d = F.DIRECOES[dna.direcao];
+  const plano = (dna.plano || []).filter(s => s.secao !== 'rodape').slice(0, 6).map(s => `${s.secao} ${s.desenho}`).join(' > ');
+  return `${dna.direcao} (${d ? d.nome : dna.direcao}, ${dna.nicho || 'outro nicho'}): primeira dobra ${dna.primeira_dobra}, cabeçalho ${dna.cabecalho}, paleta ${dna.paleta.modo} com a marca ${dna.paleta.marca}, tipografia ${dna.tipografia}, títulos ${dna.titulos}, botões ${dna.botoes.forma} ${dna.botoes.preenchimento}${plano ? `; plano: ${plano}` : ''}`;
 }
 
 // ─── Comparação e troca ──────────────────────────────────────────────────────
@@ -398,6 +414,6 @@ function aplicar(dna, campo, v) {
 }
 
 module.exports = {
-  VERSAO, CAMPOS, TONS, NOMES_CAMPO, PESOS, ABERTURA, IDENTIDADE_OD, criativoDe, normalizar, reservaDe, paraDirecao, identidadeOd, resumo,
+  VERSAO, CAMPOS, TONS, NOMES_CAMPO, PESOS, ABERTURA, IDENTIDADE_OD, PALAVRA_OD, criativoDe, normalizar, reservaDe, paraDirecao, estiloLegado, identidadeOd, resumo, resumoCurto,
   distancia, diferencas, iguaisEm, mutar, menosUsada, valorDe, opcoesDaDirecao, hash
 };

@@ -19,6 +19,7 @@ const regras = require('./ia-regras');
 const formato = require('./ia-formato');
 const pj = require('./site/projeto');
 const revisao = require('./site/revisao');
+const pv3 = require('./site/criativo/prompt');
 
 // A prévia do site (src/previa.js) usa este módulo; aqui ela é lida só na hora (evita o ciclo de require)
 const previaMod = () => require('./previa');
@@ -228,11 +229,12 @@ function classificar(e, modelo) {
 // Schemas que a API recusou (gramática grande demais): até o sistema reiniciar, esses pedidos vão
 // direto sem o formato, com o molde do JSON na mensagem (src/ia-formato.js)
 const semFormato = new Set();
-const nomeDoPedido = (schema) => (schema === pj.SCHEMA ? 'projeto do site' : schema === revisao.SCHEMA ? 'revisão do site' : 'mensagem');
+const nomeDoPedido = (schema) => (schema === pj.SCHEMA ? 'projeto do site' : schema === pv3.SCHEMA_V3 ? 'projeto do site (direção criativa)' : schema === revisao.SCHEMA ? 'revisão do site' : 'mensagem');
 
 /**
  * Uma chamada à IA com resposta em JSON. O prompt de sistema fica guardado em cache por 1 hora
- * (é igual para todas as empresas). user: texto ou blocos (texto e imagens).
+ * (é igual para todas as empresas). system: texto ou lista de textos (cada um com o seu cache: o motor de direção
+ * criativa manda as instruções comuns e o guia do nicho). user: texto ou blocos (texto e imagens).
  * stream: para respostas grandes (o projeto do site), recebe aos poucos e junta no fim.
  * Se a API recusar o schema, repete uma vez sem ele (a conferência da resposta é a mesma).
  * Devolve { json, custo, servidoPor }.
@@ -245,7 +247,7 @@ async function chamarIA({ modelo, system, schema, user, motivo, leadId, maxToken
     model: modelo,
     max_tokens: maxTokens,
     output_config: comFormato ? { effort: EFFORT, format: { type: 'json_schema', schema } } : { effort: EFFORT },
-    system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral', ttl: '1h' } }],
+    system: (Array.isArray(system) ? system : [system]).map(text => ({ type: 'text', text, cache_control: { type: 'ephemeral', ttl: '1h' } })),
     messages: [{ role: 'user', content: comFormato ? user : formato.comInstrucaoJson(user, schema) }]
   };
   // Se o modelo recusar o pedido, outro modelo responde no lugar (o Haiku não tem essa opção)
@@ -354,6 +356,47 @@ async function projetarSite(lead, { fotos = [], imagens = [], recentes = [], ant
       if (c.problemas.length) throw erro('empresa', `O projeto do site não passou na conferência: ${c.problemas.join(' ')}`);
     }
     return { projeto: c.projeto, custo: Math.round(custo * 1e6) / 1e6, tentativas, servidoPor: r.servidoPor };
+  } catch (e) {
+    throw classificar(e, modelo);
+  }
+}
+
+/**
+ * Projeto do site no motor de direção criativa (src/site/criativo/prompt.js): a análise, a direção criativa, o plano de
+ * navegação, os textos e o estilo exclusivo, numa chamada. Os textos passam pela conferência de sempre; se não
+ * passarem, a IA refaz uma vez sabendo os problemas. A direção criativa volta crua (bruto): quem chama confere com os
+ * fatos do nicho (src/site/criativo/motor.js), sem outra chamada. contexto: { nicho, curta, recentes } (motor.contexto).
+ * Com anterior/problemas/revisao/parecido, é a rodada de melhoria. Devolve { projeto, bruto, trocas, custo, tentativas }.
+ */
+async function projetarSiteV3(lead, { fotos = [], imagens = [], contexto = {}, anterior, problemas, revisao: rev, parecido, motivo = 'site' } = {}) {
+  if (!configurada()) throw erro('config', SEM_CHAVE);
+  const modelo = modeloSite();
+  const blocos = (extra) => {
+    const b = [];
+    for (const im of imagens) {
+      b.push({ type: 'text', text: `Foto ${im.k + 1}` });
+      b.push({ type: 'image', source: { type: 'base64', media_type: im.tipo || 'image/jpeg', data: im.base64 } });
+    }
+    b.push({ type: 'text', text: pv3.pedidoV3(lead, { fotos, curta: contexto.curta, recentes: contexto.recentes || [], ...extra }) });
+    return b;
+  };
+  const pedir = (extra) => chamarIA({
+    modelo, system: pv3.sistemaV3(contexto.nicho), schema: pv3.SCHEMA_V3, user: blocos(extra),
+    motivo, leadId: lead.id, maxTokens: 32000, stream: true
+  });
+  try {
+    let r = await pedir({ anterior, problemas, revisao: rev, parecido });
+    let custo = r.custo;
+    let c = pv3.conferirV3(r.json, lead, { totalFotos: fotos.length });
+    let tentativas = 1;
+    if (c.problemas.length) {
+      r = await pedir({ resposta: r.json, problemas: c.problemas });
+      custo += r.custo;
+      tentativas++;
+      c = pv3.conferirV3(r.json, lead, { totalFotos: fotos.length });
+      if (c.problemas.length) throw erro('empresa', `O projeto do site não passou na conferência: ${c.problemas.join(' ')}`);
+    }
+    return { projeto: c.projeto, bruto: c.bruto, trocas: c.trocas, custo: Math.round(custo * 1e6) / 1e6, tentativas, servidoPor: r.servidoPor };
   } catch (e) {
     throw classificar(e, modelo);
   }
@@ -493,5 +536,5 @@ const EMPRESA_EXEMPLO = {
 
 module.exports = {
   configurada, opcoes, modeloSite, chaveDe, pronta, bloqueada, preparar, editar, exemplo, escrevendo, gasto, limiteAtingido, classificar,
-  projetarSite, revisarSite, comPreviaDe, doisLinksDe, faltaPainel, VERSAO, EMPRESA_EXEMPLO, LIMITE_DIA, LIMITE_MES_PADRAO, MODELO_SITE_PADRAO, EFFORT
+  projetarSite, projetarSiteV3, revisarSite, comPreviaDe, doisLinksDe, faltaPainel, VERSAO, EMPRESA_EXEMPLO, LIMITE_DIA, LIMITE_MES_PADRAO, MODELO_SITE_PADRAO, EFFORT
 };

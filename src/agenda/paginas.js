@@ -99,8 +99,13 @@ function dadosDaPagina(lead, { agora = new Date() } = {}) {
 }
 
 // ─── Moldura comum (cabeça, faixa da GBL, topo e rodapé) ─────────────────────
+/** A fonte do título para pré-carregar: a da direção criativa (o tema.css do motor novo declara as fontes dela) ou a do par de hoje. */
+function fonteDoTitulo(c) {
+  const dna = require('../site/criativo/pagina').dnaDe(c.l);
+  return dna ? require('../site/criativo/fontes').fontesDe(dna.tipografia, dna.detalhe, '').preload : temas.fontesDoPar(c.d.fontes, '').preload;
+}
 function cabeca(c, { titulo, script, tema = '', extra = '' }) {
-  const { preload } = temas.fontesDoPar(c.d.fontes, '');
+  const preload = fonteDoTitulo(c);
   const cores = temas.cores(c.d.paleta, c.d.corMarca);
   const slug = c.pv.slug;
   return `<head>
@@ -232,4 +237,4 @@ ${pagina.faixaGbl(c)}
 </html>`;
 }
 
-module.exports = { paginaAgendar, paginaPainel, pacote, rota, dadosDaPagina, PACOTES, jsonSeguro, iconesPara };
+module.exports = { paginaAgendar, paginaPainel, pacote, rota, dadosDaPagina, PACOTES, jsonSeguro, iconesPara, fonteDoTitulo };
