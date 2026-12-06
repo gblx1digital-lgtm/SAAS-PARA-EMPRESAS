@@ -12,7 +12,10 @@
  * - no modo automático, o site feito antes espera ser refeito antes de sair sozinho;
  * - a barbearia: com o motor desligado nela, nada muda; ligado, o mesmo robô, as mesmas regras e a mesma cota do dia
  *   (uma só para os nichos); refeita com a direção da barbearia, o mesmo link, o agendamento e o painel da
- *   demonstração no ar; a cópia volta quando dá errado; parecida demais com um site anterior, não sai sozinha.
+ *   demonstração no ar; a cópia volta quando dá errado; parecida demais com um site anterior, não sai sozinha;
+ * - a pizzaria: com o motor desligado nela, nada muda; ligado, o mesmo robô, as mesmas regras e a mesma cota; refeita com
+ *   a direção da pizzaria (o cardápio e o pedido no plano), o mesmo link, o formulário do pedido no ar e sem agendamento
+ *   nem painel; a cópia volta quando dá errado; parecida demais com um site anterior, não sai sozinha.
  */
 const fs = require('fs');
 const os = require('os');
@@ -68,9 +71,12 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
     IA.v3++;
     if (IA.erro) throw IA.erro;
     const bb = lead.segment === 'barbearia';
+    const pz = lead.segment === 'pizzaria';
     const base = bb ? JSON.parse(JSON.stringify(fx.PROJETO_BARBEARIA).split('Barbearia Seu Zeca').join(lead.name))
-      : JSON.parse(JSON.stringify(fx.PROJETO_CLINICA).replace(/Clínica Sorriso Leve|Sorriso Leve/g, lead.name));
+      : pz ? JSON.parse(JSON.stringify(fx.PROJETO_PIZZARIA).split('Pizzaria Dom Bastião').join(lead.name))
+        : JSON.parse(JSON.stringify(fx.PROJETO_CLINICA).replace(/Clínica Sorriso Leve|Sorriso Leve/g, lead.name));
     const PLANO_BB = [['servicos', 'tabela'], ['equipe', 'lista'], ['agende', 'destaque'], ['duvidas', 'acordeao'], ['localizacao', 'cartao'], ['final', 'tipografico'], ['rodape', 'colunas']];
+    const PLANO_PZ = [['cardapio', 'lista'], ['como', 'numerado'], ['pedido', 'destaque'], ['duvidas', 'acordeao'], ['localizacao', 'cartao'], ['final', 'tipografico'], ['rodape', 'colunas']];
     const PLANO_OD = [['tratamentos', 'cartoes'], ['clinica', 'lado'], ['momentos', 'linha_tempo'], ['agende', 'destaque'], ['duvidas', 'acordeao'], ['localizacao', 'cartao'], ['final', 'dividido'], ['rodape', 'colunas']];
     const j = {
       analise: base.analise,
@@ -80,7 +86,7 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
         tipografia: '', detalhe: '', elementos: ['geometricas', 'selos'], primeira_dobra: 'dividida', cabecalho: 'barra', barra_celular: 'dupla', titulos: 'numerado',
         botao_forma: 'pilula', botao_preenchimento: 'solido', botao_caixa: 'normal', separador: 'linha', ritmo: 'alternado', respiro: 'medio', grade: 'assimetrica', cantos: 'redondos',
         movimento: 'subir', intensidade: 'media', foto_tratamento: 'natural', foto_enquadramento: 'fechado', secundario: 'whatsapp',
-        plano: (bb ? PLANO_BB : PLANO_OD).map(([secao, desenho]) => ({ secao, desenho, tom: '' })),
+        plano: (bb ? PLANO_BB : pz ? PLANO_PZ : PLANO_OD).map(([secao, desenho]) => ({ secao, desenho, tom: '' })),
         css: ''
       },
       fotos: { capa: 0, foco: 'centro', itens: [] },
@@ -168,7 +174,9 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
   // 1. Motor desligado (como era antes de ligar a odontologia, e a volta atrás, se precisar): ninguém espera o motor novo
   // e o robô do padrão novo continua como era. A barbearia fica desligada até a parte dela (3)
   const barbeariaLigada = motor.LIGADOS.has('barbearia');
+  const pizzariaLigada = motor.LIGADOS.has('pizzaria');
   motor.ligar('barbearia', false);
+  motor.ligar('pizzaria', false);
   motor.ligar('odontologia', false);
   check('motor desligado: ninguém espera o motor novo, a aba Aprovar não mostra nada e o robô do padrão novo continua valendo',
     ![a, b, ...fora].some(l => previa.esperaMotorNovo(l)) && previa.painelMotor() === null && previa.proximaMotorNovo(autosend.queue(cfg())) === null &&
@@ -257,13 +265,13 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
     desfaz();
     const h = historico(l);
     const mesmo = semHistorico(l.previa) === semHistorico(antes);
-    check(`a cópia volta (${nome.replace(/^(Clínica|Barbearia) Motor /, base === fx.BARBEARIA ? 'barbearia, ' : '')}): o site, a mensagem e os arquivos de antes, e o histórico explica`,
+    check(`a cópia volta (${nome.replace(/^(Clínica|Barbearia|Pizzaria) Motor /, base === fx.BARBEARIA ? 'barbearia, ' : base === fx.PIZZARIA ? 'pizzaria, ' : '')}): o site, a mensagem e os arquivos de antes, e o histórico explica`,
       mesmo && JSON.stringify(l.ia) === JSON.stringify(iaAntes) && fs.readFileSync(marcador(l), 'utf8') === `anterior de ${id}` && !l.previaFalha &&
       l.refazerCriativo && l.refazerCriativo.resultado === 'mantido' && esperado.test(l.refazerCriativo.motivo) &&
       h.some(x => /^motor_novo: Não deu para refazer com o motor novo \(.+\); o site anterior continua\.$/.test(x)) &&
       !fs.existsSync(path.join(storage.DATA_DIR, 'copias-motor', l.previa.slug)),
       `${mesmo} ${JSON.stringify(l.refazerCriativo)} ${h.slice(-2).join(' | ')}`);
-    check(`depois da falha (${nome.replace(/^(Clínica|Barbearia) Motor /, base === fx.BARBEARIA ? 'barbearia, ' : '')}), não tenta de novo`, !previa.esperaMotorNovo(l));
+    check(`depois da falha (${nome.replace(/^(Clínica|Barbearia|Pizzaria) Motor /, base === fx.BARBEARIA ? 'barbearia, ' : base === fx.PIZZARIA ? 'pizzaria, ' : '')}), não tenta de novo`, !previa.esperaMotorNovo(l));
     return l;
   };
   await restaurada('mot-r-falha', 'Clínica Motor Falha', () => { QA.lancar = true; }, () => { QA.lancar = false; }, /O navegador caiu/);
@@ -356,7 +364,54 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
   await restaurada('mot-bb-falha', 'Barbearia Motor Falha', () => { QA.lancar = true; }, () => { QA.lancar = false; }, /O navegador caiu/, fx.BARBEARIA);
   await restaurada('mot-bb-sem-ia', 'Barbearia Motor Sem IA', () => { IA.erro = Object.assign(new Error('Resposta fora do formato (teste).'), { tipo: 'formato' }); }, () => { IA.erro = null; }, /a IA não montou o projeto/, fx.BARBEARIA);
 
+  // 4. A pizzaria no motor novo: o mesmo robô, as mesmas regras e a mesma cota do dia (a pizzaria do começo do teste)
+  check('pizzaria, motor desligado nela: o site feito antes não espera o motor novo (a aba Aprovar mostra a odontologia e a barbearia)',
+    pizza.previa.situacao === 'publicada' && !D.criativoDe(pizza.previa.projeto) && !previa.esperaMotorNovo(pizza) && previa.painelMotor().nichos.join() === 'odontologia,barbearia');
+  motor.ligar('pizzaria');
+  check('pizzaria, motor ligado: o site feito antes espera ser refeito e a aba Aprovar mostra os três nichos',
+    previa.esperaMotorNovo(pizza) && previa.painelMotor().nichos.join() === 'odontologia,barbearia,pizzaria', JSON.stringify(previa.painelMotor()));
+  st.aprovarAntes = false;
+  storage.save('settings');
+  check('pizzaria, modo automático: o site feito antes espera ser refeito antes de sair sozinho', previa.pronta(pizza) && !autosend.podeEnviar(pizza));
+  st.aprovarAntes = true;
+  storage.save('settings');
+  cota(Math.max(2, previa.refeitosHoje() * 2));
+  check('pizzaria, a cota do dia é uma só para os nichos: com ela cheia, o robô não pega a pizzaria',
+    previa.refeitosHoje() >= previa.refazerPorDia() && previa.esperaMotorNovo(pizza) && previa.proximaMotorNovo(autosend.queue(cfg())) === null, `${previa.refeitosHoje()} de ${previa.refazerPorDia()}`);
+  cota(50);
+  fs.writeFileSync(marcador(pizza), 'site anterior');
+  const slugPz = pizza.previa.slug;
+  const versaoPz = pizza.previa.versaoSite;
+  const v3Pz = IA.v3;
+  const msgsPz = IA.mensagens;
+  await previa.refazerComMotor(pizza);
+  const dnaPz = D.criativoDe(pizza.previa.projeto);
+  check('pizzaria refeita: o mesmo link, a direção criativa da pizzaria (o cardápio e o pedido no plano, sem agenda nem equipe), a versão nova, a mensagem reescrita e o histórico',
+    pizza.previa.slug === slugPz && dnaPz && dnaPz.nicho === 'pizzaria' && dnaPz.plano.some(x => x.secao === 'cardapio') && dnaPz.plano.some(x => x.secao === 'pedido') && !dnaPz.plano.some(x => /agend|equipe/.test(x.secao))
+      && pizza.previa.versaoSite === versaoPz + 1 && pizza.previa.situacao === 'publicada' && pizza.refazerCriativo && pizza.refazerCriativo.resultado === 'refeito' && IA.v3 === v3Pz + 1
+      && IA.mensagens === msgsPz + 1 && historico(pizza).some(h => /^motor_novo: Refeito com o motor novo/.test(h)) && !fs.existsSync(path.join(storage.DATA_DIR, 'copias-motor', slugPz)),
+    `${pizza.previa.situacao} ${JSON.stringify(pizza.refazerCriativo)} ${dnaPz ? dnaPz.plano.map(x => x.secao).join('>') : 'sem dna'} | ${historico(pizza).slice(-2).join(' | ')}`);
+  const abrirPz = async (resto) => { const r = await fetch(`${process.env.PREVIA_URL}/p/${slugPz}${resto}`, { headers: qa.cabecalhos() }); return { status: r.status, html: await r.text() }; };
+  const [sitePz, agendarPz, painelPz] = [await abrirPz(''), await abrirPz('/agendar'), await abrirPz('/painel')];
+  check('pizzaria refeita: o site novo no ar (o motor novo), com o formulário do pedido e os convites para ele; sem agendamento nem painel (404)',
+    sitePz.status === 200 && /<html[^>]*class="[^"]*\bv3\b/.test(sitePz.html) && /<form[^>]*id="form-acao"[^>]*data-acao="pedido"/.test(sitePz.html) && sitePz.html.includes('href="#pedido"')
+      && !sitePz.html.includes(`/p/${slugPz}/agendar`) && agendarPz.status === 404 && painelPz.status === 404,
+    `${sitePz.status} ${agendarPz.status} ${painelPz.status} ${(sitePz.html.match(/<html[^>]*>/) || [''])[0]}`);
+  check('pizzaria refeita: não espera de novo e a ficha mostra a direção criativa', !previa.esperaMotorNovo(pizza) && previa.info(pizza).criativo && previa.info(pizza).esperaMotor === false);
+  st.aprovarAntes = false;
+  storage.save('settings');
+  const podiaSairPz = autosend.podeEnviar(pizza);
+  pizza.previa.semelhanca = { ...(pizza.previa.semelhanca || {}), parecido: true };
+  const parecidaSaiPz = autosend.podeEnviar(pizza);
+  delete pizza.previa.semelhanca.parecido;
+  st.aprovarAntes = true;
+  storage.save('settings');
+  check('pizzaria refeita, modo automático: com nota 9 em tudo sai sozinha; parecida demais com um site anterior, não sai sozinha',
+    podiaSairPz && !parecidaSaiPz, JSON.stringify({ podiaSairPz, parecidaSaiPz }));
+  await restaurada('mot-pz-falha', 'Pizzaria Motor Falha', () => { QA.lancar = true; }, () => { QA.lancar = false; }, /O navegador caiu/, fx.PIZZARIA);
+
   motor.ligar('barbearia', barbeariaLigada);
+  motor.ligar('pizzaria', pizzariaLigada);
   motor.ligar('odontologia', false);
   console.log(`\n${ok} ok, ${falhas} falhas`);
   storage.flush();
