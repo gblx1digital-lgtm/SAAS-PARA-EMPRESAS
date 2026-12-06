@@ -15,7 +15,8 @@ const fx = require('./fixtures/sites');
 const ROOT = path.join(__dirname, '..');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'sites-wa-'));
 const DATA = path.join(TMP, 'data');
-const PORT = 4700 + Math.floor(Math.random() * 90);
+// Sorteada, sem cair nas portas que o fetch recusa (5060 e 5061, do SIP): o teste da IA usa PORT + 300
+const PORT = ((p) => ([4760, 4761].includes(p) ? p + 2 : p))(4700 + Math.floor(Math.random() * 90));
 const PASSWORD = 'senha-de-teste-123';
 const SCALE = 600;
 const MIN_GAP = 60000 / SCALE;
