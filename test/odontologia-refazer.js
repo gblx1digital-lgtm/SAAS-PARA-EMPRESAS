@@ -59,8 +59,10 @@ const pausa = (ms) => new Promise(r => setTimeout(r, ms));
     if (IA.erro) throw IA.erro;
     return { projeto: pj.conferir(JSON.parse(JSON.stringify(fx.PROJETO_CLINICA).replace(/Clínica Sorriso Leve|Sorriso Leve/g, lead.name)), lead, { totalFotos: 0 }).projeto, custo: 0 };
   };
-  const notas9 = { notas: Object.fromEntries(revisao.IDS.map(id => [id, { nota: 9, motivo: '', correcao: '' }])), resumo: 'Bom.' };
-  ia.revisarSite = async () => ({ json: copia(notas9), custo: 0 });
+  // Notas 10 e as evidências da conferência nova: os sites passam no padrão 9,5 (o que segura o site antigo é só
+  // esperar ser refeito)
+  const notas10 = { notas: Object.fromEntries(revisao.IDS.map(id => [id, { nota: 10, motivo: '', correcao: '' }])), resumo: 'Bom.' };
+  ia.revisarSite = async () => ({ json: copia(notas10), custo: 0 });
   ia.preparar = async (lead) => { IA.mensagens++; lead.ia = { mensagem: `Mensagem ${IA.mensagens} para ${lead.name}.` }; };
   ia.pronta = (lead) => (lead && lead.ia && lead.ia.mensagem) || null; // a mensagem simulada já está pronta
   volume.atual = () => ({ persistente: true });
@@ -75,6 +77,7 @@ const pausa = (ms) => new Promise(r => setTimeout(r, ms));
     const av = QO.avaliar(medidas);
     return {
       disponivel: true, ok: !QA.erro, erros: QA.erro ? [QA.erro] : [], avisos: [], tetos: {}, medidas: {}, interacoes: {}, capturas: ['celular-topo.jpg', 'computador-topo.jpg'], duracaoMs: 1,
+      telas: [360, 390, 430, 768, 1440], testes: [{ nome: 'menu', largura: 390, essencial: true, ok: true }], demonstracao: { ok: true, falta: [] }, textos: { suspeitos: [], secoes: [] },
       ...(opts.odonto ? { odonto: { medidas, problemas: av.problemas, avisos: av.avisos, erro: '' } } : {})
     };
   };

@@ -9,10 +9,14 @@
  * funcionalidades, animações, desempenho e fluidez têm medição: a IA não sobe uma nota que o
  * navegador derrubou).
  *
- * Situação do site:
+ * Situação do site (a nota de cada rodada):
  *  - publicada:        tudo com 9 ou mais e nenhum erro técnico;
  *  - abaixo_do_padrao: alguma nota abaixo de 9 (dá para aprovar com aviso, ou refazer);
  *  - com_erro:         erro técnico (não pode ser aprovado nem enviado).
+ *
+ * Liberação (portao e statusFinal, no fim deste arquivo): para sair sozinho, o site precisa de média 9,5 ou mais,
+ * nenhum critério abaixo de 9 e todas as outras condições (testes, telas, link, erros, informação inventada,
+ * demonstração e semelhança). Status: "Aprovado", "Aguardando revisão manual" ou "Reprovado".
  */
 const fs = require('fs');
 const path = require('path');
@@ -83,8 +87,29 @@ function resumoDaConferencia(qa) {
   // Odontologia e os outros nichos do motor novo: espaço vazio, laterais, fotos, convites para agendar e fotos esticadas
   // (src/site/qa-odontologia.js)
   if (qa.odonto && qa.odonto.medidas && Object.keys(qa.odonto.medidas).length) linhas.push(require('./qa-odontologia').resumo(qa.odonto.medidas, qa.odonto.nicho));
-  const it = Object.entries(qa.interacoes || {}).map(([k, v]) => `${k}: ${v}`).join('; ');
-  if (it) linhas.push(`Cliques testados: ${it}.`);
+  // Conferência nova: os testes de uso em cada largura (os que passaram contados; os que falharam um por um), o uso no
+  // celular lento, o que some no celular e os textos da página montada
+  if (Array.isArray(qa.testes) && qa.testes.length) {
+    const aprovados = qa.testes.filter(t => t.ok && !t.naoSeAplica).length;
+    const naoSeAplica = qa.testes.filter(t => t.naoSeAplica).length;
+    const falhos = qa.testes.filter(t => !t.ok).map(t => `${t.nome} (${t.largura} px${t.essencial ? '' : ', secundário'}): ${t.detalhe || 'falhou'}`);
+    linhas.push(`Testes de uso (360, 390 e 1440 px): ${aprovados} aprovados, ${falhos.length} falharam, ${naoSeAplica} não se aplicam.${falhos.length ? ` Falharam: ${falhos.join('; ')}.` : ''}`);
+  } else {
+    const it = Object.entries(qa.interacoes || {}).map(([k, v]) => `${k}: ${v}`).join('; ');
+    if (it) linhas.push(`Cliques testados: ${it}.`);
+  }
+  const u = qa.uso || {};
+  if (u.carregamento) {
+    const c = u.carregamento;
+    const r = u.rolagem || {};
+    const rv = r.revelacao || {};
+    linhas.push(`Uso no celular lento (390 px, processador 4x mais lento e rede 4G): maior elemento (LCP) ${c.lcpMs} ms, CLS ${c.cls}, bloqueio (TBT) ${c.tbtMs} ms, peso inicial ${c.pesoKb} KB${u.desempenho ? ` (desempenho medido: ${u.desempenho.nota})` : ''}${r.quadros ? `; rolagem: ${Math.round(r.atrasados / r.quadros * 100)}% dos quadros atrasados, maior pausa ${r.maiorQuadroMs} ms, CLS na rolagem ${r.clsRolagem}; os blocos aparecem em média ${rv.mediaMs || 0} ms depois de entrar na tela` : ''}.`);
+  }
+  if ((qa.escondidos || []).length) linhas.push(`Aparece no computador e some no celular: ${qa.escondidos.join('; ')}.`);
+  if (qa.textos) {
+    const t = qa.textos;
+    linhas.push(`Textos da página montada: o nome aparece ${t.nome ? t.nome.vezes : 0} vez(es) e a cidade ${t.cidade ? t.cidade.vezes : 0}; frases repetidas ${(t.repetidas || []).length}; expressões genéricas: ${(t.genericas || []).join(', ') || 'nenhuma'}; títulos com mais de 4 linhas no celular: ${(t.longos || []).length}.${(t.suspeitos || []).length ? ` Afirmações que não estão na ficha (confira se são inventadas): ${t.suspeitos.join(' | ')}.` : ''}`);
+  }
   if ((qa.erros || []).length) linhas.push(`Erros técnicos: ${qa.erros.join(' | ')}`);
   if ((qa.avisos || []).length) linhas.push(`Avisos: ${qa.avisos.join(' | ')}`);
   // A correção automática não achou outra estrutura para esses problemas (QO.semTetos): eles não limitam a nota
@@ -271,4 +296,90 @@ function melhor(a, b) {
   return b; // empate: fica a mais nova (já corrigida)
 }
 
-module.exports = { SISTEMA, SCHEMA, CRITERIOS, IDS, NOMES, META, REGUA, MAX_PROBLEMAS, CAPTURAS, REGUA_ODONTO, FIM_DO_PADRAO, pedido, capturasParaIA, resumoDaConferencia, combinar, situacao, problemasParaRefazer, melhor };
+// ─── Liberação automática (o padrão de qualidade novo) ────────────────────────
+// Os 10 critérios e o rigor das notas são os mesmos de sempre; muda o que o site precisa para sair sozinho: média 9,5
+// ou mais, nenhum critério abaixo de 9 e todas as condições abaixo, com o motivo de cada uma que falhar (no painel).
+const META_MEDIA = 9.5;
+// A conferência precisa ter visto o site no celular (3 tamanhos), no tablet e no computador
+const TELAS_EXIGIDAS = [360, 390, 430, 768, 1440];
+const CONDICOES = [
+  { id: 'media', nome: 'Média 9,5 ou mais' },
+  { id: 'minima', nome: 'Nenhum critério abaixo de 9' },
+  { id: 'testes', nome: 'Testes de uso essenciais aprovados' },
+  { id: 'telas', nome: 'Celular (360, 390 e 430 px), tablet e computador verificados' },
+  { id: 'link', nome: 'Link validado' },
+  { id: 'erros', nome: 'Nenhum erro crítico' },
+  { id: 'inventado', nome: 'Nenhuma informação comercial inventada' },
+  { id: 'demonstracao', nome: 'Demonstração identificada' },
+  { id: 'parecido', nome: 'Diferente dos sites anteriores' }
+];
+// Os 7 status do site (no painel e na fila)
+const STATUS = {
+  aguardando_criacao: 'Aguardando criação',
+  em_desenvolvimento: 'Em desenvolvimento',
+  em_avaliacao: 'Em avaliação',
+  em_correcao: 'Em correção automática',
+  aprovado: 'Aprovado',
+  revisao_manual: 'Aguardando revisão manual',
+  reprovado: 'Reprovado'
+};
+const virgula = (v) => String(v).replace('.', ',');
+const lista = (l, n = 3) => l.slice(0, n).join('; ') + (l.length > n ? ` e mais ${l.length - n}` : '');
+
+/**
+ * As condições da liberação automática, cada uma com o motivo quando falha. O que a conferência ou a avaliação não
+ * verificou conta como falha (um site feito antes do padrão novo não sai sozinho por falta de evidência).
+ * dados: { qualidade, conferencia, validadaEm, linkErro, situacao, parecido }. Devolve { ok, itens: [{ id, nome, ok,
+ * motivo }], falhas }.
+ */
+function portao({ qualidade: q, conferencia: c, validadaEm, linkErro, situacao: sit, parecido } = {}) {
+  const itens = [];
+  const item = (id, ok, motivo) => itens.push({ id, nome: CONDICOES.find(x => x.id === id).nome, ok: Boolean(ok), motivo: ok ? '' : motivo });
+  const comNota = Boolean(q && q.completa && q.notas);
+  // A média exata das 10 notas (inteiras: sem arredondamento que ajude)
+  const notas = comNota ? IDS.map(id => q.notas[id] && q.notas[id].nota).filter(v => Number.isFinite(v)) : [];
+  const media = notas.length === IDS.length ? notas.reduce((s, v) => s + v, 0) / notas.length : null;
+  item('media', media !== null && media >= META_MEDIA, media === null ? 'O site ainda não tem as 10 notas.' : `Média ${virgula(Math.round(media * 10) / 10)} (precisa de 9,5).`);
+  const baixas = comNota ? IDS.filter(id => Number.isFinite(q.notas[id] && q.notas[id].nota) && q.notas[id].nota < META) : [];
+  item('minima', comNota && media !== null && !baixas.length, !comNota || media === null ? 'O site ainda não tem as 10 notas.' : `Abaixo de 9: ${baixas.map(id => `${NOMES[id]} (${q.notas[id].nota})`).join(', ')}.`);
+  const conferido = Boolean(c && c.disponivel);
+  // Testes de uso (conferência nova): os essenciais aprovados, em todas as larguras em que rodaram (um secundário que
+  // falha já deixa funcionalidades no máximo 9, na nota)
+  const testes = conferido && Array.isArray(c.testes) ? c.testes : null;
+  const falhos = (testes || []).filter(t => !t.ok && t.essencial !== false);
+  item('testes', testes && testes.length && !falhos.length,
+    !conferido ? 'Sem conferência no navegador.' : !testes ? 'Os testes de uso da conferência nova ainda não rodaram neste site.'
+      : !testes.length ? 'Nenhum teste de uso rodou.' : `Falhou: ${lista(falhos.map(t => `${t.nome}${t.largura ? ` (${t.largura} px)` : ''}${t.detalhe ? `: ${t.detalhe}` : ''}`))}.`);
+  const vistas = new Set([...((c && c.telas) || []), ...Object.keys((c && c.medidas) || {}).map(Number)]);
+  const faltam = TELAS_EXIGIDAS.filter(w => !vistas.has(w));
+  item('telas', conferido && !faltam.length, !conferido ? 'Sem conferência no navegador.' : `Não verificado em ${faltam.join(', ')} px.`);
+  item('link', Boolean(validadaEm), linkErro ? `O link público não abriu: ${linkErro}` : 'O link público ainda não foi validado.');
+  item('erros', conferido && c.ok && sit !== 'com_erro',
+    !conferido ? 'Sem conferência no navegador.' : (c.erros || []).length ? lista(c.erros, 2) : 'O site está com erro.');
+  // Informação comercial inventada: o que a avaliação apontou e as afirmações que não estão na ficha (medidas no texto
+  // da página montada)
+  const suspeitos = [...new Set([...((q && q.inventado) || []), ...((c && c.textos && c.textos.suspeitos) || [])])];
+  const verificado = Boolean((c && c.textos) || (q && Array.isArray(q.inventado)));
+  item('inventado', verificado && !suspeitos.length, !verificado ? 'A verificação de informação inventada ainda não rodou neste site.' : `Possível informação inventada: ${lista(suspeitos)}.`);
+  const d = c && c.demonstracao;
+  item('demonstracao', d && d.ok, !d ? 'A identificação da demonstração ainda não foi conferida neste site.' : `Falta ${lista(d.falta || ['a identificação'])}.`);
+  item('parecido', !parecido, 'Ficou parecido demais com um site anterior.');
+  const falhas = itens.filter(i => !i.ok);
+  return { ok: !falhas.length, itens, falhas };
+}
+
+/**
+ * Status de um site já montado: "Reprovado" com erro crítico (não pode ser aprovado nem enviado), "Aprovado" quando
+ * passa na liberação (sai sozinho, se "Aprovar antes" estiver desligado) e, no resto, "Aguardando revisão manual" (só
+ * sai com a sua aprovação).
+ */
+function statusFinal(sit, lib) {
+  if (sit === 'com_erro') return 'reprovado';
+  return lib && lib.ok ? 'aprovado' : 'revisao_manual';
+}
+
+module.exports = {
+  SISTEMA, SCHEMA, CRITERIOS, IDS, NOMES, META, REGUA, MAX_PROBLEMAS, CAPTURAS, REGUA_ODONTO, FIM_DO_PADRAO,
+  META_MEDIA, TELAS_EXIGIDAS, CONDICOES, STATUS,
+  pedido, capturasParaIA, resumoDaConferencia, combinar, situacao, problemasParaRefazer, melhor, portao, statusFinal
+};

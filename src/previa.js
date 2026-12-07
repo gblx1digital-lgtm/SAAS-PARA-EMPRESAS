@@ -48,7 +48,7 @@ const VALIDADE_MS = 30 * 86400000;
 const MAX_FOTOS = 8;
 const MAX_RODADAS = 2;
 const RODADA_EXTRA = 3; // a 3ª rodada: só quando a melhor rodada ficou com menor nota 8, sem erro e dentro do limite de gasto
-const QA_TEMPO_ODONTO = 210000; // a conferência da odontologia mede e captura mais (src/site/qa-odontologia.js)
+const QA_TEMPO_ODONTO = 420000; // a conferência da odontologia e do motor novo mede e captura mais (src/site/qa-odontologia.js)
 const SITES_POR_DIA_PADRAO = 20;
 const SITES_POR_DIA_MAX = 200;
 const SLUG = /^[a-z0-9-]{3,90}$/;
@@ -153,14 +153,15 @@ const EVENTOS = {
   aberto: 'Primeira abertura', aberto_painel: 'Painel aberto', desativado: 'Desativado', reativado: 'Reativado', exportado: 'Exportado',
   pulado: 'Empresa pulada', interrompido: 'Montagem interrompida', erro: 'Erro', falha: 'Não deu para montar',
   estrutura: 'Estrutura do site', padrao: 'Padrão de qualidade', padrao_novo: 'Padrão novo', semelhanca: 'Comparação com os anteriores',
-  motor_novo: 'Motor novo', estilo_ia: 'Estilo exclusivo', rodada_extra: 'Mais uma rodada', nota_nova: 'Correção nova'
+  motor_novo: 'Motor novo', estilo_ia: 'Estilo exclusivo', rodada_extra: 'Mais uma rodada', nota_nova: 'Correção nova',
+  liberacao: 'Liberação'
 };
 function evento(lead, tipo, detalhe = '') {
   if (!lead.previa) return;
   const h = lead.previa.historico || (lead.previa.historico = []);
   // A estrutura do site (odontologia) leva o pedido da IA, o que ficou e o motivo de cada troca; a comparação com os
   // anteriores, em quê ficou parecido, o que a correção trocou e o resultado
-  h.push({ em: new Date().toISOString(), tipo, detalhe: String(detalhe || '').slice(0, tipo === 'estrutura' || tipo === 'semelhanca' ? 700 : 300) });
+  h.push({ em: new Date().toISOString(), tipo, detalhe: String(detalhe || '').slice(0, ['estrutura', 'semelhanca', 'liberacao'].includes(tipo) ? 700 : 300) });
   if (h.length > 80) h.splice(0, h.length - 80);
   storage.save('leads');
 }
@@ -336,6 +337,36 @@ async function semEstiloQueQuebra(lead, projeto, conf, { slug, pasta }) {
 }
 
 /**
+ * As evidências da conferência nova (src/site/qa.js), resumidas para guardar com o site: as larguras vistas, cada teste
+ * de uso, as seções capturadas, a demonstração identificada, os textos (sem o texto das seções, que fica no arquivo
+ * textos.json das capturas), o uso no celular lento, o que some no celular e o tempo de cada parte. A conferência de
+ * antes (sem as evidências) não devolve nada daqui.
+ */
+function evidenciasDaConferencia(c) {
+  if (!c || !Array.isArray(c.testes)) return {};
+  const u = c.uso || {};
+  const t = c.textos;
+  return {
+    telas: c.telas || [],
+    testes: c.testes.map(x => ({ nome: x.nome, largura: x.largura, essencial: x.essencial, ok: x.ok, ...(x.naoSeAplica ? { naoSeAplica: true } : {}), ...(x.detalhe ? { detalhe: x.detalhe } : {}) })),
+    secoes: (c.secoes || []).slice(0, 20),
+    demonstracao: c.demonstracao || null,
+    textos: t ? { suspeitos: t.suspeitos, nome: t.nome, cidade: t.cidade, repetidas: t.repetidas, genericas: t.genericas, longos: t.longos } : null,
+    uso: {
+      ...(u.carregamento ? { carregamento: { ...u.carregamento, grandes: (u.carregamento.grandes || []).length } } : {}),
+      ...(u.rolagem ? { rolagem: u.rolagem } : {}),
+      ...(u.desempenho ? { desempenho: u.desempenho } : {}),
+      animacoes: (u.animacoes || []).slice(0, 6),
+      ...(u.reduzido ? { reduzido: { animacoes: (u.reduzido.animacoes || []).slice(0, 4) } } : {}),
+      ...(u.menu ? { menu: u.menu } : {}),
+      ...(u.botao ? { botao: u.botao } : {})
+    },
+    escondidos: c.escondidos || [],
+    ...(c.tempos ? { tempos: c.tempos } : {})
+  };
+}
+
+/**
  * As opções da conferência no navegador: as medições da odontologia (também nos sites do motor novo dos outros nichos,
  * com o nome do nicho e sem o padrão de qualidade, que é só da odontologia) e a assinatura visual (a comparação).
  */
@@ -343,7 +374,8 @@ function opcoesDaConferencia(lead) {
   const v3 = !ehOdonto(lead) && Boolean(DNA.criativoDe(lead.previa && lead.previa.projeto));
   // O nome do nicho: o do montador próprio (a barbearia) ou o do segmento (a pizzaria não tem montador próprio)
   const medicoes = ehOdonto(lead) ? { odonto: true, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: padraoQ.limites() } : v3 ? { odonto: pj.segmentoDe(lead).site || lead.segment, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: limitesSemBanco(lead) } : {};
-  return { ...medicoes, assinatura: { nome: lead.name } };
+  // lead: os textos da página montada conferidos com a ficha (as afirmações que não estão nela)
+  return { ...medicoes, assinatura: { nome: lead.name }, lead };
 }
 
 /**
@@ -753,6 +785,8 @@ async function montar(lead, { motivo }) {
       medidas: Object.fromEntries(Object.entries(c.medidas || {}).map(([w, m]) => [w, { pesoKb: m.pesoKb, pesoInicialKb: m.pesoInicialKb, lcpMs: m.lcpMs, cls: m.cls, altura: m.altura }])),
       ...(c.odonto ? { odonto: require('./site/qa-odontologia').compacto(c.odonto) } : {}),
       ...((c.semCorrecao || []).length ? { semCorrecao: c.semCorrecao } : {}),
+      // As evidências da conferência nova (a liberação confere: as larguras, os testes de uso, a demonstração e os textos)
+      ...evidenciasDaConferencia(c),
       em: new Date().toISOString()
     },
     capturas: c.capturas || [],
@@ -779,6 +813,7 @@ async function montar(lead, { motivo }) {
     lead.previa.linkErro = v.erro;
     evento(lead, 'link_erro', v.erro);
   }
+  evento(lead, 'liberacao', textoLiberacao(lead));
   storage.save('leads');
   if (fatal) throw fatal;
 
@@ -887,7 +922,8 @@ function aprovar(lead, { mensagem } = {}) {
   if (ligada()) {
     if (!lead.previa || lead.previa.versao !== 2) throw erro('', 'Esta empresa ainda não tem o site novo. Clique em Refazer site.', 409);
     if (desativada(lead)) throw erro('', 'O site desta empresa está desativado. Reative antes de aprovar.', 409);
-    if (lead.previa.situacao === 'com_erro') throw erro('', 'O site está com erro e não pode ser enviado. Refaça o site.', 409);
+    // Reprovado (erro crítico): não pode ser aprovado nem enviado
+    if (status(lead) === 'reprovado') throw erro('', 'O site foi reprovado (erro técnico) e não pode ser enviado. Refaça o site.', 409);
     if (!pronta(lead)) throw erro('', 'O site desta empresa não está pronto (link não validado ou vencido). Valide o link ou refaça o site.', 409);
   }
   const atual = ia.pronta(lead);
@@ -967,7 +1003,7 @@ const capturaUrl = (lead, nome) => `/api/leads/${encodeURIComponent(lead.id)}/pr
 /** Arquivo de uma captura (só as da lista da prévia). */
 function arquivoCaptura(lead, nome) {
   const p = lead && lead.previa;
-  if (!p || !(p.capturas || []).includes(nome) || !/^[a-z-]+\.jpg$/.test(nome)) return '';
+  if (!p || !(p.capturas || []).includes(nome) || !/^[a-z0-9-]+\.jpg$/.test(nome)) return '';
   const f = path.join(fotos.pastaDaPrevia(p.slug), 'capturas', nome);
   return fs.existsSync(f) ? f : '';
 }
@@ -981,7 +1017,7 @@ function info(lead) {
     etapa: em ? { id: em.etapa, texto: ETAPAS[em.etapa], rodada: em.rodada, desde: em.desde } : null,
     falha: (lead && lead.previaFalha) || null
   };
-  if (!p) return { existe: false, valida: false, criando: comum.montando, ...comum };
+  if (!p) return { existe: false, valida: false, criando: comum.montando, status: status(lead), statusTexto: revisao.STATUS[status(lead)], ...comum };
   const pr = p.projeto || {};
   return {
     existe: true, ...comum, criando: comum.montando, versao: p.versao || 1, versaoSite: p.versaoSite || 1,
@@ -990,6 +1026,7 @@ function info(lead) {
     aberturasPainel: p.aberturasPainel || 0, primeiraAberturaPainelEm: p.primeiraAberturaPainelEm || null, ultimaAberturaPainelEm: p.ultimaAberturaPainelEm || null,
     origem: p.origem || 'ia', aviso: p.aviso || '', fotos: (p.fotos || []).length, custo: p.custo || 0,
     situacao: p.versao === 2 ? p.situacao : 'antiga', situacaoTexto: p.versao === 2 ? SITUACOES[p.situacao] || '' : 'Site do modelo antigo',
+    status: status(lead), statusTexto: revisao.STATUS[status(lead)], liberacao: liberacao(lead), metaMedia: revisao.META_MEDIA,
     qualidade: p.qualidade ? {
       media: p.qualidade.media, minima: p.qualidade.minima, abaixo: p.qualidade.abaixo, resumo: p.qualidade.resumo, pontosFortes: p.qualidade.pontosFortes,
       rodadas: p.qualidade.rodadas, semConferencia: p.qualidade.semConferencia, revisaoErro: p.qualidade.revisaoErro || '',
@@ -1006,6 +1043,47 @@ function info(lead) {
     esperaMotor: esperaMotorNovo(lead),
     historico: (p.historico || []).slice(-40).reverse().map(h => ({ ...h, titulo: EVENTOS[h.tipo] || h.tipo }))
   };
+}
+
+// ─── Status e liberação (o padrão de qualidade novo: src/site/revisao.js) ──────
+/**
+ * As condições da liberação automática do site desta empresa, cada uma com o motivo quando falha ({ ok, itens,
+ * falhas }), ou null (sem site do modelo novo).
+ */
+function liberacao(lead) {
+  const p = lead && lead.previa;
+  if (!p || p.versao !== 2 || p.situacao === 'montando') return null;
+  return revisao.portao({ qualidade: p.qualidade, conferencia: p.conferencia, validadaEm: p.validadaEm, linkErro: p.linkErro, situacao: p.situacao, parecido: parecidaDemais(lead) });
+}
+// Etapa da montagem → status (a melhoria e o ajuste da estrutura são a correção automática)
+const STATUS_DA_ETAPA = { fila: 'aguardando_criacao', conferindo: 'em_avaliacao', revisando: 'em_avaliacao', ajustando: 'em_correcao', melhorando: 'em_correcao' };
+/**
+ * Status do site (os 7 de revisao.STATUS). Montando: pela etapa. Montado: "Aprovado" (passou na liberação e pode
+ * sair sozinho), "Aguardando revisão manual" (só sai com a sua aprovação) ou "Reprovado" (erro crítico: não pode ser
+ * aprovado nem enviado). Site do modelo antigo: revisão manual, como antes.
+ */
+function status(lead) {
+  if (montando(lead)) {
+    const em = etapas.get(lead.id);
+    return (em && STATUS_DA_ETAPA[em.etapa]) || (em ? 'em_desenvolvimento' : 'aguardando_criacao');
+  }
+  // Fora da montagem, a situação "montando" (o site novo entrando no lugar) fica "Em desenvolvimento" (statusMontado)
+  return statusMontado(lead);
+}
+/** O status do site como está guardado (sem olhar a montagem em andamento: o fim da montagem usa este). */
+function statusMontado(lead) {
+  const p = lead && lead.previa;
+  if (!p) return 'aguardando_criacao';
+  if (p.versao !== 2) return 'revisao_manual';
+  if (p.situacao === 'montando') return 'em_desenvolvimento';
+  return revisao.statusFinal(p.situacao, liberacao(lead));
+}
+/** O status e o que falta para a liberação, em uma linha (histórico). */
+function textoLiberacao(lead) {
+  const st = statusMontado(lead);
+  const lib = liberacao(lead);
+  const falta = lib ? lib.falhas.map(f => f.motivo).filter(Boolean) : [];
+  return `${revisao.STATUS[st]}${st === 'aprovado' ? ': passou em todas as condições e pode sair sozinho.' : falta.length ? `. ${falta.slice(0, 4).join(' ')}` : '.'}`;
 }
 
 /** Motor novo: o site ficou parecido demais com um site anterior (aparece em Aprovar com o aviso e não sai sozinho). */
@@ -1394,6 +1472,7 @@ module.exports = {
   base, configurada, ligada, aprovarAntes, sitesPorDia, sitesHoje, limiteDoDia, valida, pronta, desativada, urlPublica, urlDe, urlEnviavel, urlPainel, urlPainelEnviavel, porSlug, escolherFotos,
   preparar, montando, criando: montando, prepararTudo, validarLink, revalidar, iniciar, limparVencidas,
   aprovada, aprovar, desaprovar, desativar, reativar, exportar, registrarAbertura, registrarAberturaPainel, registrarEnvio, arquivoCaptura, info, evento, estruturar, recentesArte,
+  status, statusMontado, liberacao, textoLiberacao,
   marcarPadrao, tirarPadrao, padraoAutomatico, infoPadrao, painelPadrao, motivoSemPadrao, esperaPadraoNovo, proximaPadraoNovo, refazerComPadrao, parecidaDemais,
   REFAZER_POR_DIA, refazerPorDia, refeitosHoje, esperaMotorNovo, proximaMotorNovo, painelMotor, refazerComMotor, limitesSemBanco,
   esperaNota, proximaNota, refazerComNota, melhorQue, RODADA_EXTRA,

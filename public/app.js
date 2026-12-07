@@ -213,12 +213,26 @@ const dataCurta = (iso) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : ''
 const etapaTexto = (p) => (p && p.etapa ? `${p.etapa.texto}${p.etapa.rodada > 1 ? ` (rodada ${p.etapa.rodada})` : ''}...` : 'Na fila para montar...');
 const exportarUrl = (id) => `/api/leads/${encodeURIComponent(id)}/previa/exportar.zip`;
 
+// Os 7 status do site (o padrão de qualidade: média 9,5 ou mais, nenhum critério abaixo de 9 e as condições da liberação)
 function situacaoPill(p) {
   if (!p || !p.existe) return '';
-  if (p.montando) return '<span class="pill sit-montando">Montando</span>';
+  if (p.montando) return `<span class="pill st-${esc(p.status || 'em_desenvolvimento')}">${esc(p.statusTexto || 'Montando')}</span>`;
   if (p.desativadaEm) return '<span class="pill sit-desativada">Desativado</span>';
   if (!p.valida) return '<span class="pill sit-desativada">Expirado</span>';
+  if (p.status) return `<span class="pill st-${esc(p.status)}">${esc(p.statusTexto || p.status)}</span>`;
   return `<span class="pill sit-${esc(p.situacao)}">${esc(p.situacaoTexto || p.situacao)}</span>`;
+}
+
+/** As condições da liberação automática: o que passou e o motivo do que falhou. */
+function liberacaoHtml(p) {
+  const lib = p && p.liberacao;
+  if (!lib || p.montando) return '';
+  if (lib.ok) return '<p class="lib-ok small"><strong>Liberação automática:</strong> passou em todas as condições. Pode sair sozinho (com "Aprovar antes" desligado).</p>';
+  const item = (i) => `<li class="${i.ok ? 'lib-sim' : 'lib-nao'}"><span class="lib-marca" aria-hidden="true">${i.ok ? '✓' : '✗'}</span> <span>${esc(i.nome)}${i.ok ? '' : `: <span class="muted">${esc(i.motivo)}</span>`}</span></li>`;
+  return `<details class="small liberacao"${p.status === 'reprovado' ? '' : ' open'}>
+      <summary><strong>Por que não sai sozinho</strong> <span class="muted">(${lib.falhas.length} de ${lib.itens.length} condições)</span></summary>
+      <ul class="lib-lista">${lib.itens.map(item).join('')}</ul>
+    </details>`;
 }
 
 function notasHtml(q) {
@@ -229,7 +243,7 @@ function notasHtml(q) {
   const cls = (n) => (n >= 9 ? 'n-ok' : n >= 7 ? 'n-medio' : 'n-baixo');
   const baixas = q.notas.filter(n => n.nota != null && n.nota < 9);
   return `<div class="notas">
-      <p class="notas-resumo"><strong>Nota ${nota(q.media)}</strong> <span class="muted small">menor nota ${nota(q.minima)}${q.rodadas > 1 ? ` · ${q.rodadas} rodadas (a IA melhorou o projeto)` : ''}</span></p>
+      <p class="notas-resumo"><strong>Nota ${nota(q.media)}</strong> <span class="muted small">menor nota ${nota(q.minima)} · meta: média 9,5 e nada abaixo de 9${q.rodadas > 1 ? ` · ${q.rodadas} rodadas (a IA melhorou o projeto)` : ''}</span></p>
       <ul class="notas-lista">${q.notas.map(n => `<li class="${cls(n.nota)}" title="${esc(n.motivo || '')}"><span>${esc(n.nome)}</span><strong>${nota(n.nota)}</strong></li>`).join('')}</ul>
       ${baixas.length ? `<details class="small notas-motivos" open><summary>O que ficou abaixo de 9</summary><ul>${baixas.map(n => `<li><strong>${esc(n.nome)} (${nota(n.nota)}):</strong> ${esc(n.motivo)}${n.correcao ? ` <span class="muted">Correção: ${esc(n.correcao)}</span>` : ''}</li>`).join('')}</ul></details>` : ''}
       ${q.resumo ? `<p class="small notas-texto">${esc(q.resumo)}</p>` : ''}
@@ -304,12 +318,11 @@ function parecidoHtml(p) {
   return `<p class="ap-aviso small"><strong>Parecido demais com o site de ${esc(s.nome)} (${s.pct}%)</strong>${s.iguais && s.iguais.length ? ` em: ${esc(s.iguais.slice(0, 5).join(', '))}` : ''}. Não sai sozinho pelo envio automático: refaça o site ou aprove assim mesmo.</p>`;
 }
 
-/** O que confirmar antes de aprovar ('' = nada): o site abaixo do padrão e o parecido demais com um anterior. */
+/** O que confirmar antes de aprovar ('' = nada): o site em "Aguardando revisão manual" (o que falhou na liberação). */
 function confirmarAprovar(p) {
-  const partes = [];
-  if (p.situacao === 'abaixo_do_padrao') partes.push('ficou abaixo de 9 em algum critério (veja as notas)');
-  if (p.semelhanca && p.semelhanca.parecido) partes.push(`ficou parecido demais com o site de ${p.semelhanca.nome} (${p.semelhanca.pct}%)`);
-  return partes.length ? `Este site ${partes.join(' e ')}. Aprovar mesmo assim?` : '';
+  if (p.status !== 'revisao_manual') return '';
+  const falhas = ((p.liberacao && p.liberacao.falhas) || []).map(f => `- ${f.nome}: ${f.motivo}`);
+  return `Este site não passou no padrão de qualidade e está em "Aguardando revisão manual"${falhas.length ? `:\n${falhas.slice(0, 6).join('\n')}\n` : '. '}Aprovar mesmo assim?`;
 }
 
 /** O .zip do site: o do consultório só sai com a versão oficial ativada, com o responsável técnico e o CRO (CFO). */
@@ -398,7 +411,7 @@ function previaHtml(l) {
     ${p.origem === 'padrao' && !antiga ? '<p class="muted small">Projeto padrão do nicho (a IA não conseguiu montar o projeto).</p>' : ''}
     <div class="site-cols">
       <div>${capturasHtml(p)}</div>
-      <div>${notasHtml(p.qualidade)}${estrategiaHtml(p)}${criativoHtml(p)}</div>
+      <div>${notasHtml(p.qualidade)}${liberacaoHtml(p)}${estrategiaHtml(p)}${criativoHtml(p)}</div>
     </div>
     <div class="actions">${acoesSiteHtml(l, p)}<span class="muted small" id="d-previa-msg" aria-live="polite"></span></div>
     <p class="muted small">Você abrindo por aqui não conta como abertura. Refazer mantém o mesmo link (e pede aprovação de novo).</p>
@@ -412,7 +425,7 @@ function padraoHtml(p) {
   if (!pd || p.versao !== 2) return '';
   if (pd.capturando) {
     return `<div class="montando padrao-box"><span class="spin" aria-hidden="true"></span><div><strong>Guardando este site como padrão de qualidade</strong>
-      <div class="muted small">O sistema confere o site no navegador e guarda as capturas e as medições (leva cerca de 1 minuto).</div></div></div>`;
+      <div class="muted small">O sistema confere o site no navegador e guarda as capturas e as medições (leva cerca de 3 minutos).</div></div></div>`;
   }
   const botao = (acao, texto) => `<button class="btn btn-ghost btn-sm" type="button" data-site="${acao}">${texto}</button>`;
   const desde = (a) => `desde ${esc(dataCurta(a.marcadoEm))}${a.automatico ? ', marcado sozinho pelo nome' : ''}`;
@@ -438,7 +451,7 @@ function bloqueioAprovar(p) {
   if (p.montando) return 'O site ainda está sendo montado.';
   if (!p.existe || p.versao !== 2) return 'Esta empresa ainda não tem o site novo: clique em Refazer site.';
   if (p.desativadaEm) return 'O site está desativado: reative para aprovar.';
-  if (p.situacao === 'com_erro') return 'O site está com erro e não pode ser enviado: refaça o site.';
+  if (p.status === 'reprovado' || p.situacao === 'com_erro') return 'O site foi reprovado (erro técnico) e não pode ser enviado: refaça o site.';
   if (!p.pronta) return p.valida ? 'O link do site não foi validado: clique em Validar link ou refaça o site.' : 'O site expirou: refaça o site (o link continua o mesmo).';
   return '';
 }
@@ -454,7 +467,7 @@ function aprovacaoHtml(l) {
   const bloqueio = bloqueioAprovar(p);
   if (bloqueio) return `<p class="ap-erro small">${esc(bloqueio)}</p>`;
   return `<div class="actions"><button class="btn btn-primary btn-sm" type="button" data-site="aprovar">Aprovar ${p.ligada ? 'site e mensagem' : 'mensagem'}</button>
-      <span class="muted small">${p.situacao === 'abaixo_do_padrao' ? 'O site ficou abaixo de 9 em algum critério (veja as notas).' : p.semelhanca && p.semelhanca.parecido ? 'O site ficou parecido demais com um site anterior (veja o aviso).' : 'O texto da caixa vai como está.'}</span></div>`;
+      <span class="muted small">${p.status === 'revisao_manual' ? 'O site está em "Aguardando revisão manual" (veja por que não sai sozinho).' : 'O texto da caixa vai como está.'}</span></div>`;
 }
 
 /** Mensagem de prospecção escrita pela IA para esta empresa. */
@@ -1262,10 +1275,10 @@ function situacaoFila(n) {
   if (n.podeEnviar) return '<span class="tag t-ok">Pronta para sair</span>';
   if (n.mensagemErro) return `<span class="tag t-aviso" title="${esc(n.mensagemErro)}">Não deu certo: tenta de novo depois</span>`;
   if (n.preparada && n.message) {
-    if (p.ligada && p.situacao === 'com_erro') return '<span class="tag t-aviso">Site com erro: refaça</span>';
+    if (p.ligada && (p.status === 'reprovado' || p.situacao === 'com_erro')) return '<span class="tag t-aviso">Site reprovado: refaça</span>';
     if (p.ligada && p.existe && !p.pronta) return '<span class="tag t-aviso">Link do site não validado</span>';
     if (aprovarAntes()) return '<span class="tag t-aviso">Esperando a sua aprovação</span>';
-    return '<span class="tag t-aviso">Abaixo de 9: não sai sozinha</span>';
+    return '<span class="tag t-aviso">Abaixo do padrão: não sai sozinha</span>';
   }
   return '<span class="tag">Ainda não preparada</span>';
 }
@@ -1510,7 +1523,7 @@ function exemploProntoHtml(l) {
     : m.escrevendo ? '<p class="muted small"><span class="spin spin-sm" aria-hidden="true"></span> A IA está escrevendo a mensagem...</p>'
       : m.erro ? `<p class="error small">A mensagem não foi escrita: ${esc(m.erro)}</p>` : '';
   return `<p class="small"><strong>Site da ${esc(l.name)} pronto.</strong> ${situacaoPill(p)}${q && q.media != null ? ` <span class="muted">· nota ${nota(q.media)}</span>` : ''}</p>
-    ${p.situacao === 'abaixo_do_padrao' ? '<p class="muted small">Algum critério ficou abaixo de 9. Em Aprovar você vê o motivo e pode refazer o site ou aprovar assim mesmo.</p>' : ''}
+    ${p.status === 'revisao_manual' ? '<p class="muted small">O site não passou no padrão de qualidade (média 9,5 e nada abaixo de 9, com os testes). Em Aprovar você vê o motivo e pode refazer o site ou aprovar assim mesmo.</p>' : ''}
     <p class="small"><a class="btn btn-primary btn-sm" href="${esc(p.url)}" target="_blank" rel="noopener">Abrir o site</a> ${EX_APROVAR}</p>
     ${texto}
     <p class="muted small">Nada foi enviado: a empresa só recebe depois que você aprovar na aba Aprovar.</p>`;
@@ -1673,7 +1686,7 @@ function cardAprovar(n) {
         ${p.linkErro ? `<p class="ap-erro small">${esc(p.linkErro)}</p>` : ''}
         <div class="actions">${acoesSiteHtml(n, p, { attr: 'data-ap' })}</div>
       </div>
-      <div class="ap-info">${notasHtml(q)}${estrategiaHtml(p)}${criativoHtml(p)}</div>
+      <div class="ap-info">${notasHtml(q)}${liberacaoHtml(p)}${estrategiaHtml(p)}${criativoHtml(p)}</div>
     </div>` : ''}
     <div class="ap-mensagem">
       ${n.message ? `<label class="block"><strong>Mensagem para a empresa</strong>
@@ -1780,7 +1793,7 @@ function renderAprovar(d, forcar = '') {
     const sites = `${n} site${n === 1 ? '' : 's'} de odontologia`;
     elP.innerHTML = !pd ? '' : pd.atual
       ? `Padrão de qualidade da odontologia: <strong>${esc(pd.atual.nome)}</strong> (desde ${esc(dataCurta(pd.atual.marcadoEm))}). A revisão de cada site novo de odontologia compara o acabamento com ele.${n ? ` Com o robô ligado, ele refaz ${sites} do modelo anterior com o padrão novo, um por vez (o link continua o mesmo).` : ''}`
-      : pd.capturando ? 'Guardando o padrão de qualidade da odontologia (leva cerca de 1 minuto)...'
+      : pd.capturando ? 'Guardando o padrão de qualidade da odontologia (leva cerca de 3 minutos)...'
         : `<strong>${n ? `Esperando o padrão de qualidade para refazer ${sites}.` : 'Ainda não há padrão de qualidade da odontologia.'}</strong> ${pd.motivo ? `${esc(pd.motivo)} ` : ''}Abra a ficha de um site de odontologia no ar e clique em <strong>Usar como padrão de qualidade</strong>.`;
   }
   // Motor novo: os sites feitos antes da direção criativa que o robô refaz (um por vez, até N por dia)

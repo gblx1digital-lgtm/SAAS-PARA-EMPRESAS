@@ -1,16 +1,29 @@
 /**
- * Conferência do site no navegador (o Chromium do sistema, via puppeteer-core), antes de publicar:
- * abre a prévia em 360, 768 e 1440 px, mede problemas, testa os cliques e tira as capturas.
+ * Conferência do site no navegador (o Chromium do sistema, via puppeteer-core), antes de publicar: abre a prévia no
+ * celular (360, 390 e 430 px), no tablet (768 px) e no computador (1440 px), mede problemas, testa o uso e tira as
+ * capturas (as evidências da avaliação).
  *
+ * - Celular de 360 px: a primeira dobra, os cliques de sempre, a página inteira, o agendamento e o painel.
+ * - Celular de 390 px (o mais comum) e computador: a primeira dobra, cada seção, a página inteira, os textos da página
+ *   montada, o que aparece em cada largura, a demonstração identificada e os testes de uso (menu e a chegada na seção,
+ *   botão principal, barra, fotos ampliadas, demonstração, perguntas, carrossel, abas, formulário, mapa, agendamento
+ *   até a confirmação e painel com as abas), com os estados capturados no celular (menu aberto, formulário com erro...).
+ * - Celular de 430 px e tablet: a primeira dobra e as medições.
+ * - Uso real no celular lento (390 px, processador 4x mais lento e rede 4G): desempenho (LCP, CLS, TBT, peso) e
+ *   fluidez (quadros na rolagem, revelação dos blocos, animações), por src/site/qa-uso.js. Movimento reduzido: nada
+ *   escondido e nenhuma animação rodando.
  * - Só acessa o próprio sistema (todo o resto é bloqueado) e manda o cabeçalho interno da conferência,
- *   para a visita não contar como abertura da empresa.
+ *   para a visita não contar como abertura da empresa. Nada é enviado: tudo roda no modo demonstração.
  * - Um navegador por vez, fechado no fim de cada site (memória do Railway).
  * - Sem Chromium (CHROMIUM_PATH ou os caminhos comuns), devolve { disponivel: false } e o site fica
  *   marcado como "sem conferência visual".
  *
- * Devolve { ok, erros, avisos, tetos, medidas, interacoes, capturas, duracaoMs }:
+ * Devolve { ok, erros, avisos, tetos, medidas, interacoes, capturas, telas, testes, secoes, demonstracao, textos, uso,
+ * escondidos, duracaoMs }:
  * - erros: problemas técnicos (o site não pode ser aprovado nem enviado);
- * - avisos: problemas de qualidade (entram na revisão e limitam a nota pelos "tetos").
+ * - avisos: problemas de qualidade (entram na revisão e limitam a nota pelos "tetos");
+ * - testes: cada teste de uso { nome, largura, essencial, ok, detalhe }: um essencial que falha é erro técnico; um
+ *   secundário deixa funcionalidades no máximo 9 (dois ou mais, 8).
  */
 const fs = require('fs');
 const path = require('path');
@@ -21,9 +34,19 @@ const TOKEN = crypto.randomBytes(18).toString('hex');
 const CABECALHO = 'x-gbl-conferencia';
 const TELAS = [
   { nome: 'celular', largura: 360, altura: 780, movel: true },
+  { nome: 'celular-390', largura: 390, altura: 844, movel: true },
+  { nome: 'celular-430', largura: 430, altura: 932, movel: true },
   { nome: 'tablet', largura: 768, altura: 1024, movel: true },
   { nome: 'computador', largura: 1440, altura: 900, movel: false }
 ];
+const TELA = { c360: TELAS[0], c390: TELAS[1], c430: TELAS[2], tablet: TELAS[3], computador: TELAS[4] };
+const LARGURAS = TELAS.map(t => t.largura);
+const nomeDaTela = (w) => (w === 360 ? 'celular' : w < 700 ? `celular de ${w} px` : w === 768 ? 'tablet' : 'computador');
+const ondeDe = (w) => (w === 768 ? 'no tablet' : w >= 700 ? 'no computador' : `no ${nomeDaTela(w)}`);
+// Os testes secundários: a falha deixa funcionalidades no máximo 9 (os outros são essenciais: a falha é erro técnico)
+const SECUNDARIOS = ['botão flutuante', 'filtro do catálogo', 'fotos ampliadas', 'perguntas', 'mapa', 'carrossel', 'abas'];
+const MAX_SECOES = 16; // capturas de seção por largura
+const TEMPO_MAX = 330000; // a conferência inteira (as 5 larguras, os testes e o uso no celular lento)
 
 function caminhoChromium() {
   const env = String(process.env.CHROMIUM_PATH || '').trim();
@@ -48,13 +71,15 @@ const espera = (ms) => new Promise(r => setTimeout(r, ms));
 
 /**
  * Percorre o agendamento online aberto na página, como um cliente, até a confirmação. Lança um erro com o motivo
- * quando uma etapa não funciona. naPrimeiraTela: roda na escolha do serviço (a captura da conferência).
+ * quando uma etapa não funciona. naPrimeiraTela: roda na escolha do serviço (a captura da conferência). naEtapa(id):
+ * roda na escolha do serviço ('servico'), com os horários do dia na tela ('horario') e na confirmação ('confirmado').
  * - Barbearia: 7 etapas (vários serviços e "Continuar"; o horário numa etapa própria).
  * - Consultório (odontologia): um atendimento por consulta, que já avança; o profissional só quando mais de um atende;
  *   a data e o horário na mesma tela; a confirmação na hora ou o pedido que o consultório confirma.
  */
-async function percorrerAgendamento(pg, { naPrimeiraTela } = {}) {
+async function percorrerAgendamento(pg, { naPrimeiraTela, naEtapa } = {}) {
   const confirmar = (cond, msg) => { if (!cond) throw new Error(msg); };
+  const marcar = async (id) => { if (naEtapa) await naEtapa(id); };
   const etapa = (id) => pg.waitForFunction((x) => document.body.getAttribute('data-etapa') === x, { timeout: 8000 }, id).catch(() => { throw new Error(`não chegou na etapa "${id}"`); });
   // o "Continuar" que está na tela (no celular, o da barra de baixo)
   const continuar = () => pg.evaluate(() => { const bs = [...document.querySelectorAll('.ag-continuar')]; const b = bs.find(x => x.getClientRects().length) || bs[0]; if (b) b.click(); return Boolean(b); });
@@ -62,6 +87,7 @@ async function percorrerAgendamento(pg, { naPrimeiraTela } = {}) {
   const od = await pg.evaluate(() => document.body.getAttribute('data-nicho') === 'odontologia');
   await etapa('servico');
   if (naPrimeiraTela) await naPrimeiraTela();
+  await marcar('servico');
   if (od) {
     // de preferência um atendimento confirmado na hora (o que o consultório confirma também vale)
     confirmar(await pg.evaluate(() => { const l = [...document.querySelectorAll('.ag-serv')]; const b = l.find(x => !x.querySelector('.ag-conf.is-consultorio')) || l[0]; if (b) b.click(); return Boolean(b); }), 'não há atendimentos para escolher');
@@ -83,6 +109,7 @@ async function percorrerAgendamento(pg, { naPrimeiraTela } = {}) {
   // consultório: os horários do dia aparecem logo abaixo do calendário, na mesma etapa
   if (od) await pg.waitForFunction(() => Boolean(document.querySelector('#ag-horas .ag-hora[data-acao="hora"]')), { timeout: 8000 }).catch(() => { throw new Error('o dia escolhido não mostrou horários livres'); });
   else await etapa('horario');
+  await marcar('horario');
   confirmar(await pg.evaluate(() => { const b = document.querySelector('.ag-hora[data-acao="hora"]'); if (b) b.click(); return Boolean(b); }), 'o dia escolhido não mostrou horários livres');
   await etapa('dados');
   await pg.type('#ag-nome', 'Teste da Conferência');
@@ -94,15 +121,28 @@ async function percorrerAgendamento(pg, { naPrimeiraTela } = {}) {
   // sem diferenciar maiúsculas: o estilo do site pode pôr o título da confirmação em caixa alta (o innerText vem assim)
   confirmar(await pg.evaluate((consultorio) => (consultorio ? /Seu agendamento foi confirmado!|Solicitação recebida\. Aguardando confirmação do consultório\./i : /confirmado com sucesso/i)
     .test(document.getElementById('ag-tela').innerText), od), 'a confirmação não apareceu');
+  await marcar('confirmado');
 }
 
-// Nos testes do robô (QA_FALSO=1): só confere que a página abre, sem navegador (rápido)
-async function falsa(url, { odonto = false } = {}) {
+// Nos testes do robô (QA_FALSO=1): só confere que a página abre, sem navegador (rápido). As evidências da conferência
+// nova vêm do HTML: as 5 larguras e os testes de uso passam quando a página abre, a demonstração pela faixa e pelo
+// rodapé e os textos pela análise de src/site/qa-uso.js (as afirmações que não estão na ficha)
+async function falsa(url, { odonto = false, lead = null } = {}) {
   const inicio = Date.now();
   const r = await fetch(url, { headers: cabecalhos() });
   const html = await r.text();
   const ok = r.status === 200 && html.includes('data-previa');
-  return { disponivel: true, falsa: true, ok, erros: ok ? [] : [`A página respondeu ${r.status}.`], avisos: [], tetos: { mobile: 10, funcionalidades: 10, animacoes: 10, desempenho: 10, fluidez: 10 }, medidas: {}, interacoes: {}, capturas: [], ...(odonto ? { odonto: { medidas: {}, problemas: [], avisos: [], erro: '' } } : {}), duracaoMs: Date.now() - inicio };
+  const QU = require('./qa-uso');
+  const texto = html.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, '\n').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  const textos = QU.analisarTextos({ secoes: [{ id: 'pagina', c: '', titulo: '', texto: texto.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n') }], botoes: [], longos: [] }, lead);
+  const demo = { aviso: html.includes('class="gbl"'), rodape: /Demonstração não oficial criada pela GBL/.test(html), banco: 0, semSelo: 0 };
+  const testes = ok ? ['menu', 'botão principal', 'janela de demonstração', 'formulário'].flatMap(nome => [390, 1440].map(largura => ({ nome, largura, essencial: true, ok: true }))) : [];
+  return {
+    disponivel: true, falsa: true, ok, erros: ok ? [] : [`A página respondeu ${r.status}.`], avisos: [], tetos: { mobile: 10, funcionalidades: 10, animacoes: 10, desempenho: 10, fluidez: 10 },
+    medidas: {}, interacoes: {}, capturas: [], telas: ok ? LARGURAS.slice() : [], testes, secoes: [],
+    demonstracao: QU.avaliarDemonstracao({ site: ok ? [demo] : [] }), textos: { ...textos, secoes: [] }, uso: {}, escondidos: [],
+    ...(odonto ? { odonto: { medidas: {}, problemas: [], avisos: [], erro: '' } } : {}), duracaoMs: Date.now() - inicio
+  };
 }
 
 /**
@@ -139,8 +179,8 @@ function marcasQueFaltam() {
  * Motor novo, com estilo exclusivo da IA: a página é medida com e sem ele em 360, 768 e 1440 px (src/site/qa-estilo.js).
  * Devolve também estiloIA: { medido: [larguras], quebrou: [motivos com a tela] }; o que ele quebra reprova a página.
  */
-async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdonto = null, assinatura = null } = {}) {
-  if (process.env.NODE_ENV === 'test' && process.env.QA_FALSO === '1') return falsa(url, { odonto });
+async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limitesOdonto = null, assinatura = null, lead = null } = {}) {
+  if (process.env.NODE_ENV === 'test' && process.env.QA_FALSO === '1') return falsa(url, { odonto, lead });
   const executavel = caminhoChromium();
   if (!executavel) return { disponivel: false, ok: true, erros: [], avisos: ['Sem conferência visual: o Chromium não está instalado no servidor.'], tetos: {}, medidas: {}, interacoes: {}, capturas: [] };
   const puppeteer = require('puppeteer-core');
@@ -167,6 +207,24 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
   const medA = {};
   const QE = require('./qa-estilo');
   const estiloIA = { medido: [], quebrou: [] };
+  const QU = require('./qa-uso');
+  // As evidências da conferência nova: as larguras vistas, os testes de uso, as seções capturadas, a demonstração, os
+  // textos da página (390 px), o que aparece em cada largura e o uso no celular lento
+  const telas = new Set();
+  const testes = [];
+  const secoes = [];
+  const demonstracao = { site: [], agendamento: [], painel: [] };
+  const importantes = { celular: null, computador: null };
+  let textosBrutos = null;
+  const uso = {};
+  const medOdExtra = {};
+  let comAgenda = false; // o site tem agendamento online (e o painel do dono)
+  let demo = true; // a prévia está no modo demonstração (nada sai do navegador)
+  // O tempo de cada parte (ms): cada largura, o uso no celular lento e, somadas, as medições de estrutura e do estilo
+  const tempos = {};
+  let marco = Date.now();
+  const fimDaParte = (nome) => { const agora = Date.now(); tempos[nome] = agora - marco; marco = agora; };
+  const somar = (nome, desde) => { tempos[nome] = (tempos[nome] || 0) + (Date.now() - desde); };
 
   const browser = await puppeteer.launch({
     executablePath: executavel, headless: true,
@@ -174,12 +232,20 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
   });
   const tempo = setTimeout(() => { browser.close().catch(() => {}); }, tempoMax);
   try {
-    // Página nova, presa ao próprio sistema, com o registro de erros
-    async function abrir(tela, { escala = 1, reduzido = false, caminho = '' } = {}) {
+    // Página nova, presa ao próprio sistema, com o registro de erros. lento: o celular lento do uso real (processador 4x
+    // mais lento e rede 4G simulada), com as medições de src/site/qa-uso.js desde o início do carregamento
+    async function abrir(tela, { escala = 1, reduzido = false, caminho = '', lento = false } = {}) {
       const page = await browser.newPage();
       const log = [];
       await page.setViewport({ width: tela.largura, height: tela.altura, deviceScaleFactor: escala, isMobile: tela.movel, hasTouch: tela.movel });
       if (reduzido) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+      if (lento) {
+        // a primeira visita (sem o que as outras páginas da conferência deixaram no cache do navegador)
+        await page.setCacheEnabled(false);
+        await page.evaluateOnNewDocument(QU.instrumentar);
+        await page.emulateCPUThrottling(4);
+        await page.emulateNetworkConditions(puppeteer.PredefinedNetworkConditions['Fast 4G']);
+      }
       await page.setRequestInterception(true);
       page.on('request', (req) => {
         const u = req.url();
@@ -198,7 +264,7 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
           new PerformanceObserver((l) => { const e = l.getEntries(); if (e.length) window.__lcp = e[e.length - 1].startTime; }).observe({ type: 'largest-contentful-paint', buffered: true });
         } catch (e) { /* navegador sem suporte */ }
       });
-      const res = await page.goto(url + caminho, { waitUntil: 'networkidle0', timeout: 30000 });
+      const res = await page.goto(url + caminho, { waitUntil: 'networkidle0', timeout: lento ? 60000 : 30000 });
       if (!res || res.status() !== 200) throw new Error(`A página${caminho ? ` ${caminho}` : ''} respondeu ${res ? res.status() : 'nada'}.`);
       const marca = await page.evaluate(() => document.body && document.body.hasAttribute('data-previa'));
       if (!marca) throw new Error(`A página${caminho ? ` ${caminho}` : ''} abriu, mas não é o site da prévia.`);
@@ -250,10 +316,19 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
     }
     // Odontologia: as medições de src/site/qa-odontologia.js (uma falha fica registrada e a conferência segue)
     async function medirOdonto(page, tela) {
+      const t0 = Date.now();
       if (QO) {
         try { medOd[tela.largura] = await QO.medir(page, tela, { foco: !tela.movel }); } catch (e) { errosOd.push(`medições em ${tela.largura} px: ${String(e && e.message || e).slice(0, 100)}`); }
       }
       await medirAssinatura(page, tela);
+      somar('estrutura', t0);
+    }
+    // Celulares de 390 e 430 px: as mesmas medições, à parte (no fim, só os tipos de problema que o de 360 px não teve)
+    async function medirOdontoExtra(page, tela) {
+      if (!QO) return;
+      const t0 = Date.now();
+      try { medOdExtra[tela.largura] = await QO.medir(page, tela, { foco: false }); } catch (e) { errosOd.push(`medições em ${tela.largura} px: ${String(e && e.message || e).slice(0, 100)}`); }
+      somar('estrutura', t0);
     }
     // A assinatura visual (a comparação com os sites anteriores): mede a partir do topo e devolve a página onde estava
     async function medirAssinatura(page, tela) {
@@ -267,9 +342,11 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
     // Motor novo: o estilo exclusivo da IA medido com e sem ele (src/site/qa-estilo.js). O que ele quebra (sobreposição,
     // contraste, rolagem lateral, selos e avisos) reprova a página; a montagem tira o estilo e confere de novo
     async function conferirEstilo(page, tela) {
-      const onde = tela.largura === 360 ? 'no celular' : tela.largura === 768 ? 'no tablet' : 'no computador';
+      const onde = ondeDe(tela.largura);
+      const t0 = Date.now();
       try {
         const r = await QE.conferir(page);
+        somar('estilo', t0);
         if (!r) return;
         estiloIA.medido.push(tela.largura);
         for (const m of r.quebrou) estiloIA.quebrou.push(`${m} ${onde}`);
@@ -427,49 +504,365 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
         };
       }, extra);
     }
+    // Celulares de 390 e 430 px: só o que o de 360 px não mostrou (o mesmo problema não conta três vezes)
     function registrar(tela, m, log) {
       medidas[tela.largura] = m;
-      const onde = tela.largura === 360 ? 'no celular' : tela.largura === 768 ? 'no tablet' : 'no computador';
+      const onde = ondeDe(tela.largura);
       for (const e of log) limitar('funcionalidades', 4, e, erros);
       if (m.quebradas.length) limitar('desempenho', 6, `Imagem quebrada: ${m.quebradas[0]}`, erros);
-      const criterio = tela.largura === 360 ? 'mobile' : 'fluidez';
-      if (m.rolagemLateral) limitar(criterio, 5, `Rolagem lateral ${onde}.`);
-      if (m.fora.length) limitar(criterio, 7, `Elementos saindo da tela ${onde}: ${m.fora.slice(0, 3).join(', ')}.`);
-      if (m.cortados.length) limitar(criterio, 7, `Texto cortado ${onde}: ${m.cortados.slice(0, 3).join(', ')}.`);
-      if (m.sobrepostos.length) limitar(criterio, 6, `Elementos sobrepostos na abertura ${onde}: ${m.sobrepostos.slice(0, 2).join('; ')}.`);
-      if (tela.largura === 360 && m.pequenos.length) limitar('mobile', 8, `Alvos de toque pequenos no celular: ${m.pequenos.slice(0, 3).join(', ')}.`);
-      if (m.invisiveis) limitar('animacoes', 5, `${m.invisiveis} bloco(s) continuam invisíveis depois de rolar ${onde}.`);
-      if (m.cls > 0.25) limitar('desempenho', 5, `A página pula ao carregar ${onde} (CLS ${m.cls}).`);
-      else if (m.cls > 0.1) limitar('desempenho', 7, `A página pula um pouco ao carregar ${onde} (CLS ${m.cls}).`);
+      const movel = tela.largura < 700;
+      const criterio = movel && tela.largura !== 768 ? 'mobile' : 'fluidez';
+      const base = tela.largura === 390 || tela.largura === 430 ? medidas[360] : null;
+      const novo = (k) => !base || !(Array.isArray(base[k]) ? base[k].length : base[k]);
+      if (m.rolagemLateral && novo('rolagemLateral')) limitar(criterio, 5, `Rolagem lateral ${onde}.`);
+      if (m.fora.length && novo('fora')) limitar(criterio, 7, `Elementos saindo da tela ${onde}: ${m.fora.slice(0, 3).join(', ')}.`);
+      if (m.cortados.length && novo('cortados')) limitar(criterio, 7, `Texto cortado ${onde}: ${m.cortados.slice(0, 3).join(', ')}.`);
+      if (m.sobrepostos.length && novo('sobrepostos')) limitar(criterio, 6, `Elementos sobrepostos na abertura ${onde}: ${m.sobrepostos.slice(0, 2).join('; ')}.`);
+      if ((tela.largura === 360 || base) && m.pequenos.length && novo('pequenos')) limitar('mobile', 8, `Alvos de toque pequenos ${onde}: ${m.pequenos.slice(0, 3).join(', ')}.`);
+      if (m.invisiveis && novo('invisiveis')) limitar('animacoes', 5, `${m.invisiveis} bloco(s) continuam invisíveis depois de rolar ${onde}.`);
+      if (m.cls > 0.25 && (!base || base.cls <= 0.25)) limitar('desempenho', 5, `A página pula ao carregar ${onde} (CLS ${m.cls}).`);
+      else if (m.cls > 0.1 && (!base || base.cls <= 0.1)) limitar('desempenho', 7, `A página pula um pouco ao carregar ${onde} (CLS ${m.cls}).`);
     }
-    // Páginas do agendamento (barbearia): os mesmos problemas da página principal, com o nome da página no motivo
-    async function medirExtra(page, log, onde) {
+    // Páginas do agendamento e do painel: os mesmos problemas da página principal, com o nome da página no motivo.
+    // criterio: mobile (celular) ou fluidez (computador); pequenos: os alvos de toque (só no celular de 360 px)
+    async function medirExtra(page, log, onde, { criterio = 'mobile', pequenos = true } = {}) {
       const m = await medirLayout(page, true);
       for (const e of log) limitar('funcionalidades', 4, `${e} (${onde})`, erros);
       if (m.quebradas.length) limitar('desempenho', 6, `Imagem quebrada ${onde}: ${m.quebradas[0]}`, erros);
-      if (m.rolagemLateral) limitar('mobile', 5, `Rolagem lateral ${onde}.`);
-      if (m.fora.length) limitar('mobile', 7, `Elementos saindo da tela ${onde}: ${m.fora.slice(0, 3).join(', ')}.`);
-      if (m.cortados.length) limitar('mobile', 7, `Texto cortado ${onde}: ${m.cortados.slice(0, 3).join(', ')}.`);
-      if (m.pequenos.length) limitar('mobile', 8, `Alvos de toque pequenos ${onde}: ${m.pequenos.slice(0, 3).join(', ')}.`);
+      if (m.rolagemLateral) limitar(criterio, 5, `Rolagem lateral ${onde}.`);
+      if (m.fora.length) limitar(criterio, 7, `Elementos saindo da tela ${onde}: ${m.fora.slice(0, 3).join(', ')}.`);
+      if (m.cortados.length) limitar(criterio, 7, `Texto cortado ${onde}: ${m.cortados.slice(0, 3).join(', ')}.`);
+      if (pequenos && m.pequenos.length) limitar('mobile', 8, `Alvos de toque pequenos ${onde}: ${m.pequenos.slice(0, 3).join(', ')}.`);
       return m;
     }
-    async function tentar(nome, fn) {
-      try { const r = await fn(); interacoes[nome] = r === undefined ? 'ok' : r; } catch (e) {
-        interacoes[nome] = `falhou: ${String(e && e.message || e).slice(0, 120)}`;
-        limitar('funcionalidades', 5, `Não funcionou: ${nome} (${String(e && e.message || e).slice(0, 80)}).`, erros);
+    async function tentar(nome, fn, { largura = 360 } = {}) {
+      const chave = largura === 360 ? nome : `${nome} (${largura} px)`;
+      const essencial = !SECUNDARIOS.includes(nome);
+      try {
+        const r = await fn();
+        interacoes[chave] = r === undefined ? 'ok' : r;
+        testes.push({ nome, largura, essencial, ok: true, ...(r === 'não se aplica' ? { naoSeAplica: true } : {}) });
+      } catch (e) {
+        const msg = String(e && e.message || e);
+        interacoes[chave] = `falhou: ${msg.slice(0, 120)}`;
+        testes.push({ nome, largura, essencial, ok: false, detalhe: msg.slice(0, 120) });
+        const onde = largura === 360 ? '' : ` ${ondeDe(largura)}`;
+        // Essencial (menu, botões principais, barra, demonstração, formulário, agendamento, painel): erro técnico.
+        // Secundário (fotos ampliadas, perguntas, mapa, carrossel, abas, filtro, botão flutuante): a nota de
+        // funcionalidades fica no máximo 9 (com 2 ou mais, 8: no fim da conferência).
+        if (essencial) limitar('funcionalidades', 5, `Não funcionou${onde}: ${nome} (${msg.slice(0, 80)}).`, erros);
+        else limitar('funcionalidades', 9, `Não funcionou${onde}: ${nome} (${msg.slice(0, 80)}).`);
       }
     }
     const confirmar = (cond, msg) => { if (!cond) throw new Error(msg); };
+    const tem = async (page, sel) => Boolean(await page.$(sel));
+    // Captura de um estado da página (só no celular de 390 px: o menu aberto, a janela da demonstração...)
+    const estado = async (page, o, nome) => { if (o && o.estados) await salvar(page, nome); };
 
-    // ── Celular: primeira dobra, cliques, rolagem e página inteira ──
+    // ── Os testes de uso: as mesmas funções em cada largura ──
+    // Menu do celular: abre, o link fecha o menu (com o: { estados, chegada }, a captura do menu aberto e a chegada na seção)
+    async function testeMenu(page, o = {}) {
+      if (!(await page.$('#menu-btn')) || !(await page.evaluate(() => getComputedStyle(document.getElementById('menu-btn')).display !== 'none'))) return 'não se aplica';
+      await page.click('#menu-btn');
+      await espera(350);
+      confirmar(await page.evaluate(() => document.getElementById('nav').classList.contains('aberto') && document.getElementById('nav').getBoundingClientRect().height > 40), 'o menu não abriu');
+      await estado(page, o, 'estado-menu.jpg');
+      if (o.chegada) {
+        const r = await page.evaluate(QU.linkDoMenuNaPagina);
+        if (r) {
+          uso.menu = { testado: true, suave: r.suave, chegou: r.chegou, largura: 390 };
+          confirmar(r.moveu || r.chegou, `o link "${r.texto}" do menu não levou até a seção`);
+        }
+      } else {
+        await page.evaluate(() => { const a = document.querySelector('#nav a[href^="#"]'); if (a) a.click(); });
+      }
+      await espera(350);
+      confirmar(await page.evaluate(() => !document.getElementById('nav').classList.contains('aberto')), 'o menu não fechou depois do clique');
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
+    // Computador: os links do menu levam até a seção
+    async function testeLinksDoMenu(page) {
+      if (await page.evaluate(() => { const b = document.getElementById('menu-btn'); return Boolean(b && getComputedStyle(b).display !== 'none'); })) return 'não se aplica';
+      const r = await page.evaluate(QU.linkDoMenuNaPagina);
+      if (!r) return 'não se aplica';
+      if (!uso.menu) uso.menu = { testado: true, suave: r.suave, chegou: r.chegou, largura: 1440 };
+      confirmar(r.moveu || r.chegou, `o link "${r.texto}" do menu não levou até a seção`);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await espera(300);
+    }
+    async function testeFlutuante(page) {
+      if (!(await tem(page, '.flutuante')) || await page.evaluate(() => getComputedStyle(document.querySelector('.flutuante')).display === 'none')) return 'não se aplica';
+      await page.evaluate(() => { const h = document.querySelector('.hero'); window.scrollTo(0, (h ? h.offsetTop + h.offsetHeight : 600) + 300); });
+      await espera(500);
+      confirmar(await page.evaluate(() => document.querySelector('.flutuante').classList.contains('visivel')), 'o botão do WhatsApp não apareceu depois da abertura');
+    }
+    // Com agendamento online, o botão da barra leva para ele; sem (a pizzaria), para o formulário da própria página
+    async function testeBarra(page, comAgenda) {
+      if (!(await tem(page, '.barra-agendar'))) return 'não se aplica';
+      await page.evaluate(() => { const h = document.querySelector('.hero'); window.scrollTo(0, (h ? h.offsetTop + h.offsetHeight : 600) + 300); });
+      await espera(600);
+      const r = await page.evaluate(() => {
+        const b = document.querySelector('.barra-agendar');
+        const a = b.querySelector('a.btn');
+        const caixa = b.getBoundingClientRect();
+        const href = a ? a.getAttribute('href') || '' : '';
+        let alvo = false;
+        try { alvo = /^#./.test(href) && Boolean(document.getElementById(decodeURIComponent(href.slice(1)))); } catch (e) { /* endereço inválido */ }
+        return { visivel: b.classList.contains('visivel') && getComputedStyle(b).visibility !== 'hidden' && caixa.bottom <= window.innerHeight + 1, href, alvo };
+      });
+      confirmar(r.visivel, comAgenda ? 'a barra "Agendar horário" não apareceu depois da abertura' : 'a barra do celular não apareceu depois da abertura');
+      if (comAgenda) confirmar(/\/agendar$/.test(r.href), 'o botão da barra não leva para o agendamento');
+      else confirmar(r.alvo, 'o botão da barra não leva para o formulário da página');
+    }
+    // O botão principal da abertura leva à ação: o agendamento, uma seção da página ou a janela da demonstração
+    async function testeBotaoPrincipal(page, demo) {
+      const r = await page.evaluate(() => {
+        const b = document.querySelector('#inicio .acoes .btn, .hero .acoes .btn');
+        if (!b) return null;
+        const href = b.getAttribute('href') || '';
+        let alvo = false;
+        try { alvo = /^#./.test(href) && Boolean(document.getElementById(decodeURIComponent(href.slice(1)))); } catch (e) { /* endereço inválido */ }
+        return { href, alvo, demo: b.hasAttribute('data-demo'), visivel: b.getClientRects().length > 0 };
+      });
+      if (!r) return 'não se aplica';
+      confirmar(r.visivel, 'o botão principal da abertura não aparece');
+      if (demo) confirmar(!/^(tel:|https:\/\/wa\.me\/)/.test(r.href), 'o botão principal leva ao WhatsApp ou ao telefone de verdade na demonstração');
+      if (/\/agendar$/.test(r.href) || (!demo && /^(tel:|https:\/\/wa\.me\/)/.test(r.href))) return;
+      if (r.demo) {
+        await page.evaluate(() => { const b = document.querySelector('#inicio .acoes .btn, .hero .acoes .btn'); b.scrollIntoView({ block: 'center' }); b.click(); });
+        await espera(400);
+        confirmar(await page.evaluate(() => Boolean(document.getElementById('demo') && document.getElementById('demo').open)), 'o botão principal não abriu a demonstração');
+        await page.click('#demo-ok');
+        await espera(300);
+        return;
+      }
+      confirmar(r.alvo, `o botão principal não leva a lugar nenhum (${r.href.slice(0, 40) || 'sem endereço'})`);
+    }
+    async function testeFiltro(page) {
+      if (!(await tem(page, '.filtro-btn[data-cat]:not([data-cat="*"])'))) return 'não se aplica';
+      const r = await page.evaluate(async () => {
+        const b = document.querySelector('.filtro-btn[data-cat]:not([data-cat="*"])');
+        b.scrollIntoView({ block: 'center' });
+        b.click();
+        await new Promise(res => setTimeout(res, 300));
+        const sec = b.closest('section');
+        const itens = [...sec.querySelectorAll('[data-cat]:not(.filtro-btn)')];
+        const escondidos = itens.filter(i => i.classList.contains('escondido')).length;
+        const certos = itens.filter(i => !i.classList.contains('escondido')).every(i => i.getAttribute('data-cat') === b.getAttribute('data-cat'));
+        sec.querySelector('.filtro-btn[data-cat="*"]').click();
+        await new Promise(res => setTimeout(res, 200));
+        return { escondidos, certos, todos: itens.every(i => !i.classList.contains('escondido')) };
+      });
+      confirmar(r.escondidos > 0 && r.certos, 'o filtro não separou as categorias');
+      confirmar(r.todos, 'o botão "Tudo" não mostrou tudo de novo');
+    }
+    async function testeFotos(page, o = {}) {
+      if (!(await tem(page, '.foto'))) return 'não se aplica';
+      await page.evaluate(() => { const f = document.querySelector('.foto'); f.scrollIntoView({ block: 'center' }); f.click(); });
+      await page.waitForFunction(() => { const lb = document.getElementById('lightbox'); const im = document.getElementById('lb-img'); return lb.open && im.complete && im.naturalWidth > 0; }, { timeout: 8000 });
+      await estado(page, o, 'estado-foto.jpg');
+      const antes = await page.evaluate(() => document.getElementById('lb-img').getAttribute('src'));
+      await page.keyboard.press('ArrowRight');
+      await espera(200);
+      confirmar(await page.evaluate((a) => document.getElementById('lb-img').getAttribute('src') !== a, antes), 'a seta não trocou a foto');
+      await page.keyboard.press('Escape');
+      await espera(200);
+      confirmar(await page.evaluate(() => !document.getElementById('lightbox').open), 'a foto ampliada não fechou');
+    }
+    async function testeDemo(page, demo, o = {}) {
+      if (!demo) return 'não se aplica';
+      confirmar(await page.evaluate(() => !document.querySelector('a[href^="https://wa.me/"]:not(.gbl a), a[href^="tel:"]')), 'há link real de WhatsApp ou telefone da empresa na demonstração');
+      const achou = await page.evaluate(() => {
+        const visivel = (b) => b.getClientRects().length > 0 && getComputedStyle(b).visibility !== 'hidden';
+        const todos = [...document.querySelectorAll('main [data-demo="whatsapp"]'), ...document.querySelectorAll('[data-demo="whatsapp"]')];
+        const b = todos.find(visivel) || todos[0];
+        if (!b) return false;
+        b.scrollIntoView({ block: 'center' });
+        b.click();
+        return true;
+      });
+      if (!achou) return 'não se aplica';
+      await espera(400);
+      const r = await page.evaluate(() => ({ aberta: document.getElementById('demo').open, msg: document.getElementById('demo-msg').textContent.trim() }));
+      confirmar(r.aberta && r.msg.length > 5, 'o botão do WhatsApp não abriu a demonstração');
+      await estado(page, o, 'estado-demo.jpg');
+      await page.click('#demo-ok');
+      await espera(300);
+      confirmar(await page.evaluate(() => !document.getElementById('demo').open), 'a demonstração não fechou');
+    }
+    async function testePerguntas(page, o = {}) {
+      if (!(await tem(page, '.faq details:nth-of-type(2) summary'))) return 'não se aplica';
+      await page.evaluate(() => { const s = document.querySelector('.faq details:nth-of-type(2) summary'); s.scrollIntoView({ block: 'center' }); s.click(); });
+      await espera(250);
+      confirmar(await page.evaluate(() => document.querySelector('.faq details:nth-of-type(2)').open), 'a pergunta não abriu');
+      await estado(page, o, 'estado-pergunta.jpg');
+    }
+    // O formulário: vazio mostra os erros; preenchido, abre a demonstração com a mensagem (nada é enviado). Pizzaria: o pedido
+    async function testeFormulario(page, demo, o = {}) {
+      if (!(await tem(page, '#form-acao'))) return 'não se aplica';
+      await page.evaluate(() => { const b = document.querySelector('#form-acao [type="submit"]'); b.scrollIntoView({ block: 'center' }); b.click(); });
+      await espera(250);
+      confirmar(await page.evaluate(() => document.querySelectorAll('#form-acao [aria-invalid="true"]').length > 0 && [...document.querySelectorAll('#form-acao .erro')].some(e => !e.hidden)), 'o formulário vazio não mostrou os erros');
+      await estado(page, o, 'estado-form-erro.jpg');
+      const nome = 'Teste da Conferência';
+      await page.evaluate((n) => {
+        for (const c of document.querySelectorAll('#form-acao [data-obrigatorio]')) {
+          if (c.closest('[hidden]')) continue;
+          if (c.tagName === 'SELECT') c.value = c.options[c.options.length > 1 ? 1 : 0].value;
+          else if (c.type === 'date') c.value = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+          else c.value = c.name === 'nome' ? n : 'Teste';
+          c.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }, nome);
+      if (o.estados) { await espera(300); await salvar(page, 'estado-form-preenchido.jpg'); }
+      await page.evaluate(() => document.querySelector('#form-acao [type="submit"]').click());
+      await espera(400);
+      if (demo) {
+        const r = await page.evaluate(() => ({ aberta: document.getElementById('demo').open, msg: document.getElementById('demo-msg').textContent }));
+        confirmar(r.aberta && r.msg.includes(nome), 'o formulário preenchido não mostrou a mensagem na demonstração');
+        await estado(page, o, 'estado-form-demo.jpg');
+        await page.click('#demo-ok');
+      }
+    }
+    async function testeMapa(page) {
+      if (!(await tem(page, '#mapa-carregar'))) return 'não se aplica';
+      await page.evaluate(() => { const b = document.getElementById('mapa-carregar'); b.scrollIntoView({ block: 'center' }); b.click(); });
+      await espera(250);
+      confirmar(await page.evaluate(() => Boolean(document.querySelector('#mapa iframe'))), 'o botão não carregou o mapa');
+    }
+    // Carrossel das fotos (sites de antes do motor novo), no computador
+    async function testeCarrossel(page) {
+      if (!(await page.$('#carrossel'))) return 'não se aplica';
+      const r = await page.evaluate(async () => {
+        const c = document.getElementById('carrossel');
+        c.scrollIntoView({ block: 'center' });
+        const antes = c.scrollLeft;
+        document.querySelector('[data-carrossel="1"]').click();
+        await new Promise(res => setTimeout(res, 900));
+        return c.scrollWidth > c.clientWidth + 4 ? c.scrollLeft > antes : true;
+      });
+      confirmar(r, 'a seta do carrossel não passou as fotos');
+    }
+    // Motor novo: a seta do carrossel passa os itens; sem as setas à vista (no celular), a lista desliza para o lado
+    // como no dedo. Com poucos itens (nada para passar): não se aplica
+    async function testeCarrosselNovo(page, o = {}) {
+      if (!(await tem(page, '[data-car]'))) return 'não se aplica';
+      const r = await page.evaluate(async () => {
+        for (const car of document.querySelectorAll('[data-car]')) {
+          const sec = car.closest('section');
+          const nav = sec && sec.querySelector('[data-car-nav]');
+          const lista = car.querySelector('ul, ol');
+          if (!lista || !lista.getClientRects().length || lista.scrollWidth <= lista.clientWidth + 4) continue;
+          const prox = nav && !nav.hidden ? nav.querySelector('[data-car-ir="1"]') : null;
+          car.scrollIntoView({ block: 'center', behavior: 'instant' });
+          await new Promise(res => setTimeout(res, 300));
+          const antes = lista.scrollLeft;
+          const seta = Boolean(prox && prox.getClientRects().length);
+          if (seta) prox.click();
+          else lista.scrollBy({ left: Math.round(lista.clientWidth * 0.8), behavior: 'smooth' });
+          await new Promise(res => setTimeout(res, 900));
+          return { testado: true, seta, passou: lista.scrollLeft > antes };
+        }
+        return { testado: false };
+      });
+      if (!r.testado) return 'não se aplica';
+      confirmar(r.passou, r.seta ? 'a seta do carrossel não passou os itens' : 'a lista do carrossel não desliza para o lado');
+      await estado(page, o, 'estado-carrossel.jpg');
+    }
+    // Motor novo: a outra aba mostra o painel dela (e esconde o da primeira)
+    async function testeAbas(page, o = {}) {
+      if (!(await tem(page, '[data-abas] [data-aba]'))) return 'não se aplica';
+      const r = await page.evaluate(async () => {
+        const raiz = document.querySelector('[data-abas]');
+        const botoes = [...raiz.querySelectorAll('[data-aba]')];
+        if (botoes.length < 2) return { testado: false };
+        raiz.scrollIntoView({ block: 'center' });
+        await new Promise(res => setTimeout(res, 300));
+        botoes[1].click();
+        await new Promise(res => setTimeout(res, 400));
+        const p1 = document.getElementById(botoes[0].getAttribute('data-aba'));
+        const p2 = document.getElementById(botoes[1].getAttribute('data-aba'));
+        return { testado: true, mostrou: Boolean(p2 && !p2.hidden && p2.getClientRects().length), escondeu: Boolean(p1 && p1.hidden), marcada: botoes[1].getAttribute('aria-selected') === 'true' };
+      });
+      if (!r.testado) return 'não se aplica';
+      confirmar(r.mostrou && r.escondeu, 'a aba clicada não mostrou o conteúdo dela');
+      await estado(page, o, 'estado-abas.jpg');
+      await page.evaluate(() => { const b = document.querySelector('[data-abas] [data-aba]'); if (b) b.click(); });
+    }
+    // Agendamento online até a confirmação (dados de demonstração: nada é enviado). capturas: { servico, horario, confirmado }
+    async function testeAgendamento(tela, { captura = '', capturas = null, medir = true } = {}) {
+      const { page: pg, log: lg } = await abrir(tela, { caminho: '/agendar' });
+      try {
+        demonstracao.agendamento.push(await pg.evaluate(() => { const a = document.querySelector('.ag-aviso'); return Boolean(a && a.getClientRects().length && getComputedStyle(a).visibility !== 'hidden'); }));
+        const naEtapa = capturas ? async (et) => { if (capturas[et]) await salvar(pg, capturas[et]); } : null;
+        await percorrerAgendamento(pg, { naPrimeiraTela: captura ? () => salvar(pg, captura) : null, naEtapa });
+        await rolarAteOFim(pg);
+        if (medir) await medirExtra(pg, lg, `no agendamento (${nomeDaTela(tela.largura)})`, { criterio: tela.largura < 700 ? 'mobile' : 'fluidez', pequenos: tela.largura === 360 });
+        else for (const e of lg) limitar('funcionalidades', 4, `${e} (no agendamento, ${nomeDaTela(tela.largura)})`, erros);
+      } finally { await pg.close(); }
+    }
+    // Painel do dono: o início com os números, a agenda do dia e as outras abas (cada uma com o conteúdo dela)
+    async function testePainel(tela, { captura = '', capturas = null, medir = true, abas = false } = {}) {
+      const { page: pg, log: lg } = await abrir(tela, { caminho: '/painel' });
+      try {
+        demonstracao.painel.push(await pg.evaluate(() => [...document.querySelectorAll('.pn-aviso, .pn-selo')].some(a => a.getClientRects().length && getComputedStyle(a).visibility !== 'hidden')));
+        await pg.waitForFunction(() => document.body.getAttribute('data-aba') === 'inicio' && document.querySelectorAll('.pn-kpi').length > 0, { timeout: 8000 }).catch(() => { throw new Error('o início do painel não mostrou os números'); });
+        if (captura) await salvar(pg, captura);
+        if (capturas && capturas.inicio) await salvar(pg, capturas.inicio);
+        await rolarAteOFim(pg);
+        const como = { criterio: tela.largura < 700 ? 'mobile' : 'fluidez', pequenos: tela.largura === 360 };
+        if (medir) await medirExtra(pg, lg, `no painel (${nomeDaTela(tela.largura)})`, como);
+        else for (const e of lg) limitar('funcionalidades', 4, `${e} (no painel, ${nomeDaTela(tela.largura)})`, erros);
+        await pg.evaluate(() => { window.scrollTo(0, 0); location.hash = 'agenda'; });
+        // visão do dia: uma coluna por profissional (mesmo com a casa fechada hoje)
+        await pg.waitForFunction(() => document.body.getAttribute('data-aba') === 'agenda' && document.querySelectorAll('.pn-dia .pn-prof-col').length > 0, { timeout: 8000 }).catch(() => { throw new Error('a agenda do painel não abriu'); });
+        await espera(300);
+        if (capturas && capturas.agenda) await salvar(pg, capturas.agenda);
+        if (medir) await medirExtra(pg, [], `na agenda do painel (${nomeDaTela(tela.largura)})`, como);
+        if (abas) {
+          const ids = await pg.evaluate(() => [...document.querySelectorAll('.pn-aba[data-aba]')].map(a => a.getAttribute('data-aba')).filter(a => a !== 'inicio' && a !== 'agenda'));
+          for (const id of ids) {
+            await pg.evaluate((x) => { window.scrollTo(0, 0); location.hash = x; }, id);
+            await pg.waitForFunction((x) => document.body.getAttribute('data-aba') === x && (document.getElementById('pn-conteudo') || document.body).innerText.trim().length > 20, { timeout: 8000 }, id).catch(() => { throw new Error(`a aba "${id}" do painel não abriu`); });
+          }
+        }
+      } finally { await pg.close(); }
+    }
+    // Cada seção da página, de cima para baixo (prefixo: secao-390 ou secao-1440), sem o que fica fixo na tela (o topo,
+    // a barra de agendar), com o nome para a avaliação e o painel. Uma seção mais alta que 1,6 tela sai cortada.
+    async function capturarSecoes(page, tela, prefixo) {
+      if (!pasta) return;
+      const lista = await page.evaluate(() => [...document.querySelectorAll('main section, body > section')]
+        .filter(s => !s.parentElement.closest('section') && !s.closest('dialog') && s.getClientRects().length && s.getBoundingClientRect().height > 60)
+        .map((s) => { const r = s.getBoundingClientRect(); return { id: s.id || '', c: s.getAttribute('data-c') || '', titulo: String(((s.querySelector('h1, h2') || {}).innerText) || s.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 70), y: Math.round(r.top + window.scrollY), h: Math.round(r.height) }; }));
+      const largura = await page.evaluate(() => document.documentElement.clientWidth);
+      await page.evaluate(QU.fixosNaPagina, true);
+      try {
+        for (const [k, s] of lista.slice(0, MAX_SECOES).entries()) {
+          const nome = `${prefixo}-${String(k + 1).padStart(2, '0')}.jpg`;
+          await page.evaluate((y) => window.scrollTo({ top: Math.max(0, y - 80), left: 0, behavior: 'instant' }), s.y);
+          await espera(120);
+          const altura = Math.max(1, Math.min(s.h, Math.round(tela.altura * 1.6)));
+          fs.writeFileSync(path.join(pasta, nome), Buffer.from(await page.screenshot({ type: 'jpeg', quality: 66, clip: { x: 0, y: s.y, width: largura, height: altura }, captureBeyondViewport: true })));
+          capturas.push(nome);
+          let item = secoes.find(x => (s.id ? x.id === s.id : x.c === s.c && x.titulo === s.titulo));
+          if (!item) { item = { id: s.id, c: s.c, titulo: s.titulo }; secoes.push(item); }
+          item[tela.largura < 700 ? 'celular' : 'computador'] = nome;
+        }
+      } finally {
+        await page.evaluate(QU.fixosNaPagina, false).catch(() => {});
+      }
+    }
+
+    // ── Celular (360 px): primeira dobra, cliques, rolagem e página inteira ──
     {
-      const tela = TELAS[0];
+      const tela = TELA.c360;
       const { page, log } = await abrir(tela, { escala: 2 });
+      telas.add(tela.largura);
       await salvar(page, 'celular-topo.jpg');
       await page.setViewport({ width: tela.largura, height: tela.altura, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
       const contraste = await contrasteDaAbertura(page);
       if (contraste !== null && contraste < 3) limitar('mobile', 6, `Título da abertura com pouco contraste sobre a foto no celular (${contraste.toFixed(1)}:1).`);
-      const tem = async (sel) => Boolean(await page.$(sel));
       // Motor de direção criativa (html.v3): as marcas que esta conferência e o script das páginas procuram. Sem elas, os
       // testes de clique abaixo passariam em silêncio ("não se aplica"); a página com alguma faltando é reprovada.
       await tentar('marcas do motor novo', async () => {
@@ -477,131 +870,21 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
         if (faltam === null) return 'não se aplica';
         confirmar(!faltam.length, `faltam as marcas ${faltam.slice(0, 4).join(', ')}`);
       });
-      await tentar('menu', async () => {
-        if (!(await page.$('#menu-btn')) || !(await page.evaluate(() => getComputedStyle(document.getElementById('menu-btn')).display !== 'none'))) return 'não se aplica';
-        await page.click('#menu-btn');
-        await espera(350);
-        confirmar(await page.evaluate(() => document.getElementById('nav').classList.contains('aberto') && document.getElementById('nav').getBoundingClientRect().height > 40), 'o menu não abriu');
-        await page.evaluate(() => { const a = document.querySelector('#nav a[href^="#"]'); if (a) a.click(); });
-        await espera(350);
-        confirmar(await page.evaluate(() => !document.getElementById('nav').classList.contains('aberto')), 'o menu não fechou depois do clique');
-        await page.evaluate(() => window.scrollTo(0, 0));
-      });
+      await tentar('menu', () => testeMenu(page));
       await rolarAteOFim(page);
-      const comAgenda = await page.evaluate(() => document.documentElement.classList.contains('com-agenda'));
-      await tentar('botão flutuante', async () => {
-        if (!(await tem('.flutuante')) || await page.evaluate(() => getComputedStyle(document.querySelector('.flutuante')).display === 'none')) return 'não se aplica';
-        await page.evaluate(() => { const h = document.querySelector('.hero'); window.scrollTo(0, (h ? h.offsetTop + h.offsetHeight : 600) + 300); });
-        await espera(500);
-        confirmar(await page.evaluate(() => document.querySelector('.flutuante').classList.contains('visivel')), 'o botão do WhatsApp não apareceu depois da abertura');
-      });
-      // Com agendamento online, o botão da barra leva para ele; sem (a pizzaria), para o formulário da própria página
-      await tentar(comAgenda ? 'barra de agendar' : 'barra do celular', async () => {
-        if (!(await tem('.barra-agendar'))) return 'não se aplica';
-        await page.evaluate(() => { const h = document.querySelector('.hero'); window.scrollTo(0, (h ? h.offsetTop + h.offsetHeight : 600) + 300); });
-        await espera(600);
-        const r = await page.evaluate(() => {
-          const b = document.querySelector('.barra-agendar');
-          const a = b.querySelector('a.btn');
-          const caixa = b.getBoundingClientRect();
-          const href = a ? a.getAttribute('href') || '' : '';
-          let alvo = false;
-          try { alvo = /^#./.test(href) && Boolean(document.getElementById(decodeURIComponent(href.slice(1)))); } catch (e) { /* endereço inválido */ }
-          return { visivel: b.classList.contains('visivel') && getComputedStyle(b).visibility !== 'hidden' && caixa.bottom <= window.innerHeight + 1, href, alvo };
-        });
-        confirmar(r.visivel, comAgenda ? 'a barra "Agendar horário" não apareceu depois da abertura' : 'a barra do celular não apareceu depois da abertura');
-        if (comAgenda) confirmar(/\/agendar$/.test(r.href), 'o botão da barra não leva para o agendamento');
-        else confirmar(r.alvo, 'o botão da barra não leva para o formulário da página');
-      });
+      comAgenda = await page.evaluate(() => document.documentElement.classList.contains('com-agenda'));
+      await tentar('botão flutuante', () => testeFlutuante(page));
+      await tentar(comAgenda ? 'barra de agendar' : 'barra do celular', () => testeBarra(page, comAgenda));
       registrar(tela, await medirLayout(page), log);
       await medirOdonto(page, tela);
       await conferirEstilo(page, tela);
-      await tentar('filtro do catálogo', async () => {
-        if (!(await tem('.filtro-btn[data-cat]:not([data-cat="*"])'))) return 'não se aplica';
-        const r = await page.evaluate(async () => {
-          const b = document.querySelector('.filtro-btn[data-cat]:not([data-cat="*"])');
-          b.scrollIntoView({ block: 'center' });
-          b.click();
-          await new Promise(res => setTimeout(res, 300));
-          const sec = b.closest('section');
-          const itens = [...sec.querySelectorAll('[data-cat]:not(.filtro-btn)')];
-          const escondidos = itens.filter(i => i.classList.contains('escondido')).length;
-          const certos = itens.filter(i => !i.classList.contains('escondido')).every(i => i.getAttribute('data-cat') === b.getAttribute('data-cat'));
-          sec.querySelector('.filtro-btn[data-cat="*"]').click();
-          await new Promise(res => setTimeout(res, 200));
-          return { escondidos, certos, todos: itens.every(i => !i.classList.contains('escondido')) };
-        });
-        confirmar(r.escondidos > 0 && r.certos, 'o filtro não separou as categorias');
-        confirmar(r.todos, 'o botão "Tudo" não mostrou tudo de novo');
-      });
-      await tentar('fotos ampliadas', async () => {
-        if (!(await tem('.foto'))) return 'não se aplica';
-        await page.evaluate(() => { const f = document.querySelector('.foto'); f.scrollIntoView({ block: 'center' }); f.click(); });
-        await page.waitForFunction(() => { const lb = document.getElementById('lightbox'); const im = document.getElementById('lb-img'); return lb.open && im.complete && im.naturalWidth > 0; }, { timeout: 8000 });
-        const antes = await page.evaluate(() => document.getElementById('lb-img').getAttribute('src'));
-        await page.keyboard.press('ArrowRight');
-        await espera(200);
-        confirmar(await page.evaluate((a) => document.getElementById('lb-img').getAttribute('src') !== a, antes), 'a seta não trocou a foto');
-        await page.keyboard.press('Escape');
-        await espera(200);
-        confirmar(await page.evaluate(() => !document.getElementById('lightbox').open), 'a foto ampliada não fechou');
-      });
-      const demo = await page.evaluate(() => document.body.getAttribute('data-modo') !== 'oficial');
-      await tentar('janela de demonstração', async () => {
-        if (!demo) return 'não se aplica';
-        confirmar(await page.evaluate(() => !document.querySelector('a[href^="https://wa.me/"]:not(.gbl a), a[href^="tel:"]')), 'há link real de WhatsApp ou telefone da empresa na demonstração');
-        const achou = await page.evaluate(() => {
-          const visivel = (b) => b.getClientRects().length > 0 && getComputedStyle(b).visibility !== 'hidden';
-          const todos = [...document.querySelectorAll('main [data-demo="whatsapp"]'), ...document.querySelectorAll('[data-demo="whatsapp"]')];
-          const b = todos.find(visivel) || todos[0];
-          if (!b) return false;
-          b.scrollIntoView({ block: 'center' });
-          b.click();
-          return true;
-        });
-        if (!achou) return 'não se aplica';
-        await espera(400);
-        const r = await page.evaluate(() => ({ aberta: document.getElementById('demo').open, msg: document.getElementById('demo-msg').textContent.trim() }));
-        confirmar(r.aberta && r.msg.length > 5, 'o botão do WhatsApp não abriu a demonstração');
-        await page.click('#demo-ok');
-        await espera(300);
-        confirmar(await page.evaluate(() => !document.getElementById('demo').open), 'a demonstração não fechou');
-      });
-      await tentar('perguntas', async () => {
-        if (!(await tem('.faq details:nth-of-type(2) summary'))) return 'não se aplica';
-        await page.evaluate(() => { const s = document.querySelector('.faq details:nth-of-type(2) summary'); s.scrollIntoView({ block: 'center' }); s.click(); });
-        await espera(250);
-        confirmar(await page.evaluate(() => document.querySelector('.faq details:nth-of-type(2)').open), 'a pergunta não abriu');
-      });
-      await tentar('formulário', async () => {
-        if (!(await tem('#form-acao'))) return 'não se aplica';
-        await page.evaluate(() => { const b = document.querySelector('#form-acao [type="submit"]'); b.scrollIntoView({ block: 'center' }); b.click(); });
-        await espera(250);
-        confirmar(await page.evaluate(() => document.querySelectorAll('#form-acao [aria-invalid="true"]').length > 0 && [...document.querySelectorAll('#form-acao .erro')].some(e => !e.hidden)), 'o formulário vazio não mostrou os erros');
-        const nome = 'Teste da Conferência';
-        await page.evaluate((n) => {
-          for (const c of document.querySelectorAll('#form-acao [data-obrigatorio]')) {
-            if (c.closest('[hidden]')) continue;
-            if (c.tagName === 'SELECT') c.value = c.options[c.options.length > 1 ? 1 : 0].value;
-            else if (c.type === 'date') c.value = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-            else c.value = c.name === 'nome' ? n : 'Teste';
-            c.dispatchEvent(new Event('change', { bubbles: true }));
-          }
-          document.querySelector('#form-acao [type="submit"]').click();
-        }, nome);
-        await espera(400);
-        if (demo) {
-          const r = await page.evaluate(() => ({ aberta: document.getElementById('demo').open, msg: document.getElementById('demo-msg').textContent }));
-          confirmar(r.aberta && r.msg.includes(nome), 'o formulário preenchido não mostrou a mensagem na demonstração');
-          await page.click('#demo-ok');
-        }
-      });
-      await tentar('mapa', async () => {
-        if (!(await tem('#mapa-carregar'))) return 'não se aplica';
-        await page.evaluate(() => { const b = document.getElementById('mapa-carregar'); b.scrollIntoView({ block: 'center' }); b.click(); });
-        await espera(250);
-        confirmar(await page.evaluate(() => Boolean(document.querySelector('#mapa iframe'))), 'o botão não carregou o mapa');
-      });
+      await tentar('filtro do catálogo', () => testeFiltro(page));
+      await tentar('fotos ampliadas', () => testeFotos(page));
+      demo = await page.evaluate(() => document.body.getAttribute('data-modo') !== 'oficial');
+      await tentar('janela de demonstração', () => testeDemo(page, demo));
+      await tentar('perguntas', () => testePerguntas(page));
+      await tentar('formulário', () => testeFormulario(page, demo));
+      await tentar('mapa', () => testeMapa(page));
       await page.evaluate(() => window.scrollTo(0, 0));
       await espera(600);
       await folha(page, 'celular-pagina.jpg', { escala: 1, coluna: 2000 });
@@ -611,35 +894,71 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
       // ── Agendamento online (até a confirmação) e painel, no celular ──
       // Tudo fica no navegador da conferência (dados de demonstração): nada é enviado.
       if (comAgenda) {
-        await tentar('agendamento online', async () => {
-          const { page: pg, log: lg } = await abrir(tela, { caminho: '/agendar' });
-          try {
-            await percorrerAgendamento(pg, { naPrimeiraTela: () => salvar(pg, 'celular-agendar.jpg') });
-            await rolarAteOFim(pg);
-            await medirExtra(pg, lg, 'no agendamento (celular)');
-          } finally { await pg.close(); }
-        });
-        await tentar('painel do dono', async () => {
-          const { page: pg, log: lg } = await abrir(tela, { caminho: '/painel' });
-          try {
-            await pg.waitForFunction(() => document.body.getAttribute('data-aba') === 'inicio' && document.querySelectorAll('.pn-kpi').length > 0, { timeout: 8000 }).catch(() => { throw new Error('o início do painel não mostrou os números'); });
-            await salvar(pg, 'celular-painel.jpg');
-            await rolarAteOFim(pg);
-            await medirExtra(pg, lg, 'no painel (celular)');
-            await pg.evaluate(() => { window.scrollTo(0, 0); location.hash = 'agenda'; });
-            // visão do dia: uma coluna por profissional (mesmo com a barbearia fechada hoje)
-            await pg.waitForFunction(() => document.body.getAttribute('data-aba') === 'agenda' && document.querySelectorAll('.pn-dia .pn-prof-col').length > 0, { timeout: 8000 }).catch(() => { throw new Error('a agenda do painel não abriu'); });
-            await espera(300);
-            await medirExtra(pg, [], 'na agenda do painel (celular)');
-          } finally { await pg.close(); }
-        });
+        await tentar('agendamento online', () => testeAgendamento(tela, { captura: 'celular-agendar.jpg' }));
+        await tentar('painel do dono', () => testePainel(tela, { captura: 'celular-painel.jpg' }));
       }
     }
 
+    fimDaParte('360');
+    // ── Celular de 390 px (o mais comum): primeira dobra, a página como o visitante lê (textos, o que aparece, a
+    // demonstração), cada seção, a página inteira e os testes de uso com os estados capturados ──
+    {
+      const tela = TELA.c390;
+      const o = { estados: true };
+      const { page, log } = await abrir(tela, { escala: 2 });
+      telas.add(tela.largura);
+      await salvar(page, 'celular-390-topo.jpg');
+      await page.setViewport({ width: tela.largura, height: tela.altura, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+      await tentar('menu', () => testeMenu(page, { estados: true, chegada: true }), { largura: 390 });
+      await rolarAteOFim(page);
+      registrar(tela, await medirLayout(page), log);
+      await medirOdontoExtra(page, tela);
+      await conferirEstilo(page, tela);
+      textosBrutos = await page.evaluate(QU.textosNaPagina).catch(() => null);
+      importantes.celular = await page.evaluate(QU.importantesNaPagina).catch(() => null);
+      demonstracao.site.push(await page.evaluate(QU.demonstracaoNaPagina));
+      await capturarSecoes(page, tela, 'secao-390');
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await espera(600);
+      await folha(page, 'celular-390-pagina.jpg', { escala: 1, coluna: 2000 });
+      await tentar('botão principal', () => testeBotaoPrincipal(page, demo), { largura: 390 });
+      await tentar(comAgenda ? 'barra de agendar' : 'barra do celular', () => testeBarra(page, comAgenda), { largura: 390 });
+      await tentar('filtro do catálogo', () => testeFiltro(page), { largura: 390 });
+      await tentar('fotos ampliadas', () => testeFotos(page, o), { largura: 390 });
+      await tentar('janela de demonstração', () => testeDemo(page, demo, o), { largura: 390 });
+      await tentar('perguntas', () => testePerguntas(page, o), { largura: 390 });
+      await tentar('carrossel', () => testeCarrosselNovo(page, o), { largura: 390 });
+      await tentar('abas', () => testeAbas(page, o), { largura: 390 });
+      await tentar('formulário', () => testeFormulario(page, demo, o), { largura: 390 });
+      await tentar('mapa', () => testeMapa(page), { largura: 390 });
+      await page.close();
+      if (comAgenda) {
+        await tentar('agendamento online', () => testeAgendamento(tela, { capturas: { servico: 'agendar-390-servico.jpg', horario: 'agendar-390-horario.jpg', confirmado: 'agendar-390-confirmado.jpg' } }), { largura: 390 });
+        await tentar('painel do dono', () => testePainel(tela, { capturas: { inicio: 'painel-390-inicio.jpg', agenda: 'painel-390-agenda.jpg' }, abas: true }), { largura: 390 });
+      }
+    }
+
+    fimDaParte('390');
+    // ── Celular de 430 px: primeira dobra e as medições da página ──
+    {
+      const tela = TELA.c430;
+      const { page, log } = await abrir(tela, { escala: 2 });
+      telas.add(tela.largura);
+      await salvar(page, 'celular-430-topo.jpg');
+      await page.setViewport({ width: tela.largura, height: tela.altura, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+      await rolarAteOFim(page);
+      registrar(tela, await medirLayout(page), log);
+      await medirOdontoExtra(page, tela);
+      await conferirEstilo(page, tela);
+      await page.close();
+    }
+
+    fimDaParte('430');
     // ── Tablet ──
     {
-      const tela = TELAS[1];
+      const tela = TELA.tablet;
       const { page, log } = await abrir(tela);
+      telas.add(tela.largura);
       await salvar(page, 'tablet-topo.jpg');
       await rolarAteOFim(page);
       registrar(tela, await medirLayout(page), log);
@@ -647,13 +966,28 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
       await page.close();
     }
 
+    fimDaParte('768');
     // ── Computador ──
     {
-      const tela = TELAS[2];
+      const tela = TELA.computador;
       const { page, log } = await abrir(tela);
+      telas.add(tela.largura);
       await salvar(page, 'computador-topo.jpg');
       const contraste = await contrasteDaAbertura(page);
       if (contraste !== null && contraste < 3) limitar('fluidez', 6, `Título da abertura com pouco contraste sobre a foto no computador (${contraste.toFixed(1)}:1).`);
+      // A resposta visual do botão principal ao passar o mouse
+      try {
+        const sel = '#inicio .acoes .btn';
+        const antes = await page.evaluate(QU.estiloDoBotaoNaPagina, sel);
+        if (antes !== null) {
+          await page.hover(sel);
+          await espera(450);
+          const depois = await page.evaluate(QU.estiloDoBotaoNaPagina, sel);
+          uso.botao = { testado: true, muda: antes !== depois };
+          await page.mouse.move(2, 2);
+        }
+      } catch (e) { /* o botão não pôde receber o mouse: fica sem esta medida */ }
+      await tentar('links do menu', () => testeLinksDoMenu(page), { largura: 1440 });
       await rolarAteOFim(page);
       const m = await medirLayout(page);
       registrar(tela, m, log);
@@ -663,29 +997,53 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
       else if (m.pesoInicialKb > 1500) limitar('desempenho', 8, `Página um pouco pesada na abertura (${m.pesoInicialKb} KB).`);
       await medirOdonto(page, tela);
       await conferirEstilo(page, tela);
-      await tentar('carrossel', async () => {
-        if (!(await page.$('#carrossel'))) return 'não se aplica';
-        const r = await page.evaluate(async () => {
-          const c = document.getElementById('carrossel');
-          c.scrollIntoView({ block: 'center' });
-          const antes = c.scrollLeft;
-          document.querySelector('[data-carrossel="1"]').click();
-          await new Promise(res => setTimeout(res, 900));
-          return c.scrollWidth > c.clientWidth + 4 ? c.scrollLeft > antes : true;
-        });
-        confirmar(r, 'a seta do carrossel não passou as fotos');
-      });
+      importantes.computador = await page.evaluate(QU.importantesNaPagina).catch(() => null);
+      demonstracao.site.push(await page.evaluate(QU.demonstracaoNaPagina));
+      await capturarSecoes(page, tela, 'secao-1440');
       await page.evaluate(() => window.scrollTo(0, 0));
       await espera(600);
       await folha(page, 'computador-pagina.jpg', { escala: 0.5, coluna: 1900 });
       await capturasOdonto(page, paginaEmPartes);
+      await tentar('carrossel', () => testeCarrossel(page));
+      await tentar('botão principal', () => testeBotaoPrincipal(page, demo), { largura: 1440 });
+      await tentar('fotos ampliadas', () => testeFotos(page), { largura: 1440 });
+      await tentar('janela de demonstração', () => testeDemo(page, demo), { largura: 1440 });
+      await tentar('perguntas', () => testePerguntas(page), { largura: 1440 });
+      await tentar('carrossel', () => testeCarrosselNovo(page), { largura: 1440 });
+      await tentar('abas', () => testeAbas(page), { largura: 1440 });
+      await tentar('formulário', () => testeFormulario(page, demo), { largura: 1440 });
+      await tentar('mapa', () => testeMapa(page), { largura: 1440 });
       await page.close();
+      if (comAgenda) {
+        await tentar('agendamento online', () => testeAgendamento(tela, { capturas: { servico: 'agendar-1440-servico.jpg', horario: 'agendar-1440-horario.jpg', confirmado: 'agendar-1440-confirmado.jpg' } }), { largura: 1440 });
+        await tentar('painel do dono', () => testePainel(tela, { capturas: { inicio: 'painel-1440-inicio.jpg', agenda: 'painel-1440-agenda.jpg' }, abas: true }), { largura: 1440 });
+      }
     }
 
+    fimDaParte('1440');
+    // ── Uso real no celular lento (390 px, tela 2x, processador 4x mais lento e rede 4G): desempenho e fluidez ──
+    try {
+      const { page } = await abrir(TELA.c390, { escala: 2, lento: true });
+      await espera(1500);
+      uso.carregamento = await page.evaluate(QU.carregamentoNaPagina);
+      const animacoes = await page.evaluate(QU.animacoesNaPagina);
+      uso.rolagem = await page.evaluate(QU.rolarMedindoNaPagina, 32, QU.ROLAGEM_MAX_MS);
+      await espera(1500);
+      uso.carregamento.grandes = await page.evaluate(QU.imagensGrandesNaPagina);
+      const depois = await page.evaluate(QU.animacoesNaPagina);
+      const nomes = new Set();
+      uso.animacoes = [...animacoes, ...depois].filter(a => (nomes.has(a.nome) ? false : nomes.add(a.nome)));
+      await page.close();
+    } catch (e) {
+      avisos.add(`O uso no celular lento não foi medido: ${String(e && e.message || e).slice(0, 100)}`);
+    }
+
+    fimDaParte('uso');
     // ── Movimento reduzido: tudo aparece sem rolar e sem animação ──
     await tentar('movimento reduzido', async () => {
       const { page, log } = await abrir(TELAS[0], { reduzido: true });
       const r = await page.evaluate(() => [...document.querySelectorAll('.rv')].filter(el => getComputedStyle(el).opacity !== '1').length);
+      uso.reduzido = { animacoes: (await page.evaluate(QU.animacoesNaPagina)).filter(a => a.duracaoMs > 50) };
       for (const e of log) erros.add(e);
       await page.close();
       if (r) {
@@ -693,16 +1051,59 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
         throw new Error(`${r} bloco(s) escondidos com movimento reduzido`);
       }
     });
+    fimDaParte('reduzido');
   } catch (e) {
     erros.add(`A conferência não terminou: ${String(e && e.message || e).slice(0, 160)}`);
   } finally {
     clearTimeout(tempo);
     await browser.close().catch(() => {});
   }
+  // O uso no celular lento: a nota medida de desempenho (o teto) e os tetos de fluidez e animações
+  if (uso.carregamento) {
+    uso.desempenho = QU.notaDesempenho(uso.carregamento);
+    for (const mo of uso.desempenho.motivos) limitar('desempenho', uso.desempenho.nota, mo);
+  }
+  const usoAv = QU.avaliarUso({ rolagem: uso.rolagem, animacoes: uso.animacoes || [], reduzido: uso.reduzido || null, menu: uso.menu || null, botao: uso.botao || null });
+  for (const t of usoAv.tetos) limitar(t.criterio, t.nota, t.motivo);
+  for (const a of usoAv.avisos) avisos.add(a);
+  // Dois ou mais testes secundários falhando: funcionalidades no máximo 8
+  const secundarios = [...new Set(testes.filter(t => !t.ok && !t.essencial).map(t => t.nome))];
+  if (secundarios.length >= 2) limitar('funcionalidades', 8, `${secundarios.length} testes secundários falharam: ${secundarios.slice(0, 3).join(', ')}.`);
+  // O que aparece no computador e some no celular (títulos, botões, horários e formulários)
+  const escondidos = importantes.celular && importantes.computador ? QU.escondidosNoCelular(importantes.computador, importantes.celular) : [];
+  if (escondidos.length) limitar('mobile', 8, `Aparece no computador e some no celular: ${escondidos.slice(0, 3).join('; ')}${escondidos.length > 3 ? ` e mais ${escondidos.length - 3}` : ''}.`);
+  // Os textos da página montada (390 px) com a ficha: o texto de cada seção fica num arquivo (para a avaliação)
+  const textos = textosBrutos ? QU.analisarTextos(textosBrutos, lead) : null;
+  if (textos) {
+    for (const x of textos.suspeitos.slice(0, 3)) avisos.add(`Possível informação inventada: ${x}`);
+    if (textos.longos.length) avisos.add(`Títulos com mais de 4 linhas no celular: ${textos.longos.slice(0, 2).map(t => `"${t.texto}" (${t.linhas} linhas)`).join('; ')}.`);
+    if (textos.repetidas.length) avisos.add(`Frases repetidas na página: ${textos.repetidas.slice(0, 2).join('; ')}.`);
+    if (textos.genericas.length >= 2) avisos.add(`Expressões genéricas: ${textos.genericas.slice(0, 4).join(', ')}.`);
+    if (pasta) { try { fs.writeFileSync(path.join(pasta, 'textos.json'), JSON.stringify(textos.secoes)); } catch (e) { /* fica sem o arquivo */ } }
+  }
+  // A demonstração identificada: no site (celular e computador), no agendamento e no painel
+  const todos = (l) => (l.length ? l.every(Boolean) : false);
+  const demoId = !demo ? { ok: true, falta: [], naoSeAplica: true }
+    : !demonstracao.site.length ? { ok: false, falta: ['a conferência da demonstração (não rodou)'] }
+      : QU.avaliarDemonstracao({ site: demonstracao.site, agendamento: comAgenda ? todos(demonstracao.agendamento) : null, painel: comAgenda ? todos(demonstracao.painel) : null });
+  if (!demoId.ok) avisos.add(`Demonstração sem identificação completa: falta ${demoId.falta.join('; ')}.`);
   // Odontologia: os problemas medidos viram tetos de nota e avisos (com a seção onde acontecem)
   let od = null;
   if (QO) {
     const a = QO.avaliar(medOd, limitesOdonto || QO.LIMITES);
+    // Celulares de 390 e 430 px: só os tipos de problema que o de 360 px não teve (com a largura no motivo)
+    if (Object.keys(medOdExtra).length) {
+      const ja = new Set(a.problemas.filter(x => x.largura < 700).map(x => x.tipo));
+      const ex = QO.avaliar(medOdExtra, limitesOdonto || QO.LIMITES);
+      const comLargura = (txt, w) => String(txt).replace('no celular', `no celular de ${w} px`);
+      for (const pr of ex.problemas) {
+        if (ja.has(pr.tipo)) continue;
+        ja.add(pr.tipo);
+        const t = ex.tetos.filter(x => x.tipo === pr.tipo && x.motivo === pr.texto);
+        a.problemas.push({ ...pr, texto: comLargura(pr.texto, pr.largura) });
+        for (const x of t) a.tetos.push({ ...x, motivo: comLargura(x.motivo, pr.largura) });
+      }
+    }
     // Os tetos de antes destas medições: sem eles, QO.semTetos não refaz os tetos sem os problemas sem correção possível
     const gerais = { tetos: { ...tetos }, motivosTeto: JSON.parse(JSON.stringify(motivosTeto)) };
     for (const t of a.tetos) limitar(t.criterio, t.nota, t.motivo);
@@ -710,7 +1111,11 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
     od = { medidas: medOd, problemas: a.problemas, avisos: a.avisos, tetos: a.tetos, gerais, erro: errosOd.join(' | '), ...(typeof odonto === 'string' ? { nicho: odonto } : {}) };
   }
   const ass = QA_A ? (Object.keys(medA).length ? QA_A.juntar(medA) : null) : undefined;
-  return { disponivel: true, ok: erros.size === 0, erros: [...erros], avisos: [...avisos], tetos, motivosTeto, medidas, interacoes, capturas, ...(od ? { odonto: od } : {}), ...(ass !== undefined ? { assinatura: ass } : {}), ...(estiloIA.medido.length ? { estiloIA } : {}), duracaoMs: Date.now() - inicio };
+  return {
+    disponivel: true, ok: erros.size === 0, erros: [...erros], avisos: [...avisos], tetos, motivosTeto, medidas, interacoes, capturas,
+    telas: LARGURAS.filter(w => telas.has(w)), testes, secoes, demonstracao: demoId, textos, uso, escondidos, tempos,
+    ...(od ? { odonto: od } : {}), ...(ass !== undefined ? { assinatura: ass } : {}), ...(estiloIA.medido.length ? { estiloIA } : {}), duracaoMs: Date.now() - inicio
+  };
 }
 
 /**

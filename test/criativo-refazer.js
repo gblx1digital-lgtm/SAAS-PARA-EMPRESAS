@@ -97,8 +97,10 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
     if (c.problemas.length) throw new Error(`conferência: ${c.problemas.join(' ')}`);
     return { projeto: c.projeto, bruto: c.bruto, trocas: c.trocas, custo: 0 };
   };
-  const notas9 = { notas: Object.fromEntries(revisao.IDS.map(id => [id, { nota: 9, motivo: '', correcao: '' }])), resumo: 'Bom.' };
-  ia.revisarSite = async () => ({ json: copia(notas9), custo: 0 });
+  // Notas 10 e, na conferência abaixo, as evidências da conferência nova: os sites passam no padrão 9,5 (o que segura
+  // um site é a regra que cada teste confere)
+  const notas10 = { notas: Object.fromEntries(revisao.IDS.map(id => [id, { nota: 10, motivo: '', correcao: '' }])), resumo: 'Bom.' };
+  ia.revisarSite = async () => ({ json: copia(notas10), custo: 0 });
   ia.preparar = async (lead) => { IA.mensagens++; lead.ia = { mensagem: `Mensagem ${IA.mensagens} para ${lead.name}.` }; };
   ia.pronta = (lead) => (lead && lead.ia && lead.ia.mensagem) || null; // a mensagem simulada já está pronta
   volume.atual = () => ({ persistente: true });
@@ -114,6 +116,7 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
     const av = QO.avaliar(medidas);
     return {
       disponivel: true, ok: !QA.erro, erros: QA.erro ? [QA.erro] : [], avisos: [], tetos: {}, medidas: {}, interacoes: {}, capturas: ['celular-topo.jpg', 'computador-topo.jpg'], duracaoMs: 1,
+      telas: [360, 390, 430, 768, 1440], testes: [{ nome: 'menu', largura: 390, essencial: true, ok: true }], demonstracao: { ok: true, falta: [] }, textos: { suspeitos: [], secoes: [] },
       ...(opts.odonto ? { odonto: { medidas, problemas: av.problemas, avisos: av.avisos, erro: '' } } : {})
     };
   };
@@ -347,7 +350,7 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
     site.status === 200 && /<html[^>]*class="[^"]*\bv3\b/.test(site.html) && site.html.includes(`href="/p/${slugBb}/agendar`) && agendar.status === 200 && painel.status === 200,
     `${site.status} ${agendar.status} ${painel.status} ${(site.html.match(/<html[^>]*>/) || [''])[0]}`);
   check('barbearia refeita: não espera de novo e a ficha mostra a direção criativa', !previa.esperaMotorNovo(bbA) && previa.info(bbA).criativo && previa.info(bbA).esperaMotor === false);
-  // Parecida demais com um site anterior: não sai sozinha (nem com nota 9 em tudo); só com a sua aprovação
+  // Parecida demais com um site anterior: não sai sozinha (nem aprovada no padrão 9,5); só com a sua aprovação
   st.aprovarAntes = false;
   storage.save('settings');
   const podiaSair = autosend.podeEnviar(bbA);
@@ -359,7 +362,7 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
   delete bbA.previa.semelhanca.parecido;
   st.aprovarAntes = true;
   storage.save('settings');
-  check('barbearia refeita, modo automático: com nota 9 em tudo sai sozinha; parecida demais com um site anterior, não sai (só com a sua aprovação)',
+  check('barbearia refeita, modo automático: aprovada no padrão 9,5, sai sozinha; parecida demais com um site anterior, não sai (só com a sua aprovação)',
     podiaSair && !parecidaSai && aprovadaSai, JSON.stringify({ podiaSair, parecidaSai, aprovadaSai }));
   await restaurada('mot-bb-falha', 'Barbearia Motor Falha', () => { QA.lancar = true; }, () => { QA.lancar = false; }, /O navegador caiu/, fx.BARBEARIA);
   await restaurada('mot-bb-sem-ia', 'Barbearia Motor Sem IA', () => { IA.erro = Object.assign(new Error('Resposta fora do formato (teste).'), { tipo: 'formato' }); }, () => { IA.erro = null; }, /a IA não montou o projeto/, fx.BARBEARIA);
@@ -406,7 +409,7 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
   delete pizza.previa.semelhanca.parecido;
   st.aprovarAntes = true;
   storage.save('settings');
-  check('pizzaria refeita, modo automático: com nota 9 em tudo sai sozinha; parecida demais com um site anterior, não sai sozinha',
+  check('pizzaria refeita, modo automático: aprovada no padrão 9,5, sai sozinha; parecida demais com um site anterior, não sai sozinha',
     podiaSairPz && !parecidaSaiPz, JSON.stringify({ podiaSairPz, parecidaSaiPz }));
   await restaurada('mot-pz-falha', 'Pizzaria Motor Falha', () => { QA.lancar = true; }, () => { QA.lancar = false; }, /O navegador caiu/, fx.PIZZARIA);
 

@@ -18,7 +18,8 @@
  * e a mensagem com o link (src/ia.js). O envio em si nunca espera a IA.
  *
  * Aprovação (padrão: ligada): só sai a empresa que você aprovou na aba Aprovar (o site e a mensagem
- * daquela versão), na ordem da fila. Sem a aprovação, só saem sites com nota 9 ou mais em tudo.
+ * daquela versão), na ordem da fila. Sem a aprovação, só saem sites com status "Aprovado" (média 9,5 ou mais,
+ * nenhum critério abaixo de 9 e as outras condições da liberação: src/site/revisao.js).
  * O link do site é aberto de novo logo antes de cada envio: se não abrir, a mensagem não sai.
  *
  * Travas: a última conferência é feita logo antes de a mensagem sair, depois do "digitando..."
@@ -211,8 +212,9 @@ function falhaPendente(l) {
 
 /**
  * Pode sair agora: mensagem pronta, site pronto (montado, sem erro, link validado, ativo) e aprovado
- * por você. Sem a aprovação ligada, só site com nota 9 ou mais em tudo ("publicada") e que não ficou parecido demais
- * com um site anterior.
+ * por você. Sem a aprovação ligada, só o site com status "Aprovado" (src/site/revisao.js: média 9,5 ou mais, nenhum
+ * critério abaixo de 9, testes, telas, link, sem erro crítico, sem informação inventada, demonstração identificada e
+ * diferente dos sites anteriores).
  */
 function podeEnviar(l) {
   if (!ia.pronta(l)) return false;
@@ -226,7 +228,8 @@ function podeEnviar(l) {
   if (previa.esperaMotorNovo(l)) return false;
   // Motor novo: o site parecido demais com um anterior espera você (como o abaixo do padrão)
   if (previa.parecidaDemais(l)) return false;
-  return Boolean(l.previa && l.previa.versao === 2 && l.previa.situacao === 'publicada');
+  // Padrão de qualidade: sozinho, só o site "Aprovado" (o resto fica em "Aguardando revisão manual")
+  return Boolean(l.previa && l.previa.versao === 2 && previa.status(l) === 'aprovado');
 }
 
 /**
@@ -377,7 +380,7 @@ function describe(now = Date.now()) {
   const semMontar = falhas ? ` ${falhas === 1 ? '1 empresa não deu' : `${falhas} empresas não deram`} para montar: veja o motivo na aba Aprovar e clique em Tentar de novo.` : '';
   const aPreparar = fila.some(l => !preparada(l) && !previa.desativada(l) && !falhaPendente(l));
   if (esperando && (esperando >= PREPARAR_A_FRENTE || !aPreparar)) {
-    return { ...base, state: 'aguardando_aprovacao', message: (previa.aprovarAntes() ? aprovar.trim() : `Nenhum site com nota 9 ou mais (e diferente dos anteriores) para enviar sozinho.${aprovar}`) + semMontar };
+    return { ...base, state: 'aguardando_aprovacao', message: (previa.aprovarAntes() ? aprovar.trim() : `Nenhum site aprovado no padrão (média 9,5 ou mais, nenhum critério abaixo de 9 e todos os testes) para enviar sozinho.${aprovar}`) + semMontar };
   }
   if (!aPreparar && falhas) return { ...base, state: 'falha_montagem', message: semMontar.trim() };
   // O limite de gasto só segura sites e mensagens novos: um já pronto (e pago) ainda sai

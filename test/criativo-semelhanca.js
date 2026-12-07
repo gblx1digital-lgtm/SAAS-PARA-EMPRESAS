@@ -270,8 +270,10 @@ const urb = caso('urbana-letreiro');
     if (c.problemas.length) throw new Error(`conferência: ${c.problemas.join(' ')}`);
     return { projeto: c.projeto, bruto: c.bruto, trocas: c.trocas, custo: 0 };
   };
-  const notas9 = { notas: Object.fromEntries(revisao.IDS.map(id => [id, { nota: 9, motivo: 'Atende ao padrão.', correcao: '' }])), resumo: 'Bom.' };
-  ia.revisarSite = async (lead, opts = {}) => { IA.revisoes.push(opts); return { json: copia(notas9), custo: 0 }; };
+  // Notas 10 e, na conferência abaixo, as evidências da conferência nova: os sites passam no padrão 9,5 (o que segura
+  // o site parecido é só a semelhança)
+  const notas10 = { notas: Object.fromEntries(revisao.IDS.map(id => [id, { nota: 10, motivo: 'Atende ao padrão.', correcao: '' }])), resumo: 'Bom.' };
+  ia.revisarSite = async (lead, opts = {}) => { IA.revisoes.push(opts); return { json: copia(notas10), custo: 0 }; };
 
   // Conferência simulada: devolve a assinatura que o teste escolhe (a lista vai sendo consumida; a última se repete),
   // e, na odontologia, as medições pedidas para a clínica (nenhum problema, a não ser que o teste peça)
@@ -291,6 +293,7 @@ const urb = caso('urbana-letreiro');
     const a = QA.assinaturas.length > 1 ? QA.assinaturas.shift() : QA.assinaturas[0];
     return {
       disponivel: true, ok: true, erros: [], avisos: av.problemas.map(p => p.texto), tetos, motivosTeto, medidas: {}, interacoes: {}, capturas: [], duracaoMs: 1,
+      telas: [360, 390, 430, 768, 1440], testes: [{ nome: 'menu', largura: 390, essencial: true, ok: true }], demonstracao: { ok: true, falta: [] }, textos: { suspeitos: [], secoes: [] },
       ...(odonto ? { odonto: { medidas, problemas: av.problemas, avisos: av.avisos, erro: '' } } : {}),
       ...(assinatura && a ? { assinatura: copia(a) } : {}),
       // O estilo exclusivo medido com e sem ele (src/site/qa-estilo.js): o que o teste disser que ele quebrou

@@ -194,13 +194,14 @@ Para cada empresa da fila, a IA monta um **site de demonstração completo, com 
 
    A IA não escreve a página: o sistema monta o site com um acervo de peças testadas e confere cada escolha. Para empresas parecidas não ficarem iguais, a IA recebe as direções dos últimos sites, e o site pronto é comparado com os anteriores.
 3. **Conferência do projeto:** o sistema arruma o que dá sozinho (sem fotos boas, abertura sem foto; galeria só com 3 fotos boas ou mais; tira a frase que fala de avaliação ou repete o horário) e devolve para a IA reescrever o que sair das regras: preço, telefone, link, emoji, chavão ("Bem-vindo", "qualidade e excelência"...) e texto que ficou faltando depois da limpeza. Se a API recusar o formato do pedido (o "molde" do JSON), o sistema repete sem ele, pedindo o JSON pelo texto, e a conferência é a mesma.
-4. **Conferência no navegador:** o Chromium abre o site no celular (360 px), no tablet (768 px) e no computador (1440 px), tira as capturas e mede:
+4. **Conferência no navegador:** o Chromium abre o site no celular (360, 390 e 430 px), no tablet (768 px) e no computador (1440 px), tira as capturas e mede (veja [Evidências da conferência](#evidências-da-conferência)):
    - rolagem lateral, texto cortado, contraste, imagens quebradas e erros;
    - tamanho dos botões no celular;
-   - se o menu, o filtro, as fotos, as perguntas e o formulário funcionam;
+   - se o menu (e os links dele), os botões principais, o filtro, as fotos, as perguntas, o carrossel, as abas, o mapa e o formulário funcionam, no celular de 390 px e no computador;
+   - a fluidez e o desempenho num celular lento (processador 4 vezes mais lento e rede 4G);
    - as animações, inclusive com movimento reduzido;
-   - o peso e a estabilidade da página;
-   - na barbearia e na odontologia: um agendamento completo, até a confirmação, e o painel, no celular (veja [Barbearias](#barbearias-agendamento-online-e-painel-do-dono) e [Odontologia](#odontologia-site-agendamento-de-consultas-e-painel-do-consultório)).
+   - os textos da página montada e o que aparece no computador e some no celular;
+   - na barbearia e na odontologia: um agendamento completo, até a confirmação, e o painel, no celular e no computador (veja [Barbearias](#barbearias-agendamento-online-e-painel-do-dono) e [Odontologia](#odontologia-site-agendamento-de-consultas-e-painel-do-consultório)).
 5. **Nota:** a IA vê as capturas e as medições e dá nota de 0 a 10 em 10 critérios: impacto visual, personalização, identidade, celular, textos, fluidez, animações, funcionalidades, desempenho e potencial comercial.
    - Onde o navegador mediu um problema, vale a nota menor, com o motivo medido.
    - Se algum critério ficar abaixo de 9, a IA refaz o projeto sabendo o que corrigir e o site é conferido de novo. São 2 rodadas, e fica a melhor.
@@ -209,10 +210,35 @@ Para cada empresa da fila, a IA monta um **site de demonstração completo, com 
 7. **Mensagem:** a IA escreve a mensagem já com o link, contando o que o site realmente tem.
 8. **Aprovar:** a empresa aparece na aba **Aprovar**. Cada passo fica no histórico da empresa.
 
-**Situação do site:**
+**Situação do site** (a nota da rodada):
 - **Publicada:** nota 9 ou mais em todos os critérios e nenhum erro.
 - **Abaixo do padrão:** algum critério abaixo de 9, ou sem nota. Dá para aprovar assim mesmo (o sistema pede confirmação) ou refazer.
 - **Com erro:** erro técnico ou link que não abriu. Não pode ser aprovado nem enviado; clique em **Refazer site**.
+
+**Padrão de qualidade e status:** para sair sozinho, o site precisa de **média 9,5 ou mais** nos 10 critérios e **nenhum critério abaixo de 9**. Os critérios e o rigor das notas são os mesmos; só muda o que é preciso para o envio automático. Cada site tem um status, no cartão da aba **Aprovar** e na ficha:
+
+| Status | Quando |
+|---|---|
+| **Aguardando criação** | Na fila para montar. |
+| **Em desenvolvimento** | A IA está fazendo o projeto, ou o site está sendo montado. |
+| **Em avaliação** | Na conferência no navegador ou na nota. |
+| **Em correção automática** | A IA está refazendo o que ficou abaixo do padrão, ou o sistema está ajustando a estrutura. |
+| **Aprovado** | Passou em todas as condições abaixo: pode sair sozinho. |
+| **Aguardando revisão manual** | Falhou em alguma condição (o cartão mostra o motivo de cada uma): só sai com a sua aprovação. |
+| **Reprovado** | Erro técnico ou link que não abriu: não pode ser aprovado nem enviado. Clique em **Refazer site**. |
+
+As 9 condições do **Aprovado** (cada uma que falha aparece com o motivo):
+1. média 9,5 ou mais, sem arredondar (9,45 não vale);
+2. nenhum critério abaixo de 9;
+3. os testes de uso essenciais aprovados (menu, botões principais, agendamento, painel, pedido e formulário). Um teste secundário que falha (botão flutuante, filtro, fotos ampliadas, perguntas, mapa, carrossel ou abas) não bloqueia sozinho, mas deixa **funcionalidades** com no máximo 9; dois, com no máximo 8;
+4. o site verificado no celular (360, 390 e 430 px), no tablet e no computador;
+5. o link público validado;
+6. nenhum erro crítico;
+7. nenhuma informação comercial inventada: frases com números ou afirmações que não estão na ficha (anos de experiência, quantidade de clientes, prêmios, especialidades...) seguram o site até você conferir;
+8. a demonstração identificada: o aviso de demonstração no site, no agendamento e no painel, e o selo "Imagem ilustrativa" em cada foto do banco de imagens;
+9. não ficou parecido demais com um site anterior.
+
+O que a conferência não verificou conta como falha. Por isso, os sites feitos antes deste padrão (sem as evidências novas) ficam em **Aguardando revisão manual**, mesmo com nota 9 em tudo, e os que você já aprovou continuam aprovados.
 
 **Quando não dá para montar:** se a IA recusar o pedido, faltar crédito ou o sistema reiniciar no meio (por exemplo, numa atualização do Railway), a empresa aparece no topo da aba **Aprovar** com "Não ficou pronto", a etapa em que parou, o motivo e o botão **Tentar de novo**. Nada é enviado.
 - O mesmo aviso aparece na ficha da empresa e na caixa de **Escrever um exemplo**.
@@ -250,11 +276,12 @@ Para cada empresa da fila, a IA monta um **site de demonstração completo, com 
   - **Ver ficha** e **Pular empresa**.
 - As aprovadas ficam embaixo, com **Desfazer aprovação**. Se você refizer o site ou editar a mensagem, precisa aprovar de novo.
 
-**Com o robô ligado:** ele só envia as aprovadas, na ordem da fila, no horário e nos limites de sempre. Logo antes de enviar, confere de novo se o link abre. Se você desligar **Aprovar cada empresa antes do envio**, o robô envia sozinho, mas só os sites **Publicada** (nota 9 ou mais em tudo).
+**Com o robô ligado:** ele só envia as aprovadas, na ordem da fila, no horário e nos limites de sempre. Logo antes de enviar, confere de novo se o link abre. Se você desligar **Aprovar cada empresa antes do envio**, o robô envia sozinho, mas só os sites **Aprovado** (média 9,5 ou mais, nenhum critério abaixo de 9 e as outras condições). Os outros esperam você na aba **Aprovar**.
 
 **Ficha da empresa → Site da empresa:**
-- situação, nota, capturas, notas por critério e estratégia;
-- **histórico:** criado, conferido, nota, melhorado, publicado, link validado, aprovado, enviado, primeira abertura, desativado e exportado;
+- status, situação, nota, capturas, notas por critério e estratégia;
+- **liberação:** as 9 condições do padrão, com o motivo de cada uma que falhou;
+- **histórico:** criado, conferido, nota, melhorado, publicado, link validado, liberação, aprovado, enviado, primeira abertura, desativado e exportado;
 - os mesmos botões do cartão, mais aprovar e desfazer a aprovação.
 
 **Desativar:** o link passa a mostrar que a demonstração foi desativada (código 410) e a empresa não recebe a mensagem. **Reativar** volta ao normal.
@@ -297,8 +324,9 @@ Para cada empresa da fila, a IA monta um **site de demonstração completo, com 
 - As fotos contam na cota de fotos do Google Places: até 8 por site, baixadas uma vez só.
 
 **Servidor:**
-- O `Dockerfile` instala o Chromium. A imagem fica uns 300 MB maior, e cada site usa uns 300 MB a mais de memória por alguns segundos.
-- Sem o Chromium, o site sai sem conferência e sem nota: fica **Abaixo do padrão**, e o modo automático não o envia.
+- O `Dockerfile` instala o Chromium. A imagem fica uns 300 MB maior, e cada site usa uns 300 MB a mais de memória durante a conferência.
+- A conferência completa leva de 2 a 3 minutos por rodada (5 larguras, testes de uso, capturas de cada seção e a medição no celular lento), um site por vez.
+- Sem o Chromium, o site sai sem conferência e sem nota: fica **Abaixo do padrão** (status **Aguardando revisão manual**), e o modo automático não o envia.
 
 **Limitações:**
 - O Google não traz cardápio, preços nem logo. Por isso há os itens "exemplo" e o logo em texto, e a cor da marca é deduzida das fotos.
@@ -313,6 +341,42 @@ Para cada empresa da fila, a IA monta um **site de demonstração completo, com 
 3. No Railway, em **Variables**, crie `PREVIA_URL` com `https://previa.seudominio.com.br`.
 
 > ⚠️ Mensagem com link para quem não tem o seu número aumenta a chance de denúncia e de bloqueio do chip. Mantenha poucas por dia (como 20), o chip só de prospecção e as proteções do envio. O site de demonstração não substitui o site definitivo, feito com o material da empresa para quem se interessar (veja [Sites dos clientes](#sites-dos-clientes)).
+
+### Evidências da conferência
+
+A conferência no navegador junta as evidências que a nota e a liberação usam. Tudo roda no modo demonstração: nenhuma consulta, pedido ou mensagem de verdade.
+
+**Larguras:** celular de 360, 390 e 430 px, tablet de 768 px e computador de 1440 px. As medições de estrutura (espaço vazio, trecho sem foto, botão na primeira tela, foto esticada) rodam nos 3 celulares e no computador; um problema do celular de 390 ou 430 px só conta se não apareceu no de 360.
+
+**Capturas** (novas a cada rodada):
+- a primeira tela nas 5 larguras e a página inteira em 390 e 1440 px;
+- cada seção, em 390 e 1440 px;
+- o agendamento (serviço, horário e confirmação) e o painel (início e agenda), em 390 e 1440 px;
+- os estados depois do clique: menu aberto, formulário com erro e preenchido, janela da demonstração, pergunta aberta, foto ampliada, carrossel e abas.
+
+**Testes de uso** (em 390 e 1440 px; os que o site não tem contam como "não se aplica"):
+- **essenciais:** menu e os links dele (chegam na seção), botão principal, barra do celular, janela da demonstração, formulário (o pedido, na pizzaria), agendamento, painel e o site com o movimento reduzido. Um essencial que falha é erro técnico: o site fica **Reprovado** até ser refeito;
+- **secundários:** botão flutuante, filtro do catálogo, fotos ampliadas, perguntas, mapa, carrossel e abas. Um que falha deixa **funcionalidades** com no máximo 9; dois, com no máximo 8.
+
+**Fluidez e desempenho** (celular de 390 px com o processador 4 vezes mais lento e rede 4G):
+
+| Medida | Excelente (desempenho 10) | Bom (9) | Aceitável (8) |
+|---|---|---|---|
+| Maior elemento na tela (LCP) | até 2 s | até 2,5 s | até 4 s |
+| Mudança de layout (CLS) | até 0,05 | até 0,1 | até 0,25 |
+| Bloqueio do processador (TBT) | até 150 ms | até 300 ms | até 600 ms |
+| Peso inicial | até 1,2 MB | até 1,6 MB | até 2,5 MB |
+
+- Fotos bem maiores que o tamanho em que aparecem e a foto da abertura carregando sob demanda também baixam o desempenho.
+- **Fluidez:** quadros atrasados e pausas na rolagem, mudança de layout ao rolar e o clique no menu deixando a seção no alto da tela.
+- **Animações:** quanto tempo cada bloco leva para aparecer depois de entrar na tela (nenhum pode ficar invisível), animações lentas ou sem fim e, com o movimento reduzido ligado, nenhuma animação rodando.
+- A rolagem é medida sem forçar a velocidade e respeitando o movimento reduzido.
+
+**Textos da página montada:** quantas vezes aparecem o nome e a cidade, frases repetidas, expressões genéricas ("atendimento de qualidade"...), títulos com mais de 4 linhas no celular e as afirmações que não estão na ficha (anos de experiência, número de clientes, prêmios, credenciais, porcentagens, preços, promessas de resultado e avaliações). Estas últimas seguram o site em **Aguardando revisão manual**.
+
+**Escondido no celular:** botões, horários e títulos que aparecem no computador e somem no celular deixam **celular** com no máximo 8.
+
+**Demonstração identificada:** o aviso de demonstração no site, no agendamento e no painel, e o selo "Imagem ilustrativa" em cada foto do banco de imagens.
 
 ### Direção criativa de cada site
 

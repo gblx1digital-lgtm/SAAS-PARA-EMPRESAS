@@ -348,6 +348,12 @@ table.log td { padding: 8px; border-bottom: 1px solid #f3f4f6; vertical-align: t
 .pill.sit-com_erro { background: #fee2e2; color: #b91c1c; }
 .pill.sit-montando { background: #e0f2fe; color: #075985; }
 .pill.sit-desativada, .pill.sit-antiga { background: #f3f4f6; color: #4b5563; }
+/* Os 7 status do site (padrão de qualidade) */
+.pill.st-aprovado { background: #dcfce7; color: #166534; }
+.pill.st-revisao_manual { background: #fef3c7; color: #92400e; }
+.pill.st-reprovado { background: #fee2e2; color: #b91c1c; }
+.pill.st-em_desenvolvimento, .pill.st-em_avaliacao, .pill.st-em_correcao { background: #e0f2fe; color: #075985; }
+.pill.st-aguardando_criacao { background: #f3f4f6; color: #4b5563; }
 
 .spin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #bae6fd; border-top-color: #0369a1; flex-shrink: 0; animation: girar 0.9s linear infinite; display: inline-block; }
 .spin-sm { width: 12px; height: 12px; border-width: 2px; }
@@ -388,6 +394,13 @@ table.log td { padding: 8px; border-bottom: 1px solid #f3f4f6; vertical-align: t
 .notas-motivos ul, .hist ul { margin: 6px 0 0; padding-left: 18px; }
 .notas-motivos li, .hist li { margin-bottom: 4px; overflow-wrap: anywhere; }
 .notas-texto { margin: 8px 0 0; }
+.liberacao { margin-top: 10px; }
+.lib-lista { list-style: none; margin: 6px 0 0; padding: 0; }
+.lib-lista li { display: flex; gap: 6px; margin-bottom: 4px; overflow-wrap: anywhere; }
+.lib-marca { flex: none; font-weight: 700; }
+.lib-sim .lib-marca { color: var(--green); }
+.lib-nao .lib-marca { color: var(--red); }
+.lib-ok { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 8px 12px; margin: 10px 0 0; }
 dl.estrategia { margin-top: 12px; grid-template-columns: 110px minmax(0, 1fr); font-size: 0.88rem; }
 dl.estrategia ul { margin: 0; padding-left: 16px; }
 .ap-ok { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 8px 12px; margin: 8px 0 0; }

@@ -223,7 +223,8 @@ check('volume: sem como conferir o disco, conta como sem volume', !vv.persistent
 // ─── IA falsa (no lugar da Anthropic) ───────────────────────────────────────
 // Por padrão escreve uma mensagem que passa na conferência, com os dados do pedido. Para os sites:
 // o projeto é o da empresa fictícia do mesmo nicho (test/fixtures/sites.js, escrito como a IA
-// escreveria), ajustado ao número de fotos; a revisão dá a nota da vez (IA.notas, padrão 9).
+// escreveria), ajustado ao número de fotos; a revisão dá a nota da vez (IA.notas, padrão 10: o site que passa no
+// padrão de qualidade e sai sozinho no modo automático).
 // IA.queue: próximas respostas programadas ({ status, body } = erro HTTP; { json, stop_reason, usage, cerca } = resposta;
 // cerca: o JSON vem dentro de ```json, como a IA às vezes responde quando o pedido vai sem o schema).
 const IA = { calls: [], queue: [], notas: [], url: '' };
@@ -359,7 +360,7 @@ const iaServer = http.createServer((req, res) => {
     }
     const json = next && next.json ? next.json
       : tipo === 'projeto' ? projetoFalso(body)
-      : tipo === 'revisao' ? revisaoFalsa(IA.notas.length ? IA.notas.shift() : 9)
+      : tipo === 'revisao' ? revisaoFalsa(IA.notas.length ? IA.notas.shift() : 10)
       : mensagemFalsa(body);
     const usage = (next && next.usage) || (tipo === 'mensagem' ? { input_tokens: 900, output_tokens: 300, cache_creation_input_tokens: 0, cache_read_input_tokens: 2000 }
       : { input_tokens: 6000, output_tokens: 4000, cache_creation_input_tokens: 0, cache_read_input_tokens: 5000 });
@@ -1084,6 +1085,7 @@ async function testesDaPrevia() {
 
     // 1. Clínica com 5 fotos: projeto, conferência, nota 9, publicação, link validado e mensagem
     n0 = IA.calls.length;
+    IA.notas.push(9);
     r = await c('POST', '/api/leads/emp-601/previa', {});
     check('site: montar responde na hora; a tela acompanha a etapa', r.s === 200 && r.json.previa.montando === true && r.json.previa.etapa && r.json.previa.etapa.texto, JSON.stringify(r.json.previa));
     let f = await esperarSite('emp-601');
@@ -1104,6 +1106,12 @@ async function testesDaPrevia() {
     check('site: a revisão recebe a ficha, o projeto e as medições do navegador', rev1 && /<ficha>/.test(textoDo(rev1.body)) && /<projeto>/.test(textoDo(rev1.body)) && /<medicoes>/.test(textoDo(rev1.body)) && rev1.body.stream === true, rev1 ? textoDo(rev1.body).slice(0, 200) : '');
     check('site: nota 9 em tudo → publicado, com o link validado', pv1.situacao === 'publicada' && pv1.qualidade.media === 9 && pv1.qualidade.minima === 9 &&
       pv1.qualidade.notas.length === 10 && pv1.qualidade.notas.every(n => n.nome && n.nota === 9) && pv1.validadaEm && pv1.pronta === true && !pv1.linkErro, JSON.stringify(pv1).slice(0, 500));
+    // Padrão de qualidade: 9 em tudo não basta para sair sozinho (média 9, precisa de 9,5); o resto da liberação passa
+    // (testes de uso, as 5 larguras, link, sem erro, sem informação inventada, demonstração identificada)
+    check('padrão 9,5: com 9 em tudo, o status é "Aguardando revisão manual" e só a média falha, com o motivo', pv1.status === 'revisao_manual' && pv1.statusTexto === 'Aguardando revisão manual' &&
+      pv1.liberacao && pv1.liberacao.ok === false && pv1.liberacao.itens.length === 9 && pv1.liberacao.falhas.map(x => x.id).join() === 'media' &&
+      /Média 9 \(precisa de 9,5\)/.test(pv1.liberacao.falhas[0].motivo) && pv1.metaMedia === 9.5, JSON.stringify({ st: pv1.status, lib: pv1.liberacao }));
+    check('padrão 9,5: o histórico do site registra a liberação', pv1.historico.some(h => h.tipo === 'liberacao' && /^Aguardando revisão manual\. Média 9/.test(h.detalhe)), JSON.stringify(pv1.historico.slice(-3)));
     check('site: link próprio, difícil de adivinhar, no endereço público', /^clinica-sorriso-leve-[a-z0-9]{6}$/.test(slug1) && pv1.url === `${BASE}/p/${slug1}`, pv1.url);
     // Odontologia (motor de direção criativa): a combinação mostra a estrutura do site, e a ficha, a direção criativa da IA
     check('site: estratégia da IA na ficha (dor, ação, oportunidades) e a combinação visual com a estrutura do site', pv1.analise && pv1.analise.acao === 'agendamento' && pv1.analise.oportunidades.length === 2 &&
@@ -1333,8 +1341,10 @@ async function testesDaPrevia() {
     PROXY.quebrado = false;
     check('publicação com o link fora do ar: site "com erro", sem mensagem', f.previa.situacao === 'com_erro' && /não abriu/.test(f.previa.linkErro) && f.mensagemIA.texto === null && f.previa.url === url3,
       JSON.stringify({ s: f.previa.situacao, e: f.previa.linkErro, m: f.mensagemIA.texto }));
+    check('publicação com o link fora do ar: o status é "Reprovado", com o motivo do link', f.previa.status === 'reprovado' && f.previa.statusTexto === 'Reprovado' &&
+      f.previa.liberacao.falhas.some(x => x.id === 'link' && /não abriu/.test(x.motivo)) && f.previa.liberacao.falhas.some(x => x.id === 'erros'), JSON.stringify({ st: f.previa.status, lib: f.previa.liberacao }));
     r = await c('POST', '/api/leads/emp-603/aprovar', {});
-    check('site com erro não pode ser aprovado', r.s === 409 && /com erro/.test(r.json.error), JSON.stringify(r.json));
+    check('site reprovado não pode ser aprovado', r.s === 409 && /reprovado/.test(r.json.error), JSON.stringify(r.json));
     // Notas abaixo de 9 nas 2 rodadas: "abaixo do padrão" (dá para aprovar, com aviso)
     n0 = IA.calls.length;
     const pedidasAntes = fotosPedidas.length;
@@ -1346,16 +1356,17 @@ async function testesDaPrevia() {
     check('refazer: mesmo link, versão nova, fotos reaproveitadas (sem baixar de novo)', f.previa.url === url3 && f.previa.versaoSite === 3 && fotosPedidas.length === pedidasAntes && f.previa.fotos === 3,
       JSON.stringify({ u: f.previa.url, v: f.previa.versaoSite, f: fotosPedidas.length - pedidasAntes }));
 
-    // 7. Sem a aprovação (modo automático): só saem sites com nota 9 ou mais em tudo
+    // 7. Sem a aprovação (modo automático): só saem os sites "Aprovado" (média 9,5 ou mais, nenhum critério abaixo de 9 e
+    // as outras condições da liberação); os com 9 em tudo e o abaixo do padrão esperam você
     await c('PUT', '/api/settings', { aprovarAntes: false });
     await c('PUT', '/api/autosend', { enabled: true });
     await esperar(async () => (await enviados()).length >= 5, 20000);
     await sleep(500);
     env = await enviados();
     st = (await c('GET', '/api/autosend')).json;
-    check('modo automático: saem só os sites com nota 9 ou mais', env.length === 5 && !env.some(m => m.phone === phone(603)) && ['emp-606', 'emp-607', 'emp-608'].every(id => env.some(m => m.phone === phone(Number(id.slice(4))))),
+    check('modo automático: saem só os sites "Aprovado" (média 9,5 ou mais e nenhum critério abaixo de 9)', env.length === 5 && !env.some(m => m.phone === phone(603)) && ['emp-606', 'emp-607', 'emp-608'].every(id => env.some(m => m.phone === phone(Number(id.slice(4))))),
       JSON.stringify(env.map(m => m.phone)));
-    check('modo automático: o "abaixo do padrão" espera você na aba Aprovar', st.status.state === 'aguardando_aprovacao' && /nota 9 ou mais/.test(st.status.message) &&
+    check('modo automático: o "abaixo do padrão" espera você na aba Aprovar', st.status.state === 'aguardando_aprovacao' && /média 9,5 ou mais, nenhum critério abaixo de 9/.test(st.status.message) &&
       (await c('GET', '/api/aprovar')).json.aguardando.some(x => x.id === 'emp-603'), JSON.stringify(st.status));
     await c('PUT', '/api/autosend', { enabled: false });
     // No modo automático, aprovar um "abaixo do padrão" libera o envio dele (o robô está desligado: nada sai)
@@ -1440,7 +1451,7 @@ async function testesDaPrevia() {
     check('formato recusado: o pedido sem schema leva a instrução e o molde do JSON no fim', /Formato da resposta: responda só com um objeto JSON válido/.test(ultimoTexto(chF[1])) &&
       ultimoTexto(chF[1]).includes('"analise":{"segmento"') && chF[1].body.output_config.effort === 'medium' && /"notas":\{"impacto":\{"nota":0/.test(ultimoTexto(chF[3])), ultimoTexto(chF[1]).slice(-300));
     check('formato recusado: o JSON entre ``` é lido e o site sai com o projeto da IA, nota e mensagem', f.previa.situacao === 'publicada' && f.previa.origem === 'ia' && !f.previa.falha &&
-      f.previa.qualidade && f.previa.qualidade.media === 9 && (f.mensagemIA.texto || '').includes(f.previa.url), JSON.stringify({ s: f.previa.situacao, o: f.previa.origem, falha: f.previa.falha, q: f.previa.qualidade && f.previa.qualidade.media }));
+      f.previa.qualidade && f.previa.qualidade.media === 10 && (f.mensagemIA.texto || '').includes(f.previa.url), JSON.stringify({ s: f.previa.situacao, o: f.previa.origem, falha: f.previa.falha, q: f.previa.qualidade && f.previa.qualidade.media }));
     // A pizzaria é do motor de direção criativa: o pedido do projeto é o dele
     check('formato recusado: o servidor registra a troca', /A API recusou o formato do pedido \(projeto do site \(direção criativa\)\)/.test(log) && /A API recusou o formato do pedido \(revisão do site\)/.test(log), log.slice(-800));
     n1 = IA.calls.length;

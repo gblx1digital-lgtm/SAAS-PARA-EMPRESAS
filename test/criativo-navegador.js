@@ -752,7 +752,7 @@ async function pizzarias(browser) {
   // A conferência inteira numa pizzaria, como na montagem: sem agendamento online, a barra do celular leva ao formulário
   // do pedido, e a conferência não pode acusar erro técnico por isso
   const z = pizzaria('classica-moldura');
-  const conf = await qa.conferir(url(z), { pasta: path.join(DATA, 'conferencia-pizzaria'), odonto: 'pizzaria', tempoMax: 210000, assinatura: { nome: z.lead.name } });
+  const conf = await qa.conferir(url(z), { pasta: path.join(DATA, 'conferencia-pizzaria'), odonto: 'pizzaria', tempoMax: 420000, assinatura: { nome: z.lead.name } });
   check('qa.conferir (pizzaria): a barra do celular conferida pelo formulário do pedido, sem erro técnico',
     conf.disponivel && conf.ok && !conf.erros.length && conf.interacoes['barra do celular'] === 'ok' && !('barra de agendar' in conf.interacoes),
     JSON.stringify({ erros: conf.erros, barra: conf.interacoes['barra do celular'], agendar: conf.interacoes['barra de agendar'] }));

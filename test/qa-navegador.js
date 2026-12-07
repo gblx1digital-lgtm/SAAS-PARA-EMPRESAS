@@ -208,7 +208,7 @@ const COMPUTADOR = { largura: 1440, altura: 900, movel: false };
     console.log = logOriginal;
     const pasta = path.join(DATA_DIR, 'conferencia');
     const inicio = Date.now();
-    const TEMPO = 210000;
+    const TEMPO = 420000; // o máximo da conferência da odontologia no sistema (src/previa.js)
     const conf = await qa.conferir(`http://127.0.0.1:${port}/p/${slug}`, { pasta, odonto: true, tempoMax: TEMPO });
     const duracao = Date.now() - inicio;
     console.log(`     (conferência completa em ${Math.round(duracao / 1000)} s; o máximo da odontologia é ${TEMPO / 1000} s)`);
