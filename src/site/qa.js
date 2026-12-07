@@ -91,7 +91,8 @@ async function percorrerAgendamento(pg, { naPrimeiraTela } = {}) {
   await etapa('revisao');
   await pg.evaluate(() => document.getElementById('ag-confirmar').click());
   await etapa('confirmado');
-  confirmar(await pg.evaluate((consultorio) => (consultorio ? /Seu agendamento foi confirmado!|Solicitação recebida\. Aguardando confirmação do consultório\./ : /confirmado com sucesso/i)
+  // sem diferenciar maiúsculas: o estilo do site pode pôr o título da confirmação em caixa alta (o innerText vem assim)
+  confirmar(await pg.evaluate((consultorio) => (consultorio ? /Seu agendamento foi confirmado!|Solicitação recebida\. Aguardando confirmação do consultório\./i : /confirmado com sucesso/i)
     .test(document.getElementById('ag-tela').innerText), od), 'a confirmação não apareceu');
 }
 
@@ -494,7 +495,8 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
         await espera(500);
         confirmar(await page.evaluate(() => document.querySelector('.flutuante').classList.contains('visivel')), 'o botão do WhatsApp não apareceu depois da abertura');
       });
-      await tentar('barra de agendar', async () => {
+      // Com agendamento online, o botão da barra leva para ele; sem (a pizzaria), para o formulário da própria página
+      await tentar(comAgenda ? 'barra de agendar' : 'barra do celular', async () => {
         if (!(await tem('.barra-agendar'))) return 'não se aplica';
         await page.evaluate(() => { const h = document.querySelector('.hero'); window.scrollTo(0, (h ? h.offsetTop + h.offsetHeight : 600) + 300); });
         await espera(600);
@@ -502,10 +504,14 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
           const b = document.querySelector('.barra-agendar');
           const a = b.querySelector('a.btn');
           const caixa = b.getBoundingClientRect();
-          return { visivel: b.classList.contains('visivel') && getComputedStyle(b).visibility !== 'hidden' && caixa.bottom <= window.innerHeight + 1, href: a ? a.getAttribute('href') : '' };
+          const href = a ? a.getAttribute('href') || '' : '';
+          let alvo = false;
+          try { alvo = /^#./.test(href) && Boolean(document.getElementById(decodeURIComponent(href.slice(1)))); } catch (e) { /* endereço inválido */ }
+          return { visivel: b.classList.contains('visivel') && getComputedStyle(b).visibility !== 'hidden' && caixa.bottom <= window.innerHeight + 1, href, alvo };
         });
-        confirmar(r.visivel, 'a barra "Agendar horário" não apareceu depois da abertura');
-        confirmar(/\/agendar$/.test(r.href), 'o botão da barra não leva para o agendamento');
+        confirmar(r.visivel, comAgenda ? 'a barra "Agendar horário" não apareceu depois da abertura' : 'a barra do celular não apareceu depois da abertura');
+        if (comAgenda) confirmar(/\/agendar$/.test(r.href), 'o botão da barra não leva para o agendamento');
+        else confirmar(r.alvo, 'o botão da barra não leva para o formulário da página');
       });
       registrar(tela, await medirLayout(page), log);
       await medirOdonto(page, tela);

@@ -20,7 +20,8 @@
  *   (qa.conferir) mede o estilo em 360, 768 e 1440 px sem acusar nada;
  * - a assinatura visual sai igual em duas medições;
  * - as páginas de agendamento e de painel ficam com as cores e as fontes do site, sem o motor novo (html.v3) e sem o
- *   estilo exclusivo;
+ *   estilo exclusivo; o percurso da conferência no agendamento chega à confirmação mesmo com o título dela em caixa alta
+ *   pelo estilo do site;
  * - as 8 barbearias do acervo (test/fixtures/criativo-casos-barbearia.js), na demonstração: as mesmas conferências de
  *   cada cabeçalho, primeira dobra e página inteira; os convites para agendar (o botão principal, o "Agendar" de cada
  *   serviço, a equipe e os próximos horários) abrem o agendamento no ponto certo; as páginas de agendamento e de painel
@@ -29,7 +30,8 @@
  *   cada cabeçalho, primeira dobra e página inteira (a barra do celular leva ao pedido); os convites para pedir levam ao
  *   formulário do pedido; o pedido vazio não sai (os campos marcados e o erro à vista); a escolha entre entrega e
  *   retirada mostra e esconde o endereço; o pedido preenchido abre a janela da demonstração com a mensagem pronta, sem
- *   abrir o WhatsApp.
+ *   abrir o WhatsApp; a conferência inteira (qa.conferir) numa pizzaria, sem erro técnico (a barra do celular conferida
+ *   pelo formulário do pedido, sem agendamento online).
  */
 const fs = require('fs');
 const os = require('os');
@@ -543,6 +545,18 @@ async function assinaturaEPaginas(browser) {
     JSON.stringify(a.map((r, i) => r.erro || (medida(r) === medida(b[i]) ? 'igual' : 'diferente'))));
 
   for (const id of ['luxo-ponta', 'urbana-letreiro']) await paginasDoSite(browser, porId(id), id);
+
+  // O agendamento até a confirmação, como a conferência percorre: o estilo desta clínica põe o título da confirmação em
+  // caixa alta (o innerText vem assim), e o percurso não pode acusar erro por isso
+  const x = porId('urbana-letreiro');
+  const { ctx, page, v } = await abrir(browser, url(x, '/agendar'), { largura: 360, altura: 740, movel: true, nome: 'agendamento urbana-letreiro' });
+  let erro = '';
+  try { await qa.percorrerAgendamento(page); } catch (e) { erro = e.message; }
+  const caixaAlta = await page.evaluate(() => { const t = document.getElementById('ag-tela'); return Boolean(t) && /SEU AGENDAMENTO FOI CONFIRMADO!/.test(t.innerText); });
+  check('agendamento (urbana-letreiro): o percurso da conferência chega à confirmação, mesmo com o título em caixa alta pelo estilo do site',
+    !erro && caixaAlta, erro || 'o título da confirmação não ficou em caixa alta');
+  check('agendamento (urbana-letreiro): sem erros no console', !v.erros.length, v.erros.slice(0, 4).join('\n'));
+  await ctx.close();
 }
 
 /** As páginas de agendamento e de painel de um site do motor novo: as cores e as fontes do site, sem html.v3 e sem o estilo exclusivo. */
@@ -722,6 +736,13 @@ async function pizzarias(browser) {
     check(`${pre}: sem erros no console`, !v.erros.length, v.erros.slice(0, 4).join('\n'));
     await ctx.close();
   }
+  // A conferência inteira numa pizzaria, como na montagem: sem agendamento online, a barra do celular leva ao formulário
+  // do pedido, e a conferência não pode acusar erro técnico por isso
+  const z = pizzaria('classica-moldura');
+  const conf = await qa.conferir(url(z), { pasta: path.join(DATA, 'conferencia-pizzaria'), odonto: 'pizzaria', tempoMax: 210000, assinatura: { nome: z.lead.name } });
+  check('qa.conferir (pizzaria): a barra do celular conferida pelo formulário do pedido, sem erro técnico',
+    conf.disponivel && conf.ok && !conf.erros.length && conf.interacoes['barra do celular'] === 'ok' && !('barra de agendar' in conf.interacoes),
+    JSON.stringify({ erros: conf.erros, barra: conf.interacoes['barra do celular'], agendar: conf.interacoes['barra de agendar'] }));
 }
 
 (async () => {
