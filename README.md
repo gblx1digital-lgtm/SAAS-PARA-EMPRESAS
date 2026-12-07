@@ -415,6 +415,7 @@ A metodologia nova avalia o site montado com evidências e corrige só o que fic
 - **Convite dividido** (o pedido da pizzaria, o agendamento): no computador, o texto e o botão acompanham a rolagem ao lado do formulário (antes, a coluna da esquerda ficava vazia embaixo deles).
 - **Cardápio em tabela** (itens sem botões): no computador, em duas colunas (antes, ocupava só a metade esquerda da largura).
 - **Cabeçalho "lateral" numa coluna** (as dúvidas em acordeão, o processo numerado): no computador, o rótulo fica em cima do título (antes, ao lado dele, numa coluna fixa que deixava o título com menos de 100 px e partia as palavras: "Perguntas" virava uma letra por linha em 1024 px).
+- **Fontes:** a página pré-carrega também a fonte do texto, não só a do título. Antes, os selos e os botões da primeira dobra apareciam primeiro na fonte reserva, mais larga, e a linha dos selos quebrava; quando a fonte chegava, a abertura pulava (na panorâmica, a foto grande descia e subia 33 px: CLS 0,17 no computador, que limitava o desempenho a 7). Com a fonte pré-carregada, o CLS fica 0.
 
 **Medições acertadas na calibração** (para um site bom não perder nota à toa; o rigor é o mesmo):
 - a animação sem fim conta só a parte que aparece (a faixa do letreiro é mais larga que a tela, mas só um pedaço aparece);

@@ -553,7 +553,9 @@ function pagina(lead, opts = {}) {
   const janelas = P.janelas({ ...c, galeria: fotos.galeria, tem: (tipo) => (tipo === 'galeria' ? temGaleria : c.tem(tipo)) });
   // Cabeça: as fontes da tipografia (no máximo 2 famílias e 4 arquivos), a foto da primeira dobra e os arquivos do motor
   const ft = fontes.fontesDe(dna.tipografia, dna.detalhe, '');
-  const preFontes = [...new Set([ft.preload, ft.arquivos[1]].filter(Boolean))].slice(0, 2);
+  // Com as peças revistas, também a fonte do texto: os selos e os botões da primeira dobra aparecem nela desde o começo
+  // (chegando depois, o texto na fonte reserva, mais larga, quebrava a linha e a abertura pulava ao carregar)
+  const preFontes = [...new Set([ft.preload, ft.arquivos[1], TK.comPecas(dna) ? ft.texto : ''].filter(Boolean))].slice(0, TK.comPecas(dna) ? 3 : 2);
   const capaPreload = capa
     ? `<link rel="preload" as="image" href="${esc(c.r.foto(capa.k, 800))}" imagesrcset="${P.LARGURAS.map(w => `${esc(c.r.foto(capa.k, w))} ${w}w`).join(', ')}" imagesizes="${C.TAM_DOBRA[dobra] || '100vw'}" fetchpriority="high">`
     : '';

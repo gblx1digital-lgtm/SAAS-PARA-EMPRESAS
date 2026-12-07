@@ -16,8 +16,9 @@
  *    do CSS das peças (galerias sem buraco, equipe em lista na largura toda, linha do tempo com os passos lado a lado
  *    e o cartão da panorâmica dentro da tela no celular), a foto do "sobre" em colagem no tamanho da moldura em pé e o
  *    mosaico dos tratamentos (o arquivo pela posição de cada foto e a linha sem a altura da foto em pé), o convite dividido com o
- *    texto acompanhando o formulário, a tabela sem botões em duas colunas e o cabeçalho "lateral" com o rótulo em cima
- *    do título dentro de uma coluna; sem a marca, o HTML de antes.
+ *    texto acompanhando o formulário, a tabela sem botões em duas colunas, o cabeçalho "lateral" com o rótulo em cima
+ *    do título dentro de uma coluna e a fonte do texto pré-carregada (a abertura não pula ao carregar); sem a marca, o
+ *    HTML de antes.
  */
 const fs = require('fs');
 const os = require('os');
@@ -206,6 +207,20 @@ check('5. o cabeçalho "lateral" dentro de uma coluna (as dúvidas, o processo n
   /html\.v3 :is\(\.c-duv-lado, \.c-proc-lado\) \.c-cab:not\(\.c-cab-centro\) \.c-cab-in \{ margin-left: 0; \}/.test(CSS_PECAS) &&
   /html\.v3\.st-lateral :is\(\.c-duv-lado, \.c-proc-lado\) \.c-cab:not\(\.c-cab-centro\) \.c-rot \{ max-width: 200px; margin: 0 0 18px; \}/.test(CSS_PECAS));
 check('5. a panorâmica no celular: o cartão dos próximos horários na largura que sobra (sem passar da tela em 360 px)', /@media \(max-width: 959px\) \{\s*html\.v3 \.c-dobra-pan > \.c-mini \{ width: auto; \}/.test(CSS_PECAS));
+// A fonte do texto pré-carregada com a marca: os selos e os botões da primeira dobra na fonte certa desde o começo (sem
+// ela, a linha dos selos quebrava na fonte reserva, mais larga, e a abertura pulava ao carregar); sem a marca, as de antes
+const FT = require('../src/site/criativo/fontes');
+const fontesPre = (html) => [...html.matchAll(/<link rel="preload" href="([^"]+)" as="font"/g)].map(m => m[1].split('/').pop());
+for (const [fx, nicho, id] of [[OD, 'odontologia', 'fotografica-panoramica'], [BB, 'barbearia', 'industrial-panoramica'], [PZ, 'pizzaria', 'urbana-letreiro']]) {
+  const l = leadCom(fx, id);
+  const dna = l.previa.projeto.criativo;
+  const texto = FT.fontesDe(dna.tipografia, dna.detalhe, '').texto.split('/').pop();
+  const com = fontesPre(KP.pagina(l, { ehDemo: true }));
+  const sem = fontesPre(KP.pagina(leadCom(fx, id, { pecas: undefined }), { ehDemo: true }));
+  check(`5. ${nicho} (${id}): com a marca, a fonte do texto também é pré-carregada (até 3 arquivos); sem a marca, as de antes`,
+    com.includes(texto) && com.length <= 3 && sem.length && sem.length <= 2 && sem.every(a => com.includes(a)) && com.length === sem.length + (sem.includes(texto) ? 0 : 1) &&
+    (nicho !== 'odontologia' || !sem.includes(texto)), JSON.stringify({ texto, com, sem }));
+}
 // O "sobre" em colagem: a moldura em pé (4:5) recorta a foto deitada pela altura; o arquivo vem pela moldura e pela foto
 const sizesColagem = (fx, id, extra) => ((KP.pagina(leadCom(fx, id, extra), { ehDemo: true }).match(/<div class="c-sobre-col-midia">[\s\S]*?sizes="([^"]+)"/) || [])[1]);
 check('5. o "sobre" em colagem com a foto deitada (4:3): o arquivo pela moldura em pé, mais largo que ela (sem esticar)',

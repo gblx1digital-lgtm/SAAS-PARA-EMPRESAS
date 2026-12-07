@@ -256,8 +256,8 @@ function arquivosNovos() {
 
 const pilha = (fam) => `"${FAMILIAS[fam].css}",${FAMILIAS[fam].reserva}`;
 /**
- * @font-face (só os arquivos da página), o arquivo para pré-carregar (o do título), as variáveis de fonte do CSS e a
- * lista de arquivos (para o .zip). prefixo: onde ficam os arquivos (o caminho do arquivo vai depois dele).
+ * @font-face (só os arquivos da página), o arquivo para pré-carregar (o do título), o do texto corrido, as variáveis
+ * de fonte do CSS e a lista de arquivos (para o .zip). prefixo: onde ficam os arquivos (o caminho do arquivo vai depois dele).
  */
 function fontesDe(idTip, idDet = '', prefixo = '/p/arquivos/') {
   const { tipografia, detalhe } = normalizar(idTip, idDet);
@@ -272,7 +272,9 @@ function fontesDe(idTip, idDet = '', prefixo = '/p/arquivos/') {
     'tit-escala': String(tip.escala), 'em-estilo': tip.italico ? 'italic' : 'normal', 'txt-forte': String(forte),
     'det-estilo': det && det.arquivos[0][1] === I ? 'italic' : 'normal', 'det-peso': String(det ? det.arquivos[0][0] : forte)
   };
-  return { faces, preload: lista[0].a, arquivos: lista.map(x => x.a), tipografia, detalhe, tip, det, vars };
+  // O arquivo do texto corrido (o peso normal da fonte do texto): os selos, o subtítulo e os botões da primeira dobra
+  const texto = (lista.find(x => x.fam === tip.txt[0] && x.estilo === N && x.peso < 600) || lista.find(x => x.fam === tip.txt[0]) || lista[0]).a;
+  return { faces, preload: lista[0].a, arquivos: lista.map(x => x.a), texto, tipografia, detalhe, tip, det, vars };
 }
 
 /** O par de src/site/temas.js mais parecido (para a direção de hoje: agendamento, painel e .zip), que o nicho pode usar. */
