@@ -348,7 +348,7 @@ O que a conferência não verificou conta como falha. Por isso, os sites feitos 
 
 A conferência no navegador junta as evidências que a nota e a liberação usam. Tudo roda no modo demonstração: nenhuma consulta, pedido ou mensagem de verdade.
 
-**Larguras:** celular de 360, 390 e 430 px, tablet de 768 px e computador de 1440 px. As medições de estrutura (espaço vazio, trecho sem foto, botão na primeira tela, foto esticada) rodam nos 3 celulares e no computador; um problema do celular de 390 ou 430 px só conta se não apareceu no de 360.
+**Larguras:** celular de 360, 390 e 430 px, tablet de 768 px e computador de 1440 px. As medições de estrutura (espaço vazio, trecho sem foto, botão na primeira tela, foto esticada, título com palavra partida) rodam nos 3 celulares e no computador; um problema do celular de 390 ou 430 px só conta se não apareceu no de 360.
 
 **Capturas** (novas a cada rodada):
 - a primeira tela nas 5 larguras e a página inteira em 390 e 1440 px;
@@ -408,12 +408,13 @@ A metodologia nova avalia o site montado com evidências e corrige só o que fic
 - **Galerias (odontologia):** a faixa de 3 fotos ocupa a linha toda, o mosaico não deixa buraco e cada foto vem no tamanho da moldura dela (antes, esticava no computador).
 - **Equipe em lista:** no computador, nome, descrição e botão lado a lado, na largura toda (antes, um terço da largura).
 - **"Sobre" com valores:** a foto vira uma faixa larga embaixo do texto e dos valores (antes, esticava a coluna do texto e deixava um vão ao lado dos valores).
-- **Linha do tempo:** no computador, em zigue-zague (cada passo começa na metade do anterior), com o botão no centro.
+- **Linha do tempo:** no computador, os passos lado a lado (são até 4), ligados por uma linha na altura das marcas, com o botão no centro. De cima para baixo, com um passo de cada lado, ela deixava as laterais vazias num trecho alto.
 - **Panorâmica:** no celular de 360 px, o cartão dos próximos horários fica dentro da tela.
 - **Mosaico dos tratamentos:** no computador, a altura de cada linha vem dos textos, não da proporção da foto (antes, uma foto em pé deixava a linha com mais de 1.300 px e esticava a foto ao lado), e cada foto vem no tamanho da posição dela; no celular e no tablet, a foto em pé não passa de 440 px de altura.
 - **"Sobre" em colagem:** a foto vem no tamanho da moldura em pé, que recorta a foto deitada pela altura (antes, esticava no computador).
 - **Convite dividido** (o pedido da pizzaria, o agendamento): no computador, o texto e o botão acompanham a rolagem ao lado do formulário (antes, a coluna da esquerda ficava vazia embaixo deles).
 - **Cardápio em tabela** (itens sem botões): no computador, em duas colunas (antes, ocupava só a metade esquerda da largura).
+- **Cabeçalho "lateral" numa coluna** (as dúvidas em acordeão, o processo numerado): no computador, o rótulo fica em cima do título (antes, ao lado dele, numa coluna fixa que deixava o título com menos de 100 px e partia as palavras: "Perguntas" virava uma letra por linha em 1024 px).
 
 **Medições acertadas na calibração** (para um site bom não perder nota à toa; o rigor é o mesmo):
 - a animação sem fim conta só a parte que aparece (a faixa do letreiro é mais larga que a tela, mas só um pedaço aparece);
@@ -739,6 +740,7 @@ O histórico do site mostra o que a IA pediu, o que ficou e o motivo de cada tro
 - trecho longo sem foto;
 - a distância entre os botões de agendar e o botão na primeira dobra;
 - foto esticada;
+- título com uma palavra partida (quebrada em duas linhas ou passando da coluna): limita a nota do celular ou da fluidez a 8 até ser corrigido;
 - texto pequeno e acessibilidade.
 
 O que é de estrutura o sistema corrige sozinho e confere de novo, sem gastar IA ("Estrutura ajustada pelas medições", no histórico). Depois, a revisão da IA vê a página inteira legível, no computador e no celular.

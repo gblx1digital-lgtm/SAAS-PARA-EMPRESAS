@@ -14,8 +14,9 @@
  * - As medições em páginas de teste (sem o sistema), corrigidas na calibração dos 28 sites: a animação sem fim conta só
  *   a parte que aparece (a faixa do letreiro dentro da moldura); o cartão dos horários é reconhecido pelo título (os
  *   horários mudam com o relógio entre uma largura e outra), e o que some de verdade continua apontado; as capturas de
- *   seção escondem a barra fixa inteira, mesmo o botão protegido dela; e o que gruda na tela ao rolar (o visor ao lado
- *   do índice) não deixa a lateral "vazia" embaixo dele.
+ *   seção escondem a barra fixa inteira, mesmo o botão protegido dela; o que gruda na tela ao rolar (o visor ao lado
+ *   do índice) não deixa a lateral "vazia" embaixo dele; e o título com uma palavra partida numa coluna estreita
+ *   (quebrada em duas linhas ou passando da coluna) limita a nota, com espaço não.
  */
 const fs = require('fs');
 const os = require('os');
@@ -260,6 +261,24 @@ const nomesDosTestes = (conf, largura) => conf.testes.filter(t => t.largura === 
       const maior = (m) => (m.laterais && m.laterais[0] ? m.laterais[0].altura : 0);
       check('medição: o visor que gruda na tela ao lado do índice não deixa a lateral "vazia" embaixo dele (o mesmo visor parado deixa)',
         maior(grudado) < QO.LIMITES.lateral.altura && maior(parado) >= QO.LIMITES.lateral.altura, JSON.stringify({ grudado: grudado.laterais, parado: parado.laterais }));
+      // O título numa coluna estreita: a palavra quebrada em duas linhas (ou passando da coluna) limita a nota; com
+      // espaço, não; o texto só para leitores de tela (numa caixa de 1 px) não conta
+      const titulo = (larg, quebra) => `<!doctype html><html><head><style>
+        body { margin: 0; font: 18px/1.5 sans-serif; }
+        section { display: grid; grid-template-columns: ${larg}px minmax(0, 1fr); gap: 48px; padding: 40px 120px; }
+        h2 { margin: 0; font: 700 48px/1.1 serif; overflow-wrap: ${quebra}; }
+        .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: normal; }
+      </style></head><body><main><section><div><h2>Perguntas frequentes<span class="sr"> sobre o atendimento da casa</span></h2></div><p>${'Texto da coluna da direita. '.repeat(20)}</p></section></main></body></html>`;
+      await page.setContent(titulo(90, 'anywhere'));
+      const partido = await QO.medir(page, { largura: 1440, altura: 900, movel: false }, { foco: false });
+      await page.setContent(titulo(90, 'normal'));
+      const vazando = await QO.medir(page, { largura: 1440, altura: 900, movel: false }, { foco: false });
+      await page.setContent(titulo(520, 'anywhere'));
+      const largo = await QO.medir(page, { largura: 1440, altura: 900, movel: false }, { foco: false });
+      const avTitulo = QO.avaliar({ 1440: partido });
+      check('medição: o título com uma palavra partida numa coluna estreita (quebrada em duas linhas ou passando da coluna) limita a fluidez a 8; com espaço, não; o texto só para leitores de tela não conta',
+        partido.partidos.length === 1 && partido.partidos[0].palavra === 'Perguntas' && vazando.partidos.length === 1 && !largo.partidos.length &&
+        avTitulo.tetos.some(t => t.tipo === 'titulo' && t.criterio === 'fluidez' && t.nota === 8), JSON.stringify({ partido: partido.partidos, vazando: vazando.partidos, largo: largo.partidos, tetos: avTitulo.tetos }));
     } finally {
       await nav.close();
     }

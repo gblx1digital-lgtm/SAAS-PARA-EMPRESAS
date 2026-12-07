@@ -11,6 +11,7 @@
  * - foto esticada: o arquivo com menos de 75% da resolução em que aparece (sem as escondidas, as das janelas e as com
  *   parallax, que ficam maiores de propósito);
  * - textos (só aviso): parágrafos pequenos (sem as notas e legendas) e linhas longas;
+ * - títulos com uma palavra partida: quebrada em duas linhas ou passando da caixa do título (coluna estreita demais);
  * - acessibilidade: imagens sem texto alternativo, botões e links sem nome e ids repetidos; títulos (um h1, sem pular
  *   nível) e foco visível (só aviso).
  * Cada problema sai com a seção onde acontece: o rótulo da estrutura (data-arte, ex.: "clinica:faixa") ou o id da seção.
@@ -202,6 +203,31 @@ async function coletarNaPagina() {
     for (const t of tops) { if (t - ult > fs * 0.6) linhas++; ult = t; }
     textos.push({ fs, chars: txt.length, linhas, secao: rotuloDe(p), cls: String(p.className || '').trim().split(/\s+/)[0] || 'p' });
   }
+  // Títulos com uma palavra partida: quebrada em duas linhas ou passando da caixa do título (a coluna ficou estreita
+  // demais para ela). Sem o texto só para leitores de tela e o decorativo.
+  const partidos = [];
+  for (const h of main.querySelectorAll('h1, h2, h3')) {
+    if (fora(h) || !visivel(h)) continue;
+    const caixa = h.getBoundingClientRect();
+    const fs = parseFloat(cs(h).fontSize) || 16;
+    const solto = cs(h).overflowX === 'visible';
+    const andar = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+    let palavra = '';
+    for (let n = andar.nextNode(); n && !palavra; n = andar.nextNode()) {
+      if (n.parentElement.closest('.sr, .sr-only, [aria-hidden="true"]')) continue;
+      const re = /\S+/g;
+      let m;
+      while (!palavra && (m = re.exec(n.data))) {
+        range.setStart(n, m.index);
+        range.setEnd(n, m.index + m[0].length);
+        const rs = [...range.getClientRects()].filter(r => r.width > 1);
+        if (!rs.length) continue;
+        const t0 = Math.min(...rs.map(r => r.top));
+        if (rs.some(r => r.top - t0 > fs * 0.5) || (solto && rs.some(r => r.right > caixa.right + 2))) palavra = m[0];
+      }
+    }
+    if (palavra) partidos.push({ titulo: h.textContent.replace(/\s+/g, ' ').trim().slice(0, 60), palavra: palavra.slice(0, 30), secao: rotuloDe(h) });
+  }
   // Acessibilidade
   const nomeDe = (el) => {
     const al = (el.getAttribute('aria-label') || '').trim();
@@ -228,7 +254,7 @@ async function coletarNaPagina() {
   for (const h of hs) { const n = Number(h.tagName[1]); if (ant && n > ant + 1) pulos.push(`h${ant} → h${n}`); ant = n; }
   return {
     vw, altura: window.innerHeight, alturaPagina: de.scrollHeight, main: { t: Math.round(mr.top + sy), b: Math.round(mr.bottom + sy) },
-    secoes, itens, fotos, convites, esticadas, textos,
+    secoes, itens, fotos, convites, esticadas, textos, partidos,
     a11y: { semAlt: semAlt.slice(0, 6), nSemAlt: semAlt.length, semNome: semNome.slice(0, 6), nSemNome: semNome.length, repetidos: repetidos.slice(0, 6), nRepetidos: repetidos.length, h1: hs.filter(h => h.tagName === 'H1').length, pulos: [...new Set(pulos)].slice(0, 4) }
   };
 }
@@ -387,6 +413,7 @@ function analisar(bruto, tela) {
     semFoto: { maior: tFoto[0] || null, seguidas, secoesSeguidas: pior, fotos: bruto.fotos.length },
     convites: { total: convites.length, maior: tConv[0] || null, dobra: dobra.length > 0, dobraBaixo: convites.filter(c => c.btn).reduce((m, c) => Math.min(m, c.b), Infinity) },
     esticadas: esticadas.slice(0, 5),
+    partidos: (bruto.partidos || []).slice(0, 4),
     textos: {
       menor: Number.isFinite(menor) ? menor : null,
       pequenos: [...new Set(ts.filter(t => t.fs < LIMITES.texto[movel ? 'celular' : 'computador']).map(t => `${t.secao || 'página'} (${t.cls}, ${t.fs} px)`))].slice(0, 4),
@@ -429,8 +456,9 @@ function ajustar(padrao) {
  * Problemas, tetos de nota e avisos pelas medições (por largura). limites: LIMITES ou ajustar(padrao).
  * Devolve { problemas: [{ tipo, largura, secao, secoes, valor, limite, texto }], tetos: [{ criterio, nota, motivo, tipo }], avisos }.
  * Tetos: vazio e laterais vazias → fluidez 7; trecho sem foto → impacto e identidade 8; convites longe e sem botão na
- * primeira dobra → potencial comercial 8; foto esticada → identidade 8; imagem sem texto alternativo, botão sem nome
- * e id repetido → funcionalidades 8. Texto pequeno, linha longa, títulos e foco: só aviso.
+ * primeira dobra → potencial comercial 8; foto esticada → identidade 8; título com uma palavra partida → celular 8 (no
+ * celular) ou fluidez 8 (no computador); imagem sem texto alternativo, botão sem nome e id repetido → funcionalidades
+ * 8. Texto pequeno, linha longa, títulos fora de ordem e foco: só aviso.
  */
 function avaliar(medidas, limites = LIMITES) {
   const L = limites || LIMITES;
@@ -467,6 +495,8 @@ function avaliar(medidas, limites = LIMITES) {
       teto('identidade', 8, prob('esticada', [e.secao], e.res, L.esticada, `Foto esticada ${onde}${lista([e.secao])}: o arquivo tem ${Math.round(e.res * 100)}% da resolução em que aparece.`), 'esticada');
       break;
     }
+    const tp = (m.partidos || [])[0];
+    if (tp) teto(movel ? 'mobile' : 'fluidez', 8, prob('titulo', [tp.secao], (m.partidos || []).length, 0, `Título com palavra partida ${onde}${lista([tp.secao])}: "${tp.palavra}" não cabe na coluna de "${tp.titulo}".`), 'titulo');
     const t = m.textos || {};
     if (t.pequenos && t.pequenos.length) avisos.push(`Texto pequeno ${onde}: ${t.pequenos.slice(0, 2).join(', ')}.`);
     if (t.maisLonga && t.maisLonga.media > L.linha) avisos.push(`Linhas longas ${onde}: cerca de ${t.maisLonga.media} letras por linha${lista([t.maisLonga.secao])}.`);
@@ -495,7 +525,7 @@ function resumo(medidas, nicho = 'odontologia') {
     const movel = Number(largura) < 700;
     const sf = m.semFoto && m.semFoto.maior;
     const cv = m.convites && m.convites.maior;
-    linhas.push(`${largura} px (${nicho}): maior espaço vazio ${m.vazios && m.vazios[0] ? `${m.vazios[0].altura} px` : 'nenhum'}${movel ? '' : `; laterais vazias ${m.laterais && m.laterais[0] ? `${m.laterais[0].altura} px` : 'nenhuma'}`}; maior trecho sem foto ${sf ? `${fmt(sf.telas)} telas` : '0'}; seções sem foto seguidas ${m.semFoto ? m.semFoto.seguidas : 0}; maior trecho sem convite para agendar ${cv ? `${fmt(cv.telas)} telas` : '—'}; botão de agendar na primeira dobra ${m.convites && m.convites.dobra ? 'sim' : 'não'}; fotos esticadas ${(m.esticadas || []).filter(e => e.res < LIMITES.esticada).length}.`);
+    linhas.push(`${largura} px (${nicho}): maior espaço vazio ${m.vazios && m.vazios[0] ? `${m.vazios[0].altura} px` : 'nenhum'}${movel ? '' : `; laterais vazias ${m.laterais && m.laterais[0] ? `${m.laterais[0].altura} px` : 'nenhuma'}`}; maior trecho sem foto ${sf ? `${fmt(sf.telas)} telas` : '0'}; seções sem foto seguidas ${m.semFoto ? m.semFoto.seguidas : 0}; maior trecho sem convite para agendar ${cv ? `${fmt(cv.telas)} telas` : '—'}; botão de agendar na primeira dobra ${m.convites && m.convites.dobra ? 'sim' : 'não'}; fotos esticadas ${(m.esticadas || []).filter(e => e.res < LIMITES.esticada).length}; títulos com palavra partida ${(m.partidos || []).length}.`);
   }
   return linhas.join('\n');
 }

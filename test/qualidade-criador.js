@@ -13,10 +13,11 @@
  *    muda, e uma mudança dela sem aviso aparece como mudança fora do pedido;
  * 5. Os componentes revistos pela calibração dos 28 sites de teste (só com a marca): as fotos da galeria da odontologia
  *    no tamanho da moldura de cada uma, o "sobre" com valores com a foto numa faixa embaixo das duas colunas e as regras
- *    do CSS das peças (galerias sem buraco, equipe em lista na largura toda, linha do tempo em zigue-zague e o cartão da
- *    panorâmica dentro da tela no celular), a foto do "sobre" em colagem no tamanho da moldura em pé e o mosaico dos
- *    tratamentos (o arquivo pela posição de cada foto e a linha sem a altura da foto em pé), o convite dividido com o
- *    texto acompanhando o formulário e a tabela sem botões em duas colunas; sem a marca, o HTML de antes.
+ *    do CSS das peças (galerias sem buraco, equipe em lista na largura toda, linha do tempo com os passos lado a lado
+ *    e o cartão da panorâmica dentro da tela no celular), a foto do "sobre" em colagem no tamanho da moldura em pé e o
+ *    mosaico dos tratamentos (o arquivo pela posição de cada foto e a linha sem a altura da foto em pé), o convite dividido com o
+ *    texto acompanhando o formulário, a tabela sem botões em duas colunas e o cabeçalho "lateral" com o rótulo em cima
+ *    do título dentro de uma coluna; sem a marca, o HTML de antes.
  */
 const fs = require('fs');
 const os = require('os');
@@ -196,8 +197,14 @@ check('5. a equipe em lista no computador: nome e cargo, descrição e botão la
   /html\.v3 \.c-eq-lista \.c-membro-corpo \{ display: grid;/.test(CSS_PECAS) && /html\.v3 \.c-eq-lista \.c-membro:has\(> \.c-membro-foto\) \{ grid-template-columns: 72px minmax\(0, 1fr\) 132px; \}/.test(CSS_PECAS));
 check('5. o "sobre" com valores: a faixa da foto embaixo das duas colunas no computador',
   /html\.v3 \.c-sobre-val--faixa \{ grid-template-areas: "txt val" "foto foto";/.test(CSS_PECAS) && /html\.v3 \.c-sobre-val--faixa > \.c-sobre-val-foto \{ grid-area: foto;/.test(CSS_PECAS));
-check('5. a linha do tempo em zigue-zague no computador (cada passo começa na metade do anterior) e o botão no centro',
-  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every(n => CSS_PECAS.includes(`html.v3 .c-tempo > li:nth-child(${n}) { grid-row: ${n} / span 2; }`)) && CSS_PECAS.includes('html.v3 .c-processo--linha_tempo .c-sec-acoes { justify-content: center; }'));
+check('5. a linha do tempo no computador com os passos lado a lado, ligados por uma linha, e o botão no centro',
+  /html\.v3 \.c-tempo \{ --c-tempo-vao: [^;]+; display: grid; grid-auto-flow: column; grid-auto-columns: minmax\(0, 1fr\);/.test(CSS_PECAS) &&
+  CSS_PECAS.includes('html.v3 .c-tempo::before { display: none; }') && /html\.v3 \.c-tempo li:not\(:last-child\)::after \{ content: "";/.test(CSS_PECAS) &&
+  !/\.c-tempo > li:nth-child\(\d+\) \{ grid-row/.test(CSS_PECAS) && CSS_PECAS.includes('html.v3 .c-processo--linha_tempo .c-sec-acoes { justify-content: center; }'));
+check('5. o cabeçalho "lateral" dentro de uma coluna (as dúvidas, o processo numerado): o rótulo em cima do título no computador',
+  /html\.v3\.st-lateral :is\(\.c-duv-lado, \.c-proc-lado\) \.c-cab:not\(\.c-cab-centro\) \.c-cab-in \{ display: block; \}/.test(CSS_PECAS) &&
+  /html\.v3 :is\(\.c-duv-lado, \.c-proc-lado\) \.c-cab:not\(\.c-cab-centro\) \.c-cab-in \{ margin-left: 0; \}/.test(CSS_PECAS) &&
+  /html\.v3\.st-lateral :is\(\.c-duv-lado, \.c-proc-lado\) \.c-cab:not\(\.c-cab-centro\) \.c-rot \{ max-width: 200px; margin: 0 0 18px; \}/.test(CSS_PECAS));
 check('5. a panorâmica no celular: o cartão dos próximos horários na largura que sobra (sem passar da tela em 360 px)', /@media \(max-width: 959px\) \{\s*html\.v3 \.c-dobra-pan > \.c-mini \{ width: auto; \}/.test(CSS_PECAS));
 // O "sobre" em colagem: a moldura em pé (4:5) recorta a foto deitada pela altura; o arquivo vem pela moldura e pela foto
 const sizesColagem = (fx, id, extra) => ((KP.pagina(leadCom(fx, id, extra), { ehDemo: true }).match(/<div class="c-sobre-col-midia">[\s\S]*?sizes="([^"]+)"/) || [])[1]);

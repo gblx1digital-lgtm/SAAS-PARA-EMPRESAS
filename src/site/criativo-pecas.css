@@ -12,7 +12,8 @@
  * 3. A equipe em lista no computador: nome e cargo, a descrição e o botão lado a lado, na largura toda.
  * 4. O "sobre" com valores numerados (o HTML muda junto): a foto numa faixa larga embaixo do texto e dos valores, em vez
  *    de esticar a coluna do texto e deixar um vão ao lado dos valores.
- * 5. A linha do tempo no computador em zigue-zague, com o botão no centro.
+ * 5. A linha do tempo no computador com os passos lado a lado, ligados por uma linha, e o botão no centro (de cima
+ *    para baixo, com um passo de cada lado, ela deixava as laterais vazias num trecho alto).
  * 6. A panorâmica no celular: o cartão dos próximos horários dentro da tela também em 360 px.
  * 7. O mosaico de serviços com fotos (os tratamentos da odontologia): no computador, a altura de cada linha vem dos
  *    textos e de um mínimo para a foto, não da proporção da foto (uma foto em pé deixava a linha com mais de 1.300 px e
@@ -22,6 +23,8 @@
  *    lado do formulário, em vez de deixar a coluna da esquerda vazia embaixo deles.
  * 9. A tabela de itens sem botões (o cardápio da pizzaria) no computador: em duas colunas, com o nome em cima da
  *    descrição, em vez de ocupar só a metade esquerda da largura.
+ * 10. O cabeçalho "lateral" dentro de uma coluna (as dúvidas em acordeão, o processo numerado) no computador: o rótulo
+ *    em cima do título, em vez de numa coluna ao lado que deixava o título estreito demais e partia as palavras.
  */
 
 /* 1. A ilustração da abertura tipográfica ─────────────────────────────────── */
@@ -87,20 +90,15 @@ html.v3 .c-sobre-val-foto { aspect-ratio: 16 / 10; }
   html.v3 .c-sobre-val--lado > .c-sobre-val-foto { aspect-ratio: 4 / 3; }
 }
 
-/* 5. A linha do tempo no computador: cada passo começa na metade do anterior, do outro lado da linha ─────── */
+/* 5. A linha do tempo no computador: os passos lado a lado (são até 4), ligados por uma linha na altura das marcas ─ */
 @media (min-width: 960px) {
-  html.v3 .c-tempo { display: grid; grid-template-columns: minmax(0, 1fr); }
-  html.v3 .c-tempo > li { grid-column: 1; }
-  html.v3 .c-tempo > li:nth-child(1) { grid-row: 1 / span 2; }
-  html.v3 .c-tempo > li:nth-child(2) { grid-row: 2 / span 2; }
-  html.v3 .c-tempo > li:nth-child(3) { grid-row: 3 / span 2; }
-  html.v3 .c-tempo > li:nth-child(4) { grid-row: 4 / span 2; }
-  html.v3 .c-tempo > li:nth-child(5) { grid-row: 5 / span 2; }
-  html.v3 .c-tempo > li:nth-child(6) { grid-row: 6 / span 2; }
-  html.v3 .c-tempo > li:nth-child(7) { grid-row: 7 / span 2; }
-  html.v3 .c-tempo > li:nth-child(8) { grid-row: 8 / span 2; }
-  html.v3 .c-tempo > li:nth-child(9) { grid-row: 9 / span 2; }
-  html.v3 .c-tempo > li:nth-child(10) { grid-row: 10 / span 2; }
+  html.v3 .c-tempo { --c-tempo-vao: clamp(24px, 3vw, 48px); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: var(--c-tempo-vao); max-width: none; }
+  html.v3 .c-tempo::before { display: none; }
+  html.v3 .c-tempo li { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 20px; padding-bottom: 0; }
+  html.v3 .c-tempo li:not(:last-child)::after { content: ""; position: absolute; top: 23px; left: 60px; right: calc(12px - var(--c-tempo-vao)); height: 2px; background: var(--t-linha); }
+  html.v3 .c-tempo-marca { grid-column: 1; grid-row: 1; justify-self: start; }
+  html.v3 .c-tempo li:nth-child(n) .c-tempo-corpo { grid-column: 1; grid-row: 2; text-align: left; }
+  html.v3 .c-tempo li:nth-child(odd) .c-tempo-corpo p { margin-left: 0; }
 }
 html.v3 .c-processo--linha_tempo .c-sec-acoes { justify-content: center; }
 
@@ -131,4 +129,13 @@ html.v3 .c-processo--linha_tempo .c-sec-acoes { justify-content: center; }
   html.v3 .c-oft:not(:has(.od-trat-acoes)) > .c-oft-linha > :not(.c-oft-ico) { grid-column: 2; }
   html.v3 .c-oft:not(:has(.od-trat-acoes)) .c-oft-ico { grid-row: 1 / span 2; }
   html.v3 .c-oft:not(:has(.od-trat-acoes)) .c-item-tit { margin-bottom: 4px; }
+}
+
+/* 10. O cabeçalho "lateral" dentro de uma coluna (as dúvidas em acordeão, o processo numerado): o rótulo em cima do
+   título. Ao lado dele, a coluna fixa do rótulo deixava o título com menos de 100 px no computador e partia as
+   palavras ("Perguntas" virava uma letra por linha em 1024 px). ─ */
+@media (min-width: 960px) {
+  html.v3 :is(.c-duv-lado, .c-proc-lado) .c-cab:not(.c-cab-centro) .c-cab-in { margin-left: 0; }
+  html.v3.st-lateral :is(.c-duv-lado, .c-proc-lado) .c-cab:not(.c-cab-centro) .c-cab-in { display: block; }
+  html.v3.st-lateral :is(.c-duv-lado, .c-proc-lado) .c-cab:not(.c-cab-centro) .c-rot { max-width: 200px; margin: 0 0 18px; }
 }
