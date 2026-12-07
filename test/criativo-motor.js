@@ -624,6 +624,23 @@ function respostaDaIA(lead, criativo) {
   outroNicho.previa.projeto.criativo.nicho = 'hamburgueria';
   check('4. DNA de um nicho sem adaptador não passa pelo motor novo (a página de sempre)', D.criativoDe(outroNicho.previa.projeto) && KP.dnaDe(outroNicho) === null && !/<html[^>]*class="v3 /.test(pagina.pagina(outroNicho, { base: '', agora: AGORA })));
   check('4. com o DNA: a página e o CSS do motor novo', KP.dnaDe(clinicas[0].lead) === clinicas[0].dna && /html\.v3/.test(pagina.css(clinicas[0].lead)) && /<html[^>]*class="v3 /.test(clinicas[0].html));
+  // A foto antes do texto na primeira dobra do celular (src/site/criativo-movel.css): todo DNA novo tem a marca; os
+  // projetos guardados antes dela (os sites já feitos e enviados) não têm, e o CSS deles fica o mesmo
+  const MOVEL = require('../src/site/criativo/tokens').MOVEL;
+  check('4. todo DNA novo leva a marca da foto antes do texto no celular (dna.movel = foto), mesmo com tudo inválido',
+    rRuim.dna.movel === 'foto' && rTip.dna.movel === 'foto' && clinicas.every(c => c.dna.movel === 'foto') && casos.every(c => D.criativoDe(c.lead.previa.projeto).movel === 'foto'));
+  const comCss = copia(clinicas[0].lead);
+  comCss.previa.projeto.criativo.css = '.c-h2{letter-spacing:.02em}';
+  const semMovel = copia(comCss);
+  delete semMovel.previa.projeto.criativo.movel;
+  const cssCom = pagina.css(comCss);
+  const cssSem = pagina.css(semMovel);
+  check('4. o CSS do site com a marca: o mesmo de antes mais a primeira dobra do celular (só até 959 px), antes do estilo exclusivo',
+    MOVEL.length > 500 && /@media \(max-width: 959px\)/.test(MOVEL) && cssCom.includes(MOVEL) && cssCom.replace(MOVEL, '') === cssSem && !cssSem.includes('c-dobra-mold > .hero-txt') && cssCom.indexOf(MOVEL) < cssCom.indexOf('@supports (--gbl-ia: 1)'),
+    JSON.stringify({ tem: cssCom.includes(MOVEL), igual: cssCom.replace(MOVEL, '') === cssSem }));
+  const sitesGuardados = ['criativo-projetos', 'criativo-projetos-barbearia', 'criativo-projetos-pizzaria'].flatMap(n => require(`./fixtures/${n}.json`).casos);
+  const mudariam = sitesGuardados.filter(c => D.criativoDe(c.lead.previa.projeto).movel || pagina.css(copia(c.lead)).includes('c-dobra-mold > .hero-txt { order: 0; }')).map(c => c.rotulo);
+  check(`4. os ${sitesGuardados.length} sites guardados antes da marca (as travas dos 3 nichos) continuam sem ela: o celular fica como estava`, sitesGuardados.length >= 28 && !mudariam.length, mudariam.join(', '));
 
   // ─── 5. O estilo exclusivo (css-ia) ──────────────────────────────────────────
   console.log('\n5. O estilo exclusivo (css-ia.conferir)');

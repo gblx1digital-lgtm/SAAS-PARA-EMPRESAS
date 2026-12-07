@@ -6,9 +6,13 @@
  * 3. os valores do DNA, só dentro do site (html.v3): cores e tons das seções (base, alternado, escuro e cor da marca),
  *    cantos, respiro, largura da grade, botões, títulos, movimento, tratamento das fotos e a cor do véu sobre as fotos
  *    com texto em cima (a força do véu vem da luz de cada foto: classes veu-1 a veu-3 no CSS fixo);
- * 4. o estilo exclusivo da IA, já conferido (src/site/criativo/css-ia.js), por último.
+ * 4. nos sites com dna.movel = 'foto' (os feitos a partir dela e os refeitos), a primeira dobra do celular com a foto
+ *    antes do texto (src/site/criativo-movel.css; os sites feitos antes ficam como estavam);
+ * 5. o estilo exclusivo da IA, já conferido (src/site/criativo/css-ia.js), por último.
  * O desenho de cada peça está no CSS fixo do motor (src/site/criativo.css): aqui só os valores.
  */
+const fs = require('fs');
+const path = require('path');
 const temas = require('../temas');
 const fontes = require('./fontes');
 const cores = require('./cores');
@@ -27,6 +31,9 @@ const FILTRO = {
   pb: 'grayscale(1) contrast(1.06)', duotono: 'grayscale(1) contrast(1.1) brightness(1.04)', contraste: 'contrast(1.14) saturate(1.06)',
   suave: 'contrast(.94) saturate(.9) brightness(1.04)'
 };
+
+// A primeira dobra do celular com a foto antes do texto (dna.movel = 'foto'), lida uma vez
+const MOVEL = fs.readFileSync(path.join(__dirname, '..', 'criativo-movel.css'), 'utf8');
 
 /** As variáveis de um tom de seção. */
 const varsDoTom = (t) => `--t-fundo:${t.fundo};--t-tinta:${t.tinta};--t-tinta2:${t.tinta2};--t-suave:${t.suave};--t-linha:${t.linha};--t-btn:${t.btn};--t-sobre-btn:${t.sobreBtn};--t-destaque:${t.destaque};--t-acento:${t.acento};--t-cartao:${t.cartao}`;
@@ -68,7 +75,7 @@ function css(dna, { r, nicho = '' } = {}) {
 :root{${temas.cssCores(c)};${legado}}
 ${inv}html.v3{${tokens}}
 ${tonsCss}
-${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
+${dna.movel === 'foto' ? MOVEL : ''}${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
 }
 
-module.exports = { css, RAIO, RAIO_BTN, RESPIRO, LARGURA, MOVIMENTO, FILTRO };
+module.exports = { css, RAIO, RAIO_BTN, RESPIRO, LARGURA, MOVIMENTO, FILTRO, MOVEL };

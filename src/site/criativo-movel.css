@@ -1,0 +1,59 @@
+/*
+ * Motor novo, celular e tablet (até 959 px): a foto da primeira dobra antes do texto, num recorte mais baixo, para a
+ * primeira tela já abrir com foto (o título e o botão principal continuam na primeira tela). Vale só nos sites com
+ * dna.movel = 'foto' (os feitos a partir desta mudança e os refeitos): src/site/criativo/tokens.js junta este arquivo ao
+ * CSS próprio do site. Os sites feitos antes não têm a marca e ficam como estavam.
+ * - Dividida, moldura, assimétrica e letreiro: a foto sobe para antes do texto (16:9).
+ * - Editorial, panorâmica e arco: a foto sai do bloco dela e sobe; o cartão do nicho (os próximos horários) desce para
+ *   depois do texto.
+ * - Colagem: as fotos sobem num recorte mais baixo; o cartão do nicho fica de fora no celular (ele tomaria a primeira
+ *   tela antes do título).
+ * - Ponta, revista e cartão já abrem com a foto; a tipográfica não tem foto.
+ */
+@media (max-width: 959px) {
+  html.v3 .c-dobra--moldura, html.v3 .c-dobra--colagem, html.v3 .c-dobra--arco, html.v3 .c-dobra--assimetrica,
+  html.v3 .c-dobra--letreiro, html.v3 .c-dobra--editorial { padding-top: 20px; }
+
+  /* Dividida: a foto de ponta a ponta no alto, o texto e os horários embaixo */
+  html.v3 .c-dobra--dividida .c-dobra-lado { order: 0; padding-top: 28px; }
+  html.v3 .c-dobra--dividida .c-dobra-foto { aspect-ratio: 16 / 9; max-height: 42svh; }
+
+  /* Moldura: a moldura no alto, mais baixa */
+  html.v3 .c-dobra-mold { gap: 24px; }
+  html.v3 .c-dobra-mold > .hero-txt { order: 0; }
+  html.v3 .c-moldura .c-foto { aspect-ratio: 16 / 9; max-height: 42svh; }
+
+  /* Assimétrica: a foto no alto, o bloco do texto embaixo */
+  html.v3 .c-dobra-ass { gap: 24px; }
+  html.v3 .c-dobra-ass > .c-dobra-bloco { order: 0; }
+  html.v3 .c-dobra-ass .c-dobra-foto { aspect-ratio: 16 / 9; max-height: 42svh; }
+
+  /* Letreiro: a foto antes do título (a faixa com as palavras e os horários continuam depois) */
+  html.v3 .c-dobra-let { gap: 24px; }
+  html.v3 .c-dobra-let > .c-dobra-foto { order: -1; aspect-ratio: 16 / 9; max-height: 42svh; }
+
+  /* Editorial: a foto larga no alto; os horários depois do texto */
+  html.v3 .c-dobra--editorial > .c-wrap { display: flex; flex-direction: column; }
+  html.v3 .c-dobra-ed-foto { display: contents; }
+  html.v3 .c-dobra-ed-foto > .c-foto { order: -1; margin-bottom: 24px; aspect-ratio: 16 / 9; max-height: 42svh; }
+  html.v3 .c-dobra-ed-foto > .c-mini { margin: 4px 0 0; }
+
+  /* Panorâmica: a foto de ponta a ponta no alto; os horários depois do texto */
+  html.v3 .c-dobra--panoramica { display: flex; flex-direction: column; padding-top: 0; padding-bottom: 28px; }
+  html.v3 .c-dobra-pan { display: contents; }
+  html.v3 .c-dobra-pan > .c-foto { order: -1; margin-bottom: 24px; aspect-ratio: 16 / 9; max-height: 42svh; }
+  html.v3 .c-dobra-pan > .c-mini { margin: 4px var(--g) 0; }
+
+  /* Arco: o arco no alto, mais baixo; os horários depois do texto */
+  html.v3 .c-dobra-arco { gap: 24px; }
+  html.v3 .c-dobra-arco > .c-arco { display: contents; }
+  html.v3 .c-arco > .c-foto { order: -1; width: min(78%, 340px); justify-self: center; aspect-ratio: 4 / 3; max-height: 42svh; }
+  html.v3 .c-arco > .c-mini { margin: 0; width: auto; }
+
+  /* Colagem: as fotos no alto, num recorte mais baixo (sem o cartão dos horários no celular) */
+  html.v3 .c-dobra-col { gap: 24px; }
+  html.v3 .c-dobra-col > .c-colagem { order: -1; max-width: none; aspect-ratio: 16 / 10; max-height: 46svh; }
+  html.v3 .c-colagem:has(.c-mini) { grid-template-rows: repeat(6, minmax(0, 1fr)); aspect-ratio: 16 / 10; }
+  html.v3 .c-colagem:has(.c-mini)::before { aspect-ratio: 16 / 10; }
+  html.v3 .c-colagem > .c-mini { display: none; }
+}

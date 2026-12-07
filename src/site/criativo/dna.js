@@ -195,6 +195,9 @@ function normalizar(bruto = {}, ctx = {}) {
     foto: { tratamento: escolha.foto_tratamento, enquadramento: escolha.foto_enquadramento },
     elementos,
     primeira_dobra: escolha.primeira_dobra, cabecalho: escolha.cabecalho, barra_celular: escolha.barra_celular, titulos: escolha.titulos,
+    // No celular, a foto da primeira dobra antes do texto (src/site/criativo-movel.css). Os sites feitos antes não têm a
+    // marca e ficam como estavam
+    movel: 'foto',
     botoes: { forma: escolha.botao_forma, preenchimento: escolha.botao_preenchimento, caixa: escolha.botao_caixa },
     secoes: { separador: escolha.separador, ritmo: escolha.ritmo, respiro: escolha.respiro, grade: escolha.grade, cantos: escolha.cantos },
     movimento: { estilo: escolha.movimento, intensidade: escolha.intensidade },

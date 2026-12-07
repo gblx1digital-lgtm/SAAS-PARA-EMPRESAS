@@ -346,6 +346,11 @@ Nos 3 nichos (odontologia, barbearia e pizzaria), cada site novo sai com uma **d
    - **Medições:** onde o navegador limitou a nota, o limite já vale sozinho; a IA não desconta de novo pelo mesmo problema. Os avisos sem limite só contam se aparecerem nas capturas.
 8. **Correção:** a lista do que a IA corrige leva primeiro o que a revisão pediu (em todos os nichos) e depois as medições. Com personalização abaixo de 9, a IA recebe a direção dos 2 sites anteriores mais parecidos e muda a composição em relação a eles. Quem fica com 8 depois de 2 rodadas ganha a 3ª.
 
+**Primeira tela no celular:** nos sites novos e nos refeitos, a abertura mostra a foto antes do texto no celular e no tablet, num recorte mais baixo, com o título e o botão principal ainda na primeira tela.
+- Os sites feitos antes desta mudança continuam como estavam; só mudam se forem refeitos (**Refazer site**).
+- A abertura tipográfica não tem foto.
+- Na colagem, o cartão dos próximos horários fica de fora no celular, para não tomar a primeira tela.
+
 **Na ficha da empresa**, em **Direção criativa**: o conceito, por que combina, a paleta, as fontes, a primeira dobra, a ordem das seções e **Mais parecido com: X (N%)**.
 
 **Parecido demais mesmo assim:** o site aparece em **Aprovar** com o aviso e **nunca sai sozinho** pelo envio automático, só com a sua aprovação.

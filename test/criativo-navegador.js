@@ -7,7 +7,8 @@
  * acessos).
  * - Cada cabeçalho e cada primeira dobra em 360, 390, 768, 1280, 1440 e 1920 px: sem rolagem lateral, sem peças da
  *   abertura sobrepostas, o título na primeira tela, o botão principal inteiro na primeira tela (40 px ou mais, à vista,
- *   com contraste) e o menu (o botão do menu ou os links);
+ *   com contraste) e o menu (o botão do menu ou os links); no celular e no tablet, a foto da abertura também na primeira
+ *   tela (os sites com a marca dna.movel, menos a abertura tipográfica, que não tem foto);
  * - a página inteira (390 e 1440 px): tudo aparece depois de rolar e volta para o lugar, os cartões de uma lista não
  *   se sobrepõem, todas as fotos carregam, o selo em cada imagem ilustrativa (inteiro, sem nada por cima e sobre a
  *   própria foto, não sobre o cartão ao lado), as marcas que a conferência procura (e a checagem que reprova quando
@@ -184,8 +185,15 @@ function dobraNaPagina() {
   const nav = document.getElementById('nav');
   const links = nav ? [...nav.querySelectorAll('a')].filter(a => vis(a) && a.getBoundingClientRect().top < vh && a.getBoundingClientRect().bottom > 0).length : 0;
   const logo = document.querySelector('#topo .logo');
+  // A maior altura de foto à vista na primeira tela (a foto da abertura)
+  let foto = 0;
+  for (const img of document.querySelectorAll('#inicio img')) {
+    const r = img.getBoundingClientRect();
+    if (!vis(img) || r.width < 120) continue;
+    foto = Math.max(foto, Math.round(Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0))));
+  }
   return {
-    rolagem: raiz.scrollWidth > vw + 1, sobrepostas, titulo, botao,
+    rolagem: raiz.scrollWidth > vw + 1, sobrepostas, titulo, botao, foto,
     menu: menu && vis(menu) ? caixa(menu) : null, links, logo: Boolean(logo && vis(logo) && logo.getBoundingClientRect().top >= 0)
   };
 }
@@ -310,9 +318,10 @@ const TELAS = {
   celular: { movel: true, larguras: [[360, 780], [390, 844], [768, 1024]], inteira: [390, 844] },
   computador: { movel: false, larguras: [[1280, 800], [1920, 1080], [1440, 900]], inteira: [1440, 900] }
 };
-const problemasDaDobra = (d, largura) => {
+const problemasDaDobra = (d, largura, { fotoNoCelular = false } = {}) => {
   const p = [];
   if (d.rolagem) p.push('rolagem lateral');
+  if (fotoNoCelular && largura < 960 && d.foto < 100) p.push(`sem foto na primeira tela (${d.foto} px à vista)`);
   if (d.sobrepostas.length) p.push(`sobrepostas: ${d.sobrepostas.join('; ')}`);
   if (!d.titulo || !d.titulo.visivel || !d.titulo.naTela) p.push(`título fora da primeira tela ${JSON.stringify(d.titulo)}`);
   if (!d.botao || !d.botao.visivel || !d.botao.naTela || !d.botao.descoberto || d.botao.h < 40) p.push(`botão principal ${JSON.stringify(d.botao)}`);
@@ -328,6 +337,10 @@ async function clinica(browser, x) {
   const cls = `cab-${c.bruto.cabecalho} · dobra-${x.lead.previa.projeto.criativo.primeira_dobra}`;
   // A barra do celular: agendar (clínicas e barbearias) ou pedir (pizzarias)
   const barra = x.lead.segment === 'pizzaria' ? 'a barra do pedido' : 'a barra de agendar';
+  // Os sites com a marca da foto antes do texto no celular (dna.movel): a primeira tela do celular e do tablet abre com
+  // foto (a tipográfica não tem foto)
+  const dna = x.lead.previa.projeto.criativo;
+  const fotoNoCelular = dna.movel === 'foto' && dna.primeira_dobra !== 'tipografica';
   for (const [tela, t] of Object.entries(TELAS)) {
     const pre = `${c.id} (${tela})`;
     const [l0, a0] = t.larguras[0];
@@ -336,10 +349,10 @@ async function clinica(browser, x) {
     for (const [largura, altura] of t.larguras) {
       if (largura !== l0) { await page.setViewport({ width: largura, height: altura, isMobile: t.movel, hasTouch: t.movel, deviceScaleFactor: 1 }); await pausa(300); }
       await page.evaluate(() => window.scrollTo(0, 0));
-      const p = problemasDaDobra(await page.evaluate(dobraNaPagina), largura);
+      const p = problemasDaDobra(await page.evaluate(dobraNaPagina), largura, { fotoNoCelular });
       if (p.length) ruins.push(`${largura}: ${p.join(' | ')}`);
     }
-    check(`${pre}: primeira dobra (${cls}) em ${t.larguras.map(w => w[0]).join(', ')} px: sem rolagem lateral nem peças sobrepostas, o título e o botão principal na primeira tela (40 px, à vista, com contraste) e o menu`, !ruins.length, ruins.join('\n      '));
+    check(`${pre}: primeira dobra (${cls}) em ${t.larguras.map(w => w[0]).join(', ')} px: sem rolagem lateral nem peças sobrepostas, ${fotoNoCelular && t.movel ? 'a foto, ' : ''}o título e o botão principal na primeira tela (40 px, à vista, com contraste) e o menu`, !ruins.length, ruins.join('\n      '));
     const [li, ai] = t.inteira;
     await page.setViewport({ width: li, height: ai, isMobile: t.movel, hasTouch: t.movel, deviceScaleFactor: 1 });
     await pausa(250);
