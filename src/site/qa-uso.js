@@ -183,15 +183,16 @@ function imagensGrandesNaPagina() {
 
 /**
  * Os textos da página montada, por seção (como o visitante lê: o innerText, sem o que está escondido), e os mesmos
- * textos sem os itens marcados como "exemplo" (o dono troca pelos dele). Também: os textos dos botões (para as frases
- * repetidas não contarem os convites) e os títulos com mais de 4 linhas nesta largura.
+ * textos sem os itens marcados como "exemplo" (o dono troca pelos dele) e sem o selo "Aberto agora" (calculado na hora
+ * pelo horário da ficha: o mesmo selo na abertura e perto do pedido não é texto repetido). Também: os textos dos botões
+ * (para as frases repetidas não contarem os convites) e os títulos com mais de 4 linhas nesta largura.
  */
 function textosNaPagina() {
   const limpa = (t) => String(t || '').replace(/[ \t ]+/g, ' ').replace(/\s*\n\s*/g, '\n').replace(/\n{2,}/g, '\n').trim();
   const secoes = [...document.querySelectorAll('main section, body > section')].filter(s => !s.parentElement.closest('section') && !s.closest('dialog') && s.getClientRects().length);
   const lidos = secoes.map(s => ({ id: s.id || '', c: s.getAttribute('data-c') || '', arte: s.getAttribute('data-arte') || '', titulo: limpa((s.querySelector('h1, h2') || {}).innerText || '').slice(0, 90), texto: limpa(s.innerText).slice(0, 2500) }));
-  // Sem os itens de exemplo (escondidos por um instante e devolvidos como estavam)
-  const itens = [...new Set([...document.querySelectorAll('main .etq-ex')].map(e => e.closest('li, article, figure, tr, .c-item, .od-mini, .c-mini') || e.parentElement))];
+  // Sem os itens de exemplo e sem o selo "Aberto agora" (escondidos por um instante e devolvidos como estavam)
+  const itens = [...new Set([...[...document.querySelectorAll('main .etq-ex')].map(e => e.closest('li, article, figure, tr, .c-item, .od-mini, .c-mini') || e.parentElement), ...document.querySelectorAll('section .od-aberto')])];
   const antes = itens.map(el => el.style.display);
   itens.forEach(el => { el.style.display = 'none'; });
   secoes.forEach((s, i) => { lidos[i].semExemplos = limpa(s.innerText).slice(0, 2500); });
