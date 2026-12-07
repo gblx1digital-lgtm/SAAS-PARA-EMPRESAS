@@ -20,6 +20,8 @@ const formato = require('./ia-formato');
 const pj = require('./site/projeto');
 const revisao = require('./site/revisao');
 const pv3 = require('./site/criativo/prompt');
+const avaliacao = require('./site/avaliacao');
+const correcao = require('./site/criativo/correcao');
 
 // A prévia do site (src/previa.js) usa este módulo; aqui ela é lida só na hora (evita o ciclo de require)
 const previaMod = () => require('./previa');
@@ -229,24 +231,27 @@ function classificar(e, modelo) {
 // Schemas que a API recusou (gramática grande demais): até o sistema reiniciar, esses pedidos vão
 // direto sem o formato, com o molde do JSON na mensagem (src/ia-formato.js)
 const semFormato = new Set();
-const nomeDoPedido = (schema) => (schema === pj.SCHEMA ? 'projeto do site' : schema === pv3.SCHEMA_V3 ? 'projeto do site (direção criativa)' : schema === revisao.SCHEMA ? 'revisão do site' : 'mensagem');
+const NOMES_DOS_PEDIDOS = new Map([[pj.SCHEMA, 'projeto do site'], [pv3.SCHEMA_V3, 'projeto do site (direção criativa)'], [revisao.SCHEMA, 'revisão do site'],
+  [avaliacao.SCHEMA, 'avaliação do site'], [correcao.SCHEMA, 'correção do site']]);
+const nomeDoPedido = (schema) => NOMES_DOS_PEDIDOS.get(schema) || 'mensagem';
 
 /**
  * Uma chamada à IA com resposta em JSON. O prompt de sistema fica guardado em cache por 1 hora
  * (é igual para todas as empresas). system: texto ou lista de textos (cada um com o seu cache: o motor de direção
  * criativa manda as instruções comuns e o guia do nicho). user: texto ou blocos (texto e imagens).
- * stream: para respostas grandes (o projeto do site), recebe aos poucos e junta no fim.
+ * stream: para respostas grandes (o projeto do site), recebe aos poucos e junta no fim. effort: o esforço do modelo
+ * (o padrão de sempre; a avaliação e a correção da metodologia nova usam "high").
  * Se a API recusar o schema, repete uma vez sem ele (a conferência da resposta é a mesma).
  * Devolve { json, custo, servidoPor }.
  */
-async function chamarIA({ modelo, system, schema, user, motivo, leadId, maxTokens = 16000, stream = false }) {
+async function chamarIA({ modelo, system, schema, user, motivo, leadId, maxTokens = 16000, stream = false, effort = EFFORT }) {
   const limite = limiteAtingido();
   if (limite) throw erro('limite', limite);
   const comFormato = !semFormato.has(schema);
   const params = {
     model: modelo,
     max_tokens: maxTokens,
-    output_config: comFormato ? { effort: EFFORT, format: { type: 'json_schema', schema } } : { effort: EFFORT },
+    output_config: comFormato ? { effort, format: { type: 'json_schema', schema } } : { effort },
     system: (Array.isArray(system) ? system : [system]).map(text => ({ type: 'text', text, cache_control: { type: 'ephemeral', ttl: '1h' } })),
     messages: [{ role: 'user', content: comFormato ? user : formato.comInstrucaoJson(user, schema) }]
   };
@@ -259,7 +264,7 @@ async function chamarIA({ modelo, system, schema, user, motivo, leadId, maxToken
     if (comFormato && formato.formatoRecusado(e && e.status, e && (e.apiMessage || e.message))) {
       semFormato.add(schema);
       console.warn(`[ia] A API recusou o formato do pedido (${nomeDoPedido(schema)}): ${String(e.apiMessage || e.message).slice(0, 200)} Repetindo sem o formato.`);
-      return chamarIA({ modelo, system, schema, user, motivo, leadId, maxTokens, stream });
+      return chamarIA({ modelo, system, schema, user, motivo, leadId, maxTokens, stream, effort });
     }
     throw classificar(e, modelo);
   }
@@ -422,6 +427,49 @@ async function revisarSite(lead, { projeto, qa, capturas = [], padrao = null, vi
   }
 }
 
+/**
+ * A avaliação da metodologia nova (src/site/avaliacao.js): só o site montado (as capturas com rótulo, as medições, os
+ * testes e os textos da página), a ficha e os vizinhos; da 2ª rodada em diante, o histórico. Esforço alto, com espaço
+ * para a resposta. Devolve { json, custo, servidoPor, rotulos ({ C1: arquivo }), validos (os rótulos que existem) }.
+ */
+async function avaliarSite(lead, { conf, pasta, vizinhos = [], historico = null, padrao = null } = {}) {
+  if (!configurada()) throw erro('config', SEM_CHAVE);
+  const modelo = modeloSite();
+  const p = avaliacao.pedido(lead, conf || {}, pasta, { padrao, vizinhos, historico });
+  try {
+    const r = await chamarIA({
+      modelo, system: avaliacao.SISTEMA, schema: avaliacao.SCHEMA, user: p.blocos,
+      motivo: 'avaliacao', leadId: lead.id, maxTokens: 32000, stream: true, effort: 'high'
+    });
+    if (!r.json.notas || typeof r.json.notas !== 'object') throw erro('empresa', 'A avaliação da IA veio fora do formato combinado.');
+    return { ...r, rotulos: p.rotulos, validos: p.validos };
+  } catch (e) {
+    throw classificar(e, modelo);
+  }
+}
+
+/**
+ * A correção da metodologia nova (src/site/criativo/correcao.js): o plano por critério e as operações pontuais (o
+ * sistema aplica e confere depois: correcao.aplicar). dados: os de correcao.pedido mais pasta, rotulos e vizinhos (as
+ * capturas citadas vão como imagem). As instruções: as do corretor e o guia do nicho (cada uma com o seu cache).
+ */
+async function corrigirSite(lead, dados = {}) {
+  if (!configurada()) throw erro('config', SEM_CHAVE);
+  const modelo = modeloSite();
+  const guia = pv3.GUIAS_V3[lead.segment];
+  try {
+    const r = await chamarIA({
+      modelo, system: guia ? [correcao.SISTEMA, guia] : correcao.SISTEMA, schema: correcao.SCHEMA,
+      user: correcao.blocos(lead, dados, { pasta: dados.pasta, rotulos: dados.rotulos || {}, vizinhos: dados.vizinhos || [] }),
+      motivo: 'correcao', leadId: lead.id, maxTokens: 24000, stream: true, effort: 'high'
+    });
+    if (!Array.isArray(r.json.operacoes)) throw erro('empresa', 'A correção da IA veio fora do formato combinado.');
+    return r;
+  } catch (e) {
+    throw classificar(e, modelo);
+  }
+}
+
 const emAndamento = new Map(); // `${id}:${chave}` → Promise
 
 /** A IA está escrevendo a mensagem desta empresa agora? */
@@ -537,5 +585,5 @@ const EMPRESA_EXEMPLO = {
 
 module.exports = {
   configurada, opcoes, modeloSite, chaveDe, pronta, bloqueada, preparar, editar, exemplo, escrevendo, gasto, limiteAtingido, classificar,
-  projetarSite, projetarSiteV3, revisarSite, comPreviaDe, doisLinksDe, faltaPainel, VERSAO, EMPRESA_EXEMPLO, LIMITE_DIA, LIMITE_MES_PADRAO, MODELO_SITE_PADRAO, EFFORT
+  projetarSite, projetarSiteV3, revisarSite, avaliarSite, corrigirSite, comPreviaDe, doisLinksDe, faltaPainel, VERSAO, EMPRESA_EXEMPLO, LIMITE_DIA, LIMITE_MES_PADRAO, MODELO_SITE_PADRAO, EFFORT
 };

@@ -212,8 +212,13 @@
             <label>Sites novos por dia <input type="number" id="m-sites-dia" min="1" max="200" step="1" inputmode="numeric"></label>
           </div>
           <p class="muted small" id="m-sites-info"></p>
+          <label class="check m-metodologia"><input type="checkbox" id="m-metodologia"> <span><strong>Metodologia nova em todos os sites</strong> <span class="muted">(avaliação com evidências e correção automática em rodadas; deixe desligada até aprovar o resultado do teste)</span></span></label>
+          <div class="row">
+            <label>Rodadas de correção por site <input type="number" id="m-rodadas" min="1" max="8" step="1" inputmode="numeric"></label>
+          </div>
+          <p class="muted small" id="m-qualidade-info"></p>
         </div>
-        <label class="check m-aprovar"><input type="checkbox" id="m-aprovar"> <span><strong>Aprovar cada empresa antes do envio</strong> <span class="muted">(recomendado: só sai o que você aprovar na aba Aprovar. Desligado, o robô envia sozinho só os sites com nota 9 ou mais em tudo)</span></span></label>
+        <label class="check m-aprovar"><input type="checkbox" id="m-aprovar"> <span><strong>Aprovar cada empresa antes do envio</strong> <span class="muted">(recomendado: só sai o que você aprovar na aba Aprovar. Desligado, o robô envia sozinho só os sites "Aprovados" no padrão: média 9,5 ou mais e nada abaixo de 9)</span></span></label>
         <div class="tpl">
           <div class="tpl-head">
             <strong>Instruções para a IA</strong>

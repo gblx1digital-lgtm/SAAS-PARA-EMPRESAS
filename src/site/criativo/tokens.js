@@ -8,7 +8,10 @@
  *    com texto em cima (a força do véu vem da luz de cada foto: classes veu-1 a veu-3 no CSS fixo);
  * 4. nos sites com dna.movel = 'foto' (os feitos a partir dela e os refeitos), a primeira dobra do celular com a foto
  *    antes do texto (src/site/criativo-movel.css; os sites feitos antes ficam como estavam);
- * 5. o estilo exclusivo da IA, já conferido (src/site/criativo/css-ia.js), por último.
+ * 5. nos sites com dna.celular (só os que o corretor da metodologia nova ajustou: src/site/criativo/correcao.js), as
+ *    alavancas do celular, até 599 px: o tamanho do título da abertura, a altura e o recorte da foto da abertura e o
+ *    respiro entre as seções;
+ * 6. o estilo exclusivo da IA, já conferido (src/site/criativo/css-ia.js), por último.
  * O desenho de cada peça está no CSS fixo do motor (src/site/criativo.css): aqui só os valores.
  */
 const fs = require('fs');
@@ -34,6 +37,44 @@ const FILTRO = {
 
 // A primeira dobra do celular com a foto antes do texto (dna.movel = 'foto'), lida uma vez
 const MOVEL = fs.readFileSync(path.join(__dirname, '..', 'criativo-movel.css'), 'utf8');
+
+// As alavancas do celular (dna.celular): "padrao" não entra no DNA (fica o de sempre)
+const CELULAR_TITULO = { menor: 0.86, maior: 1.12 };
+const CELULAR_FOTO = {
+  baixa: { proporcao: '21 / 9', max: '30svh', arco: '16 / 9', cheia: 'clamp(440px, 70svh, 640px)', cartao: 'min(30svh, 220px)', colagem: 'min(calc((100vw - 2 * var(--g)) / 12), 5.6svh)' },
+  alta: { proporcao: '4 / 3', max: '52svh', arco: '1 / 1', cheia: 'clamp(600px, 96svh, 980px)', cartao: 'min(52svh, 400px)', colagem: 'min(calc((100vw - 2 * var(--g)) / 7.6), 9.4svh)' }
+};
+const CELULAR_RECORTE = { topo: 'center top', centro: 'center center', baixo: 'center bottom' };
+// O espaçamento muda em proporção ao respiro do próprio site no celular (o mínimo de cada RESPIRO, o que vale até
+// 599 px), entre 40 e 96 px: o vazio entre duas seções fica abaixo do limite da conferência no celular (240 px)
+const RESPIRO_CELULAR = { compacto: 48, medio: 64, amplo: 80 };
+const CELULAR_ESPACO = { compacto: 0.72, amplo: 1.25 };
+const respiroDoCelular = (espaco, respiro) => Math.round(Math.min(96, Math.max(40, (RESPIRO_CELULAR[respiro] || RESPIRO_CELULAR.medio) * CELULAR_ESPACO[espaco])));
+// As fotos da primeira dobra com moldura própria (as outras: a foto de ponta a ponta, o cartão e a colagem)
+const FOTOS_DA_DOBRA = ['.c-dobra--dividida .c-dobra-foto', '.c-moldura .c-foto', '.c-dobra-ass .c-dobra-foto', '.c-dobra-let > .c-dobra-foto', '.c-dobra-ed-foto > .c-foto', '.c-dobra-pan > .c-foto']
+  .map(s => `html.v3 ${s}`).join(', ');
+
+/**
+ * O CSS das alavancas do celular (até 599 px), ou '' sem nenhuma. cel: dna.celular; escala: a dos títulos da
+ * tipografia; respiro: o do DNA (dna.secoes.respiro).
+ */
+function cssDoCelular(cel, escala, respiro) {
+  if (!cel || typeof cel !== 'object') return '';
+  const r = [];
+  if (CELULAR_TITULO[cel.titulo]) r.push(`html.v3 .c-dobra .hero-tit { --c-tit-escala: ${Math.round(Number(escala || 1) * CELULAR_TITULO[cel.titulo] * 1000) / 1000}; }`);
+  const f = CELULAR_FOTO[cel.foto];
+  if (f) {
+    r.push(`${FOTOS_DA_DOBRA} { aspect-ratio: ${f.proporcao}; max-height: ${f.max}; }`);
+    r.push(`html.v3 .c-arco > .c-foto { aspect-ratio: ${f.arco}; max-height: ${f.max}; }`);
+    r.push(`html.v3 .c-dobra-col > .c-colagem { aspect-ratio: ${f.proporcao}; max-height: ${f.max}; }`);
+    r.push(`html.v3 .c-dobra-col:has(> .c-colagem > .c-mini) { grid-template-rows: repeat(6, ${f.colagem}) auto auto; }`);
+    r.push(`html.v3 .c-dobra--ponta, html.v3 .c-dobra--revista { min-height: ${f.cheia}; }`);
+    r.push(`html.v3 .c-dobra--cartao .c-dobra-midia { height: ${f.cartao}; }`);
+  }
+  if (CELULAR_RECORTE[cel.recorte]) r.push(`html.v3 .c-dobra .c-foto img, html.v3 .c-dobra .c-dobra-foto img, html.v3 .c-dobra .c-dobra-midia img, html.v3 .c-dobra .c-colagem img { object-position: ${CELULAR_RECORTE[cel.recorte]}; }`);
+  if (CELULAR_ESPACO[cel.espaco]) r.push(`html.v3 { --c-respiro: ${respiroDoCelular(cel.espaco, respiro)}px; }`);
+  return r.length ? `@media (max-width: 599px) {\n${r.map(x => `  ${x}`).join('\n')}\n}\n` : '';
+}
 
 /** As variáveis de um tom de seção. */
 const varsDoTom = (t) => `--t-fundo:${t.fundo};--t-tinta:${t.tinta};--t-tinta2:${t.tinta2};--t-suave:${t.suave};--t-linha:${t.linha};--t-btn:${t.btn};--t-sobre-btn:${t.sobreBtn};--t-destaque:${t.destaque};--t-acento:${t.acento};--t-cartao:${t.cartao}`;
@@ -75,7 +116,7 @@ function css(dna, { r, nicho = '' } = {}) {
 :root{${temas.cssCores(c)};${legado}}
 ${inv}html.v3{${tokens}}
 ${tonsCss}
-${dna.movel === 'foto' ? MOVEL : ''}${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
+${dna.movel === 'foto' ? MOVEL : ''}${dna.celular ? cssDoCelular(dna.celular, v['tit-escala'], (dna.secoes || {}).respiro) : ''}${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
 }
 
-module.exports = { css, RAIO, RAIO_BTN, RESPIRO, LARGURA, MOVIMENTO, FILTRO, MOVEL };
+module.exports = { css, cssDoCelular, RAIO, RAIO_BTN, RESPIRO, LARGURA, MOVIMENTO, FILTRO, MOVEL, CELULAR_TITULO, CELULAR_FOTO, CELULAR_RECORTE, CELULAR_ESPACO, RESPIRO_CELULAR };

@@ -507,3 +507,60 @@ dl.estrategia ul { margin: 0; padding-left: 16px; }
 .padrao-box { margin: 14px 0 6px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: #f9fafb; }
 .padrao-box p { margin: 4px 0; }
 .padrao-box .actions { margin-top: 8px; }
+
+/* Metodologia nova de qualidade: a nota confirmada, o ciclo, os botões, as rodadas, o antes e depois e as evidências */
+.tag-medido { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: #e0f2fe; color: #075985; font-size: 0.64rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; vertical-align: 1px; }
+.conf-ok { color: var(--green); font-weight: 600; }
+.conf-nao { color: var(--amber); font-weight: 600; }
+.notas-just { margin-top: 6px; }
+.notas-just summary, .versoes summary, .evidencias summary, .ciclo-det summary, .ad-lista summary { cursor: pointer; }
+.notas-just ul { margin: 6px 0 0; padding-left: 18px; }
+.notas-just li { margin-bottom: 4px; overflow-wrap: anywhere; }
+.ciclo-box { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #f8fafc; }
+.ciclo-box p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.ciclo-box p:last-child { margin-bottom: 0; }
+.ciclo-notas { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 4px 0 8px; }
+.ciclo-notas > div { display: flex; flex-direction: column; gap: 1px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.ciclo-notas strong { font-size: 1.2rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ciclo-notas strong small { font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+.ciclo-notas strong.n-ok { color: var(--green); }
+.ciclo-notas strong.n-medio { color: var(--amber); }
+.ciclo-notas strong.n-baixo { color: var(--red); }
+.ciclo-notas .ciclo-melhor { border-color: #86efac; background: #f0fdf4; }
+.qualidade-acoes { margin: 12px 0 0; padding: 10px 12px; border: 1px solid #dbeafe; border-radius: 10px; background: #f8fbff; }
+.qualidade-acoes > p { margin: 0 0 8px; }
+.qualidade-acoes .actions { margin-top: 6px; align-items: center; }
+.qualidade-acoes .btn { white-space: normal; text-align: center; }
+.qualidade-focos .btn-sm { font-size: 0.8rem; }
+.versoes, .evidencias { margin-top: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.versoes[open] > summary, .evidencias[open] > summary { margin-bottom: 6px; }
+.evidencias p { margin: 8px 0 0; overflow-wrap: anywhere; }
+.ciclo-det { margin: 6px 0; padding: 6px 0 4px; border-top: 1px solid #f3f4f6; }
+.ciclo-det > summary { font-weight: 600; overflow-wrap: anywhere; }
+.ciclo-det > p { margin: 6px 0; }
+.tabela-rolagem { overflow-x: auto; margin: 8px 0; }
+.notas-tabela { border-collapse: collapse; width: 100%; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+.notas-tabela th, .notas-tabela td { padding: 3px 8px; border-bottom: 1px solid #f3f4f6; text-align: center; }
+.notas-tabela th[scope="row"] { text-align: left; font-weight: 500; }
+.notas-tabela thead th { font-weight: 700; vertical-align: bottom; }
+.notas-tabela td.n-ok { color: var(--green); font-weight: 700; }
+.notas-tabela td.n-medio { color: var(--amber); background: #fffbeb; font-weight: 700; }
+.notas-tabela td.n-baixo { color: var(--red); background: #fef2f2; font-weight: 700; }
+.notas-tabela .notas-media th, .notas-tabela .notas-media td { font-weight: 700; border-bottom: 0; }
+.rodadas { margin: 8px 0; padding-left: 20px; }
+.rodadas > li { margin-bottom: 8px; overflow-wrap: anywhere; }
+.rodadas p { margin: 0 0 3px; }
+.ops { list-style: none; margin: 2px 0 4px; padding: 0; }
+.ops li { margin-bottom: 2px; }
+.ops-sim span { color: var(--green); font-weight: 700; }
+.ops-nao li { color: #991b1b; }
+.ad-lista > p { margin: 10px 0 4px; }
+.antes-depois { margin: 8px 0 12px; }
+.antes-depois figcaption { font-weight: 600; margin-bottom: 4px; }
+.ad-par { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ad-par > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ad-par .cap img { max-height: 380px; object-fit: cover; object-position: top; }
+.m-metodologia { margin-top: 10px; align-items: flex-start; }
+.m-metodologia input { margin-top: 4px; }
+#m-rodadas { width: 110px; }
+#m-qualidade-info { margin: 6px 0 0; }

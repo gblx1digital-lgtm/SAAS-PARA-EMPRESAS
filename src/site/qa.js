@@ -834,7 +834,7 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
       if (!pasta) return;
       const lista = await page.evaluate(() => [...document.querySelectorAll('main section, body > section')]
         .filter(s => !s.parentElement.closest('section') && !s.closest('dialog') && s.getClientRects().length && s.getBoundingClientRect().height > 60)
-        .map((s) => { const r = s.getBoundingClientRect(); return { id: s.id || '', c: s.getAttribute('data-c') || '', titulo: String(((s.querySelector('h1, h2') || {}).innerText) || s.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 70), y: Math.round(r.top + window.scrollY), h: Math.round(r.height) }; }));
+        .map((s) => { const r = s.getBoundingClientRect(); return { id: s.id || '', c: s.getAttribute('data-c') || '', arte: s.getAttribute('data-arte') || '', titulo: String(((s.querySelector('h1, h2') || {}).innerText) || s.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 70), y: Math.round(r.top + window.scrollY), h: Math.round(r.height) }; }));
       const largura = await page.evaluate(() => document.documentElement.clientWidth);
       await page.evaluate(QU.fixosNaPagina, true);
       try {
@@ -846,7 +846,7 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
           fs.writeFileSync(path.join(pasta, nome), Buffer.from(await page.screenshot({ type: 'jpeg', quality: 66, clip: { x: 0, y: s.y, width: largura, height: altura }, captureBeyondViewport: true })));
           capturas.push(nome);
           let item = secoes.find(x => (s.id ? x.id === s.id : x.c === s.c && x.titulo === s.titulo));
-          if (!item) { item = { id: s.id, c: s.c, titulo: s.titulo }; secoes.push(item); }
+          if (!item) { item = { id: s.id, c: s.c, ...(s.arte ? { arte: s.arte } : {}), titulo: s.titulo }; secoes.push(item); }
           item[tela.largura < 700 ? 'celular' : 'computador'] = nome;
         }
       } finally {

@@ -174,7 +174,7 @@ function imagensGrandesNaPagina() {
 function textosNaPagina() {
   const limpa = (t) => String(t || '').replace(/[ \t ]+/g, ' ').replace(/\s*\n\s*/g, '\n').replace(/\n{2,}/g, '\n').trim();
   const secoes = [...document.querySelectorAll('main section, body > section')].filter(s => !s.parentElement.closest('section') && !s.closest('dialog') && s.getClientRects().length);
-  const lidos = secoes.map(s => ({ id: s.id || '', c: s.getAttribute('data-c') || '', titulo: limpa((s.querySelector('h1, h2') || {}).innerText || '').slice(0, 90), texto: limpa(s.innerText).slice(0, 2500) }));
+  const lidos = secoes.map(s => ({ id: s.id || '', c: s.getAttribute('data-c') || '', arte: s.getAttribute('data-arte') || '', titulo: limpa((s.querySelector('h1, h2') || {}).innerText || '').slice(0, 90), texto: limpa(s.innerText).slice(0, 2500) }));
   // Sem os itens de exemplo (escondidos por um instante e devolvidos como estavam)
   const itens = [...new Set([...document.querySelectorAll('main .etq-ex')].map(e => e.closest('li, article, figure, tr, .c-item, .od-mini, .c-mini') || e.parentElement))];
   const antes = itens.map(el => el.style.display);
@@ -486,7 +486,7 @@ function analisarTextos(t, lead) {
     repetidas: [...vezes.entries()].filter(([, n]) => n > 1).map(([f, n]) => `${f.slice(0, 80)} (${n} vezes)`).slice(0, 5),
     genericas,
     longos: ((t && t.longos) || []).slice(0, 5),
-    secoes: secoes.map(s => ({ id: s.id, c: s.c, titulo: s.titulo, texto: s.texto }))
+    secoes: secoes.map(s => ({ id: s.id, c: s.c, ...(s.arte ? { arte: s.arte } : {}), titulo: s.titulo, texto: s.texto }))
   };
 }
 

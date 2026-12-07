@@ -423,5 +423,5 @@ function aplicar(dna, campo, v) {
 
 module.exports = {
   VERSAO, CAMPOS, TONS, NOMES_CAMPO, PESOS, ABERTURA, IDENTIDADE_OD, PALAVRA_OD, criativoDe, normalizar, reservaDe, paraDirecao, estiloLegado, identidadeOd, resumo, resumoCurto,
-  distancia, diferencas, iguaisEm, mutar, menosUsada, valorDe, opcoesDaDirecao, hash
+  distancia, diferencas, iguaisEm, mutar, aplicar, menosUsada, valorDe, opcoesDaDirecao, hash
 };

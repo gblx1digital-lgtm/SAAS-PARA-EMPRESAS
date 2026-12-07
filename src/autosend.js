@@ -226,6 +226,8 @@ function podeEnviar(l) {
   if (previa.esperaPadraoNovo(l)) return false;
   // Motor novo: o site feito antes da direção criativa espera ser refeito (se não der, as regras de sempre)
   if (previa.esperaMotorNovo(l)) return false;
+  // Metodologia nova ligada: o site ainda sem a avaliação nova espera o ciclo de qualidade do robô
+  if (previa.esperaQualidade(l)) return false;
   // Motor novo: o site parecido demais com um anterior espera você (como o abaixo do padrão)
   if (previa.parecidaDemais(l)) return false;
   // Padrão de qualidade: sozinho, só o site "Aprovado" (o resto fica em "Aguardando revisão manual")
@@ -273,6 +275,14 @@ function prepararAFrente(cfg, now = Date.now()) {
   if (refazer) {
     if (previa.limiteDoDia(now) || leads.all().some(l => previa.montando(l))) return;
     previa.refazerComMotor(refazer).catch(e => falhaDaIA(refazer, e));
+    return;
+  }
+  // Metodologia nova ligada (Mensagens e IA): os sites do motor novo ainda sem a avaliação nova passam pelo ciclo de
+  // qualidade (avaliar e corrigir), um por vez, na mesma cota do dia do motor novo (no lugar do refazer dos sites com 8)
+  const ciclo = previa.ligada() ? previa.proximaQualidade(fila, now) : null;
+  if (ciclo) {
+    if (leads.all().some(l => previa.montando(l))) return;
+    previa.qualidadePeloRobo(ciclo).catch(e => falhaDaIA(ciclo, e));
     return;
   }
   // Os sites do motor novo que ficaram com 8 na revisão de antes: um por vez, refeitos com a correção nova (com cópia do

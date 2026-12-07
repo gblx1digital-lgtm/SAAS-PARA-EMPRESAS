@@ -20,6 +20,7 @@ const autosend = require('./src/autosend');
 const kit = require('./src/kit');
 const ia = require('./src/ia');
 const previa = require('./src/previa');
+const ciclo = require('./src/site/ciclo');
 const iaRegras = require('./src/ia-regras');
 const qa = require('./src/site/qa');
 const temas = require('./src/site/temas');
@@ -220,7 +221,10 @@ function settings() {
     iaModeloSite: ia.modeloSite(),
     previaLigada: s.previaLigada !== false,
     aprovarAntes: previa.aprovarAntes(),
-    sitesPorDia: previa.sitesPorDia()
+    sitesPorDia: previa.sitesPorDia(),
+    // A metodologia nova de qualidade em todos os sites (desligada até você aprovar o teste) e as rodadas de correção
+    metodologiaNova: ciclo.opcoes().metodologiaNova,
+    rodadasQualidade: ciclo.opcoes().rodadas
   };
 }
 
@@ -233,7 +237,7 @@ app.get('/api/config', (req, res) => {
     states: cities.states(),
     googleConfigured: google.isConfigured(),
     ia: { configurada: ia.configurada(), modelos: iaRegras.MODELOS, instrucoesPadrao: iaRegras.INSTRUCOES_PADRAO, limiteDia: ia.LIMITE_DIA },
-    previa: { configurada: previa.configurada(), base: previa.base(), navegador: qa.disponivel(), sitesPorDiaMax: previa.SITES_POR_DIA_MAX, modeloSitePadrao: ia.MODELO_SITE_PADRAO },
+    previa: { configurada: previa.configurada(), base: previa.base(), navegador: qa.disponivel(), sitesPorDiaMax: previa.SITES_POR_DIA_MAX, modeloSitePadrao: ia.MODELO_SITE_PADRAO, rodadasMax: ciclo.RODADAS_MAX, focos: Object.fromEntries(Object.entries(ciclo.NOMES_ACAO)) },
     volume: { ...volume.atual(), aviso: volume.aviso(volume.atual()) }
   });
 });
@@ -254,6 +258,11 @@ app.put('/api/settings', (req, res) => {
     sitesPorDia = Math.round(Number(b.sitesPorDia));
     if (!(sitesPorDia >= 1 && sitesPorDia <= previa.SITES_POR_DIA_MAX)) return res.status(400).json({ error: `Sites por dia vai de 1 a ${previa.SITES_POR_DIA_MAX}.` });
   }
+  let rodadasQualidade;
+  if (b.rodadasQualidade !== undefined) {
+    rodadasQualidade = Math.round(Number(b.rodadasQualidade));
+    if (!(rodadasQualidade >= 1 && rodadasQualidade <= ciclo.RODADAS_MAX)) return res.status(400).json({ error: `As rodadas de correção vão de 1 a ${ciclo.RODADAS_MAX}.` });
+  }
   let limiteMes;
   if (b.iaLimiteMes !== undefined) {
     limiteMes = Number(String(b.iaLimiteMes).replace(',', '.'));
@@ -271,6 +280,8 @@ app.put('/api/settings', (req, res) => {
   if (b.iaModeloSite !== undefined) cur.iaModeloSite = b.iaModeloSite;
   if (sitesPorDia !== undefined) cur.sitesPorDia = sitesPorDia;
   if (typeof b.aprovarAntes === 'boolean') cur.aprovarAntes = b.aprovarAntes;
+  if (typeof b.metodologiaNova === 'boolean') cur.metodologiaNova = b.metodologiaNova;
+  if (rodadasQualidade !== undefined) cur.rodadasQualidade = rodadasQualidade;
   delete cur.templates; // modelos fixos antigos: não são mais usados
   storage.save('settings');
   res.json(settings());
@@ -383,7 +394,8 @@ app.post('/api/leads/:id/previa', iaLimiter, async (req, res) => {
   if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
   if (!previa.configurada()) return res.status(503).json({ error: 'Falta o endereço público do sistema para os links dos sites (PREVIA_URL). Veja o README.' });
   try {
-    const montagem = previa.preparar(lead, { motivo: 'manual' });
+    // Com a metodologia nova ligada, o site de agora fica guardado e só sai se o novo ficar melhor
+    const montagem = previa.refazer(lead, { motivo: 'manual' });
     // Erros na hora (chave, limite do dia) aparecem já; a montagem segue sozinha (a tela acompanha)
     await Promise.race([montagem, new Promise(r => setTimeout(r, 300))]);
     montagem.catch(e => console.error('[site]', lead.id, e.message));
@@ -418,6 +430,34 @@ app.post('/api/aprovar/preparar', iaLimiter, async (req, res) => {
 // Capturas da conferência no navegador
 app.get('/api/leads/:id/previa/captura/:nome', (req, res) => {
   const f = previa.arquivoCaptura(leads.find(req.params.id), req.params.nome);
+  if (!f) return res.status(404).end();
+  res.set('Cache-Control', 'private, max-age=86400');
+  res.type('image/jpeg').sendFile(f);
+});
+
+// Metodologia nova de qualidade (src/site/ciclo.js): Avaliar e corrigir, as correções focadas e Reavaliar. Em segundo
+// plano, na fila da montagem (a tela acompanha pela etapa). Não vale para sites já enviados.
+app.post('/api/leads/:id/qualidade/:acao', iaLimiter, async (req, res) => {
+  const lead = leads.find(req.params.id);
+  if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
+  if (!ciclo.ACOES.includes(req.params.acao)) return res.status(400).json({ error: 'Ação desconhecida.' });
+  try {
+    const p = previa.qualidade(lead, { acao: req.params.acao, origem: 'manual' });
+    await Promise.race([p, new Promise(r => setTimeout(r, 300))]);
+    p.catch(e => console.error('[qualidade]', lead.id, e.message));
+    res.json(fichaCompleta(lead.id));
+  } catch (e) {
+    res.status(STATUS_IA[e.tipo] || e.status || 500).json({ error: e.message, tipo: e.tipo || null });
+  }
+});
+// As versões do site (os ciclos, as notas, as correções e as capturas de cada versão)
+app.get('/api/leads/:id/previa/versoes', (req, res) => {
+  const lead = leads.find(req.params.id);
+  if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
+  res.json(previa.versoes(lead));
+});
+app.get('/api/leads/:id/previa/versoes/:n/captura/:nome', (req, res) => {
+  const f = previa.arquivoCapturaVersao(leads.find(req.params.id), Number(req.params.n), req.params.nome);
   if (!f) return res.status(404).end();
   res.set('Cache-Control', 'private, max-age=86400');
   res.type('image/jpeg').sendFile(f);

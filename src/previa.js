@@ -43,6 +43,7 @@ const motor = require('./site/criativo/motor');
 const DNA = require('./site/criativo/dna');
 const SEM = require('./site/criativo/semelhanca');
 const { adaptadorDe } = require('./site/criativo/pagina');
+const ciclo = require('./site/ciclo');
 
 const VALIDADE_MS = 30 * 86400000;
 const MAX_FOTOS = 8;
@@ -63,6 +64,10 @@ const ETAPAS = {
   ajustando: 'Ajustando a estrutura do site pelas medições e conferindo de novo',
   revisando: 'A IA está revisando as capturas e dando a nota',
   melhorando: 'A IA está melhorando o projeto com o que a revisão apontou',
+  fila_qualidade: 'Na fila para avaliar e corrigir',
+  avaliando: 'A IA está avaliando o site com as evidências (capturas, testes e textos)',
+  corrigindo: 'A IA está corrigindo só o que ficou abaixo do padrão',
+  confirmando: 'Confirmando a nota com uma segunda avaliação independente',
   publicando: 'Publicando e validando o link',
   mensagem: 'A IA está escrevendo a mensagem com o link'
 };
@@ -154,14 +159,14 @@ const EVENTOS = {
   pulado: 'Empresa pulada', interrompido: 'Montagem interrompida', erro: 'Erro', falha: 'Não deu para montar',
   estrutura: 'Estrutura do site', padrao: 'Padrão de qualidade', padrao_novo: 'Padrão novo', semelhanca: 'Comparação com os anteriores',
   motor_novo: 'Motor novo', estilo_ia: 'Estilo exclusivo', rodada_extra: 'Mais uma rodada', nota_nova: 'Correção nova',
-  liberacao: 'Liberação'
+  liberacao: 'Liberação', qualidade: 'Avaliação e correção'
 };
 function evento(lead, tipo, detalhe = '') {
   if (!lead.previa) return;
   const h = lead.previa.historico || (lead.previa.historico = []);
   // A estrutura do site (odontologia) leva o pedido da IA, o que ficou e o motivo de cada troca; a comparação com os
   // anteriores, em quê ficou parecido, o que a correção trocou e o resultado
-  h.push({ em: new Date().toISOString(), tipo, detalhe: String(detalhe || '').slice(0, ['estrutura', 'semelhanca', 'liberacao'].includes(tipo) ? 700 : 300) });
+  h.push({ em: new Date().toISOString(), tipo, detalhe: String(detalhe || '').slice(0, ['estrutura', 'semelhanca', 'liberacao', 'qualidade'].includes(tipo) ? 700 : 300) });
   if (h.length > 80) h.splice(0, h.length - 80);
   storage.save('leads');
 }
@@ -363,6 +368,19 @@ function evidenciasDaConferencia(c) {
     },
     escondidos: c.escondidos || [],
     ...(c.tempos ? { tempos: c.tempos } : {})
+  };
+}
+
+/** A conferência como fica guardada no site: o resumo das medições e as evidências da conferência nova. */
+function conferenciaGuardada(c) {
+  return {
+    disponivel: Boolean(c.disponivel), ok: c.ok !== false, erros: c.erros || [], avisos: c.avisos || [], interacoes: c.interacoes || {}, duracaoMs: c.duracaoMs || 0,
+    medidas: Object.fromEntries(Object.entries(c.medidas || {}).filter(([, m]) => m).map(([w, m]) => [w, { pesoKb: m.pesoKb, pesoInicialKb: m.pesoInicialKb, lcpMs: m.lcpMs, cls: m.cls, altura: m.altura }])),
+    ...(c.odonto ? { odonto: require('./site/qa-odontologia').compacto(c.odonto) } : {}),
+    ...((c.semCorrecao || []).length ? { semCorrecao: c.semCorrecao } : {}),
+    // As evidências da conferência nova (a liberação confere: as larguras, os testes de uso, a demonstração e os textos)
+    ...evidenciasDaConferencia(c),
+    em: new Date().toISOString()
   };
 }
 
@@ -662,6 +680,16 @@ async function montar(lead, { motivo }) {
   evento(lead, antes ? 'refeito' : 'criado', `${origem === 'ia' ? 'Projeto da IA' : 'Projeto padrão'}: ${pj.combinacao(projeto, lead)}`);
   for (const ev of est.eventos || (est.evento ? [est.evento] : [])) evento(lead, ...ev);
 
+  // Metodologia nova (ligada em Mensagens e IA), nos sites do motor novo: o ciclo de qualidade no lugar da revisão de
+  // antes (src/site/ciclo.js). Ele confere, avalia com evidências, corrige só o que está ruim, confirma, publica a melhor
+  // versão e valida o link; depois vem a mensagem, como sempre
+  if (ciclo.metodologiaNova() && DNA.criativoDe(projeto)) {
+    const r = await ciclo.executar(lead, { acao: 'ciclo', origem: motivo, naMontagem: { custo, avisos } }, ajudantes());
+    if (!r || leads.find(lead.id) !== lead) return null;
+    if (r.fatal) throw r.fatal;
+    return mensagemDoSite(lead, motivo);
+  }
+
   // 4 e 5. Conferência no navegador e revisão com nota (2 rodadas; a 3ª só para quem ficou com menor nota 8)
   const rodadas = [];
   let fatal = null;
@@ -780,15 +808,7 @@ async function montar(lead, { motivo }) {
     situacao: escolhida.situacao,
     // regua: a revisão de hoje (revisao.REGUA); os sites revisados antes dela não têm (o robô refaz os que ficaram com 8)
     qualidade: { ...escolhida.qualidade, rodadas: rodadas.length, rodada: escolhida.n, semConferencia: !c.disponivel, revisaoErro: escolhida.revErro, regua: revisao.REGUA },
-    conferencia: {
-      disponivel: c.disponivel, ok: c.ok, erros: c.erros, avisos: c.avisos, interacoes: c.interacoes, duracaoMs: c.duracaoMs || 0,
-      medidas: Object.fromEntries(Object.entries(c.medidas || {}).map(([w, m]) => [w, { pesoKb: m.pesoKb, pesoInicialKb: m.pesoInicialKb, lcpMs: m.lcpMs, cls: m.cls, altura: m.altura }])),
-      ...(c.odonto ? { odonto: require('./site/qa-odontologia').compacto(c.odonto) } : {}),
-      ...((c.semCorrecao || []).length ? { semCorrecao: c.semCorrecao } : {}),
-      // As evidências da conferência nova (a liberação confere: as larguras, os testes de uso, a demonstração e os textos)
-      ...evidenciasDaConferencia(c),
-      em: new Date().toISOString()
-    },
+    conferencia: conferenciaGuardada(c),
     capturas: c.capturas || [],
     aviso: avisos.join(' '),
     custo: Math.round(custo * 1e6) / 1e6,
@@ -816,8 +836,11 @@ async function montar(lead, { motivo }) {
   evento(lead, 'liberacao', textoLiberacao(lead));
   storage.save('leads');
   if (fatal) throw fatal;
+  return mensagemDoSite(lead, motivo);
+}
 
-  // 7. Mensagem, já com o link
+/** 7. A mensagem, já com o link (o site sem erro e a empresa ainda sem mensagem enviada). */
+async function mensagemDoSite(lead, motivo) {
   if (lead.previa.situacao !== 'com_erro' && !lead.contactedAt) {
     etapa(lead, 'mensagem');
     try {
@@ -831,6 +854,68 @@ async function montar(lead, { motivo }) {
   return lead.previa;
 }
 
+// ─── Metodologia nova de qualidade (src/site/ciclo.js) ────────────────────────
+/** As funções da prévia que o ciclo usa (conferir, ajustar a estrutura, validar o link, o histórico...). */
+function ajudantes() {
+  return {
+    etapa, evento, urlLocal, urlPublica, opcoesDaConferencia, semEstiloQueQuebra, ajustarEstrutura, semelhancaDe, vizinhosParaRevisao,
+    completarAssinaturas, validarLink, conferenciaGuardada, textoLiberacao, statusMontado, SITUACOES,
+    // Odontologia: a avaliação compara o acabamento com o padrão de qualidade, quando há
+    padraoDaRevisao: (lead) => (ehOdonto(lead) ? padraoQ.paraRevisao() : null)
+  };
+}
+
+/**
+ * A metodologia nova no site desta empresa (os botões do painel e o robô): "ciclo" (Avaliar e corrigir), as correções
+ * focadas (Melhorar impacto visual, Corrigir versão mobile...) e "reavaliar" (só avalia). Na fila da montagem, um por
+ * vez. Devolve a Promise do ciclo (a tela acompanha pela etapa). Os erros da IA de chave, créditos ou limite sobem
+ * depois de a melhor versão até ali ficar publicada (o robô pausa ou espera).
+ */
+function qualidade(lead, { acao = 'ciclo', origem = 'manual' } = {}) {
+  if (emAndamento.has(lead.id)) return Promise.reject(erro('', 'O site desta empresa está sendo montado ou corrigido agora.', 409));
+  if (!ciclo.ACOES.includes(acao)) return Promise.reject(erro('', 'Ação desconhecida.', 400));
+  if (!ia.configurada()) return Promise.reject(erro('config', 'Falta a chave da IA (ANTHROPIC_API_KEY) nas variáveis do Railway. Veja o README.'));
+  if (!configurada()) return Promise.reject(erro('config', 'Falta o endereço público do sistema para os links dos sites (PREVIA_URL). Veja o README.'));
+  const nao = ciclo.motivoParaNao(lead, acao) || (desativada(lead) ? 'O site desta empresa está desativado. Reative antes.' : !valida(lead) ? 'O site desta empresa venceu. Clique em Refazer site.' : '');
+  if (nao) return Promise.reject(erro('', nao, 409));
+  if (!qa.disponivel()) return Promise.reject(erro('', 'A avaliação nova precisa do navegador no servidor (Chromium), que não está instalado.', 503));
+  const limite = ia.limiteAtingido();
+  if (limite) return Promise.reject(erro('limite', limite));
+  etapa(lead, 'fila_qualidade');
+  const p = fila.then(async () => {
+    if (leads.find(lead.id) !== lead) return null; // excluída enquanto esperava
+    const m = ciclo.motivoParaNao(lead, acao); // enviada ou refeita enquanto esperava
+    if (m) throw erro('', m, 409);
+    const r = await ciclo.executar(lead, { acao, origem }, ajudantes());
+    if (r && r.fatal) throw r.fatal;
+    return r;
+  }).finally(() => {
+    emAndamento.delete(lead.id);
+    etapa(lead, null);
+    if (lead.cicloQualidade) voltarDoCiclo(lead, 'parou no meio');
+  });
+  fila = p.catch(() => {});
+  emAndamento.set(lead.id, p);
+  return p;
+}
+
+/** O ciclo não terminou (erro inesperado ou o sistema reiniciou): o site volta a ser o de antes dele. */
+function voltarDoCiclo(lead, motivo) {
+  const c = lead.cicloQualidade;
+  delete lead.cicloQualidade;
+  if (c && c.projeto && lead.previa) {
+    lead.previa.projeto = c.projeto;
+    evento(lead, 'qualidade', `A avaliação e correção não terminou (${motivo}): o site continua como estava antes dela.`);
+  }
+  storage.save('leads');
+}
+
+/** As versões do site para o painel (os ciclos, as notas de cada versão, as correções e as capturas que ficaram). */
+function versoes(lead) {
+  // O número da versão recomeça quando o site é feito de novo: a data da versão no endereço evita a captura antiga do cache
+  return ciclo.paraPainel(lead, (n, nome, v) => `/api/leads/${encodeURIComponent(lead.id)}/previa/versoes/${n}/captura/${encodeURIComponent(nome)}?e=${Date.parse(v.em) || 0}`);
+}
+
 /** Ao iniciar: prévias antigas ganham projeto (sem IA) e montagens interrompidas viram erro. */
 function iniciar() {
   let mudou = false;
@@ -842,6 +927,10 @@ function iniciar() {
         voltarCopia(l, 'o sistema reiniciou no meio', marca);
         mudou = true;
       }
+    }
+    if (l.cicloQualidade) {
+      voltarDoCiclo(l, 'o sistema reiniciou no meio');
+      mudou = true;
     }
     if (l.montagem) {
       l.previaFalha = {
@@ -1030,9 +1119,24 @@ function info(lead) {
     qualidade: p.qualidade ? {
       media: p.qualidade.media, minima: p.qualidade.minima, abaixo: p.qualidade.abaixo, resumo: p.qualidade.resumo, pontosFortes: p.qualidade.pontosFortes,
       rodadas: p.qualidade.rodadas, semConferencia: p.qualidade.semConferencia, revisaoErro: p.qualidade.revisaoErro || '',
-      notas: revisao.CRITERIOS.map(c => ({ id: c.id, nome: c.nome, ...(p.qualidade.notas[c.id] || {}) }))
+      notas: revisao.CRITERIOS.map(c => ({ id: c.id, nome: c.nome, ...(p.qualidade.notas[c.id] || {}) })),
+      // A avaliação nova (com evidências): confirmada por uma segunda avaliação? E o ciclo que a produziu
+      metodo: p.qualidade.metodo || 'revisao', confirmada: Boolean(p.qualidade.confirmada), versao: p.qualidade.versao || null, ciclo: p.qualidade.ciclo || null,
+      reescrever: (p.qualidade.reescrever || []).slice(0, 8), inventado: p.qualidade.inventado || []
     } : null,
-    conferencia: p.conferencia ? { disponivel: p.conferencia.disponivel, ok: p.conferencia.ok, erros: p.conferencia.erros, avisos: p.conferencia.avisos, interacoes: p.conferencia.interacoes, medidas: p.conferencia.medidas } : null,
+    conferencia: p.conferencia ? {
+      disponivel: p.conferencia.disponivel, ok: p.conferencia.ok, erros: p.conferencia.erros, avisos: p.conferencia.avisos, interacoes: p.conferencia.interacoes, medidas: p.conferencia.medidas,
+      // As evidências da conferência nova (o painel mostra cada teste e as medições do celular lento)
+      testes: p.conferencia.testes || null, telas: p.conferencia.telas || null, escondidos: p.conferencia.escondidos || [],
+      desempenho: (p.conferencia.uso && p.conferencia.uso.desempenho) || null, carregamento: (p.conferencia.uso && p.conferencia.uso.carregamento) || null,
+      rolagem: (p.conferencia.uso && p.conferencia.uso.rolagem) || null, textos: p.conferencia.textos || null
+    } : null,
+    // A metodologia nova: os botões (Avaliar e corrigir, as correções focadas e Reavaliar) e o robô
+    metodologia: {
+      nova: ciclo.metodologiaNova(), rodadas: ciclo.opcoes().rodadas, emCiclo: Boolean(lead.cicloQualidade),
+      corrigir: ciclo.motivoParaNao(lead, 'ciclo'), reavaliar: ciclo.motivoParaNao(lead, 'reavaliar'),
+      esperaRobo: esperaQualidade(lead)
+    },
     capturas: (p.capturas || []).map(nome => ({ nome, url: capturaUrl(lead, nome) })),
     validadaEm: p.validadaEm || null, linkErro: p.linkErro || '', desativadaEm: p.desativadaEm || null,
     analise: pr.analise ? { segmento: pr.analise.segmento, publico: pr.analise.publico, dor: pr.analise.dor, acao: pr.analise.acao, posicionamento: pr.analise.posicionamento, oportunidades: pr.analise.oportunidades } : null,
@@ -1056,7 +1160,10 @@ function liberacao(lead) {
   return revisao.portao({ qualidade: p.qualidade, conferencia: p.conferencia, validadaEm: p.validadaEm, linkErro: p.linkErro, situacao: p.situacao, parecido: parecidaDemais(lead) });
 }
 // Etapa da montagem → status (a melhoria e o ajuste da estrutura são a correção automática)
-const STATUS_DA_ETAPA = { fila: 'aguardando_criacao', conferindo: 'em_avaliacao', revisando: 'em_avaliacao', ajustando: 'em_correcao', melhorando: 'em_correcao' };
+const STATUS_DA_ETAPA = {
+  fila: 'aguardando_criacao', conferindo: 'em_avaliacao', revisando: 'em_avaliacao', ajustando: 'em_correcao', melhorando: 'em_correcao',
+  fila_qualidade: 'em_avaliacao', avaliando: 'em_avaliacao', confirmando: 'em_avaliacao', corrigindo: 'em_correcao'
+};
 /**
  * Status do site (os 7 de revisao.STATUS). Montando: pela etapa. Montado: "Aprovado" (passou na liberação e pode
  * sair sozinho), "Aguardando revisão manual" (só sai com a sua aprovação) ou "Reprovado" (erro crítico: não pode ser
@@ -1249,7 +1356,9 @@ function painelPadrao(now = Date.now()) {
 // ─── Refazer com o padrão novo (odontologia antiga que espera aprovação) ──────
 // e refazer com o motor novo (a direção criativa, nos nichos com o motor ligado). Os dois guardam uma cópia do site
 // antes (a prévia, a mensagem e os arquivos), cada um com a sua marca na empresa e a sua pasta de cópias.
-const PASTAS_COPIA = { refazerPadrao: 'copias-padrao', refazerCriativo: 'copias-motor', refazerNota: 'copias-nota' };
+const PASTAS_COPIA = { refazerPadrao: 'copias-padrao', refazerCriativo: 'copias-motor', refazerNota: 'copias-nota', refazerQualidade: 'copias-qualidade' };
+/** Algum "refazer" com a cópia do site guardada (em andamento ou interrompido)? */
+const comCopia = (l) => Object.keys(PASTAS_COPIA).some(m => l[m] && l[m].copia);
 const pastaCopia = (slug, marca = 'refazerPadrao') => path.join(storage.DATA_DIR, PASTAS_COPIA[marca], slug);
 const clone = (o) => (o === undefined ? undefined : JSON.parse(JSON.stringify(o)));
 /** Site de odontologia feito antes do padrão novo (sem estrutura própria)? */
@@ -1299,8 +1408,9 @@ const REFAZER_POR_DIA = 5; // para não gastar o limite de sites do dia nem o li
 function refazerPorDia() {
   return Math.min(REFAZER_POR_DIA, Math.floor(sitesPorDia() / 2));
 }
-// Os "refazer" que dividem a cota do dia (refazerPorDia): o motor novo e a correção nova dos sites com 8
-const MARCAS_DA_COTA = ['refazerCriativo', 'refazerNota'];
+// Os "refazer" que dividem a cota do dia (refazerPorDia): o motor novo, a correção nova dos sites com 8 e o ciclo da
+// metodologia nova pelo robô
+const MARCAS_DA_COTA = ['refazerCriativo', 'refazerNota', 'qualidadeRobo'];
 /**
  * Os sites refeitos (ou tentados) hoje com o motor novo ou com a correção nova dos sites com 8 (a mesma cota). Os que
  * voltam para tentar depois (crédito, chave ou limite) não contam.
@@ -1320,7 +1430,7 @@ function refeitosHoje(now = Date.now()) {
 function esperaMotorNovo(l, now = Date.now()) {
   if (!l || !l.previa || l.previa.versao !== 2 || !l.previa.projeto || DNA.criativoDe(l.previa.projeto) || !motor.ligado(l)) return false;
   if (l.contactedAt || l.autoSkip || l.status !== 'novo' || refazerPorDia() < 1) return false;
-  if (l.aprovacao || (l.ia && l.ia.editada) || l.refazerCriativo || (l.refazerPadrao && l.refazerPadrao.copia) || (l.refazerNota && l.refazerNota.copia) || l.previaFalha) return false;
+  if (l.aprovacao || (l.ia && l.ia.editada) || l.refazerCriativo || comCopia(l) || l.cicloQualidade || l.previaFalha) return false;
   if (!valida(l, now) || desativada(l) || montando(l) || l.previa.situacao === 'montando') return false;
   return !ehOuFoiPadrao(l);
 }
@@ -1334,11 +1444,12 @@ function esperaMotorNovo(l, now = Date.now()) {
  */
 function esperaNota(l, now = Date.now()) {
   const p = l && l.previa;
-  if (!p || p.versao !== 2 || !p.projeto || !DNA.criativoDe(p.projeto) || !motor.ligado(l)) return false;
+  // Com a metodologia nova ligada, o ciclo de qualidade (esperaQualidade) fica no lugar deste refazer
+  if (!p || p.versao !== 2 || !p.projeto || !DNA.criativoDe(p.projeto) || !motor.ligado(l) || ciclo.metodologiaNova()) return false;
   const q = p.qualidade;
   if (p.situacao !== 'abaixo_do_padrao' || !q || q.completa === false || q.minima !== revisao.META - 1 || (q.regua || 0) >= revisao.REGUA) return false;
   if (l.contactedAt || l.autoSkip || l.status !== 'novo' || refazerPorDia() < 1) return false;
-  if (l.aprovacao || (l.ia && l.ia.editada) || l.refazerNota || (l.refazerCriativo && l.refazerCriativo.copia) || (l.refazerPadrao && l.refazerPadrao.copia) || l.previaFalha) return false;
+  if (l.aprovacao || (l.ia && l.ia.editada) || l.refazerNota || comCopia(l) || l.cicloQualidade || l.previaFalha) return false;
   if (!valida(l, now) || desativada(l) || montando(l) || p.situacao === 'montando') return false;
   return !ehOuFoiPadrao(l);
 }
@@ -1347,6 +1458,51 @@ function esperaNota(l, now = Date.now()) {
 function proximaNota(fila = [], now = Date.now()) {
   if (refeitosHoje(now) >= refazerPorDia()) return null;
   return proximaDe(fila, (l) => esperaNota(l, now));
+}
+
+/**
+ * Espera o ciclo de qualidade pelo robô (a metodologia nova ligada em Mensagens e IA): site do motor novo, num nicho com o
+ * motor ligado, que aparece em Aprovar (no ar e dentro da validade), não aprovado, não enviado, com a mensagem sem edição
+ * sua, sem falha pendente nem montagem em andamento, que não é (nem foi) o padrão de qualidade, ainda sem a avaliação
+ * nova e que o robô ainda não tentou. Divide a cota do dia com o motor novo (até 5).
+ */
+function esperaQualidade(l, now = Date.now()) {
+  const p = l && l.previa;
+  if (!ciclo.metodologiaNova() || !p || p.versao !== 2 || !p.projeto || !DNA.criativoDe(p.projeto) || !motor.ligado(l)) return false;
+  if ((p.qualidade && p.qualidade.metodo === 'avaliador') || p.situacao === 'com_erro') return false;
+  if (l.contactedAt || l.autoSkip || l.status !== 'novo' || refazerPorDia() < 1) return false;
+  if (l.aprovacao || (l.ia && l.ia.editada) || l.qualidadeRobo || l.cicloQualidade || comCopia(l) || l.previaFalha) return false;
+  if (!valida(l, now) || desativada(l) || montando(l) || p.situacao === 'montando') return false;
+  return !ehOuFoiPadrao(l);
+}
+
+/** O próximo site para o ciclo de qualidade pelo robô (um por vez), dentro da cota do dia. */
+function proximaQualidade(fila = [], now = Date.now()) {
+  if (refeitosHoje(now) >= refazerPorDia()) return null;
+  return proximaDe(fila, (l) => esperaQualidade(l, now));
+}
+
+/**
+ * O robô passa o site pelo ciclo de qualidade (Avaliar e corrigir). Fica a marca (uma vez por site, na cota do dia).
+ * Crédito, chave ou limite: a marca sai e o robô tenta de novo depois (o erro sobe para ele).
+ */
+async function qualidadePeloRobo(lead) {
+  lead.qualidadeRobo = { inicio: new Date().toISOString() };
+  storage.save('leads');
+  try {
+    const r = await qualidade(lead, { acao: 'ciclo', origem: 'robo' });
+    if (leads.find(lead.id) === lead) lead.qualidadeRobo = { tentadoEm: new Date().toISOString(), resultado: r ? r.status : 'erro' };
+  } catch (e) {
+    if (FATAIS.includes(e.tipo) && !(lead.previa && lead.previa.qualidade && lead.previa.qualidade.metodo === 'avaliador')) {
+      delete lead.qualidadeRobo;
+      storage.save('leads');
+      throw e;
+    }
+    lead.qualidadeRobo = { tentadoEm: new Date().toISOString(), resultado: 'erro', motivo: String(e.message || e).slice(0, 200) };
+    if (FATAIS.includes(e.tipo)) { storage.save('leads'); throw e; }
+  }
+  storage.save('leads');
+  return lead.previa;
 }
 
 /**
@@ -1364,6 +1520,8 @@ function painelMotor(now = Date.now()) {
   return {
     nichos: [...motor.LIGADOS], esperando: leads.all().filter(l => esperaMotorNovo(l, now)).length,
     nota: leads.all().filter(l => esperaNota(l, now)).length, // os sites com 8 esperando a correção nova
+    qualidade: leads.all().filter(l => esperaQualidade(l, now)).length, // os sites esperando o ciclo de qualidade pelo robô
+    metodologiaNova: ciclo.metodologiaNova(),
     hoje: refeitosHoje(now), porDia: refazerPorDia()
   };
 }
@@ -1379,6 +1537,11 @@ const REFAZER = {
     feito: 'Refeito com o motor novo: direção criativa própria, comparação com os sites anteriores e conferência completa. O link continua o mesmo.'
   },
   // Os sites que ficaram com 8 na revisão de antes: fica a versão nova só se for melhor (melhorQue)
+  // O "Refazer site" com a metodologia nova ligada: o site de agora fica guardado e só sai se o novo ficar melhor
+  refazerQualidade: {
+    motivo: 'manual', tipo: 'qualidade', nome: 'a metodologia nova', novo: (p) => Boolean(p.projeto), soMelhor: true,
+    feito: 'Refeito com a metodologia nova (avaliação com evidências, correção do que ficou abaixo do padrão e confirmação). O link continua o mesmo.'
+  },
   refazerNota: {
     motivo: 'nota', tipo: 'nota_nova', nome: 'a correção nova', novo: (p) => Boolean(DNA.criativoDe(p.projeto)), soMelhor: true,
     feito: 'Refeito com a correção nova (a revisão compara a composição, a 3ª rodada para quem fica com 8 e a medição sem correção possível decidida pela revisão). O link continua o mesmo.'
@@ -1392,10 +1555,20 @@ const REFAZER = {
 function melhorQue(novo, antigo) {
   const a = (antigo && antigo.qualidade) || {};
   const n = (novo && novo.qualidade) || {};
+  const fmt = (v) => String(v ?? '—').replace('.', ',');
+  // A avaliação nova (com evidências) dos dois: menos pontos faltando para o padrão, depois a média maior. O site de antes
+  // avaliado pela revisão de antes não tem as evidências para comparar: fica o novo (o com erro já ficou de fora)
+  if (n.metodo === 'avaliador') {
+    if (a.metodo !== 'avaliador') return '';
+    const AVm = require('./site/avaliacao');
+    const fn = AVm.falta(n);
+    const fa = AVm.falta(a);
+    if (fn < fa || (fn === fa && (n.media ?? -1) > (a.media ?? -1))) return '';
+    return `o site novo não ficou melhor: média ${fmt(n.media)} e menor nota ${fmt(n.minima)}, contra ${fmt(a.media)} e ${fmt(a.minima)} do anterior`;
+  }
   if (novo.situacao === 'publicada') return '';
   if ((n.minima ?? -1) > (a.minima ?? -1)) return '';
   if ((n.minima ?? -1) === (a.minima ?? -1) && (n.media ?? -1) > (a.media ?? -1)) return '';
-  const fmt = (v) => String(v ?? '—').replace('.', ',');
   return `o site novo não ficou melhor: menor nota ${fmt(n.minima)} e média ${fmt(n.media)}, contra ${fmt(a.minima)} e ${fmt(a.media)} do anterior`;
 }
 
@@ -1411,6 +1584,17 @@ const refazerComPadrao = (lead) => refazerComCopia(lead, 'refazerPadrao');
 const refazerComMotor = (lead) => refazerComCopia(lead, 'refazerCriativo');
 /** Refaz um site do motor novo que ficou com 8 (a cópia volta nos mesmos casos e quando o site novo não fica melhor). */
 const refazerComNota = (lead) => refazerComCopia(lead, 'refazerNota');
+/**
+ * O botão Refazer site (e Criar o site / Tentar de novo): com a metodologia nova ligada e um site no ar, guarda uma
+ * cópia do site e só troca se o novo ficar melhor (refazerComCopia); nos outros casos, monta como sempre.
+ */
+function refazer(lead, { motivo = 'manual' } = {}) {
+  const p = lead.previa;
+  if (ciclo.metodologiaNova() && p && p.versao === 2 && p.projeto && p.situacao !== 'montando' && !lead.contactedAt && !montando(lead) && valida(lead) && !comCopia(lead)) {
+    return refazerComCopia(lead, 'refazerQualidade');
+  }
+  return preparar(lead, { motivo });
+}
 
 async function refazerComCopia(lead, marca) {
   const R = REFAZER[marca];
@@ -1476,6 +1660,8 @@ module.exports = {
   marcarPadrao, tirarPadrao, padraoAutomatico, infoPadrao, painelPadrao, motivoSemPadrao, esperaPadraoNovo, proximaPadraoNovo, refazerComPadrao, parecidaDemais,
   REFAZER_POR_DIA, refazerPorDia, refeitosHoje, esperaMotorNovo, proximaMotorNovo, painelMotor, refazerComMotor, limitesSemBanco,
   esperaNota, proximaNota, refazerComNota, melhorQue, RODADA_EXTRA,
+  qualidade, versoes, esperaQualidade, proximaQualidade, qualidadePeloRobo, refazer, conferenciaGuardada,
+  arquivoCapturaVersao: (lead, n, nome) => ciclo.arquivoCapturaVersao(lead, n, nome),
   pagina: (lead) => pagina.pagina(lead, { base: base() }),
   css: (lead) => pagina.css(lead),
   icone: (lead) => pagina.iconeSvg(lead),

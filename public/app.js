@@ -235,19 +235,38 @@ function liberacaoHtml(p) {
     </details>`;
 }
 
+// A marca dos critérios técnicos: a nota vem das medições do navegador (testes e celular lento), não da opinião da IA
+const MARCA_MEDIDO = '<span class="tag-medido" title="Nota calculada pelas medições do navegador, não pela opinião da IA">medido</span>';
+const classeNota = (n) => (n == null ? '' : n >= 9 ? 'n-ok' : n >= 7 ? 'n-medio' : 'n-baixo');
+
 function notasHtml(q) {
   if (!q) return '';
   if (q.media == null) {
     return `<p class="muted small">${q.semConferencia ? 'Sem conferência no navegador (o Chromium não está instalado no servidor), então sem nota.' : `Sem nota da IA${q.revisaoErro ? ` (${esc(q.revisaoErro)})` : ''}.`}</p>`;
   }
-  const cls = (n) => (n >= 9 ? 'n-ok' : n >= 7 ? 'n-medio' : 'n-baixo');
+  const nova = q.metodo === 'avaliador';
   const baixas = q.notas.filter(n => n.nota != null && n.nota < 9);
+  const extra = nova
+    ? (q.confirmada ? '<span class="conf-ok">confirmada por uma segunda avaliação</span>' : '<span class="conf-nao">ainda não confirmada por uma segunda avaliação</span>')
+    : q.rodadas > 1 ? `${q.rodadas} rodadas (a IA melhorou o projeto)` : '';
   return `<div class="notas">
-      <p class="notas-resumo"><strong>Nota ${nota(q.media)}</strong> <span class="muted small">menor nota ${nota(q.minima)} · meta: média 9,5 e nada abaixo de 9${q.rodadas > 1 ? ` · ${q.rodadas} rodadas (a IA melhorou o projeto)` : ''}</span></p>
-      <ul class="notas-lista">${q.notas.map(n => `<li class="${cls(n.nota)}" title="${esc(n.motivo || '')}"><span>${esc(n.nome)}</span><strong>${nota(n.nota)}</strong></li>`).join('')}</ul>
-      ${baixas.length ? `<details class="small notas-motivos" open><summary>O que ficou abaixo de 9</summary><ul>${baixas.map(n => `<li><strong>${esc(n.nome)} (${nota(n.nota)}):</strong> ${esc(n.motivo)}${n.correcao ? ` <span class="muted">Correção: ${esc(n.correcao)}</span>` : ''}</li>`).join('')}</ul></details>` : ''}
+      <p class="notas-resumo"><strong>Nota ${nota(q.media)}</strong> <span class="muted small">menor nota ${nota(q.minima)} · meta: média 9,5 e nada abaixo de 9${extra ? ` · ${extra}` : ''}</span></p>
+      <ul class="notas-lista">${q.notas.map(n => `<li class="${classeNota(n.nota)}" title="${esc(n.justificativa || n.motivo || '')}"><span>${esc(n.nome)}${n.medido ? ` ${MARCA_MEDIDO}` : ''}</span><strong>${nota(n.nota)}</strong></li>`).join('')}</ul>
+      ${baixas.length ? `<details class="small notas-motivos" open><summary>O que ficou abaixo de 9</summary><ul>${baixas.map(n => `<li><strong>${esc(n.nome)} (${nota(n.nota)}):</strong> ${esc(n.problema || n.motivo)}${n.onde ? ` <span class="muted">Onde: ${esc(n.onde)}.</span>` : ''}${n.correcao ? ` <span class="muted">Correção: ${esc(n.correcao)}</span>` : ''}</li>`).join('')}</ul></details>` : ''}
+      ${(q.inventado || []).length ? `<p class="ap-erro small"><strong>Pode ser informação inventada</strong> (não está na ficha): ${esc(q.inventado.join('; '))}</p>` : ''}
       ${q.resumo ? `<p class="small notas-texto">${esc(q.resumo)}</p>` : ''}
+      ${nova ? justificativasHtml(q) : ''}
     </div>`;
+}
+
+/** A avaliação nova: a justificativa e as evidências de cada nota, os pontos fortes e os textos a reescrever. */
+function justificativasHtml(q) {
+  const item = (n) => `<li><strong>${esc(n.nome)} (${nota(n.nota)})</strong>${n.medido ? ` ${MARCA_MEDIDO}` : ''}: ${esc(n.justificativa || n.motivo || '')}${(n.evidencias || []).length ? ` <span class="muted">Evidências: ${esc(n.evidencias.join(' · '))}</span>` : ''}${n.comparacao ? ` <span class="muted">${esc(n.comparacao)}</span>` : ''}</li>`;
+  const fortes = q.pontosFortes || [];
+  const reescrever = q.reescrever || [];
+  return `<details class="small notas-just"><summary>Justificativa e evidências de cada nota</summary><ul>${q.notas.map(item).join('')}</ul></details>
+    ${fortes.length ? `<details class="small notas-just"><summary>Pontos fortes (a correção preserva)</summary><ul>${fortes.map(f => `<li>${esc(f)}</li>`).join('')}</ul></details>` : ''}
+    ${reescrever.length ? `<details class="small notas-just"><summary>Textos a reescrever (${reescrever.length})</summary><ul>${reescrever.map(r => `<li>${r.onde ? `<strong>${esc(r.onde)}:</strong> ` : ''}"${esc(r.texto)}"${r.motivo ? ` <span class="muted">${esc(r.motivo)}</span>` : ''}</li>`).join('')}</ul></details>` : ''}`;
 }
 
 function capturasHtml(p) {
@@ -263,6 +282,221 @@ function capturasHtml(p) {
   return `<div class="caps">${img(cel, 'cap-cel', 'O site no celular')}${img(pc, 'cap-pc', 'O site no computador')}</div>
     ${inteiras.length ? `<p class="muted small">Página inteira: ${inteiras.join(' · ')}</p>` : ''}
     ${agenda.length ? `<p class="muted small">No celular: ${agenda.join(' · ')}</p>` : ''}`;
+}
+
+// ─── Avaliação e correção (a metodologia nova): o ciclo, os botões, as rodadas, o antes e depois e as evidências ──
+const NIVEIS_CICLO = { 1: 'ajuste pontual', 2: 'reformular a seção', 3: 'recompor a abertura e a composição' };
+const FOCOS_ORDEM = ['impacto', 'mobile', 'personalizacao', 'textos', 'fluidez', 'primeira_dobra'];
+const nomeAcaoQualidade = (acao) => ((CONFIG.previa && CONFIG.previa.focos) || {})[acao] || acao;
+const maiusc = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
+/** O site está no Avaliar e corrigir (ou numa correção focada, ou em Reavaliar), e não na montagem? */
+const emCicloDe = (p) => Boolean((p.metodologia && p.metodologia.emCiclo) || (p.etapa && p.etapa.id === 'fila_qualidade'));
+const origemCiclo = (c) => (c.montagem ? 'na montagem do site' : c.origem === 'robo' ? 'pelo robô' : 'por você');
+
+/** O último ciclo (Avaliar e corrigir, uma correção focada ou Reavaliar): a nota inicial, a última e a melhor (a que está no ar). */
+function cicloResumoHtml(q) {
+  const c = q && q.ciclo;
+  if (!c) return '';
+  const nt = (x) => (x && x.media != null ? `${nota(x.media)} <small>menor ${nota(x.minima)}</small>` : '—');
+  const bloco = (titulo, x, cls = '', extra = '') => `<div class="${cls}"><span class="muted">${titulo}</span><strong class="${x ? classeNota(x.minima) : ''}">${nt(x)}</strong><span class="muted">${x ? `versão ${x.n}${extra}` : ''}</span></div>`;
+  return `<div class="ciclo-box small">
+      <p><strong>${esc(c.nome)}</strong> <span class="muted">${esc(origemCiclo(c))}${c.fim ? ` · ${esc(when(c.fim))}` : ''}${c.maxRodadas ? ` · ${c.rodadas} de ${c.maxRodadas} rodada${c.maxRodadas > 1 ? 's' : ''}` : ''}${c.custo ? ` · US$ ${usd(c.custo)}` : ''}</span></p>
+      <div class="ciclo-notas">
+        ${bloco('Inicial', c.inicial)}
+        ${c.ultima && (!c.melhor || c.ultima.n !== c.melhor.n) && (!c.inicial || c.ultima.n !== c.inicial.n) ? bloco('Última tentativa', c.ultima) : ''}
+        ${bloco('Melhor (no ar)', c.melhor, 'ciclo-melhor', c.confirmada ? ', confirmada' : '')}
+      </div>
+      ${c.parada ? `<p class="muted">${esc(c.parada)}</p>` : ''}
+    </div>`;
+}
+
+/**
+ * Os botões da metodologia nova (ficha e aba Aprovar): Avaliar e corrigir, as correções focadas e Reavaliar. Não
+ * aparecem nos sites já enviados; desligados, com o motivo, quando não valem para este site.
+ */
+function acoesQualidadeHtml(l, p) {
+  const m = p.metodologia;
+  if (!m || !p.existe || l.contactedAt || p.montando) return '';
+  const fora = p.desativadaEm ? 'O site está desativado: reative para avaliar.' : !p.valida ? 'O site expirou: refaça o site (o link continua o mesmo).' : '';
+  const corrigir = fora || m.corrigir;
+  const reavaliar = fora || m.reavaliar;
+  if (corrigir && reavaliar) return `<p class="muted small qualidade-acoes">${esc(corrigir)}</p>`;
+  const botao = (acao, cls, motivo) => `<button class="btn ${cls} btn-sm" type="button" data-qualidade="${acao}"${motivo ? ` disabled title="${esc(motivo)}"` : ''}>${esc(nomeAcaoQualidade(acao))}</button>`;
+  return `<div class="qualidade-acoes">
+      <p class="small"><strong>Avaliação e correção</strong> <span class="muted">A IA avalia o site montado com evidências (capturas, testes e textos) e corrige só o que ficou abaixo do padrão. Fica sempre a melhor versão, e o link continua o mesmo.</span></p>
+      <div class="actions">${botao('ciclo', 'btn-primary', corrigir)}<span class="muted small">até ${m.rodadas} rodada${m.rodadas > 1 ? 's' : ''} (cerca de US$ 0,50 cada)</span></div>
+      <div class="actions qualidade-focos">${FOCOS_ORDEM.map(a => botao(a, 'btn-ghost', corrigir)).join('')}${botao('reavaliar', 'btn-ghost', reavaliar)}</div>
+      ${corrigir && !reavaliar ? `<p class="muted small">${esc(corrigir)}</p>` : ''}
+      ${m.esperaRobo ? '<p class="muted small">Com o robô ligado, ele passa este site pelo ciclo antes de ele poder sair sozinho.</p>' : ''}
+    </div>`;
+}
+
+/** As evidências da conferência nova: cada teste (passou ou falhou, com o detalhe), o celular lento, a rolagem, o que some no celular e os textos. */
+function evidenciasHtml(p) {
+  const c = p.conferencia;
+  if (!c || !Array.isArray(c.testes)) return '';
+  const t = c.testes;
+  const falhos = t.filter(x => !x.ok).length;
+  const passaram = t.filter(x => x.ok && !x.naoSeAplica).length;
+  const linha = (x) => `<li class="${x.naoSeAplica ? '' : x.ok ? 'lib-sim' : 'lib-nao'}"><span class="lib-marca" aria-hidden="true">${x.naoSeAplica ? '–' : x.ok ? '✓' : '✗'}</span> <span>${esc(x.nome)} <span class="muted">(${x.largura} px${x.essencial ? '' : ', secundário'}${x.naoSeAplica ? ', não se aplica' : ''})</span>${x.detalhe ? `: <span class="muted">${esc(x.detalhe)}</span>` : ''}</span></li>`;
+  const seg = (ms) => `${String(Math.round((ms || 0) / 100) / 10).replace('.', ',')} s`;
+  const d = c.desempenho;
+  const ca = c.carregamento;
+  const r = c.rolagem;
+  const tx = c.textos;
+  const lista = (x) => (Array.isArray(x) ? x : []);
+  const partes = [
+    d || ca ? `<p><strong>Desempenho no celular lento</strong> <span class="muted">(processador 4x mais lento e rede 4G)</span>: nota ${d ? d.nota : '—'}${ca ? ` · maior elemento (LCP) ${seg(ca.lcpMs)} · mudança de layout (CLS) ${nota(ca.cls)} · bloqueio (TBT) ${ca.tbtMs} ms · peso inicial ${ca.pesoKb} KB` : ''}${d && lista(d.motivos).length ? `<br><span class="muted">${esc(d.motivos.join(' '))}</span>` : ''}</p>` : '',
+    r ? `<p><strong>Rolagem no celular lento</strong>: ${r.atrasados} de ${r.quadros} quadros atrasados, maior pausa ${r.maiorQuadroMs} ms, mudança de layout ${nota(r.clsRolagem)}${r.revelacao && r.revelacao.blocos ? ` · blocos que aparecem ao rolar: ${r.revelacao.mediaMs} ms em média${r.revelacao.nunca ? `, <strong>${r.revelacao.nunca} não apareceram</strong>` : ''}` : ''}</p>` : '',
+    lista(c.escondidos).length ? `<p class="ap-aviso"><strong>Aparece no computador e some no celular:</strong> ${esc(c.escondidos.join('; '))}</p>` : '',
+    tx ? `<p><strong>Textos da página</strong>: o nome aparece ${tx.nome || 0} vez(es) e a cidade ${tx.cidade || 0}${lista(tx.repetidas).length ? ` · frases repetidas: ${esc(tx.repetidas.join('; '))}` : ''}${lista(tx.genericas).length ? ` · expressões genéricas: ${esc(tx.genericas.join(', '))}` : ''}${lista(tx.longos).length ? ` · títulos com mais de 4 linhas no celular: ${esc(tx.longos.map(x => x.texto || x).join('; '))}` : ''}${lista(tx.suspeitos).length ? `<br><span class="ap-erro">Pode ser informação inventada: ${esc(tx.suspeitos.join('; '))}</span>` : ''}</p>` : ''
+  ].filter(Boolean);
+  return `<details class="small evidencias"><summary><strong>Evidências dos testes</strong> <span class="muted">(${passaram} passaram, ${falhos} falharam${(c.telas || []).length ? ` · larguras ${c.telas.join(', ')} px` : ''})</span></summary>
+      <ul class="lib-lista">${t.map(linha).join('')}</ul>
+      ${partes.join('')}
+    </details>`;
+}
+
+// As versões do site (os ciclos, as rodadas e as capturas de cada versão) vêm à parte, quando você abre o quadro
+const VERSOES = new Map(); // id da empresa → { chave, dados }
+const chaveVersoes = (p) => { const q = p.qualidade || {}; const c = q.ciclo || {}; return [q.versao, c.id, c.fim, p.versaoSite].join('|'); };
+
+function versoesBoxHtml(l, p) {
+  const q = p.qualidade;
+  if (!q || !q.ciclo || p.montando) return '';
+  const chave = chaveVersoes(p);
+  const cache = VERSOES.get(l.id);
+  return `<details class="small versoes" data-versoes="${esc(l.id)}" data-chave="${esc(chave)}"><summary><strong>Rodadas, correções e antes e depois</strong></summary>
+      <div class="versoes-corpo">${cache && cache.chave === chave ? versoesHtml(cache.dados) : '<p class="muted">Carregando...</p>'}</div>
+    </details>`;
+}
+
+async function carregarVersoes(det) {
+  const id = det.dataset.versoes;
+  const chave = det.dataset.chave;
+  const cache = VERSOES.get(id);
+  if (cache && cache.chave === chave && !det.querySelector('.versoes-corpo > p.muted:only-child')) return;
+  const preencher = (html) => document.querySelectorAll('details[data-versoes]').forEach(x => {
+    if (x.dataset.versoes === id && x.dataset.chave === chave) x.querySelector('.versoes-corpo').innerHTML = html;
+  });
+  try {
+    const dados = cache && cache.chave === chave ? cache.dados : await api(`/api/leads/${encodeURIComponent(id)}/previa/versoes`);
+    VERSOES.set(id, { chave, dados });
+    preencher(versoesHtml(dados));
+  } catch (err) { preencher(`<p class="error">${esc(err.message)}</p>`); }
+}
+// O evento "toggle" não sobe: a captura no documento pega o de todos os quadros (ficha e aba Aprovar)
+document.addEventListener('toggle', (e) => {
+  const d = e.target;
+  if (d instanceof HTMLDetailsElement && d.open && d.dataset.versoes) carregarVersoes(d);
+}, true);
+
+function versoesHtml(d) {
+  if (!d || !(d.ciclos || []).length) return '<p class="muted">Ainda não há rodadas guardadas.</p>';
+  const porN = new Map((d.versoes || []).map(v => [v.n, v]));
+  return d.ciclos.slice(0, 3).map((c, i) => cicloDetalheHtml(c, porN, i === 0)).join('');
+}
+
+function cicloDetalheHtml(c, porN, aberto) {
+  const v = (x) => (x ? porN.get(x.n) || null : null);
+  const ini = v(c.inicial);
+  const ult = v(c.ultima);
+  const mel = v(c.melhor);
+  const cab = `${esc(c.nome)} · ${esc(when(c.inicio))} · ${esc(origemCiclo(c))}${c.maxRodadas ? ` · ${c.rodadas} de ${c.maxRodadas} rodada${c.maxRodadas > 1 ? 's' : ''}` : ''}${c.inicial && c.melhor ? ` · ${nota(c.inicial.media)} → ${nota(c.melhor.media)}` : ''}${c.interrompido ? ' · não terminou' : !c.fim ? ' · em andamento' : ''}`;
+  return `<details class="ciclo-det"${aberto ? ' open' : ''}><summary>${cab}</summary>
+      ${c.parada ? `<p class="muted">${esc(c.parada)}</p>` : ''}
+      ${tabelaNotasHtml([['Inicial', ini], ['Última', ult], ['Melhor', mel]])}
+      ${rodadasHtml(c)}
+      ${antesDepoisHtml(ini, mel)}
+    </details>`;
+}
+
+/** As notas por critério da versão inicial, da última e da melhor (uma coluna por versão). */
+function tabelaNotasHtml(papeis) {
+  const cols = [];
+  for (const [nome, v] of papeis) {
+    if (!v || !(v.notas || []).length) continue;
+    const ja = cols.find(x => x.v.n === v.n);
+    if (ja) ja.nomes.push(nome.toLowerCase()); else cols.push({ v, nomes: [nome] });
+  }
+  if (!cols.length) return '';
+  const base = cols[0].v.notas;
+  return `<div class="tabela-rolagem"><table class="notas-tabela">
+      <thead><tr><th scope="col">Critério</th>${cols.map(x => `<th scope="col">${esc(x.nomes.join(' e '))}<br><span class="muted">versão ${x.v.n}</span></th>`).join('')}</tr></thead>
+      <tbody>${base.map(n0 => `<tr><th scope="row">${esc(n0.nome)}${n0.medido ? ` ${MARCA_MEDIDO}` : ''}</th>${cols.map(x => { const n = x.v.notas.find(y => y.id === n0.id) || {}; return `<td class="${classeNota(n.nota)}" title="${esc(n.problema || n.justificativa || '')}">${nota(n.nota)}</td>`; }).join('')}</tr>`).join('')}
+        <tr class="notas-media"><th scope="row">Média</th>${cols.map(x => `<td>${nota(x.v.media)}</td>`).join('')}</tr></tbody>
+    </table></div>`;
+}
+
+/** Cada rodada: o nível, o plano (causa → ação), as correções aceitas e as recusadas (com o motivo) e o efeito. */
+function rodadasHtml(c) {
+  const t = c.tentativas || [];
+  if (!t.length) return '';
+  const ops = (r) => r.operacoes || { aceitas: [], recusadas: [] };
+  return `<ol class="rodadas">${t.map(r => `<li>
+      <p><strong>Rodada ${r.rodada}</strong> <span class="muted">nível ${r.nivel} (${esc(NIVEIS_CICLO[r.nivel] || '')})${r.versao ? ` · versão ${r.versao}` : ''}${r.custo ? ` · US$ ${usd(r.custo)}` : ''}</span>: ${esc(maiusc(r.efeito))}.</p>
+      ${(r.plano || []).length ? `<p class="muted">Plano: ${r.plano.map(x => `${esc(x.criterio)}: ${esc(x.causa)} → ${esc(x.acao)}`).join(' · ')}</p>` : ''}
+      ${ops(r).aceitas.length ? `<ul class="ops ops-sim">${ops(r).aceitas.map(o => `<li><span aria-hidden="true">✓</span> ${esc(o)}</li>`).join('')}</ul>` : ''}
+      ${ops(r).recusadas.length ? `<ul class="ops ops-nao">${ops(r).recusadas.map(o => `<li><span aria-hidden="true">✗</span> Recusada: ${esc(o)}</li>`).join('')}</ul>` : ''}
+    </li>`).join('')}</ol>`;
+}
+
+/** As capturas de antes (versão inicial) e de depois (a melhor), lado a lado: as primeiras telas e as seções. */
+function antesDepoisHtml(a, b) {
+  if (!a || !b || a.n === b.n) return '';
+  const cap = (v, nome) => (v.capturas || []).find(x => x.nome === nome);
+  const pares = [];
+  const par = (titulo, nomes) => {
+    for (const nome of nomes) {
+      const x = cap(a, nome);
+      const y = cap(b, nome);
+      if (x && y) { pares.push([titulo, x, y]); return; }
+    }
+  };
+  par('Primeira tela no celular', ['celular-390-topo.jpg', 'celular-topo.jpg']);
+  par('Primeira tela no computador', ['computador-topo.jpg']);
+  const secA = (a.conferencia && a.conferencia.secoes) || [];
+  const secB = (b.conferencia && b.conferencia.secoes) || [];
+  const secoes = [];
+  for (const s of secB) {
+    const s0 = secA.find(x => x.id === s.id);
+    if (!s0) continue;
+    for (const [campo, onde] of [['celular', 'celular'], ['computador', 'computador']]) {
+      const x = s0[campo] && cap(a, s0[campo]);
+      const y = s[campo] && cap(b, s[campo]);
+      if (x && y) secoes.push([`Seção ${s.titulo || s.id} no ${onde}`, x, y]);
+    }
+  }
+  if (!pares.length && !secoes.length) return '';
+  const img = (c, alt) => `<a class="cap" href="${esc(c.url)}" target="_blank" rel="noopener" title="Abrir em tamanho real"><img loading="lazy" src="${esc(c.url)}" alt="${esc(alt)}"></a>`;
+  const linha = ([t, x, y]) => `<figure class="antes-depois"><figcaption>${esc(t)}</figcaption><div class="ad-par">
+      <div><span class="muted">Antes (versão ${a.n})</span>${img(x, `${t}, antes`)}</div>
+      <div><span class="muted">Depois (versão ${b.n})</span>${img(y, `${t}, depois`)}</div></div></figure>`;
+  return `<div class="ad-lista"><p><strong>Antes e depois</strong></p>${pares.map(linha).join('')}
+      ${secoes.length ? `<details><summary>As seções (${secoes.length})</summary>${secoes.slice(0, 12).map(linha).join('')}</details>` : ''}</div>`;
+}
+
+/** Avaliar e corrigir, as correções focadas e Reavaliar (ficha e aba Aprovar): em segundo plano, a tela acompanha. */
+const CONFIRMA_QUALIDADE = {
+  ciclo: (n, m) => `Avaliar e corrigir o site da ${n}? A IA avalia com evidências e corrige só o que ficou abaixo do padrão, em até ${m.rodadas} rodada${m.rodadas > 1 ? 's' : ''} (cerca de US$ 0,50 cada; no máximo US$ 6 por site). Leva de 5 a 8 minutos por rodada. Fica sempre a melhor versão, e o link continua o mesmo.`,
+  reavaliar: (n) => `Reavaliar o site da ${n}? A IA avalia de novo, com capturas e testes novos, sem mudar nada (cerca de US$ 0,30 a 0,70).`,
+  foco: (n, m, acao) => `${nomeAcaoQualidade(acao)} no site da ${n}? Uma correção focada e uma reavaliação (cerca de US$ 0,50 a 1). Fica a melhor versão, e o link continua o mesmo.`
+};
+async function acaoQualidade(t, l, acao, { out, depois }) {
+  const p = l.previa || {};
+  const m = p.metodologia || { rodadas: 5 };
+  const texto = (CONFIRMA_QUALIDADE[acao] || CONFIRMA_QUALIDADE.foco)(l.name, m, acao);
+  if (!confirm(texto)) return;
+  t.disabled = true;
+  out('Começando...');
+  try {
+    const novo = await api(`/api/leads/${encodeURIComponent(l.id)}/qualidade/${encodeURIComponent(acao)}`, { method: 'POST' });
+    out('');
+    await depois(novo);
+  } catch (err) {
+    t.disabled = false;
+    out(err.message);
+  }
 }
 
 function estrategiaHtml(p) {
@@ -349,7 +583,7 @@ function acoesSiteHtml(l, p, { abrir = true, attr = 'data-site' } = {}) {
 /** Nome curto da etapa em que a montagem parou. */
 // A melhoria é a IA refazendo o projeto; o ajuste da estrutura (odontologia) é parte da conferência
 const passoDaEtapa = (id) => (id === 'melhorando' ? 'projeto' : id === 'ajustando' ? 'conferindo' : id);
-const nomeEtapa = (id) => (ETAPAS_ORDEM.find(([k]) => k === passoDaEtapa(id)) || [])[1] || '';
+const nomeEtapa = (id) => ([...ETAPAS_ORDEM, ...ETAPAS_NOVA, ...ETAPAS_CICLO].find(([k]) => k === passoDaEtapa(id)) || [])[1] || '';
 
 /** Não deu para montar o site (sem site para mostrar). */
 function falhaSemSiteHtml(f) {
@@ -384,8 +618,12 @@ function previaHtml(l) {
   const p = l.previa || {};
   if (!CONFIG.previa.configurada) return '<p class="muted small">Para criar os sites, o sistema precisa de um endereço público (no Railway ele vem sozinho). Veja o README.</p>';
   if (p.montando) {
-    return `<div class="montando"><span class="spin" aria-hidden="true"></span><div><strong>Montando o site</strong><div class="muted small">${esc(etapaTexto(p))}</div></div></div>
-      <p class="muted small">Leva alguns minutos: fotos, projeto da IA, conferência no navegador, nota, link validado e a mensagem. Pode fechar a ficha: o site aparece na aba Aprovar.</p>`;
+    const emCiclo = emCicloDe(p);
+    return `<div class="montando"><span class="spin" aria-hidden="true"></span><div><strong>${emCiclo ? 'Avaliando e corrigindo o site' : 'Montando o site'}</strong><div class="muted small">${esc(etapaTexto(p))}</div></div></div>
+      ${passosHtml(p)}
+      <p class="muted small">${emCiclo
+    ? 'Cada rodada leva de 5 a 8 minutos: conferência no navegador, avaliação com evidências e a correção do que ficou abaixo do padrão. No fim fica a melhor versão, com o mesmo link. Pode fechar a ficha: o resultado aparece aqui e na aba Aprovar.'
+    : 'Leva alguns minutos: fotos, projeto da IA, conferência no navegador, nota, link validado e a mensagem. Pode fechar a ficha: o site aparece na aba Aprovar.'}</p>`;
   }
   if (!p.existe) {
     return `${p.falha ? `${falhaSemSiteHtml(p.falha)}<p class="muted small">Em ${esc(when(p.falha.em))}. Nada foi enviado para a empresa.</p>` : ''}
@@ -411,10 +649,13 @@ function previaHtml(l) {
     ${p.origem === 'padrao' && !antiga ? '<p class="muted small">Projeto padrão do nicho (a IA não conseguiu montar o projeto).</p>' : ''}
     <div class="site-cols">
       <div>${capturasHtml(p)}</div>
-      <div>${notasHtml(p.qualidade)}${liberacaoHtml(p)}${estrategiaHtml(p)}${criativoHtml(p)}</div>
+      <div>${notasHtml(p.qualidade)}${cicloResumoHtml(p.qualidade)}${liberacaoHtml(p)}${estrategiaHtml(p)}${criativoHtml(p)}</div>
     </div>
     <div class="actions">${acoesSiteHtml(l, p)}<span class="muted small" id="d-previa-msg" aria-live="polite"></span></div>
     <p class="muted small">Você abrindo por aqui não conta como abertura. Refazer mantém o mesmo link (e pede aprovação de novo).</p>
+    ${acoesQualidadeHtml(l, p)}
+    ${versoesBoxHtml(l, p)}
+    ${evidenciasHtml(p)}
     ${padraoHtml(p)}
     ${historicoHtml(p)}`;
 }
@@ -976,6 +1217,12 @@ $('#d-body').addEventListener('click', async (e) => {
   if (t.dataset.photo) return openViewer(Number(t.dataset.photo));
   if (t.id === 'd-ia-escrever') return escreverMensagem(false);
   if (t.dataset.site) return acaoSite(t, t.dataset.site);
+  if (t.dataset.qualidade) {
+    return acaoQualidade(t, CURRENT, t.dataset.qualidade, {
+      out: (s) => { const m = $('#d-previa-msg'); if (m) m.textContent = s; },
+      depois: async (novo) => atualizarFicha(novo, { forcar: true })
+    });
+  }
   if (t.dataset.oficial) return acaoOficial(t, t.dataset.oficial);
   if (t.id === 'd-ia-outra') {
     if (CURRENT.mensagemIA?.editada && !confirm('Escrever outra no lugar da sua edição?')) return;
@@ -1182,7 +1429,7 @@ function renderPronto(p) {
       ? 'Gere um domínio no Railway (Settings → Networking) ou crie PREVIA_URL: sem ele, as mensagens saem sem o site.'
       : p.siteNaMensagem ? 'O link do site vai na mensagem e é testado antes de cada envio.' : 'O site está desligado em Mensagens e IA: as mensagens saem sem o link.'],
     ['Navegador que confere os sites', p.navegador ? 'sim' : 'aviso', p.navegador ? 'Cada site é conferido no celular, no tablet e no computador.' : 'Sem o Chromium, os sites ficam sem conferência visual. Publique pelo Dockerfile do projeto.'],
-    ['Aprovar antes de enviar', p.aprovarAntes ? 'sim' : 'aviso', p.aprovarAntes ? 'Só sai o que você aprovar na aba Aprovar.' : 'Aprovação desligada: o robô envia sozinho os sites com nota 9 ou mais.']
+    ['Aprovar antes de enviar', p.aprovarAntes ? 'sim' : 'aviso', p.aprovarAntes ? 'Só sai o que você aprovar na aba Aprovar.' : 'Aprovação desligada: o robô envia sozinho só os sites "Aprovados" no padrão (média 9,5 ou mais e nada abaixo de 9).']
   ];
   const faltam = itens.filter(i => i[1] === 'nao').length;
   const avisos = itens.filter(i => i[1] === 'aviso').length;
@@ -1464,6 +1711,9 @@ function renderMessages() {
   $('#m-sites-dia').value = s.sitesPorDia;
   $('#m-sites-dia').max = CONFIG.previa.sitesPorDiaMax;
   $('#m-aprovar').checked = s.aprovarAntes !== false;
+  $('#m-metodologia').checked = s.metodologiaNova === true;
+  $('#m-rodadas').value = s.rodadasQualidade || 5;
+  $('#m-rodadas').max = CONFIG.previa.rodadasMax || 8;
   renderSitesInfo();
   renderModeloInfo();
 }
@@ -1476,8 +1726,12 @@ function renderSitesInfo() {
   $('#m-sites-info').textContent = `${custo ? `Cada site custa ${custo} (projeto, conferência com nota e mensagem; 2 rodadas, ou 3 quando fica com 8).` : ''}${hoje} ${CONFIG.previa.navegador
     ? 'Conferência no navegador: instalada (capturas de celular, tablet e computador).'
     : 'Conferência no navegador: o Chromium não está instalado neste servidor, então os sites ficam sem capturas e sem nota.'}`;
+  const r = Number($('#m-rodadas').value) || 5;
+  $('#m-qualidade-info').textContent = `${$('#m-metodologia').checked
+    ? 'Ligada: cada site novo passa pelo ciclo (avaliação com evidências e correção em rodadas, com a confirmação), e o robô passa pelo ciclo os sites pendentes em Aprovar, até 5 por dia.'
+    : 'Desligada: os sites novos seguem o processo de hoje (já com a conferência nova), e o ciclo roda só pelo botão Avaliar e corrigir, na ficha e na aba Aprovar.'} Até ${r} rodada${r > 1 ? 's' : ''} por site, cerca de US$ 0,50 cada (no máximo US$ 6 e 75 minutos por site).`;
 }
-['#m-previa', '#m-modelo-site', '#m-sites-dia'].forEach(sel => $(sel).addEventListener('change', renderSitesInfo));
+['#m-previa', '#m-modelo-site', '#m-sites-dia', '#m-metodologia', '#m-rodadas'].forEach(sel => $(sel).addEventListener('change', renderSitesInfo));
 
 function renderModeloInfo() {
   const m = CONFIG.ia.modelos.find(x => x.id === $('#m-modelo').value);
@@ -1593,13 +1847,14 @@ $('#btn-save-msgs').addEventListener('click', async () => {
     CONFIG.settings = await api('/api/settings', { method: 'PUT', body: {
       senderName: $('#m-sender').value, iaModelo: $('#m-modelo').value, iaLimiteMes: $('#m-limite').value, iaInstrucoes: $('#m-instrucoes').value,
       previaLigada: $('#m-previa').checked, aprovarAntes: $('#m-aprovar').checked,
-      iaModeloSite: $('#m-modelo-site').value, sitesPorDia: $('#m-sites-dia').value
+      iaModeloSite: $('#m-modelo-site').value, sitesPorDia: $('#m-sites-dia').value,
+      metodologiaNova: $('#m-metodologia').checked, rodadasQualidade: $('#m-rodadas').value
     } });
     renderMessages();
     $('#m-save-msg').textContent = 'Salvo ✓';
     setTimeout(() => { $('#m-save-msg').textContent = ''; }, 2500);
     loadAutosend();
-    if (!CONFIG.settings.aprovarAntes) $('#m-save-msg').textContent = 'Salvo ✓ Atenção: sem "Aprovar antes", o robô envia sozinho os sites com nota 9 ou mais.';
+    if (!CONFIG.settings.aprovarAntes) $('#m-save-msg').textContent = 'Salvo ✓ Atenção: sem "Aprovar antes", o robô envia sozinho os sites "Aprovados" no padrão (média 9,5 ou mais e nada abaixo de 9).';
   } catch (err) { $('#m-save-msg').textContent = err.message; }
 });
 
@@ -1608,6 +1863,15 @@ let AP = null;        // último painel da aba Aprovar
 let apTimer = null;
 let apAcompanha = null; // empresa que você mandou montar agora (o aviso muda quando o site fica pronto)
 const ETAPAS_ORDEM = [['fotos', 'Fotos'], ['projeto', 'Projeto'], ['conferindo', 'Conferência'], ['revisando', 'Nota'], ['publicando', 'Publicação'], ['mensagem', 'Mensagem']];
+// A metodologia nova: na montagem (com o ciclo no lugar da nota) e no Avaliar e corrigir de um site pronto
+const ETAPAS_NOVA = [['fotos', 'Fotos'], ['projeto', 'Projeto'], ['conferindo', 'Conferência'], ['avaliando', 'Avaliação'], ['corrigindo', 'Correção'], ['confirmando', 'Confirmação'], ['publicando', 'Publicação'], ['mensagem', 'Mensagem']];
+const ETAPAS_CICLO = [['fila_qualidade', 'Fila'], ['conferindo', 'Conferência'], ['avaliando', 'Avaliação'], ['corrigindo', 'Correção'], ['confirmando', 'Confirmação'], ['publicando', 'Publicação']];
+const SO_DO_CICLO = ['fila_qualidade', 'avaliando', 'corrigindo', 'confirmando'];
+function etapasDe(p) {
+  if (emCicloDe(p)) return ETAPAS_CICLO;
+  const id = p.etapa ? p.etapa.id : '';
+  return SO_DO_CICLO.includes(id) || (CONFIG.settings && CONFIG.settings.metodologiaNova) ? ETAPAS_NOVA : ETAPAS_ORDEM;
+}
 
 function setAprovarBadge(a) {
   const b = $('#ap-badge');
@@ -1620,8 +1884,9 @@ function setAprovarBadge(a) {
 
 function passosHtml(p) {
   const atual = p.etapa ? passoDaEtapa(p.etapa.id) : 'fila';
-  const i = ETAPAS_ORDEM.findIndex(([id]) => id === atual);
-  return `<ol class="passos" aria-label="Etapas da montagem">${ETAPAS_ORDEM.map(([id, nome], k) => `<li class="${k < i ? 'feito' : k === i ? 'agora' : ''}"${k === i ? ' aria-current="step"' : ''}>${esc(nome)}</li>`).join('')}</ol>`;
+  const lista = etapasDe(p);
+  const i = lista.findIndex(([id]) => id === atual);
+  return `<ol class="passos" aria-label="Etapas da montagem">${lista.map(([id, nome], k) => `<li class="${k < i ? 'feito' : k === i ? 'agora' : ''}"${k === i ? ' aria-current="step"' : ''}>${esc(nome)}</li>`).join('')}</ol>`;
 }
 
 function cardMontando(n) {
@@ -1632,7 +1897,9 @@ function cardMontando(n) {
         <div class="muted small">${esc(etapaTexto(p))}</div></div>
     </div>
     ${passosHtml(p)}
-    <p class="muted small">Quando terminar, aparecem aqui as capturas, a nota e o botão <strong>Abrir site</strong>.</p>
+    <p class="muted small">${emCicloDe(p)
+    ? 'Avaliando e corrigindo: cada rodada leva de 5 a 8 minutos. Quando terminar, aparecem aqui a nota nova, as rodadas e o antes e depois.'
+    : 'Quando terminar, aparecem aqui as capturas, a nota e o botão <strong>Abrir site</strong>.'}</p>
   </article>`;
 }
 
@@ -1685,9 +1952,11 @@ function cardAprovar(n) {
         ${parecidoHtml(p)}
         ${p.linkErro ? `<p class="ap-erro small">${esc(p.linkErro)}</p>` : ''}
         <div class="actions">${acoesSiteHtml(n, p, { attr: 'data-ap' })}</div>
+        ${acoesQualidadeHtml(n, p)}
       </div>
-      <div class="ap-info">${notasHtml(q)}${liberacaoHtml(p)}${estrategiaHtml(p)}${criativoHtml(p)}</div>
-    </div>` : ''}
+      <div class="ap-info">${notasHtml(q)}${cicloResumoHtml(q)}${liberacaoHtml(p)}${estrategiaHtml(p)}${criativoHtml(p)}</div>
+    </div>
+    ${versoesBoxHtml(n, p)}${evidenciasHtml(p)}` : ''}
     <div class="ap-mensagem">
       ${n.message ? `<label class="block"><strong>Mensagem para a empresa</strong>
           <textarea data-ap-texto rows="${Math.min(20, Math.max(9, String(n.message).split('\n').length + 1))}" maxlength="2000">${esc(n.message)}</textarea></label>
@@ -1774,13 +2043,14 @@ function renderAprovar(d, forcar = '') {
   if (apAcompanha && !d.montando.some(x => x.id === apAcompanha.id)) {
     const pronto = d.aguardando.find(x => x.id === apAcompanha.id);
     const falhou = falhas.find(x => x.id === apAcompanha.id);
-    $('#ap-msg').textContent = pronto ? `Site da ${apAcompanha.name} pronto: confira abaixo.`
-      : falhou ? `Não deu para montar o site da ${apAcompanha.name}: veja o motivo abaixo.` : '';
+    $('#ap-msg').textContent = apAcompanha.ciclo ? `Avaliação e correção da ${apAcompanha.name} terminou: confira a nota e as rodadas no cartão.`
+      : pronto ? `Site da ${apAcompanha.name} pronto: confira abaixo.`
+        : falhou ? `Não deu para montar o site da ${apAcompanha.name}: veja o motivo abaixo.` : '';
     apAcompanha = null;
   }
   setAprovarBadge(d);
   $('#ap-resumo').innerHTML = [
-    d.aprovarAntes ? 'Com <strong>Aprovar antes</strong> ligado, o robô só envia as empresas que você aprovar aqui.' : '<strong>Aprovar antes</strong> está desligado: o robô envia sozinho só os sites com nota 9 ou mais em tudo (e os que você aprovar aqui).',
+    d.aprovarAntes ? 'Com <strong>Aprovar antes</strong> ligado, o robô só envia as empresas que você aprovar aqui.' : '<strong>Aprovar antes</strong> está desligado: o robô envia sozinho só os sites "Aprovados" no padrão, com média 9,5 ou mais e nada abaixo de 9 (e os que você aprovar aqui).',
     d.ligada ? `Sites montados hoje: <strong>${d.sitesHoje} de ${d.sitesPorDia}</strong>. Com o robô ligado, ele deixa até ${d.aFrente} empresas preparadas à frente.` : 'O link do site está desligado (em Mensagens e IA): aqui aparecem só as mensagens.'
   ].join(' ');
   // Odontologia: o padrão de qualidade que a revisão usa (ou por que ainda não há)
@@ -1847,6 +2117,21 @@ $('#btn-ap-preparar').addEventListener('click', async (e) => {
 
 document.querySelector('.subpanel[data-sub="aprovar"]').addEventListener('input', (e) => {
   if (e.target.matches('textarea[data-ap-texto]')) e.target.dataset.dirty = '1';
+});
+
+document.querySelector('.subpanel[data-sub="aprovar"]').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-qualidade]');
+  const card = b && b.closest('[data-id]');
+  const n = card && AP && [...AP.aguardando, ...AP.aprovadas].find(x => x.id === card.dataset.id);
+  if (!n) return;
+  await acaoQualidade(b, n, b.dataset.qualidade, {
+    out: (t) => { const o = card.querySelector('[data-ap-out]'); if (o) o.textContent = t; },
+    depois: async () => {
+      apAcompanha = { id: n.id, name: n.name, ciclo: true };
+      $('#ap-msg').textContent = `${nomeAcaoQualidade(b.dataset.qualidade)}: ${n.name}. Acompanhe aqui (cada rodada leva de 5 a 8 minutos).`;
+      await loadAprovar(n.id);
+    }
+  });
 });
 
 document.querySelector('.subpanel[data-sub="aprovar"]').addEventListener('click', async (e) => {

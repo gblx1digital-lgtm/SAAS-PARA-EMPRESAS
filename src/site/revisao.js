@@ -339,8 +339,13 @@ function portao({ qualidade: q, conferencia: c, validadaEm, linkErro, situacao: 
   // A média exata das 10 notas (inteiras: sem arredondamento que ajude)
   const notas = comNota ? IDS.map(id => q.notas[id] && q.notas[id].nota).filter(v => Number.isFinite(v)) : [];
   const media = notas.length === IDS.length ? notas.reduce((s, v) => s + v, 0) / notas.length : null;
-  item('media', media !== null && media >= META_MEDIA, media === null ? 'O site ainda não tem as 10 notas.' : `Média ${virgula(Math.round(media * 10) / 10)} (precisa de 9,5).`);
   const baixas = comNota ? IDS.filter(id => Number.isFinite(q.notas[id] && q.notas[id].nota) && q.notas[id].nota < META) : [];
+  // A avaliação nova (com evidências) só vale com a confirmação: uma segunda avaliação, independente, também no padrão.
+  // Ela só roda quando as notas chegam ao padrão: com um critério abaixo de 9, o que falta é o critério (item abaixo)
+  const naoConfirmada = comNota && q.metodo === 'avaliador' && !q.confirmada && !baixas.length;
+  item('media', media !== null && media >= META_MEDIA && !naoConfirmada,
+    media === null ? 'O site ainda não tem as 10 notas.' : media < META_MEDIA ? `Média ${virgula(Math.round(media * 10) / 10)} (precisa de 9,5).`
+      : 'A nota ainda não foi confirmada por uma segunda avaliação, independente.');
   item('minima', comNota && media !== null && !baixas.length, !comNota || media === null ? 'O site ainda não tem as 10 notas.' : `Abaixo de 9: ${baixas.map(id => `${NOMES[id]} (${q.notas[id].nota})`).join(', ')}.`);
   const conferido = Boolean(c && c.disponivel);
   // Testes de uso (conferência nova): os essenciais aprovados, em todas as larguras em que rodaram (um secundário que
