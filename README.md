@@ -422,6 +422,7 @@ A metodologia nova avalia o site montado com evidências e corrige só o que fic
 - o cartão dos horários é reconhecido pelo título: os horários mudam com o relógio entre a medição do celular e a do computador;
 - o selo "Aberto agora" não conta como frase repetida: ele é calculado pelo horário da ficha e aparece de propósito na abertura e perto do pedido;
 - o que gruda na tela ao rolar (como a foto ao lado do índice de tratamentos) ocupa a lateral no trecho todo em que acompanha a rolagem;
+- as linhas divisórias (embaixo de cada pergunta, de cada item de uma lista, de cada linha de uma tabela) contam na largura ocupada, como o texto. Antes, só o texto curto de cada pergunta contava, e a mesma seção de dúvidas passava ou não conforme a posição dela na página. Uma coluna estreita continua apontada, com ou sem as linhas;
 - as capturas de seção escondem a barra fixa do celular inteira (o botão dela aparecia sozinho no meio das seções).
 
 **Avaliador:**

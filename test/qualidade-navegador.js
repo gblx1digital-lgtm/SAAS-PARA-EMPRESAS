@@ -15,8 +15,9 @@
  *   a parte que aparece (a faixa do letreiro dentro da moldura); o cartão dos horários é reconhecido pelo título (os
  *   horários mudam com o relógio entre uma largura e outra), e o que some de verdade continua apontado; as capturas de
  *   seção escondem a barra fixa inteira, mesmo o botão protegido dela; o que gruda na tela ao rolar (o visor ao lado
- *   do índice) não deixa a lateral "vazia" embaixo dele; e o título com uma palavra partida numa coluna estreita
- *   (quebrada em duas linhas ou passando da coluna) limita a nota, com espaço não.
+ *   do índice) não deixa a lateral "vazia" embaixo dele; o título com uma palavra partida numa coluna estreita
+ *   (quebrada em duas linhas ou passando da coluna) limita a nota, com espaço não; e as linhas divisórias das perguntas
+ *   contam na largura ocupada (a coluna larga passa; a estreita, mesmo com as linhas, continua apontada).
  */
 const fs = require('fs');
 const os = require('os');
@@ -279,6 +280,26 @@ const nomesDosTestes = (conf, largura) => conf.testes.filter(t => t.largura === 
       check('medição: o título com uma palavra partida numa coluna estreita (quebrada em duas linhas ou passando da coluna) limita a fluidez a 8; com espaço, não; o texto só para leitores de tela não conta',
         partido.partidos.length === 1 && partido.partidos[0].palavra === 'Perguntas' && vazando.partidos.length === 1 && !largo.partidos.length &&
         avTitulo.tetos.some(t => t.tipo === 'titulo' && t.criterio === 'fluidez' && t.nota === 8), JSON.stringify({ partido: partido.partidos, vazando: vazando.partidos, largo: largo.partidos, tetos: avTitulo.tetos }));
+      // As linhas divisórias contam na largura ocupada: as perguntas com a linha embaixo de cada uma ocupam a coluna
+      // toda (sem as linhas, só o texto curto de cada pergunta conta, e a seção pareceria ter as laterais vazias); numa
+      // coluna estreita no meio da tela, as laterais continuam apontadas mesmo com as linhas
+      const perguntas = Array.from({ length: 14 }, (_, i) => `<details><summary>Pergunta ${i + 1}?</summary><p>Resposta.</p></details>`).join('');
+      const faq = (grade, linha) => `<!doctype html><html><head><style>
+        body { margin: 0; font: 18px/1.5 sans-serif; }
+        section { display: grid; grid-template-columns: ${grade}; gap: 48px; padding: 40px 120px; }
+        h2 { margin: 0; font: 700 32px/1.2 serif; }
+        details { padding: 14px 0; border-bottom: ${linha}; }
+        summary { list-style: none; }
+      </style></head><body><main><section><h2>Dúvidas</h2><div>${perguntas}</div></section></main></body></html>`;
+      await page.setContent(faq('300px minmax(0, 1fr)', '1px solid #999'));
+      const comLinhas = await QO.medir(page, { largura: 1440, altura: 900, movel: false }, { foco: false });
+      await page.setContent(faq('300px minmax(0, 1fr)', '0'));
+      const semLinhas = await QO.medir(page, { largura: 1440, altura: 900, movel: false }, { foco: false });
+      await page.setContent(faq('200px 480px; justify-content: center', '1px solid #999'));
+      const estreita = await QO.medir(page, { largura: 1440, altura: 900, movel: false }, { foco: false });
+      check('medição: as linhas divisórias das perguntas contam na largura ocupada (a coluna larga com as linhas passa; sem as linhas, o texto curto não enche a coluna); numa coluna estreita, as laterais continuam apontadas mesmo com as linhas',
+        maior(comLinhas) < QO.LIMITES.lateral.altura && maior(semLinhas) >= QO.LIMITES.lateral.altura && maior(estreita) >= QO.LIMITES.lateral.altura && !comLinhas.vazios.length,
+        JSON.stringify({ comLinhas: comLinhas.laterais, semLinhas: semLinhas.laterais, estreita: estreita.laterais, vazios: comLinhas.vazios }));
     } finally {
       await nav.close();
     }

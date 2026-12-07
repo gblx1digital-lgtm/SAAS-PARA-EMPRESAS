@@ -4,7 +4,8 @@
  * tudo, pela posição dos elementos (sem análise de imagem):
  * - espaço vazio: faixa da página sem nenhum conteúdo (texto, foto, botão ou cartão) mais alta que o limite. Seções
  *   seguidas com o mesmo fundo contam como um trecho só (o espaço entre elas soma);
- * - laterais vazias (computador): trecho alto em que o conteúdo ocupa menos de 45% da largura;
+ * - laterais vazias (computador): trecho alto em que o conteúdo ocupa menos de 45% da largura (as linhas divisórias de
+ *   uma lista, das perguntas ou de uma tabela contam até onde vão, como o texto);
  * - fotos: o maior trecho sem foto (em telas) e as seções sem foto em sequência;
  * - agendar: o maior trecho sem convite para agendar no conteúdo (sem o menu fixo e a barra do celular) e o botão de
  *   agendar na primeira dobra;
@@ -124,14 +125,24 @@ async function coletarNaPagina() {
     const s = cs(el);
     if (s.display === 'none' || s.visibility !== 'visible' || fora(el)) continue;
     const r = el.getBoundingClientRect();
-    if (r.width * r.height < 1600) continue;
+    if (r.width * r.height < 1600 && r.width < 120) continue;
     const temUrl = /url\(/.test(s.backgroundImage);
     const sec = el.closest('main > section');
     const fundoSec = sec ? cs(sec).backgroundColor : '';
     const cor = !transparente(s.backgroundColor) && s.backgroundColor !== fundoSec;
-    const bordas = ['Top', 'Right', 'Bottom', 'Left'].filter(k => parseFloat(s[`border${k}Width`]) > 0 && s[`border${k}Style`] !== 'none' && !transparente(s[`border${k}Color`])).length;
+    const lados = ['Top', 'Right', 'Bottom', 'Left'].filter(k => parseFloat(s[`border${k}Width`]) > 0 && s[`border${k}Style`] !== 'none' && !transparente(s[`border${k}Color`]));
     const sombra = s.boxShadow && s.boxShadow !== 'none';
-    if (!(temUrl || cor || bordas >= 3 || sombra)) continue;
+    if (r.width * r.height < 1600 || !(temUrl || cor || lados.length >= 3 || sombra)) {
+      // Linhas divisórias (a borda de cima ou de baixo de uma pergunta, de uma linha de lista ou de tabela): mostram até
+      // onde a coluna vai. Contam na largura ocupada (nas laterais), só na faixa da linha; não enchem um espaço vazio
+      for (const k of lados) {
+        if (k !== 'Top' && k !== 'Bottom') continue;
+        const y = k === 'Top' ? r.top : r.bottom - parseFloat(s.borderBottomWidth);
+        const x = naPagina({ left: r.left, right: r.right, top: y, bottom: y + 2 }, el);
+        if (x && x.r - x.l >= 120) itens.push({ ...x, tipo: 'linha' });
+      }
+      continue;
+    }
     // A camada de fundo da seção (larga e quase da altura dela) não é conteúdo
     if (!temUrl && sec && r.width >= vw * 0.98 && r.height >= (secaoDoEl.get(sec) || Infinity) * 0.85) continue;
     const x = add(r, temUrl ? 'midia' : 'caixa', el);
@@ -331,7 +342,7 @@ function analisar(bruto, tela) {
   const movel = Boolean(tela && tela.movel);
   const alturaTela = (tela && tela.altura) || bruto.altura || (movel ? 780 : 900);
   const { secoes, itens, main } = bruto;
-  const ocupado = uniao(itens.map(i => [i.t, i.b]));
+  const ocupado = uniao(itens.filter(i => i.tipo !== 'linha').map(i => [i.t, i.b])); // uma linha divisória não enche um vazio
   // Espaço vazio: dentro de cada trecho de fundo igual (seções seguidas com o mesmo fundo)
   const blocos = [];
   for (const s of secoes) {
