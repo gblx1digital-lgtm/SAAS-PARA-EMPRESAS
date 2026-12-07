@@ -88,6 +88,13 @@ Se você já tem a chave do Clinova, use a mesma. Para criar uma nova:
 
 A sessão fica salva no volume `/data`: depois de ler o QR uma vez, o site reconecta sozinho quando reinicia. Rode **uma cópia só** do serviço no Railway, senão as duas enviam.
 
+### Se o QR Code não conectar
+
+- O código muda mais ou menos a cada 20 segundos e a tela troca sozinha. Se o celular disser que ele não vale mais, leia o que está na tela agora.
+- Depois de ler, o painel mostra **"QR Code lido. Terminando de conectar..."** por alguns segundos. Espere: nessa hora o botão **Gerar outro QR** some, para não apagar a conexão que está abrindo.
+- Se aparecer **"Não foi possível falar com o WhatsApp"**, o motivo vem escrito na mensagem. Tente de novo em alguns minutos. Nos **Logs** do Railway, as linhas que começam com `[WhatsApp]` mostram cada tentativa e o motivo.
+- Se o celular disser que **não é possível conectar novos aparelhos agora**, o bloqueio é do WhatsApp nesse número, o que é comum em chip recém-ativado. Use o número normalmente por um ou dois dias e tente de novo.
+
 ### Antes do primeiro envio real
 
 Conectar o WhatsApp não envia nada: o robô começa desligado e, com **Aprovar antes** ligado (padrão), só sai o que você aprovar. No painel, a lista **Pronto para enviar** (no quadro **Envio automático**) mostra ✓ ou ✕ em cada item e o que fazer.

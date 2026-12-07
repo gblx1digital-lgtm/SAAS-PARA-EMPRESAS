@@ -31,6 +31,11 @@ let onOutgoing = () => {};
 let onLoggedOut = () => {};
 let unpairedRetries = 0; // tentativas sem ninguém ler o QR (para não ficar gerando QR para sempre)
 const MAX_UNPAIRED_RETRIES = 4;
+let qrMostrado = false;  // algum QR apareceu desde o último clique em Conectar
+let geracao = 0;         // muda a cada Desconectar (uma conexão que estava abrindo não continua)
+// Esperas, em milissegundos (os testes usam valores menores)
+const TEMPO = { reconectar: 5000, aposLerQr: 1000, versao: 8000 };
+let bibliotecaDeTeste = null; // só nos testes: uma biblioteca simulada no lugar da Baileys
 const lidToPhone = new Map(); // WhatsApp novo usa "LID" em vez do número em algumas conversas
 
 /** Só dígitos com DDI 55: "31999998888" -> "5531999998888". */
@@ -50,8 +55,56 @@ function formatDisplay(d) {
   return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
 }
 
+/** O QR já foi lido: a sessão salva tem o número conectado (antes disso o arquivo pode existir sem ele). */
+function sessaoPareada() {
+  try {
+    const creds = JSON.parse(fs.readFileSync(path.join(AUTH_DIR, 'creds.json'), 'utf8'));
+    return Boolean(creds && creds.me && creds.me.id);
+  } catch (e) {
+    return false;
+  }
+}
+
 function status() {
-  return { ...state, hasSession: FAKE ? fake.paired : fs.existsSync(path.join(AUTH_DIR, 'creds.json')) };
+  return { ...state, hasSession: FAKE ? fake.paired : sessaoPareada() };
+}
+
+/** Compara versões do WhatsApp Web ([2, 3000, 1056491763]). */
+function compararVersao(a, b) {
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return 0;
+}
+
+/**
+ * A versão do WhatsApp Web que a conexão informa. O WhatsApp recusa versões antigas, então vale a
+ * mais nova entre a que vem na biblioteca e a publicada pelos autores dela (se a consulta responder a
+ * tempo). Nunca volta para uma versão mais antiga que a da biblioteca.
+ */
+async function versaoDoWhatsApp(baileys) {
+  const valida = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+  const candidatas = [baileys.DEFAULT_CONNECTION_CONFIG?.version];
+  let timer;
+  try {
+    const prazo = new Promise(resolve => { timer = setTimeout(resolve, TEMPO.versao, null); });
+    const consulta = await Promise.race([Promise.resolve(baileys.fetchLatestBaileysVersion()), prazo]);
+    if (consulta && consulta.isLatest) candidatas.push(consulta.version);
+  } catch (e) {
+    /* sem resposta: fica a da biblioteca */
+  } finally {
+    clearTimeout(timer);
+  }
+  return candidatas.filter(valida).sort(compararVersao).pop();
+}
+
+/** Fecha a conexão aberta sem que ela tente reconectar nem mude o que o painel mostra. */
+function encerrarConexao() {
+  clearTimeout(reconnectTimer);
+  const antiga = sock;
+  sock = null; // daqui em diante, os avisos da conexão antiga são ignorados
+  if (antiga) {
+    // A biblioteca fecha sem pressa e avisa "close" depois; um erro aí não pode derrubar o servidor
+    try { Promise.resolve(antiga.end(undefined)).catch(() => {}); } catch (e) { /* ignore */ }
+  }
 }
 
 function setIncomingHandler(fn) { onIncoming = fn; }
@@ -89,24 +142,25 @@ function textOf(msg) {
 async function start(forceNew = false, manual = false) {
   if (FAKE) return fake.start(forceNew);
   if (starting) return status();
-  if (manual) unpairedRetries = 0;
+  // Já conectado, ou com um QR na tela: clicar em Conectar de novo não abre outra conexão
+  if (!forceNew && sock && ['connected', 'qr', 'starting'].includes(state.status)) return status();
+  if (manual) { unpairedRetries = 0; qrMostrado = false; }
   starting = true;
-  clearTimeout(reconnectTimer);
+  const minha = geracao;
   try {
-    if (forceNew) {
-      try { sock && sock.end(undefined); } catch (e) { /* ignore */ }
-      sock = null;
-      fs.rmSync(AUTH_DIR, { recursive: true, force: true });
-    }
+    // Nunca duas conexões ao mesmo tempo: cada uma mostraria um QR diferente, e a que sobrasse
+    // derrubaria a outra depois de você ler o código
+    encerrarConexao();
+    if (forceNew) fs.rmSync(AUTH_DIR, { recursive: true, force: true });
     fs.mkdirSync(AUTH_DIR, { recursive: true });
     Object.assign(state, { status: 'starting', qrDataUrl: null, lastError: null });
 
-    const baileys = await import('@whiskeysockets/baileys');
+    const baileys = bibliotecaDeTeste || await import('@whiskeysockets/baileys');
     const makeWASocket = baileys.default?.default || baileys.default || baileys.makeWASocket;
-    const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers } = baileys;
+    const { useMultiFileAuthState, DisconnectReason, Browsers } = baileys;
     const { state: auth, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
-    let version;
-    try { version = (await fetchLatestBaileysVersion()).version; } catch (e) { /* usa a versão padrão da biblioteca */ }
+    const version = await versaoDoWhatsApp(baileys);
+    if (minha !== geracao) return status(); // você clicou em Desconectar enquanto abria
 
     const s = makeWASocket({
       ...(version ? { version } : {}),
@@ -118,15 +172,21 @@ async function start(forceNew = false, manual = false) {
       markOnlineOnConnect: false // não aparece "online" o tempo todo
     });
     sock = s;
+    if (version) console.log(`[WhatsApp] conectando (versão do WhatsApp Web ${version.join('.')})`);
     s.ev.on('creds.update', saveCreds);
 
     s.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
+      if (sock !== s) return; // aviso de uma conexão que já foi trocada por outra
       if (qr) {
-        state.status = 'qr';
-        state.qrDataUrl = await QRCode.toDataURL(qr, { width: 300, margin: 1, color: { dark: '#0f172a', light: '#ffffff' } }).catch(() => null);
+        if (!qrMostrado) console.log('[WhatsApp] QR Code pronto para ler');
+        qrMostrado = true;
+        const imagem = await QRCode.toDataURL(qr, { width: 300, margin: 1, color: { dark: '#0f172a', light: '#ffffff' } }).catch(() => null);
+        if (sock !== s || state.status === 'connected') return;
+        Object.assign(state, { status: 'qr', qrDataUrl: imagem, lastError: null });
       }
       if (connection === 'open') {
         unpairedRetries = 0;
+        qrMostrado = false;
         Object.assign(state, {
           status: 'connected', qrDataUrl: null, lastError: null, connectedAt: new Date().toISOString(),
           phone: formatDisplay(jidToLocal(s.user?.id)), name: s.user?.name || s.user?.verifiedName || ''
@@ -134,21 +194,38 @@ async function start(forceNew = false, manual = false) {
         console.log(`✅ WhatsApp conectado: ${state.phone}`);
       }
       if (connection === 'close') {
-        const code = lastDisconnect?.error?.output?.statusCode;
-        if (sock === s) sock = null;
+        sock = null;
+        const erro = lastDisconnect?.error;
+        const code = erro?.output?.statusCode;
+        const motivo = [code, erro?.message].filter(Boolean).join(' - ') || 'sem resposta';
+        console.log(`[WhatsApp] conexão fechada (${motivo})`);
         if (code === DisconnectReason.loggedOut) {
           // Desconectado pelo celular: apaga a sessão e espera um QR novo
           Object.assign(state, { status: 'off', qrDataUrl: null, phone: '', name: '', lastError: 'Sessão encerrada pelo celular. Conecte de novo.' });
           fs.rmSync(AUTH_DIR, { recursive: true, force: true });
           avisarDesconexao(); // o envio automático desliga (ler o QR de novo não religa sozinho)
-        } else if (!fs.existsSync(path.join(AUTH_DIR, 'creds.json')) && ++unpairedRetries > MAX_UNPAIRED_RETRIES) {
-          // Ninguém leu o QR (ou sem internet): para de tentar até você clicar em Conectar de novo
+        } else if (code === DisconnectReason.forbidden && sessaoPareada()) {
+          // O WhatsApp recusou este número: insistir sem parar só piora
+          Object.assign(state, {
+            status: 'error', qrDataUrl: null,
+            lastError: 'O WhatsApp recusou a conexão deste número (código 403). Abra o WhatsApp no celular do chip e veja se aparece algum aviso de bloqueio ou restrição.'
+          });
+        } else if (!sessaoPareada() && ++unpairedRetries > MAX_UNPAIRED_RETRIES) {
+          // Ninguém leu o QR, ou o WhatsApp não aceitou a conexão: para até você clicar em Conectar de novo
           unpairedRetries = 0;
-          Object.assign(state, { status: 'off', qrDataUrl: null, lastError: 'O QR Code expirou sem ser lido. Clique em "Conectar WhatsApp" para gerar outro.' });
+          const lastError = qrMostrado
+            ? 'O QR Code expirou sem ser lido. Clique em "Conectar WhatsApp" para gerar outro.'
+            : `Não foi possível falar com o WhatsApp (motivo: ${motivo}). Clique em "Conectar WhatsApp" para tentar de novo daqui a alguns minutos.`;
+          qrMostrado = false;
+          Object.assign(state, { status: 'off', qrDataUrl: null, lastError });
         } else {
-          state.status = 'reconnecting';
-          state.lastError = lastDisconnect?.error?.message || null;
-          reconnectTimer = setTimeout(() => start(false).catch(() => {}), 5000);
+          // Depois de ler o QR, o WhatsApp sempre pede para reconectar: é o último passo
+          const lido = code === DisconnectReason.restartRequired;
+          Object.assign(state, {
+            status: 'reconnecting', qrDataUrl: null,
+            lastError: lido ? 'QR Code lido. Terminando de conectar...' : `A conexão caiu (motivo: ${motivo}). Tentando de novo...`
+          });
+          reconnectTimer = setTimeout(() => start(false).catch(() => {}), lido ? TEMPO.aposLerQr : TEMPO.reconectar);
         }
       }
     });
@@ -171,6 +248,7 @@ async function start(forceNew = false, manual = false) {
       }
     });
   } catch (e) {
+    console.log(`[WhatsApp] não abriu a conexão (${e.message})`);
     state.status = 'error';
     state.lastError = e.message;
   } finally {
@@ -181,9 +259,12 @@ async function start(forceNew = false, manual = false) {
 
 async function logout() {
   if (FAKE) return fake.logout();
+  geracao++;
+  unpairedRetries = 0;
+  qrMostrado = false;
   clearTimeout(reconnectTimer);
   try { if (sock) await sock.logout(); } catch (e) { /* ignore */ }
-  try { sock && sock.end(undefined); } catch (e) { /* ignore */ }
+  try { if (sock) Promise.resolve(sock.end(undefined)).catch(() => {}); } catch (e) { /* ignore */ }
   sock = null;
   fs.rmSync(AUTH_DIR, { recursive: true, force: true });
   Object.assign(state, { status: 'off', qrDataUrl: null, phone: '', name: '', connectedAt: null, lastError: null });
@@ -225,7 +306,14 @@ async function sendText(localDigits, text, { antesDeEnviar } = {}) {
 /** Reconecta sozinho ao subir o servidor se já existe sessão salva. */
 function autoStart() {
   if (FAKE) return;
-  if (fs.existsSync(path.join(AUTH_DIR, 'creds.json'))) start(false).catch(() => {});
+  if (sessaoPareada()) start(false).catch(() => {});
+}
+
+/** Só nos testes: troca a biblioteca do WhatsApp por uma simulada e encurta as esperas. */
+function _paraTestes(biblioteca, tempos = {}) {
+  if (process.env.NODE_ENV !== 'test') throw new Error('Só para testes');
+  bibliotecaDeTeste = biblioteca;
+  Object.assign(TEMPO, tempos);
 }
 
 // ─── WhatsApp simulado (somente testes) ─────────────────────────────────────
@@ -277,4 +365,4 @@ const fake = {
   outgoing(phone) { return onOutgoing(phone); }
 };
 
-module.exports = { start, logout, status, sendText, autoStart, setIncomingHandler, setOutgoingHandler, setLoggedOutHandler, FAKE, fake, formatDisplay };
+module.exports = { start, logout, status, sendText, autoStart, setIncomingHandler, setOutgoingHandler, setLoggedOutHandler, FAKE, fake, formatDisplay, _paraTestes };

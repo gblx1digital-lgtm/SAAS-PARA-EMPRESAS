@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/run.js && node test/autosend.js && node test/site.js && node test/odontologia.js && node test/odontologia-estrutura.js && node test/odontologia-modulos.js && node test/odontologia-padrao.js && node test/odontologia-refazer.js && node test/odontologia-agenda.js && node test/agenda.js && node test/agenda-oficial.js && node test/consultorio-oficial.js && node test/ilustrativas.js && node test/criativo-motor.js && node test/criativo-barbearia.js && node test/criativo-pizzaria.js && node test/criativo-semelhanca.js && node test/criativo-refazer.js && node test/regressao.js && node test/regressao-arte.js && node test/regressao-criativo.js",
+    "test": "node test/run.js && node test/whatsapp-conexao.js && node test/autosend.js && node test/site.js && node test/odontologia.js && node test/odontologia-estrutura.js && node test/odontologia-modulos.js && node test/odontologia-padrao.js && node test/odontologia-refazer.js && node test/odontologia-agenda.js && node test/agenda.js && node test/agenda-oficial.js && node test/consultorio-oficial.js && node test/ilustrativas.js && node test/criativo-motor.js && node test/criativo-barbearia.js && node test/criativo-pizzaria.js && node test/criativo-semelhanca.js && node test/criativo-refazer.js && node test/regressao.js && node test/regressao-arte.js && node test/regressao-criativo.js",
     "test:navegador": "node test/agenda-navegador.js && node test/oficial-navegador.js && node test/odontologia-navegador.js && node test/odontologia-modulos-navegador.js && node test/consultorio-navegador.js && node test/qa-navegador.js && node test/criativo-navegador.js"
   },
   "engines": {
@@ -37,7 +37,7 @@
     "@fontsource/space-grotesk": "^5.3.0",
     "@fontsource/young-serif": "^5.3.0",
     "@fontsource/zilla-slab": "^5.3.0",
-    "@whiskeysockets/baileys": "7.0.0-rc14",
+    "@whiskeysockets/baileys": "7.0.2",
     "compression": "^1.8.2",
     "express": "^4.22.3",
     "express-rate-limit": "^7.5.0",

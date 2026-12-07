@@ -1128,7 +1128,8 @@ function renderWhatsapp(wa) {
   $('#wa-since').textContent = wa.connectedAt ? `Conectado desde ${when(wa.connectedAt)}` : '';
   $('#wa-msg').textContent = wa.status === 'qr' ? 'O QR Code muda a cada poucos segundos; esta tela atualiza sozinha.' : (wa.lastError || '');
   show('#btn-wa-connect', ['off', 'error'].includes(wa.status));
-  show('#btn-wa-newqr', ['qr', 'reconnecting', 'error'].includes(wa.status));
+  // Depois de ler o QR (sessão salva), "Gerar outro QR" apagaria a conexão que está terminando de abrir
+  show('#btn-wa-newqr', wa.status === 'qr' || wa.status === 'error' || (wa.status === 'reconnecting' && !wa.hasSession));
   show('#btn-wa-logout', ['connected', 'reconnecting'].includes(wa.status) || wa.hasSession);
 }
 
