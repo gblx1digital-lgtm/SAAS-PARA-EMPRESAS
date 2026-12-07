@@ -540,8 +540,8 @@ async function estiloExclusivo(browser) {
   const y = porId('luxo-ponta');
   const pasta = path.join(DATA, 'conferencia-luxo');
   const conf = await qa.conferir(url(y), { pasta, odonto: true, assinatura: { nome: y.lead.name } });
-  check('qa.conferir: o estilo exclusivo medido em 360, 768 e 1440 px, sem acusar nada (e a assinatura medida)',
-    conf.disponivel && conf.estiloIA && conf.estiloIA.medido.join() === '360,768,1440' && !conf.estiloIA.quebrou.length && conf.assinatura,
+  check('qa.conferir: o estilo exclusivo medido no celular (360, 390 e 430 px), no tablet e no computador, sem acusar nada (e a assinatura medida)',
+    conf.disponivel && conf.estiloIA && conf.estiloIA.medido.join() === '360,390,430,768,1440' && !conf.estiloIA.quebrou.length && conf.assinatura,
     JSON.stringify({ disponivel: conf.disponivel, estiloIA: conf.estiloIA, erros: conf.erros, assinatura: Boolean(conf.assinatura) }));
   check('qa.conferir: sem erro técnico nem aviso do estilo exclusivo', conf.ok && !conf.erros.length && !conf.avisos.some(a => /estilo exclusivo/.test(a)), JSON.stringify({ erros: conf.erros, avisos: conf.avisos }));
 }
