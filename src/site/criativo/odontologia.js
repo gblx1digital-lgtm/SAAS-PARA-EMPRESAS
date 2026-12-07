@@ -27,6 +27,9 @@ const F = require('./familias');
 const D = require('./dna');
 const fontes = require('./fontes');
 const C = require('./componentes');
+const AR = require('./arte');
+const TK = require('./tokens');
+const BB = require('./barbearia');
 const CM = require('./comum');
 
 const I = od.interno;
@@ -401,7 +404,7 @@ function fotoDe(c, f, { legenda = '' } = {}) {
     img: (o = {}) => I.imagem(c, f, o),
     selo: (cls = '') => I.seloDe(f, cls),
     seloPlural: () => (banco ? il.selo('', { plural: true }) : ''),
-    legenda, banco, foco: I.focoDe(c, f), deitada: f.w >= f.h * 1.15
+    legenda, banco, foco: I.focoDe(c, f), deitada: f.w >= f.h * 1.15, prop: f.w > 0 && f.h > 0 ? f.w / f.h : 0
   };
 }
 /** O véu sobre a foto (texto claro em cima): 1 a 3, pela claridade da foto. */
@@ -431,7 +434,7 @@ function secundario(c, dna, { sobreFoto = false } = {}) {
 
 /** As peças de cada seção, com o conteúdo da clínica. */
 const SECOES = {
-  tratamentos(c, m, it) {
+  tratamentos(c, m, it, dna) {
     const t = c.t.catalogo;
     const d = it.desenho === 'destaque' ? I.destaqueDe(c, c.vitrine) : null;
     const itens = c.vitrine.map(x => ({
@@ -444,7 +447,8 @@ const SECOES = {
       id: 'catalogo', titId: 'cat-tit', arte: it.arte, tom: it.tom, n: it.n,
       cab: { rotulo: t.rotulo || 'Tratamentos', titulo: t.titulo, texto: t.texto },
       itens, filtro: I.filtroDe(c.vitrine), nota, setas: I.setasDoCarrossel(), rotuloCarrossel: 'Tratamentos: role para o lado para ver todos',
-      cta: I.cta(c, c.t.abertura.cta, 'btn btn-cor btn-lg')
+      cta: I.cta(c, c.t.abertura.cta, 'btn btn-cor btn-lg'),
+      pecas: TK.comPecas(dna)
     }, it.desenho);
   },
   clinica(c, m, it, dna) {
@@ -460,7 +464,8 @@ const SECOES = {
       lado: p ? I.cartaoProfissional(c) : '',
       valores: b && b.itens.length ? { titulo: b.titulo, itens: b.itens.map(x => ({ ico: icone(x.icone), titulo: x.titulo, texto: x.texto })) } : null,
       cta: I.cta(c, c.t.abertura.cta, 'btn btn-cor'),
-      paralaxe: dna.movimento.estilo === 'nenhum' ? 0 : 0.06
+      paralaxe: dna.movimento.estilo === 'nenhum' ? 0 : 0.06,
+      pecas: TK.comPecas(dna)
     }, it.desenho);
   },
   momentos(c, m, it, dna) {
@@ -493,16 +498,19 @@ const SECOES = {
       nota: profs.some(p => p.exemplo) ? I.nota('Profissionais de exemplo, só para a demonstração. No site oficial entram os dentistas do consultório, com o CRO, e os horários de cada um.', 'rv') : ''
     }, it.desenho);
   },
-  estrutura(c, m, it) {
+  estrutura(c, m, it, dna) {
     const fotos = c.od.fotos.galeria;
     if (fotos.length < 3) return '';
-    const botao = (f) => (sizes) => (I.ehAut(f)
+    // Peças revistas: o tamanho de cada foto pela moldura dela (como na barbearia e na pizzaria), no lugar do tamanho
+    // comum da peça, que deixava a foto em pé da faixa e a grande do mosaico esticadas no computador
+    const pecas = TK.comPecas(dna);
+    const botao = (f, i) => (comum) => { const sizes = pecas ? BB.sizesDaGaleria(it.desenho, i, fotos.length, f) : comum; return (I.ehAut(f)
       ? `<button class="foto c-gal-foto" type="button" data-k="${esc(f.id)}" data-full="${esc(c.r.odFoto(f.id, 1200))}" data-leg="${esc(f.alt)}" aria-label="Ampliar: ${esc(f.alt)}">${I.imgAut(c, f, { sizes })}<span class="foto-lupa" aria-hidden="true">${icone('ampliar')}</span></button>`
-      : `<button class="foto c-gal-foto" type="button" data-k="${f.k}" data-full="${esc(c.r.foto(f.k, 1200))}" data-leg="${esc(f.autor ? `Foto: ${f.autor} · Google Maps` : '')}" aria-label="Ampliar: ${esc(f.alt)}">${P.img(c, f, { sizes })}<span class="foto-lupa" aria-hidden="true">${icone('ampliar')}</span></button>`);
+      : `<button class="foto c-gal-foto" type="button" data-k="${f.k}" data-full="${esc(c.r.foto(f.k, 1200))}" data-leg="${esc(f.autor ? `Foto: ${f.autor} · Google Maps` : '')}" aria-label="Ampliar: ${esc(f.alt)}">${P.img(c, f, { sizes })}<span class="foto-lupa" aria-hidden="true">${icone('ampliar')}</span></button>`); };
     return C.galeria(m, {
       id: 'estrutura', titId: 'fotos-tit', arte: it.arte, tom: it.tom, n: it.n,
       cab: { rotulo: c.t.galeria.rotulo || 'Estrutura', titulo: c.t.galeria.titulo || 'Conheça o consultório' },
-      fotos: fotos.map(f => ({ botao: botao(f) })),
+      fotos: fotos.map((f, i) => ({ botao: botao(f, i) })),
       creditos: c.creditos.length ? `<p class="creditos c-creditos">Fotos do Google Maps, publicadas por: ${esc(c.creditos.join(', '))}.</p>` : '',
       setas: `<div class="od-car-nav c-car-nav" role="group" aria-label="Ver mais fotos" data-car-nav hidden><button type="button" class="od-car-btn" data-car-ir="-1" aria-label="Fotos anteriores">${icone('anterior')}</button><button type="button" class="od-car-btn" data-car-ir="1" aria-label="Próximas fotos">${icone('proxima')}</button></div>`
     }, it.desenho);
@@ -649,7 +657,9 @@ function pagina(lead, opts = {}) {
       nome: c.n, lugar, info: infoDobra,
       // Na tipográfica sem agendamento online, o lado mostra onde fica e como falar com o consultório
       cartao: c.agenda || !infoDobra.length ? '' : `<ul class="c-dobra-info c-dobra-info-cartao">${infoDobra.map(x => `<li>${x}</li>`).join('')}</ul>`,
-      letreiro: [c.n, ...c.vitrine.filter(x => x.i.origem !== 'exemplo').slice(0, 3).map(x => x.i.nome), lugar].filter(Boolean)
+      letreiro: [c.n, ...c.vitrine.filter(x => x.i.origem !== 'exemplo').slice(0, 3).map(x => x.i.nome), lugar].filter(Boolean),
+      // A ilustração da abertura tipográfica (só com a marca das peças revistas)
+      arte: AR.daDobra(dna, c.pv.slug || c.l.id, dobra)
     },
     barra: c.agenda ? { secundario: barraCel === 'icones' ? `${P.botaoLigar(c, { cls: 'btn btn-linha c-barra-ico' })}${P.botaoMapa(c, 'btn btn-linha c-barra-ico')}` : P.botaoWhats(c, { cls: 'btn btn-linha c-barra-sec', texto: 'WhatsApp' }) } : null
   };

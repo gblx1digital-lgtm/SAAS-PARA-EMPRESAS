@@ -206,6 +206,7 @@ Para cada empresa da fila, a IA monta um **site de demonstração completo, com 
    - Onde o navegador mediu um problema, vale a nota menor, com o motivo medido.
    - Se algum critério ficar abaixo de 9, a IA refaz o projeto sabendo o que corrigir e o site é conferido de novo. São 2 rodadas, e fica a melhor.
    - **3ª rodada:** quando a melhor das 2 ficou com menor nota 8, sem erro técnico e dentro do limite de gasto, a IA refaz mais uma vez, a partir dela. Com 7 ou menos, param as 2.
+   - Com a **Metodologia nova em todos os sites** ligada (Mensagens e IA), o ciclo de qualidade fica no lugar destas rodadas: avaliação com evidências e correção pontual (veja [Qualidade dos sites](#qualidade-dos-sites)).
 6. **Publicação:** o site vai para `/p/<código>` e o sistema abre o link público (página, estilo, script e foto de capa) para validar.
 7. **Mensagem:** a IA escreve a mensagem já com o link, contando o que o site realmente tem.
 8. **Aprovar:** a empresa aparece na aba **Aprovar**. Cada passo fica no histórico da empresa.
@@ -258,7 +259,7 @@ O que a conferência não verificou conta como falha. Por isso, os sites feitos 
 - **Nada de avaliações:** o site não mostra nota, estrelas, quantidade de avaliações, elogios nem depoimentos. A IA lê as avaliações só para conhecer a empresa e escreve o que aprendeu como fato dela (ex.: "atendemos crianças desde bebê"). As prévias feitas antes desta regra também saem limpas, porque a página é montada na hora.
 - **Horário num lugar só:** o horário de funcionamento aparece uma vez, na tabela do cartão de localização (fora dele, nem nos benefícios, nem no Sobre, nem nas perguntas, nem no rodapé). Na abertura, pode aparecer só a linha "Hoje: …".
 - **Fotos:**
-  - sem foto boa, a abertura é só tipográfica (na odontologia, entra uma imagem ilustrativa marcada; veja **Imagens ilustrativas**);
+  - sem foto boa, a abertura é tipográfica. Nos sites novos, o título ganha um painel com uma ilustração do ramo desenhada pelo sistema, que nunca é foto (veja [Qualidade dos sites](#qualidade-dos-sites)). Na odontologia, pode entrar uma imagem ilustrativa marcada (veja **Imagens ilustrativas**);
   - nunca é usada foto de outra empresa, e foto de banco de imagens só na odontologia, sempre com o selo "Imagem ilustrativa";
   - na odontologia, nenhuma foto do Google com paciente, boca, procedimento ou antes e depois.
 
@@ -319,6 +320,7 @@ O que a conferência não verificou conta como falha. Por isso, os sites feitos 
 | Sonnet 5.5 | US$ 0,10 a 0,15 |
 
 - A direção criativa soma cerca de US$ 0,10 a 0,15 por site no Opus 5.5 (a resposta da IA é maior e a revisão recebe as primeiras dobras de 2 sites anteriores). A comparação com os sites anteriores não usa IA.
+- A metodologia nova (avaliação com evidências e correção em rodadas) custa mais por site: veja o custo em [Qualidade dos sites](#qualidade-dos-sites).
 - A 3ª rodada (só nos sites que ficariam com 8) soma cerca de US$ 0,10 a 0,20 em cada um. Refazer um site que ficou com 8 custa como um site novo (cerca de US$ 0,30 a 0,45), até 5 por dia.
 - Com 20 empresas por dia em dias úteis, o Opus 5.5 fica em uns US$ 130 a 200 por mês. Ajuste o **limite de gasto por mês** (em Mensagens e IA) ao que você quer gastar.
 - As fotos contam na cota de fotos do Google Places: até 8 por site, baixadas uma vez só.
@@ -377,6 +379,151 @@ A conferência no navegador junta as evidências que a nota e a liberação usam
 **Escondido no celular:** botões, horários e títulos que aparecem no computador e somem no celular deixam **celular** com no máximo 8.
 
 **Demonstração identificada:** o aviso de demonstração no site, no agendamento e no painel, e o selo "Imagem ilustrativa" em cada foto do banco de imagens.
+
+### Qualidade dos sites
+
+A metodologia nova avalia o site montado com evidências e corrige só o que ficou ruim, em rodadas, até o padrão (média 9,5 ou mais e nenhum critério abaixo de 9) ou até o limite. São três papéis, todos com a mesma IA dos sites (nenhum serviço novo):
+
+| Papel | O que faz | O que recebe |
+|---|---|---|
+| **Criador** | Monta o site: a estratégia, a direção criativa e os textos. | A ficha, as fotos e as instruções com o padrão de qualidade. |
+| **Avaliador** | Dá as 10 notas, cada uma com a justificativa e as evidências. | Só o site montado: as capturas com rótulo, os testes, as medições, os textos da página e a ficha (para conferir os fatos). Não recebe a justificativa do criador. |
+| **Corretor** | Muda só o que ficou abaixo de 9 e preserva o resto. | O projeto atual, os problemas com as evidências e as capturas desses pontos, os pontos fortes e o que já foi tentado. |
+
+**Criador:** as instruções pedem o padrão desde o começo:
+- **celular primeiro:** o título da abertura em até 4 linhas, o botão principal inteiro na primeira tela e nada importante só no computador;
+- **abertura com impacto:** a melhor foto da empresa, uma imagem ilustrativa onde o nicho tem, ou a abertura tipográfica com ilustração. Nunca só texto e cartõezinhos;
+- **nome e cidade sem repetição:** no máximo 2 vezes nos textos (o cabeçalho, o rodapé, o endereço e o mapa já mostram);
+- o que a conferência olha em cada nicho (abaixo).
+
+**Abertura tipográfica com ilustração:** sem foto boa, a primeira dobra é tipográfica.
+- Nos sites novos, o título ganha um painel com uma ilustração do ramo, desenhada pelo sistema: a pizza com uma fatia saindo, a tesoura com o pente e a navalha, o dente com a escova.
+- O painel usa as cores do site e o grafismo da direção ao fundo. Não é foto e não lembra o estabelecimento nem uma pessoa.
+- No celular e no tablet, o painel fica deitado acima do título; no computador, fica ao lado dele.
+- No notebook, o título e o respiro acompanham a altura da tela, para o botão principal caber na primeira tela.
+- A mesma empresa tem sempre o mesmo desenho; o ângulo muda de uma empresa para outra.
+- Os sites feitos antes ficam como estavam. Um site corrigido pela metodologia nova ganha a abertura nova, como os sites novos.
+
+**Peças revistas:** a conferência nova rodou nos 28 sites de teste (12 clínicas, 8 barbearias e 8 pizzarias), e o que se repetia foi corrigido nas peças. Vale só para os sites novos e os corrigidos pela metodologia nova (a marca no DNA); os sites feitos antes ficam como estavam.
+- **Galerias (odontologia):** a faixa de 3 fotos ocupa a linha toda, o mosaico não deixa buraco e cada foto vem no tamanho da moldura dela (antes, esticava no computador).
+- **Equipe em lista:** no computador, nome, descrição e botão lado a lado, na largura toda (antes, um terço da largura).
+- **"Sobre" com valores:** a foto vira uma faixa larga embaixo do texto e dos valores (antes, esticava a coluna do texto e deixava um vão ao lado dos valores).
+- **Linha do tempo:** no computador, em zigue-zague (cada passo começa na metade do anterior), com o botão no centro.
+- **Panorâmica:** no celular de 360 px, o cartão dos próximos horários fica dentro da tela.
+- **Mosaico dos tratamentos:** no computador, a altura de cada linha vem dos textos, não da proporção da foto (antes, uma foto em pé deixava a linha com mais de 1.300 px e esticava a foto ao lado), e cada foto vem no tamanho da posição dela; no celular e no tablet, a foto em pé não passa de 440 px de altura.
+- **"Sobre" em colagem:** a foto vem no tamanho da moldura em pé, que recorta a foto deitada pela altura (antes, esticava no computador).
+- **Convite dividido** (o pedido da pizzaria, o agendamento): no computador, o texto e o botão acompanham a rolagem ao lado do formulário (antes, a coluna da esquerda ficava vazia embaixo deles).
+- **Cardápio em tabela** (itens sem botões): no computador, em duas colunas (antes, ocupava só a metade esquerda da largura).
+
+**Medições acertadas na calibração** (para um site bom não perder nota à toa; o rigor é o mesmo):
+- a animação sem fim conta só a parte que aparece (a faixa do letreiro é mais larga que a tela, mas só um pedaço aparece);
+- as formas de dentro de um desenho ficam recortadas por ele: conta o desenho inteiro, não cada forma;
+- o cartão dos horários é reconhecido pelo título: os horários mudam com o relógio entre a medição do celular e a do computador;
+- o que gruda na tela ao rolar (como a foto ao lado do índice de tratamentos) ocupa a lateral no trecho todo em que acompanha a rolagem;
+- as capturas de seção escondem a barra fixa do celular inteira (o botão dela aparecia sozinho no meio das seções).
+
+**Avaliador:**
+- **Evidências:**
+  - cada nota cita a captura, a seção ou o texto. Nota 9 ou 10 sem evidência não conta: fica 8, com o motivo;
+  - abaixo de 9, diz o problema e onde.
+- **Critérios medidos:** desempenho e funcionalidades vêm das medições e dos testes, não da opinião da IA (com a marca "medido"). Celular, fluidez e animações ficam limitados pelo que o navegador mediu.
+- **O que mais ele aponta:** os pontos fortes (a correção preserva), os textos a reescrever, um por um, e o que parece inventado.
+- **Da 2ª rodada em diante:** recebe as notas anteriores, o que mudou e o antes e depois, e diz em cada critério se melhorou ou piorou.
+- **Confirmação:** quando uma versão chega ao padrão, uma segunda avaliação, sem o histórico, precisa confirmar. Só com as duas o site fica **Aprovado**.
+- Roda com esforço alto.
+
+**O que a conferência olha em cada nicho** (no potencial comercial). O padrão é de qualidade, não de aparência: cada empresa continua com um site exclusivo.
+- **Odontologia:** confiança (o CRO quando a ficha tem, nenhuma promessa de resultado, o selo "Imagem ilustrativa"), tratamentos claros e o agendamento à vista e funcionando.
+- **Barbearia:** agendamento rápido (serviço, profissional e horário), a equipe, o estilo do lugar e o painel do dono.
+- **Pizzaria:** cardápio claro e sem preço inventado, o pedido pelo WhatsApp com o formulário e os horários e a entrega iguais aos da ficha.
+
+**Corretor:** devolve um plano por critério (causa → ação) e operações pontuais, nunca um projeto novo.
+
+| Operação | O que muda |
+|---|---|
+| **Abertura** | O desenho da primeira dobra, a foto, o título, o subtítulo e o botão. |
+| **Seção** | O desenho, o tom, a posição, a foto ou os textos de uma seção. |
+| **Estilo** | As fontes, os botões, os cantos, o espaçamento, o ritmo, as cores (com o contraste conferido) e o tratamento das fotos. |
+| **Celular** | O tamanho do título, a altura e o recorte da foto da abertura e o espaçamento, só no celular. |
+| **Movimento** | O estilo e a intensidade das animações. |
+| **Textos** | Só os campos apontados, com as regras de sempre: nada inventado, sem avaliações, sem preços. |
+| **CSS exclusivo** | Passa pelo mesmo conferidor de hoje. |
+
+- O sistema aplica e confere cada operação. A que sai das regras é recusada, e o motivo volta para o corretor.
+- O resto do site fica idêntico, e isso é conferido.
+- O site corrigido ganha as peças de hoje: a foto no topo da primeira tela do celular, a abertura tipográfica com ilustração e as peças revistas na calibração.
+
+**Ciclo (Avaliar e corrigir):**
+1. conferir no navegador e avaliar;
+2. plano de correção e correção;
+3. montar de novo, capturas novas, comparar o antes e o depois e reavaliar;
+4. aprovar, ou nova rodada.
+
+- **Rodadas:** o número de **Rodadas de correção por site** (Mensagens e IA; de 1 a 8, começa em 5).
+  - Sempre dentro do limite de gasto do mês.
+  - Teto de US$ 6 e de 75 minutos por site.
+- **Nota empacada:** a rodada que não melhora sobe o nível da estratégia:
+  1. ajuste pontual;
+  2. reformular a seção ou a área responsável;
+  3. recompor a abertura e a composição.
+
+  Uma operação que não deu resultado não se repete. Com duas rodadas seguidas sem melhora no nível 3, o ciclo para, e o site fica em **Aguardando revisão manual**, com o motivo.
+- **A melhor versão sempre fica:**
+  - cada rodada vira uma versão guardada: o projeto, as notas, as capturas, os testes, as operações e o custo, em `previas/<código>/versoes.json`;
+  - uma rodada que derruba um critério que estava em 9 ou mais, ou que quebra um teste, é descartada. A próxima parte da melhor versão, e o corretor fica sabendo o que piorou.
+- **Correção da estrutura:** espaço vazio, trecho sem foto e afins são corrigidos em toda rodada, não só na primeira.
+- **No fim:** a melhor versão é publicada no mesmo link e validada. Se o site mudou, a aprovação que você tinha dado sai. O status fica:
+  - **Aprovado**;
+  - **Aguardando revisão manual**, com os motivos (a informação que parece inventada também cai aqui, para você conferir);
+  - **Reprovado**, com erro técnico.
+- **Histórico:** ficam as capturas completas da versão inicial, da melhor e da última. Das outras versões, ficam as primeiras telas e os dados.
+
+**Painel** (no cartão da aba **Aprovar** e na ficha):
+- **Notas:**
+  - o status e a nota inicial, a última e a melhor;
+  - a nota de cada critério em cada versão, com a marca "medido";
+  - a justificativa e as evidências de cada nota e os pontos fortes.
+- **Rodadas:** quantas foram (N de 5), com as correções aceitas e recusadas (com o motivo) em cada uma.
+- **Antes e depois:** lado a lado, no celular e no computador, com as seções.
+- **Evidências dos testes:** cada teste, se passou ou falhou, com os valores.
+- **Por que não sai sozinho:** os motivos do bloqueio.
+
+**Botões** (cada um corrige e reavalia, mantendo a melhor versão; não valem para sites já enviados):
+
+| Botão | O que faz |
+|---|---|
+| **Avaliar e corrigir** | O ciclo completo. |
+| **Melhorar impacto visual** | Corrige a abertura, as proporções e a hierarquia. |
+| **Corrigir versão mobile** | Só as operações do celular (e os textos longos demais nele). |
+| **Melhorar personalização** | Muda a composição em relação aos sites parecidos (o corretor vê as capturas deles). |
+| **Aprimorar textos** | Só os textos apontados. |
+| **Corrigir fluidez** | O movimento, o ritmo e o que as medições da rolagem acharam. |
+| **Refazer só a primeira dobra** | Recompõe só a abertura. |
+| **Reavaliar projeto** | Só avalia, sem corrigir. |
+
+**Liberação:**
+- O padrão 9,5 vale para todos os sites. Nenhum abaixo do padrão sai sozinho.
+- **Teste:** em **Aprovar**, abra a Victorina e clique em **Avaliar e corrigir**. Para olhar o resultado antes do envio, deixe **Aprovar cada empresa antes do envio** ligado durante o teste.
+- **Depois de aprovar o resultado:** ligue **Metodologia nova em todos os sites** (Mensagens e IA).
+  - Os sites novos passam pelo ciclo na montagem.
+  - O robô aplica o ciclo nos sites que esperam em **Aprovar** (não aprovados, não enviados e sem mensagem editada), no lugar do refazer dos sites com 8. Ele usa a cota dos sites refeitos por dia: até 5, e no máximo metade dos sites do dia.
+- Desligada, os sites novos seguem o processo de antes (já com a conferência nova), e o ciclo roda só pelos botões.
+
+**Custo e tempo** (Opus 5.5, aproximado):
+
+| Etapa | Custo |
+|---|---|
+| Criação | cerca de US$ 0,30, como antes |
+| Avaliação (cerca de 20 capturas) | US$ 0,25 a 0,35 |
+| Correção | US$ 0,15 a 0,25 |
+| Cada rodada (correção e avaliação) | cerca de US$ 0,50 |
+
+- **Por site:**
+  - de US$ 1,50 a 2 no caso comum (2 ou 3 rodadas);
+  - até cerca de US$ 3,50 com 5 rodadas e a confirmação (o teto é US$ 6);
+  - o processo de antes fica perto de US$ 0,50.
+- **Por mês:** com o limite padrão de US$ 50, cabem de 15 a 30 sites. O limite muda em Mensagens e IA.
+- **Tempo:** cada rodada leva de 5 a 8 minutos (navegador e IA), e um site com 5 rodadas leva até uns 40 minutos. O robô faz um site por vez.
 
 ### Direção criativa de cada site
 
@@ -746,6 +893,11 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
 - O `test/criativo-semelhanca.js` confere a comparação com os sites anteriores e a correção do site parecido demais.
 - O `test/criativo-refazer.js` confere o robô refazendo os sites feitos antes, nos 3 nichos.
 - O `test/regressao-criativo.js` trava as páginas dos sites da direção criativa (clínicas, barbearias e pizzarias): a mesma empresa dá sempre a mesma página.
+- A metodologia nova de qualidade (veja [Qualidade dos sites](#qualidade-dos-sites)):
+  - o `test/qualidade-liberacao.js` confere o padrão: cada uma das 9 condições bloqueia sozinha, a média exata e os status;
+  - o `test/qualidade-agentes.js` confere o avaliador (nota sem evidência não conta, os critérios medidos, sem a justificativa do criador) e o corretor (operações aceitas e recusadas, o resto do site idêntico);
+  - o `test/qualidade-ciclo.js` confere o ciclo: a melhora até "Aprovado" com a confirmação, a regressão descartada, a nota empacada, os limites, os botões, as rotas e o robô;
+  - o `test/qualidade-criador.js` confere as instruções do criador, a marca das peças revistas, a abertura tipográfica com ilustração e as peças revistas na calibração (as galerias da odontologia, a equipe em lista, o "sobre" com valores e em colagem, a linha do tempo, a panorâmica, o mosaico dos tratamentos, o convite dividido e a tabela sem botões), só nos sites novos e nos corrigidos.
 - O `test/consultorio-oficial.js` confere a versão oficial do consultório, também com um servidor de verdade:
   - ativação só com o responsável técnico e o CRO;
   - 20 pedidos ao mesmo tempo para o mesmo horário: só 1, nos dois tipos de confirmação;
@@ -759,6 +911,7 @@ Para testar o agendamento e o painel num navegador de verdade, no celular e no c
 - barbearia: a demonstração (`test/agenda-navegador.js`) e a versão oficial (`test/oficial-navegador.js`: duas abas disputando o mesmo horário, internet caindo, login e painel do dono);
 - odontologia: a demonstração (`test/odontologia-navegador.js`), os módulos da estrutura própria (`test/odontologia-modulos-navegador.js`: abas e carrossel com clique e teclado, fotos e selos, botão na primeira dobra, movimento reduzido, de 360 a 1440 px) e a versão oficial (`test/consultorio-navegador.js`: o paciente nos dois tipos de confirmação, o consultório confirma e recusa no painel e o paciente vê a resposta, a resposta que se perde no caminho, duas abas disputando o mesmo horário);
 - a conferência completa dos sites (`test/qa-navegador.js`), com as medições da odontologia;
+- as evidências da conferência nova (`test/qualidade-navegador.js`: um site bom e um com defeitos de propósito, que perde nota na evidência certa) e o painel da metodologia nova (`test/qualidade-painel-navegador.js`: notas, rodadas, antes e depois, evidências e os botões, no computador e no celular);
 - a direção criativa (`test/criativo-navegador.js`): cada cabeçalho e cada primeira dobra de 360 a 1920 px, a página inteira, o teclado, o movimento reduzido e o estilo exclusivo, nas clínicas, nas barbearias e nas pizzarias (o pedido pelo formulário, com entrega ou retirada);
 - nos dois nichos, a mesma rotina com que a conferência dos sites percorre o agendamento.
 

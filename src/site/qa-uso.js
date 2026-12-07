@@ -127,9 +127,25 @@ async function rolarMedindoNaPagina(pxPorQuadro, maxMs = 25000) {
   };
 }
 
-/** As animações que estão rodando agora (CSS e da página): o nome, a duração, as repetições e o tamanho do elemento. */
+/**
+ * As animações que estão rodando agora (CSS e da página): o nome, a duração, as repetições e o tamanho do elemento na
+ * tela (só a parte que aparece: recortada pela largura da tela e pelas caixas que cortam o que passa delas, como a
+ * faixa do letreiro, mais larga que a tela, dentro da moldura que mostra um pedaço dela).
+ */
 function animacoesNaPagina() {
   const tela = window.innerWidth * window.innerHeight;
+  const visivel = (el) => {
+    const r = el.getBoundingClientRect();
+    let e = Math.max(0, r.left), d = Math.min(window.innerWidth, r.right), t = r.top, b = r.bottom;
+    for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      const cs = getComputedStyle(p);
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      const q = p.getBoundingClientRect();
+      if (cs.overflowX !== 'visible') { e = Math.max(e, q.left); d = Math.min(d, q.right); }
+      if (cs.overflowY !== 'visible') { t = Math.max(t, q.top); b = Math.min(b, q.bottom); }
+    }
+    return Math.max(0, d - e) * Math.min(window.innerHeight, Math.max(0, b - t));
+  };
   const lista = [];
   for (const a of document.getAnimations()) {
     if (a.playState !== 'running') continue;
@@ -138,8 +154,7 @@ function animacoesNaPagina() {
     let area = 0;
     let nome = a.animationName || a.transitionProperty || a.id || 'animação';
     if (alvo && alvo.getBoundingClientRect) {
-      const r = alvo.getBoundingClientRect();
-      area = Math.round((Math.max(0, r.width) * Math.max(0, r.height)) / tela * 100) / 100;
+      area = Math.round(visivel(alvo) / tela * 100) / 100;
       nome = `${nome} em ${alvo.tagName.toLowerCase()}${typeof alvo.className === 'string' && alvo.className.trim() ? `.${alvo.className.trim().split(/\s+/)[0]}` : ''}`;
     }
     lista.push({ nome: String(nome).slice(0, 80), duracaoMs: Math.round(Number(t.duration) || 0), infinita: t.iterations === Infinity, area });
@@ -213,17 +228,18 @@ function importantesNaPagina() {
     return deLado(el) || (r.right > 0 && r.left < vw);
   };
   const lista = [];
-  const ver = (sel, tipo) => {
+  const ver = (sel, tipo, chaveDe) => {
     for (const el of document.querySelectorAll(sel)) {
       if (fora(el)) continue;
-      const t = limpa(el.innerText || el.getAttribute('aria-label') || '');
+      const t = limpa((chaveDe && chaveDe(el)) || el.innerText || el.getAttribute('aria-label') || '');
       if (!t && tipo !== 'formulário') continue;
       lista.push({ chave: `${tipo}: ${t || el.id || 'formulário'}`, visivel: visivel(el) });
     }
   };
   ver('main h1, main h2, main h3', 'título');
   ver('main .btn, main [data-demo]', 'botão');
-  ver('main .c-mini, main .od-mini', 'horários');
+  // O cartão dos horários pelo título: os horários mudam com o relógio entre a medição do celular e a do computador
+  ver('main .c-mini, main .od-mini', 'horários', (el) => { const t = el.querySelector('.od-mini-tit, .od-horas-tit'); return t && t.textContent; });
   ver('main form', 'formulário');
   return lista;
 }
@@ -313,16 +329,24 @@ async function linkDoMenuNaPagina() {
 function fixosNaPagina(esconder) {
   if (!esconder) {
     const l = [...document.querySelectorAll('[data-gbl-fixo]')];
-    l.forEach(el => { el.style.visibility = el.getAttribute('data-gbl-fixo'); el.removeAttribute('data-gbl-fixo'); });
+    l.forEach(el => {
+      const [v, o] = JSON.parse(el.getAttribute('data-gbl-fixo'));
+      el.style.removeProperty('opacity');
+      el.style.visibility = v;
+      if (o) el.style.opacity = o;
+      el.removeAttribute('data-gbl-fixo');
+    });
     return l.length;
   }
   let n = 0;
   for (const el of document.querySelectorAll('body *')) {
-    if (el.closest('main section, dialog')) continue;
+    if (el.closest('main section, dialog, [data-gbl-fixo]')) continue;
     const p = getComputedStyle(el).position;
     if (p !== 'fixed' && p !== 'sticky') continue;
-    el.setAttribute('data-gbl-fixo', el.style.visibility || '');
+    el.setAttribute('data-gbl-fixo', JSON.stringify([el.style.visibility || '', el.style.opacity || '']));
     el.style.visibility = 'hidden';
+    // A opacidade também: o botão protegido da barra (visibility: visible !important) aparecia sozinho nas capturas
+    el.style.setProperty('opacity', '0', 'important');
     n++;
   }
   return n;

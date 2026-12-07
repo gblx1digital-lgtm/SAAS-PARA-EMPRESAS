@@ -136,6 +136,16 @@ async function coletarNaPagina() {
     const x = add(r, temUrl ? 'midia' : 'caixa', el);
     if (x && temUrl && ehFoto(x, false)) fotos.push({ ...x, secao: rotuloDe(el) });
   }
+  // O que gruda na tela ao rolar (position: sticky, como o visor ao lado do índice de tratamentos) acompanha a rolagem
+  // até o fim do bloco dele: ocupa a faixa dele nesse trecho todo, não só no lugar de partida (a medição é no topo)
+  for (const el of main.querySelectorAll('*')) {
+    const s = cs(el);
+    if (s.position !== 'sticky' || s.display === 'none' || s.visibility !== 'visible' || fora(el) || el.closest('svg') || !el.parentElement) continue;
+    const r = el.getBoundingClientRect();
+    const fim = el.parentElement.getBoundingClientRect().bottom;
+    if (r.width * r.height < 1600 || fim <= r.bottom + 2) continue;
+    add({ left: r.left, right: r.right, top: r.top, bottom: fim }, 'grudado', el);
+  }
   // Convites para agendar (links e botões do agendamento) no conteúdo
   const convites = [];
   for (const a of main.querySelectorAll('a[href*="agendar"], [data-agendar]')) {

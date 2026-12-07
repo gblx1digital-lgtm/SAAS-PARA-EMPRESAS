@@ -8,10 +8,12 @@
  *    com texto em cima (a força do véu vem da luz de cada foto: classes veu-1 a veu-3 no CSS fixo);
  * 4. nos sites com dna.movel = 'foto' (os feitos a partir dela e os refeitos), a primeira dobra do celular com a foto
  *    antes do texto (src/site/criativo-movel.css; os sites feitos antes ficam como estavam);
- * 5. nos sites com dna.celular (só os que o corretor da metodologia nova ajustou: src/site/criativo/correcao.js), as
+ * 5. nos sites com dna.pecas (os novos e os corrigidos pela metodologia nova de qualidade), as peças revistas
+ *    (src/site/criativo-pecas.css: a abertura tipográfica com a ilustração e os componentes corrigidos);
+ * 6. nos sites com dna.celular (só os que o corretor da metodologia nova ajustou: src/site/criativo/correcao.js), as
  *    alavancas do celular, até 599 px: o tamanho do título da abertura, a altura e o recorte da foto da abertura e o
  *    respiro entre as seções;
- * 6. o estilo exclusivo da IA, já conferido (src/site/criativo/css-ia.js), por último.
+ * 7. o estilo exclusivo da IA, já conferido (src/site/criativo/css-ia.js), por último.
  * O desenho de cada peça está no CSS fixo do motor (src/site/criativo.css): aqui só os valores.
  */
 const fs = require('fs');
@@ -37,6 +39,11 @@ const FILTRO = {
 
 // A primeira dobra do celular com a foto antes do texto (dna.movel = 'foto'), lida uma vez
 const MOVEL = fs.readFileSync(path.join(__dirname, '..', 'criativo-movel.css'), 'utf8');
+// As peças revistas na metodologia nova (dna.pecas 2 ou mais), lidas uma vez
+const PECAS = fs.readFileSync(path.join(__dirname, '..', 'criativo-pecas.css'), 'utf8');
+const VERSAO_PECAS = 2;
+/** O site tem as peças revistas (a marca dna.pecas): o CSS deste arquivo e as mudanças no HTML das peças que dependem dele. */
+const comPecas = (dna) => Boolean(dna && Number(dna.pecas) >= VERSAO_PECAS);
 
 // As alavancas do celular (dna.celular): "padrao" não entra no DNA (fica o de sempre)
 const CELULAR_TITULO = { menor: 0.86, maior: 1.12 };
@@ -116,7 +123,7 @@ function css(dna, { r, nicho = '' } = {}) {
 :root{${temas.cssCores(c)};${legado}}
 ${inv}html.v3{${tokens}}
 ${tonsCss}
-${dna.movel === 'foto' ? MOVEL : ''}${dna.celular ? cssDoCelular(dna.celular, v['tit-escala'], (dna.secoes || {}).respiro) : ''}${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
+${dna.movel === 'foto' ? MOVEL : ''}${comPecas(dna) ? PECAS : ''}${dna.celular ? cssDoCelular(dna.celular, v['tit-escala'], (dna.secoes || {}).respiro) : ''}${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
 }
 
-module.exports = { css, cssDoCelular, RAIO, RAIO_BTN, RESPIRO, LARGURA, MOVIMENTO, FILTRO, MOVEL, CELULAR_TITULO, CELULAR_FOTO, CELULAR_RECORTE, CELULAR_ESPACO, RESPIRO_CELULAR };
+module.exports = { css, cssDoCelular, RAIO, RAIO_BTN, RESPIRO, LARGURA, MOVIMENTO, FILTRO, MOVEL, PECAS, VERSAO_PECAS, comPecas, CELULAR_TITULO, CELULAR_FOTO, CELULAR_RECORTE, CELULAR_ESPACO, RESPIRO_CELULAR };

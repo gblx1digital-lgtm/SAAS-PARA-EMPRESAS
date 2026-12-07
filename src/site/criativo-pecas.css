@@ -1,0 +1,134 @@
+/*
+ * As peças revistas na metodologia nova de qualidade: só nos sites com a marca dna.pecas (os novos e os corrigidos
+ * pela metodologia nova). Os sites feitos antes não têm a marca e ficam como estavam. Este arquivo vai no fim do CSS
+ * próprio do site (src/site/criativo/tokens.js), antes das alavancas do celular e do estilo exclusivo da IA.
+ *
+ * 1. A abertura tipográfica com a ilustração (src/site/criativo/arte.js): no celular e no tablet, o painel deitado em
+ *    cima do texto; no computador, o painel alto ao lado do título, com os cartões (opacos) por cima do canto de
+ *    baixo dele e o desenho um pouco menor e mais alto, para o cartão não cobrir nada dele. O título e o respiro da
+ *    dobra seguem a altura da tela, para o botão principal caber na primeira tela também no notebook.
+ * 2. As galerias no computador: a faixa de 3 fotos ocupa a linha toda e o mosaico não deixa buracos (como na barbearia
+ *    e na pizzaria; o tamanho de cada foto pela moldura dela está no HTML: sizesDaGaleria).
+ * 3. A equipe em lista no computador: nome e cargo, a descrição e o botão lado a lado, na largura toda.
+ * 4. O "sobre" com valores numerados (o HTML muda junto): a foto numa faixa larga embaixo do texto e dos valores, em vez
+ *    de esticar a coluna do texto e deixar um vão ao lado dos valores.
+ * 5. A linha do tempo no computador em zigue-zague, com o botão no centro.
+ * 6. A panorâmica no celular: o cartão dos próximos horários dentro da tela também em 360 px.
+ * 7. O mosaico de serviços com fotos (os tratamentos da odontologia): no computador, a altura de cada linha vem dos
+ *    textos e de um mínimo para a foto, não da proporção da foto (uma foto em pé deixava a linha com mais de 1.300 px e
+ *    esticava a foto ao lado); no celular e no tablet, a foto em pé não passa de 440 px de altura. O arquivo de cada
+ *    foto pela largura da posição dela está no HTML (tamanhoNoMosaico).
+ * 8. O convite dividido no computador (o pedido da pizzaria, o agendamento): o texto e o botão acompanham a rolagem ao
+ *    lado do formulário, em vez de deixar a coluna da esquerda vazia embaixo deles.
+ * 9. A tabela de itens sem botões (o cardápio da pizzaria) no computador: em duas colunas, com o nome em cima da
+ *    descrição, em vez de ocupar só a metade esquerda da largura.
+ */
+
+/* 1. A ilustração da abertura tipográfica ─────────────────────────────────── */
+html.v3 .c-dobra-arte { position: relative; overflow: hidden; width: 100%; aspect-ratio: 2 / 1; max-height: min(34svh, 360px); border-radius: var(--c-raio-foto); background: var(--t-btn); }
+html.v3 .c-dobra-arte svg { display: block; width: 100%; height: 100%; }
+html.v3 .c-arte-tf { fill: color-mix(in srgb, var(--t-sobre-btn) 12%, var(--t-btn)); stroke: var(--t-sobre-btn); stroke-width: 4.5; stroke-linejoin: round; stroke-linecap: round; }
+html.v3 .c-arte-fi { fill: none; stroke: var(--t-sobre-btn); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+html.v3 .c-arte-ac { fill: var(--t-acento); stroke: var(--t-sobre-btn); stroke-width: 3.5; stroke-linejoin: round; }
+html.v3 .c-arte-de { fill: var(--t-destaque); stroke: var(--t-sobre-btn); stroke-width: 3; stroke-linejoin: round; }
+html.v3 .c-arte-pt { fill: var(--t-sobre-btn); }
+html.v3 .c-arte-cabo { fill: none; stroke: var(--t-sobre-btn); stroke-width: 10; stroke-linecap: round; }
+html.v3 .c-arte-fundo { fill: none; stroke: var(--t-sobre-btn); stroke-width: 1.5; opacity: .24; }
+html.v3 .c-arte-fundo-cheio { fill: var(--t-sobre-btn); opacity: .1; }
+html.v3 .c-arte-padrao { opacity: .22; }
+html.v3 .c-dobra-tipo.c-com-arte { gap: 24px; }
+.js.v3:not(.mov-nenhum) .c-arte-obj { animation: c-aparecer .8s var(--c-mov) both; }
+@media (max-width: 959px) {
+  html.v3 .c-dobra--tipografica:has(> .c-com-arte) { padding-top: clamp(20px, 5vw, 40px); }
+}
+@media (min-width: 960px) {
+  /* O título e o respiro cabem na altura da tela: o botão principal fica na primeira tela também no notebook */
+  html.v3 .c-dobra--tipografica:has(> .c-com-arte) { padding-block: clamp(48px, 5vw, 80px); }
+  html.v3 .c-com-arte .hero-tit { font-size: min(calc(clamp(2.8rem, 1.6rem + 5.4vw, 6.6rem) * var(--c-tit-escala)), 10.5svh); }
+  html.v3 .c-com-arte .hero-tit:is(.h-longo, .h-extra) { font-size: min(calc(clamp(2.2rem, 1.4rem + 3.6vw, 4.6rem) * var(--c-tit-escala)), 8svh); }
+  html.v3 .c-dobra-tipo.c-com-arte { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); grid-template-areas: "txt arte" "txt lado"; column-gap: clamp(40px, 4vw, 64px); row-gap: 0; align-items: start; }
+  html.v3 .c-com-arte > .c-dobra-txt { grid-area: txt; align-self: center; }
+  html.v3 .c-com-arte > .c-dobra-arte { grid-area: arte; aspect-ratio: 4 / 5; max-height: min(66svh, 600px); }
+  html.v3 .c-com-arte > .c-dobra-tipo-lado { grid-area: lado; position: relative; z-index: 2; margin: -112px 0 0 -48px; }
+  html.v3 .c-com-arte .c-arte-pos { transform-origin: 320px 200px; transform: translateY(-30px) scale(.84); }
+  /* O painel alto mostra só o centro: os complementos das laterais (e o pontinho do grafismo, no canto) sairiam cortados */
+  html.v3 .c-com-arte .c-arte-lados, html.v3 .c-dobra--tipografica:has(> .c-com-arte) .c-deco-tipo .c-deco-4 { display: none; }
+  html.v3 .c-com-arte .c-dobra-info-cartao { background: color-mix(in srgb, var(--t-tinta) 5%, var(--t-fundo)); box-shadow: 0 18px 40px -28px color-mix(in srgb, var(--t-tinta) 55%, transparent); }
+}
+
+/* 2. As galerias no computador ─────────────────────────────────────────────── */
+@media (min-width: 960px) {
+  html.v3 .c-gal-tira.n3 .c-gal-item { flex: 1 1 0; }
+  html.v3 .c-gal-mosaico .c-gal-item.c-gal-1:first-child { grid-column: span 2; grid-row: span 2; }
+  html.v3 .c-gal-mosaico .c-gal-item.c-gal-1:first-child:nth-last-child(2), html.v3 .c-gal-mosaico .c-gal-item.c-gal-1:first-child:nth-last-child(3) { grid-row: span 1; }
+  html.v3 .c-gal-mosaico .c-gal-item.c-gal-1:first-child:last-child { grid-column: span 4; }
+}
+
+/* 3. A equipe em lista no computador (a foto, quando tem, na coluna da direita) ─ */
+@media (min-width: 960px) {
+  html.v3 .c-eq-lista .c-membro { grid-template-columns: 72px minmax(0, 1fr); align-items: center; }
+  html.v3 .c-eq-lista .c-membro:has(> .c-membro-foto) { grid-template-columns: 72px minmax(0, 1fr) 132px; }
+  html.v3 .c-eq-lista .c-membro-corpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; column-gap: clamp(24px, 3vw, 48px); align-items: center; }
+  html.v3 .c-eq-lista .c-membro-nome { grid-column: 1; grid-row: 1; }
+  html.v3 .c-eq-lista .c-membro-cargo { grid-column: 1; grid-row: 2; margin: 0; }
+  html.v3 .c-eq-lista .c-membro-desc { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+  html.v3 .c-eq-lista .c-membro-btn { grid-column: 3; grid-row: 1 / span 2; }
+}
+
+/* 4. O "sobre" com valores: no celular, o texto, a foto e os valores; no computador, o texto e os valores lado a lado e
+      a foto numa faixa larga embaixo deles (sem valores, a foto ao lado do texto) ─ */
+html.v3 .c-sobre-val-foto { aspect-ratio: 16 / 10; }
+@media (min-width: 960px) {
+  html.v3 .c-sobre-val--faixa { grid-template-areas: "txt val" "foto foto"; align-items: start; }
+  html.v3 .c-sobre-val--faixa > .c-sobre-txt { grid-area: txt; }
+  html.v3 .c-sobre-val--faixa > .c-valores { grid-area: val; }
+  html.v3 .c-sobre-val--faixa > .c-sobre-val-foto { grid-area: foto; aspect-ratio: 21 / 8; max-height: 64svh; }
+  html.v3 .c-sobre-val--lado { align-items: center; }
+  html.v3 .c-sobre-val--lado > .c-sobre-val-foto { aspect-ratio: 4 / 3; }
+}
+
+/* 5. A linha do tempo no computador: cada passo começa na metade do anterior, do outro lado da linha ─────── */
+@media (min-width: 960px) {
+  html.v3 .c-tempo { display: grid; grid-template-columns: minmax(0, 1fr); }
+  html.v3 .c-tempo > li { grid-column: 1; }
+  html.v3 .c-tempo > li:nth-child(1) { grid-row: 1 / span 2; }
+  html.v3 .c-tempo > li:nth-child(2) { grid-row: 2 / span 2; }
+  html.v3 .c-tempo > li:nth-child(3) { grid-row: 3 / span 2; }
+  html.v3 .c-tempo > li:nth-child(4) { grid-row: 4 / span 2; }
+  html.v3 .c-tempo > li:nth-child(5) { grid-row: 5 / span 2; }
+  html.v3 .c-tempo > li:nth-child(6) { grid-row: 6 / span 2; }
+  html.v3 .c-tempo > li:nth-child(7) { grid-row: 7 / span 2; }
+  html.v3 .c-tempo > li:nth-child(8) { grid-row: 8 / span 2; }
+  html.v3 .c-tempo > li:nth-child(9) { grid-row: 9 / span 2; }
+  html.v3 .c-tempo > li:nth-child(10) { grid-row: 10 / span 2; }
+}
+html.v3 .c-processo--linha_tempo .c-sec-acoes { justify-content: center; }
+
+/* 6. A panorâmica no celular: o cartão dos próximos horários na largura que sobra ─ */
+@media (max-width: 959px) {
+  html.v3 .c-dobra-pan > .c-mini { width: auto; }
+}
+
+/* 7. O mosaico de serviços com fotos: a foto preenche o espaço que a linha dá, sem decidir a altura da linha ─ */
+@media (max-width: 959px) {
+  html.v3 .c-ofm-foto { max-height: 440px; }
+}
+@media (min-width: 960px) {
+  html.v3 .c-ofm-foto { flex: 1 1 0; min-height: 240px; }
+  html.v3 .c-ofm-1:nth-last-child(2) .c-ofm-foto { min-height: 300px; }
+  html.v3 .c-ofm-1:last-child .c-ofm-foto, html.v3 .c-ofm-4:last-child .c-ofm-foto { min-height: 340px; }
+}
+
+/* 8. O convite dividido: o texto acompanha a coluna do formulário ─ */
+@media (min-width: 960px) {
+  html.v3 .c-conv-div-a { position: sticky; top: calc(var(--topo-h) + 24px); align-self: start; }
+}
+
+/* 9. A tabela de itens sem botões em duas colunas no computador ─ */
+@media (min-width: 960px) {
+  html.v3 .c-oft:not(:has(.od-trat-acoes)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(32px, 4vw, 64px); }
+  html.v3 .c-oft:not(:has(.od-trat-acoes)) > .c-oft-linha { grid-template-columns: 44px minmax(0, 1fr); align-items: start; }
+  html.v3 .c-oft:not(:has(.od-trat-acoes)) > .c-oft-linha > :not(.c-oft-ico) { grid-column: 2; }
+  html.v3 .c-oft:not(:has(.od-trat-acoes)) .c-oft-ico { grid-row: 1 / span 2; }
+  html.v3 .c-oft:not(:has(.od-trat-acoes)) .c-item-tit { margin-bottom: 4px; }
+}

@@ -23,7 +23,7 @@ const comprimento = (nome) => (String(nome).length > 24 ? ' nome-longo' : String
 // ─── Fotos ────────────────────────────────────────────────────────────────────
 /**
  * Uma foto do adaptador: { img(opts) → <img>, selo(cls) → o selo "Imagem ilustrativa" (nada nas fotos reais),
- * legenda (o crédito do Google, em <figcaption>), banco, foco, deitada }.
+ * legenda (o crédito do Google, em <figcaption>), banco, foco, deitada, prop (largura sobre altura; 0 sem ela) }.
  * figura(): a foto numa moldura (o selo por cima, fora do movimento do parallax).
  */
 function figura(f, { cls = '', sizes = '100vw', eager = false, max, alt, paralaxe = 0, semLegenda = false } = {}) {
@@ -32,6 +32,12 @@ function figura(f, { cls = '', sizes = '100vw', eager = false, max, alt, paralax
   const dentro = paralaxe ? `<span class="c-foto-in c-par" data-parallax="${paralaxe}">${img}</span>` : `<span class="c-foto-in">${img}</span>`;
   return `<figure class="c-foto${f.banco ? ' c-ilus' : ''}${cls ? ` ${cls}` : ''}">${dentro}${semLegenda ? '' : f.legenda || ''}${f.selo('')}</figure>`;
 }
+/**
+ * A largura (em vw) do arquivo de uma foto recortada numa moldura de proporção fixa: a largura da moldura, maior quando
+ * a foto é mais deitada que a moldura (ela cobre a moldura pela altura e aparece mais larga que ela). f.prop: largura
+ * sobre altura da foto (sem ela, 3:2). Usada nas peças revistas, para o navegador escolher um arquivo que não fica esticado.
+ */
+const vwNaMoldura = (f, largura, moldura) => `${Math.min(300, Math.ceil(largura * Math.max(1, ((f && f.prop) || 1.5) / moldura)))}vw`;
 
 // ─── Botões ───────────────────────────────────────────────────────────────────
 /**
@@ -175,11 +181,12 @@ const DOBRAS = {
       <div class="c-dobra-ed-foto">${figura(d.capa, { cls: 'c-dobra-foto', sizes: TAM.larga, eager: true })}${d.mini('editorial')}</div>
     </div>
   </section>`,
-  // Só tipografia, sem foto: o título enorme e o grafismo da direção
+  // Só tipografia, sem foto: o título enorme e o grafismo da direção. Nos sites com a marca das peças revistas, o
+  // painel com a ilustração do ramo antes do texto (d.arte: src/site/criativo/arte.js; '' nos sites feitos antes)
   tipografica: (m, d) => `<section class="hero c-dobra c-dobra--tipografica t-${d.tom}" id="inicio" aria-labelledby="hero-tit">
     ${deco('c-deco-tipo', 4)}
-    <div class="c-wrap c-dobra-tipo">
-      ${textoDaDobra(m)}
+    <div class="c-wrap c-dobra-tipo${d.arte ? ' c-com-arte' : ''}">
+      ${d.arte || ''}${textoDaDobra(m)}
       <div class="c-dobra-tipo-lado">${d.cartao || ''}${d.mini('tipografica')}</div>
     </div>
   </section>`,
@@ -268,6 +275,19 @@ const tituloItem = (x, tag = 'h3') => `<${tag} class="c-item-tit">${esc(x.nome)}
 const descItem = (x) => (x.desc ? `<p class="c-item-desc">${esc(x.desc)}</p>` : '');
 const rvd = (i, n = 3) => `rv rv-d${(i % n) + 1}`;
 
+/**
+ * O arquivo de cada foto do mosaico de serviços. Peças revistas (s.pecas): pela largura da posição no computador (4, 2
+ * ou 3 colunas de 6; a última sozinha na linha, as 6), no lugar de 30vw para todas menos a primeira, que deixava as de
+ * 3 colunas e a última esticadas. Sem a marca, o de antes.
+ */
+function tamanhoNoMosaico(s, i) {
+  if (!s.pecas) return { sizes: i === 0 ? '(min-width: 960px) 52vw, 100vw' : '(min-width: 960px) 30vw, 100vw', max: i === 0 ? 1200 : 800 };
+  const k = i % 5;
+  const ultima = i === s.itens.length - 1;
+  const pc = (k === 0 || k === 3) && ultima ? 96 : k === 0 ? 62 : k >= 3 ? 46 : 30;
+  return { sizes: `(min-width: 960px) ${pc}vw, 100vw`, max: pc >= 46 ? 1200 : 800 };
+}
+
 const OFERTAS = {
   lista: (s) => `<ol class="c-ofl">${s.itens.map((x, i) => `<li class="c-ofl-item ${rvd(i)}" data-cat="${esc(x.cat)}">
           <span class="c-ofl-n" aria-hidden="true">${dois(i + 1)}</span>
@@ -318,7 +338,7 @@ const OFERTAS = {
       </div>`,
   // Mosaico: o primeiro grande, os outros em tamanhos variados (o texto sempre numa faixa sólida, nunca sobre a foto)
   mosaico: (s) => `<ul class="c-ofm n${Math.min(s.itens.length, 9)}">${s.itens.map((x, i) => `<li class="c-ofm-item c-ofm-${(i % 5) + 1} ${x.foto ? 'com-foto' : 'sem-foto'} ${rvd(i)}" data-cat="${esc(x.cat)}">
-          ${x.foto ? figura(x.foto, { cls: 'c-ofm-foto', sizes: i === 0 ? '(min-width: 960px) 52vw, 100vw' : '(min-width: 960px) 30vw, 100vw', max: i === 0 ? 1200 : 800, alt: '' }) : `<span class="c-ofm-ico" aria-hidden="true">${x.ico}</span>`}
+          ${x.foto ? figura(x.foto, { cls: 'c-ofm-foto', ...tamanhoNoMosaico(s, i), alt: '' }) : `<span class="c-ofm-ico" aria-hidden="true">${x.ico}</span>`}
           <div class="c-ofm-corpo">${tituloItem(x)}${descItem(x)}${x.acoes}</div>
         </li>`).join('')}</ul>`,
   // Tabela: nome, descrição e ações em colunas, com filetes (sem fotos)
@@ -387,15 +407,29 @@ const SOBRES = {
         ${s.foto || s.lado ? `<div class="c-manifesto-lado">${figura(s.foto, { cls: 'c-sobre-foto rv', sizes: '(min-width: 960px) 40vw, 100vw', max: 1200 })}${s.lado || ''}</div>` : ''}
       </div>
       ${valoresSobre(s, { numerados: true })}`,
+  // Peças revistas: o arquivo pela moldura em pé (4:5), que recorta a foto deitada pela altura e ficava esticada
   colagem: (s) => `<div class="c-sobre-col">
-        <div class="c-sobre-col-midia">${s.foto ? figura(s.foto, { cls: 'c-sobre-foto rv', sizes: '(min-width: 960px) 50vw, 100vw', max: 1200 }) : ''}<span class="c-sobre-bloco" aria-hidden="true"></span>${s.lado || ''}</div>
+        <div class="c-sobre-col-midia">${s.foto ? figura(s.foto, { cls: 'c-sobre-foto rv', sizes: s.pecas ? `(min-width: 960px) ${vwNaMoldura(s.foto, 42, 4 / 5)}, ${vwNaMoldura(s.foto, 92, 4 / 5)}` : '(min-width: 960px) 50vw, 100vw', max: 1200 }) : ''}<span class="c-sobre-bloco" aria-hidden="true"></span>${s.lado || ''}</div>
         <div class="c-sobre-txt">${textoSobre(s)}${acoesSobre(s)}</div>
       </div>
       ${valoresSobre(s)}`,
-  valores: (s) => `<div class="c-sobre-val">
+  valores: (s) => {
+    // Peças revistas (s.pecas): a foto sai da coluna do texto, que ficava bem mais comprida que a dos valores e deixava
+    // um vão ao lado deles no computador. Com os valores, a foto vira uma faixa larga embaixo das duas colunas; sem eles,
+    // fica na coluna ao lado do texto. No celular, continua depois do texto, antes dos valores.
+    if (s.pecas && s.foto) {
+      const vals = valoresSobre(s, { numerados: true });
+      return `<div class="c-sobre-val c-sobre-val--${vals ? 'faixa' : 'lado'}">
+        <div class="c-sobre-txt">${textoSobre(s)}${acoesSobre(s)}${s.lado || ''}</div>
+        ${figura(s.foto, { cls: 'c-sobre-foto c-sobre-val-foto rv', sizes: vals ? '(min-width: 960px) 90vw, 100vw' : '(min-width: 960px) 46vw, 100vw', max: vals ? 1920 : 1200 })}
+        ${vals}
+      </div>`;
+    }
+    return `<div class="c-sobre-val">
         <div class="c-sobre-txt">${textoSobre(s)}${acoesSobre(s)}${s.foto ? figura(s.foto, { cls: 'c-sobre-foto c-sobre-foto-baixa rv', sizes: '(min-width: 960px) 40vw, 100vw', max: 1200 }) : ''}${s.lado || ''}</div>
         ${valoresSobre(s, { numerados: true }) || '<div></div>'}
-      </div>`,
+      </div>`;
+  },
   tipografico: (s) => `<div class="c-sobre-tipo">
         <div class="c-sobre-tipo-cab">${s.cab.rotulo ? `<p class="c-rot rv">${esc(s.cab.rotulo)}</p>` : ''}<h2 id="${esc(s.titId)}" class="c-h2 c-h2-enorme rv">${comDestaque(s.cab.titulo)}</h2></div>
         <div class="c-sobre-tipo-corpo"><p class="c-sobre-p c-sobre-grande rv">${esc(s.texto)}</p>${s.destaque || ''}${s.extras || ''}${acoesSobre(s)}</div>

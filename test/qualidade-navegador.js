@@ -11,6 +11,11 @@
  *   sistema não mudam): a rolagem trava, a página muda de lugar ao carregar, o pedido não funciona, um botão some no
  *   celular e uma frase inventada ("mais de 5.000 clientes"). Cada defeito aparece na evidência certa e derruba a nota
  *   certa, e a liberação bloqueia mesmo com notas 10.
+ * - As medições em páginas de teste (sem o sistema), corrigidas na calibração dos 28 sites: a animação sem fim conta só
+ *   a parte que aparece (a faixa do letreiro dentro da moldura); o cartão dos horários é reconhecido pelo título (os
+ *   horários mudam com o relógio entre uma largura e outra), e o que some de verdade continua apontado; as capturas de
+ *   seção escondem a barra fixa inteira, mesmo o botão protegido dela; e o que gruda na tela ao rolar (o visor ao lado
+ *   do índice) não deixa a lateral "vazia" embaixo dele.
  */
 const fs = require('fs');
 const os = require('os');
@@ -196,6 +201,69 @@ const nomesDosTestes = (conf, largura) => conf.testes.filter(t => t.largura === 
   check('defeito: mesmo com notas 10, a liberação bloqueia (testes, erro crítico e informação inventada) e o site fica "Reprovado"',
     !lib.ok && ['testes', 'erros', 'inventado'].every(id => ids.includes(id)) && revisao.statusFinal('com_erro', lib) === 'reprovado', ids.join());
   check('defeito: o site bom não tem nenhum desses tetos', boa.tetos.fluidez === 10 && boa.tetos.desempenho === 10 && boa.tetos.mobile === 10 && boa.tetos.funcionalidades === 10);
+
+  // ─── As medições em páginas de teste (sem o sistema) ────────────────────────────
+  {
+    const QU = require('../src/site/qa-uso');
+    const QO = require('../src/site/qa-odontologia');
+    const puppeteer = require('puppeteer-core');
+    const nav = await puppeteer.launch({ executablePath: qa.caminhoChromium(), headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
+    try {
+      const page = await nav.newPage();
+      await page.setViewport({ width: 390, height: 844 });
+      await page.setContent(`<!doctype html><html><head><style>
+        body { margin: 0; font: 16px/1.4 sans-serif; }
+        .moldura { width: 390px; height: 48px; overflow: hidden; }
+        .trilho { width: max-content; white-space: nowrap; font-size: 32px; animation: anda 40s linear infinite; }
+        .grande { width: 390px; height: 420px; background: #ccc; animation: gira 3s linear infinite; }
+        @keyframes anda { to { transform: translateX(-50%); } }
+        @keyframes gira { to { transform: translateY(2px); } }
+        .c-mini { width: 300px; padding: 12px; border: 1px solid #999; }
+        .barra { position: fixed; left: 0; right: 0; bottom: 0; height: 64px; background: #eee; }
+        .barra a { visibility: visible !important; opacity: 1 !important; }
+      </style></head><body><main>
+        <section><div class="moldura"><div class="trilho">${'Letreiro da página de teste · '.repeat(40)}</div></div></section>
+        <section><div class="grande"></div></section>
+        <section><div class="c-mini"><p class="od-mini-tit"><span>Próximos horários</span></p><ul><li><a href="#a">17:00</a></li><li><a href="#b">17:15</a></li></ul></div></section>
+      </main><div class="barra"><a href="#c">Agendar</a></div></body></html>`);
+      const anim = await page.evaluate(QU.animacoesNaPagina);
+      const trilho = anim.find(x => /anda/.test(x.nome));
+      const grande = anim.find(x => /gira/.test(x.nome));
+      check('medição: a animação sem fim conta só a parte que aparece (a faixa do letreiro, bem mais larga que a tela, dentro da moldura); a grande de verdade continua grande',
+        trilho && trilho.infinita && trilho.area < QU.ANIMACAO.areaInfinita && grande && grande.area >= QU.ANIMACAO.areaInfinita, JSON.stringify(anim));
+      const antes = await page.evaluate(QU.importantesNaPagina);
+      await page.evaluate(() => { document.querySelector('.c-mini li').remove(); });
+      const depois = await page.evaluate(QU.importantesNaPagina);
+      check('medição: o cartão dos horários é reconhecido pelo título, e o relógio passando de um horário entre uma largura e outra não vira "some no celular"',
+        antes.some(x => x.chave === 'horários: próximos horários' && x.visivel) && !QU.escondidosNoCelular(antes, depois).length, JSON.stringify(antes));
+      await page.evaluate(() => { document.querySelector('.c-mini').hidden = true; });
+      const sumiu = await page.evaluate(QU.importantesNaPagina);
+      check('medição: o cartão dos horários escondido de verdade continua apontado', QU.escondidosNoCelular(antes, sumiu).includes('horários: próximos horários'), JSON.stringify(sumiu));
+      const n = await page.evaluate(QU.fixosNaPagina, true);
+      const escondida = await page.evaluate(() => ({ barra: getComputedStyle(document.querySelector('.barra')).opacity, botao: getComputedStyle(document.querySelector('.barra a')).visibility }));
+      await page.evaluate(QU.fixosNaPagina, false);
+      const devolvida = await page.evaluate(() => ({ barra: getComputedStyle(document.querySelector('.barra')).opacity, estilo: document.querySelector('.barra').getAttribute('style') || '' }));
+      check('medição: nas capturas de seção, a barra fixa some inteira (também o botão protegido, que fica visível por conta própria) e volta como estava',
+        n === 1 && escondida.barra === '0' && escondida.botao === 'visible' && devolvida.barra === '1' && !/opacity|visibility: hidden/.test(devolvida.estilo), JSON.stringify({ n, escondida, devolvida }));
+      await page.setViewport({ width: 1440, height: 900 });
+      const itens = Array.from({ length: 24 }, (_, i) => `<li>Item ${i + 1} do índice de teste, com uma linha de texto que ocupa a coluna da direita.</li>`).join('');
+      const indice = (pos) => `<!doctype html><html><head><style>
+        body { margin: 0; font: 18px/1.5 sans-serif; }
+        section { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; padding: 40px 120px; }
+        .visor { position: ${pos}; top: 20px; height: 520px; background: #bbb; }
+        li { padding: 14px 0; }
+      </style></head><body><main><section><div><div class="visor"></div></div><ol>${itens}</ol></section></main></body></html>`;
+      await page.setContent(indice('sticky'));
+      const grudado = await QO.medir(page, { largura: 1440, altura: 900, movel: false }, { foco: false });
+      await page.setContent(indice('relative'));
+      const parado = await QO.medir(page, { largura: 1440, altura: 900, movel: false }, { foco: false });
+      const maior = (m) => (m.laterais && m.laterais[0] ? m.laterais[0].altura : 0);
+      check('medição: o visor que gruda na tela ao lado do índice não deixa a lateral "vazia" embaixo dele (o mesmo visor parado deixa)',
+        maior(grudado) < QO.LIMITES.lateral.altura && maior(parado) >= QO.LIMITES.lateral.altura, JSON.stringify({ grudado: grudado.laterais, parado: parado.laterais }));
+    } finally {
+      await nav.close();
+    }
+  }
 
   console.log(`\n${ok} ok, ${falhas} falhas`);
   fs.rmSync(DATA, { recursive: true, force: true });

@@ -495,7 +495,8 @@ function aplicar(lead, projeto, operacoes, ctx = {}) {
   // As peças de hoje que nenhuma operação corrige (marcas no DNA, como nos sites novos)
   const atualizacoes = [];
   if (ctx.componentes && dna.movel !== 'foto') { dna.movel = 'foto'; atualizacoes.push('a foto no topo da primeira tela do celular (como nos sites novos)'); }
-  const extras = atualizacoes.length ? ['movel'] : [];
+  if (ctx.componentes && !(Number(dna.pecas) >= 2)) { dna.pecas = 2; atualizacoes.push('as peças revistas (a abertura tipográfica com ilustração e os componentes corrigidos, como nos sites novos)'); }
+  const extras = atualizacoes.length ? ['movel', 'pecas'] : [];
   /** O projeto montado: a direção de hoje que acompanha o DNA (agendamento, painel e .zip) e a estrutura de novo. */
   const montar = () => {
     const q = copia(p);
@@ -607,6 +608,7 @@ function mudancasFora(antes, depois, declarados) {
   if (JSON.stringify(a.elementos) !== JSON.stringify(b.elementos) && !declarados.has('elementos')) fora.push('elementos');
   if ((a.css || '') !== (b.css || '') && !declarados.has('css')) fora.push('css');
   if ((a.movel || '') !== (b.movel || '') && !declarados.has('movel')) fora.push('foto do celular');
+  if ((a.pecas || 0) !== (b.pecas || 0) && !declarados.has('pecas')) fora.push('peças revistas');
   if (JSON.stringify(a.comercial) !== JSON.stringify(b.comercial) && !declarados.has('secundario')) fora.push('convite secundário');
   for (const k of Object.keys({ ...(a.celular || {}), ...(b.celular || {}) })) if ((a.celular || {})[k] !== (b.celular || {})[k] && !declarados.has(`celular.${k}`)) fora.push(`celular.${k}`);
   const pa = new Map((a.plano || []).map(s => [s.secao, s]));

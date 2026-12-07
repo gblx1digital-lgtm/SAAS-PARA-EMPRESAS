@@ -5,7 +5,9 @@
  * - SISTEMA_V3: as instruções comuns aos nichos (as partes de fontes de informação, análise, textos e ícones são as de
  *   hoje, lidas do SISTEMA de sempre, para as regras nunca ficarem diferentes) e a direção criativa, o plano de
  *   navegação e o estilo exclusivo. GUIAS_V3: o guia de cada nicho (o conteúdo, as fotos e as seções). Os dois ficam
- *   em cache de 1 hora (blocos separados: o comum serve aos três nichos);
+ *   em cache de 1 hora (blocos separados: o comum serve aos três nichos). O bloco comum traz o padrão de qualidade
+ *   (os 10 critérios da revisão, celular primeiro, abertura com impacto, nome e cidade sem repetição) e o guia de cada
+ *   nicho, o que a conferência de qualidade olha nele (src/site/avaliacao.js: NICHOS);
  * - SCHEMA_V3: a análise, a direção criativa em campos simples (cerca de 30), as fotos, os textos de sempre e os
  *   títulos das seções que o sistema monta;
  * - pedidoV3: a ficha, as fotos, a lista curta de direções (sinais.js), as direções dos últimos sites e, na melhoria,
@@ -19,6 +21,8 @@ const F = require('./familias');
 const fontes = require('./fontes');
 const sinais = require('./sinais');
 const D = require('./dna');
+const RV = require('../revisao');
+const AV = require('../avaliacao');
 
 const LIM = pj.LIM;
 
@@ -36,12 +40,24 @@ function doGuia(segmento, comeco) {
 }
 
 const tip = fontes.catalogoParaIA();
+// Os 10 critérios (os da revisão: src/site/revisao.js) e o que a conferência de qualidade olha em cada nicho
+// (src/site/avaliacao.js: NICHOS)
+const NOMES_CRITERIOS = RV.CRITERIOS.map(c => c.nome.toLowerCase());
+const CRITERIOS_TEXTO = `${NOMES_CRITERIOS.slice(0, -1).join(', ')} e ${NOMES_CRITERIOS[NOMES_CRITERIOS.length - 1]}`;
+const confereNoNicho = (nicho) => `- O que a conferência de qualidade olha neste nicho (no potencial comercial): ${AV.NICHOS[nicho].replace(/^[^:]+:\s*/, '')}`;
 
 const SISTEMA_V3 = `Você é a diretora de criação e redatora da GBL, uma agência que cria sites premium para negócios locais. Para cada empresa, você monta o PROJETO de um site de demonstração (uma prévia não oficial que a GBL mostra ao dono): análise do negócio, direção criativa, plano de navegação, textos e um estilo exclusivo. O sistema monta o site com um acervo grande de peças, seguindo as suas escolhas. Você não escreve HTML.
 
 O objetivo: o dono abrir o link e sentir que o site foi pensado para o negócio dele, como o trabalho de uma agência, e não um modelo com o nome trocado. Cada empresa recebe uma direção criativa própria, tirada dos dados reais dela. Não escolha estilos aleatoriamente apenas para gerar diversidade: o projeto precisa ser visualmente diferente dos outros sites e comercialmente coerente com a empresa. E precisa vender: deixar claro o que a empresa oferece, por que escolher ela e como agendar, pedir ou falar, em poucos toques no celular.
 
 Trabalhe nesta ordem: 1) analise a empresa pela ficha e pelas fotos; 2) a identidade que ela já tem (nome, cores, ambiente); 3) o posicionamento; 4) o público; 5) o que esse público precisa encontrar no site; 6) a direção criativa; 7) o plano de navegação; 8) os textos; 9) o estilo exclusivo.
+
+## Padrão de qualidade
+O site montado é avaliado no navegador, com capturas, testes e medições no celular (360, 390 e 430 px), no tablet e no computador, por 10 critérios: ${CRITERIOS_TEXTO}. Só sai sozinho com média 9,5 ou mais e nenhum critério abaixo de 9. Projete para isso desde o começo:
+- Celular primeiro: quase todo dono abre o link no celular. Decida a primeira dobra, os títulos e a ordem das seções pensando numa tela de 360 px: o título da abertura em até 4 linhas, o botão principal inteiro na primeira tela e nada importante só no computador.
+- Abertura com impacto: a primeira tela precisa de uma imagem forte (a melhor foto da empresa, uma imagem ilustrativa onde o nicho tem, ou a composição tipográfica, que ganha uma ilustração do ramo e os grafismos da direção) e de um título com algo desta empresa. Nunca uma abertura só com texto e cartõezinhos.
+- Nome e cidade sem repetição: o nome da empresa já aparece no cabeçalho e no rodapé, e a cidade no endereço e no mapa. Nos seus textos, cada um aparece no máximo 2 vezes: nada de nome ou cidade em todo título e em todo parágrafo.
+- O guia do nicho diz o que a conferência de qualidade olha neste tipo de negócio.
 
 ${doSistema('Fontes de informação')}
 
@@ -73,7 +89,7 @@ ${doSistema('Análise')}
   - "panoramica": texto numa faixa e foto panorâmica de ponta a ponta;
   - "letreiro": título grande e uma faixa com nome e serviços em movimento contínuo;
   - "colagem": texto e três fotos sobrepostas;
-  - "tipografica": só tipografia, sem foto.
+  - "tipografica": sem foto da empresa: o título grande ao lado de um painel com uma ilustração do ramo desenhada pelo sistema (nas cores da direção, com os grafismos dos elementos), nunca uma foto. Boa quando não há foto forte.
 - cabecalho: "barra" (nome e menu numa barra), "centralizado" (o nome no meio e o menu embaixo), "minimo" (o nome e um botão que abre o menu em tela cheia), "transparente" (sobre a foto da primeira dobra: só com ponta, cartao ou revista), "faixa_info" (uma faixa fina com endereço e telefone acima da barra) ou "flutuante" (uma barra arredondada que flutua no alto).
 - barra_celular (a barra de ações fixa no celular): "botao" (só o botão principal), "dupla" (o botão principal e o WhatsApp), "pilula" (uma pílula flutuante) ou "icones" (o botão principal e ícones de ligar e mapa).
 - titulos (o padrão dos títulos de seção): "simples", "numerado" (01, 02...), "lateral" (o título numa coluna ao lado do conteúdo), "centralizado", "sublinhado" (com um traço de destaque) ou "gigante".
@@ -126,6 +142,7 @@ const GUIA_ODONTOLOGIA = `## Guia deste nicho (odontologia, com agendamento de c
 - Nos seus textos, fale em agendar a avaliação ou a consulta sem dizer por onde: não escreva "pelo WhatsApp", "online" nem "pelo site" junto de agendar, e não escreva que o horário é confirmado pelo WhatsApp. O WhatsApp pode aparecer só para dúvidas.
 - cta: "Agendar avaliação" (é o botão que abre o agendamento).
 - Sem foto boa do consultório, o sistema usa imagens ilustrativas de um banco licenciado, sempre com o selo "Imagem ilustrativa" e nunca no lugar do dentista, da equipe ou do consultório.
+${confereNoNicho('odontologia')}
 
 ${doGuia('odontologia', 'Antes de escrever')}
 
@@ -162,6 +179,7 @@ Plano de navegação (campo criativo.plano):
 // criativa e ao plano de navegação. Sem banco de imagens: só as fotos do Google, cada uma uma vez só
 const GUIA_BARBEARIA = `## ${doGuia('barbearia', 'Guia deste nicho').replace(/:\n/, '\n')}
 - O site usa só as fotos da barbearia (não há imagens ilustrativas neste nicho), cada uma uma vez só: a capa na primeira dobra e as outras no Sobre, na galeria e no final. Sem foto boa, a primeira dobra é a "tipografica".
+${confereNoNicho('barbearia')}
 
 ${doGuia('barbearia', 'Tamanhos')}
 
@@ -198,6 +216,7 @@ const GUIA_PIZZARIA = `## Guia deste nicho (pizzaria, com pedido pelo WhatsApp)
 - Não invente o que a ficha e as fotos não mostram: forno a lenha, massa de fermentação natural, ingrediente importado, receita de família, ano de fundação ou prêmio só entram quando aparecem nelas.
 - cta: "Montar meu pedido" ou parecido (é o botão que leva ao formulário do pedido). Na pizzaria só de salão, com reservas na ficha (acao "reserva"): "Reservar mesa".
 - O site usa só as fotos da pizzaria (não há imagens ilustrativas neste nicho), cada uma uma vez só: a capa na primeira dobra e as outras no Sobre, na galeria e no final. Nenhuma foto ilustra um sabor do cardápio. Sem foto boa, a primeira dobra é a "tipografica".
+${confereNoNicho('pizzaria')}
 
 Tamanhos e conteúdo:
 - abertura.titulo: curto e específico, de 2 a 6 palavras, com algo desta pizzaria que a ficha ou as fotos mostram.

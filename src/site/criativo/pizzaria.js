@@ -25,6 +25,8 @@ const { icone } = require('../icones');
 const D = require('./dna');
 const fontes = require('./fontes');
 const C = require('./componentes');
+const AR = require('./arte');
+const TK = require('./tokens');
 const CM = require('./comum');
 const PL = require('./plano');
 const BB = require('./barbearia');
@@ -216,7 +218,7 @@ const FOCO = { centro: 'foco-centro', topo: 'foco-topo', baixo: 'foco-baixo', es
 /** Uma foto do Google para as peças (sem selo: é da própria pizzaria ou de um cliente dela), ou null. */
 function fotoDe(c, f, { legenda = '' } = {}) {
   if (!f) return null;
-  return { img: (o = {}) => P.img(c, f, o), selo: () => '', seloPlural: () => '', legenda, banco: false, foco: FOCO[c.d.foco] || 'foco-centro', deitada: deitada(f) };
+  return { img: (o = {}) => P.img(c, f, o), selo: () => '', seloPlural: () => '', legenda, banco: false, foco: FOCO[c.d.foco] || 'foco-centro', deitada: deitada(f), prop: f.w > 0 && f.h > 0 ? f.w / f.h : 0 };
 }
 /** O véu sobre a foto (texto claro em cima): 1 a 3, pela claridade da foto. */
 const veuDaFoto = (c, f) => (f ? `veu-${I.veuDe(((c.pv.fotos || [])[f.k] || {}).luz)}` : '');
@@ -322,7 +324,8 @@ const SECOES = {
       extras: '', foto: fotoDe(c, foto, { legenda: legendaDe(foto) }), lado: '',
       valores: b.itens.length ? { titulo: b.titulo, itens: b.itens.map(v => ({ ico: icone(v.icone), titulo: v.titulo, texto: v.texto })) } : null,
       cta: convite(c, c.t.abertura.cta, 'btn btn-cor'),
-      paralaxe: dna.movimento.estilo === 'nenhum' ? 0 : 0.06
+      paralaxe: dna.movimento.estilo === 'nenhum' ? 0 : 0.06,
+      pecas: TK.comPecas(dna)
     }, it.desenho);
   },
   galeria(c, m, it, dna, x) {
@@ -469,7 +472,9 @@ function pagina(lead, opts = {}) {
       nome: c.n, lugar, info: infoDobra,
       // Na tipográfica, o lado mostra onde fica, o telefone e como a pizzaria atende
       cartao: infoDobra.length ? `<ul class="c-dobra-info c-dobra-info-cartao">${infoDobra.map(i => `<li>${i}</li>`).join('')}</ul>` : '',
-      letreiro: [c.n, ...cardapio.filter(i => i.origem !== 'exemplo').slice(0, 3).map(i => i.nome), lugar].filter(Boolean)
+      letreiro: [c.n, ...cardapio.filter(i => i.origem !== 'exemplo').slice(0, 3).map(i => i.nome), lugar].filter(Boolean),
+      // A ilustração da abertura tipográfica (só com a marca das peças revistas)
+      arte: AR.daDobra(dna, c.pv.slug || c.l.id, dobra)
     },
     // A barra do celular sempre (o pedido é o caminho principal): o convite e, conforme o DNA, o WhatsApp ou ligar e mapa
     barra: { secundario: barraCel === 'icones' ? `${P.botaoLigar(c, { cls: 'btn btn-linha c-barra-ico' })}${P.botaoMapa(c, 'btn btn-linha c-barra-ico')}` : P.botaoWhats(c, { cls: 'btn btn-linha c-barra-sec', texto: 'WhatsApp' }) }

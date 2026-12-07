@@ -40,7 +40,13 @@ const SITES = [
   ...PZ.CASOS.map(c => ({ nicho: 'pizzaria', id: `pizzaria-${c.id}`, ...PZ.leadDe(c) }))
 ].filter(s => !SO.length || SO.some(x => s.id.includes(x)));
 
-/** Fotos de mentira nos tamanhos de verdade (480, 800 e 1200 px de largura), do banco de imagens ilustrativas. */
+/**
+ * Fotos de mentira nos tamanhos de verdade (480, 800 e 1200 px de largura), do banco de imagens ilustrativas, na
+ * proporção que a ficha da foto diz (a página escolhe as peças e o tamanho do arquivo por ela: uma foto em pé servida
+ * deitada aparecia esticada só na calibração). O brilho de cada foto (luz, que decide o véu sob o texto da abertura) é
+ * medido na foto de mentira pelo mesmo código das fotos do Google (src/site/fotos-worker.js), como no sistema: com o
+ * brilho da ficha, o véu era o de outra foto e o contraste do título saía errado só na calibração.
+ */
 async function fotosFalsas() {
   const puppeteer = require('puppeteer-core');
   const dir = path.join(RAIZ, 'src', 'site', 'ilustrativas', 'odontologia');
@@ -48,10 +54,10 @@ async function fotosFalsas() {
   const browser = await puppeteer.launch({ executablePath: qa.caminhoChromium(), headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
   const page = await browser.newPage();
   const cache = new Map();
-  const jpeg = async (nome, w) => {
-    const chave = `${nome}-${w}`;
+  const jpeg = async (nome, w, prop) => {
+    const chave = `${nome}-${w}-${prop}`;
     if (cache.has(chave)) return cache.get(chave);
-    await page.setViewport({ width: w, height: Math.round(w * 2 / 3) });
+    await page.setViewport({ width: w, height: Math.round(w / prop) });
     const b64 = fs.readFileSync(path.join(dir, nome)).toString('base64');
     await page.setContent(`<body style="margin:0"><img id="i" src="data:image/jpeg;base64,${b64}" style="display:block;width:100vw;height:100vh;object-fit:cover"></body>`);
     await page.waitForFunction(() => document.getElementById('i').complete);
@@ -59,6 +65,12 @@ async function fotosFalsas() {
     cache.set(chave, buf);
     return buf;
   };
+  const { Worker } = require('worker_threads');
+  const medir = (itens, pasta) => new Promise((resolve, reject) => {
+    const w = new Worker(path.join(RAIZ, 'src', 'site', 'fotos-worker.js'), { workerData: { itens, pasta, larguras: [], miniatura: 0 } });
+    w.once('message', (r) => (Array.isArray(r) ? resolve(r) : reject(new Error((r && r.erro) || 'worker'))));
+    w.once('error', reject);
+  });
   let n = 0;
   for (const s of SITES) {
     const fotos = s.lead.previa.fotos || [];
@@ -66,15 +78,21 @@ async function fotosFalsas() {
     fs.mkdirSync(pasta, { recursive: true });
     for (let k = 0; k < fotos.length; k++) {
       const nome = banco[(n++ * 5) % banco.length];
-      for (const w of [480, 800, 1200]) fs.writeFileSync(path.join(pasta, `${k}-${w}.jpg`), await jpeg(nome, w));
+      const f = fotos[k] || {};
+      const prop = f.w > 0 && f.h > 0 ? Math.round(f.w / f.h * 1000) / 1000 : 1.5;
+      for (const w of [480, 800, 1200]) fs.writeFileSync(path.join(pasta, `${k}-${w}.jpg`), await jpeg(nome, w, prop));
+    }
+    if (fotos.length) {
+      const medidas = await medir(fotos.map((_, k) => ({ origem: path.join(pasta, `${k}-1200.jpg`), k })), path.join(PASTA, 'medir-luz'));
+      for (const r of medidas) if (fotos[r.k] && typeof r.luz === 'number') fotos[r.k].luz = r.luz;
     }
   }
   await browser.close();
 }
 
 async function subir() {
-  fs.writeFileSync(path.join(PASTA, 'leads.json'), JSON.stringify(SITES.map(s => s.lead)));
   await fotosFalsas();
+  fs.writeFileSync(path.join(PASTA, 'leads.json'), JSON.stringify(SITES.map(s => s.lead)));
   require('../server.js');
   for (let i = 0; i < 100; i++) {
     try { if ((await fetch(`http://127.0.0.1:${PORTA}/p/${SITES[0].slug}`, { headers: qa.cabecalhos() })).status === 200) return; } catch (e) { /* ainda subindo */ }

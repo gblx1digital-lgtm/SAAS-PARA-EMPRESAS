@@ -198,6 +198,9 @@ function normalizar(bruto = {}, ctx = {}) {
     // No celular, a foto da primeira dobra antes do texto (src/site/criativo-movel.css). Os sites feitos antes não têm a
     // marca e ficam como estavam
     movel: 'foto',
+    // As peças revistas na metodologia nova de qualidade (src/site/criativo-pecas.css e a ilustração da abertura
+    // tipográfica: src/site/criativo/arte.js; tokens.VERSAO_PECAS). Os sites feitos antes não têm a marca e ficam como estavam
+    pecas: 2,
     botoes: { forma: escolha.botao_forma, preenchimento: escolha.botao_preenchimento, caixa: escolha.botao_caixa },
     secoes: { separador: escolha.separador, ritmo: escolha.ritmo, respiro: escolha.respiro, grade: escolha.grade, cantos: escolha.cantos },
     movimento: { estilo: escolha.movimento, intensidade: escolha.intensidade },

@@ -461,7 +461,9 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
           }
           return false;
         };
-        const ignorar = (el) => el.closest('.galeria-carrossel, .filtro, dialog, .hero-deco, .sr, .nav, .pular, .hero-midia, .faixa-midia') || (extra && (fechado(el) || comRolagem(el))) || rolaDeLado(el) || fotoRecortada(el);
+        // As formas de dentro de um desenho (SVG) ficam recortadas pelo próprio desenho: conta o desenho inteiro
+        const dentroDoDesenho = (el) => Boolean(el.ownerSVGElement) && getComputedStyle(el.ownerSVGElement).overflow !== 'visible';
+        const ignorar = (el) => el.closest('.galeria-carrossel, .filtro, dialog, .hero-deco, .sr, .nav, .pular, .hero-midia, .faixa-midia') || (extra && (fechado(el) || comRolagem(el))) || rolaDeLado(el) || fotoRecortada(el) || dentroDoDesenho(el);
         const visivel = (el) => { const cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && !el.closest('[hidden], .escondido, dialog:not([open])'); };
         const fora = new Set();
         const cortados = new Set();
