@@ -75,15 +75,14 @@ const b64 = (s) => Buffer.from(s).toString('base64');
   check('outros nichos: o padrão da odontologia não entra no pedido',
     JSON.stringify(revisao.pedido(pizzaria, projetoPz, qa, capturas, { padrao })) === JSON.stringify(revisao.pedido(pizzaria, projetoPz, qa, capturas)));
 
-  // Na melhoria: as notas antes dos avisos das medições (odontologia); nos outros nichos, como sempre
+  // Na melhoria, em todos os nichos: o erro técnico, as notas e só então os avisos das medições (até 20 itens)
   const q = revisao.combinar({ notas: Object.fromEntries(revisao.IDS.map(id => [id, { nota: id === 'impacto' ? 7 : 9, motivo: id === 'impacto' ? 'Abertura fraca.' : '', correcao: id === 'impacto' ? 'Foto maior na abertura.' : '' }])) }, qa);
-  const qaAvisos = { ...qa, erros: ['Imagem quebrada.'], avisos: Array.from({ length: 20 }, (_, i) => `Aviso ${i + 1}.`) };
-  const od = revisao.problemasParaRefazer(q, qaAvisos, { notasAntes: true });
-  const comum = revisao.problemasParaRefazer(q, qaAvisos);
-  check('melhoria (odontologia): erro técnico, depois as notas e só então os avisos das medições (a nota não sai da lista)',
-    od[0] === 'Erro técnico: Imagem quebrada.' && /^Impacto visual \(nota 7\): Abertura fraca\. Correção: Foto maior na abertura\.$/.test(od[1]) && od[2] === 'Medição: Aviso 1.' && od.length === 16, od.slice(0, 3).join(' | '));
-  check('melhoria (outros nichos): a ordem de sempre (erros, medições e notas)',
-    comum[0] === 'Erro técnico: Imagem quebrada.' && comum[1] === 'Medição: Aviso 1.' && !comum.some(x => /^Impacto visual/.test(x)), comum.slice(-2).join(' | '));
+  const qaAvisos = { ...qa, erros: ['Imagem quebrada.'], avisos: Array.from({ length: 30 }, (_, i) => `Aviso ${i + 1}.`) };
+  const lista = revisao.problemasParaRefazer(q, qaAvisos);
+  check('melhoria: erro técnico, depois as notas e só então os avisos das medições (a nota não sai da lista; até 20 itens)',
+    lista[0] === 'Erro técnico: Imagem quebrada.' && /^Impacto visual \(nota 7\): Abertura fraca\. Correção: Foto maior na abertura\.$/.test(lista[1]) && lista[2] === 'Medição: Aviso 1.' && lista.length === 20, lista.slice(0, 3).join(' | '));
+  check('melhoria: a mesma ordem em todos os nichos (a opção antiga da odontologia não muda nada)',
+    JSON.stringify(revisao.problemasParaRefazer(q, qaAvisos, { notasAntes: true })) === JSON.stringify(lista));
 }
 
 // ─── 2. Marcar, usar, sobreviver ao vencimento, tirar e a marcação automática ──

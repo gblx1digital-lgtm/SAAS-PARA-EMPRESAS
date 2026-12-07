@@ -226,6 +226,17 @@ function paraIA(m) {
 }
 
 /**
+ * Para a melhoria da IA quando a personalização ficou abaixo de 9: a direção dos sites anteriores mais parecidos
+ * (maisParecidos, de outras empresas), para a composição nova se afastar deles. '' sem nenhum com o DNA.
+ */
+function paraIAPersonalizacao(lista) {
+  const com = (lista || []).filter(m => m && m.dnaDele);
+  if (!com.length) return '';
+  const linhas = com.map((m, i) => `- Site anterior ${i + 1} (${pct(m)}% parecido): ${D.resumoCurto(m.dnaDele)}.`);
+  return `<sites_parecidos>\nA personalização ficou abaixo de 9. Os sites anteriores da GBL mais parecidos com este (de outras empresas):\n${linhas.join('\n')}\nMude a composição da primeira dobra e a ordem e o desenho das seções principais em relação a eles, sem sair do que combina com esta empresa.\n</sites_parecidos>`;
+}
+
+/**
  * Os campos do DNA para trocar na correção sem IA: os iguais ao do site parecido, do que mais pesa para o que menos
  * pesa (com o DNA dele), ou pelas partes parecidas (sem o DNA dele: um site de antes do motor novo).
  */
@@ -243,4 +254,4 @@ function camposParaTrocar(m) {
   return campos.slice(0, 6);
 }
 
-module.exports = { PESOS, LIMITES, PARTES, RECENTES, DO_NICHO, grade, sequencia, secao, imagem, titulos, direcaoMedida, comparar, parecidoDemais, vizinhos, maisParecidos, maisParecido, paraGuardar, texto, paraIA, camposParaTrocar, hamming, pct };
+module.exports = { PESOS, LIMITES, PARTES, RECENTES, DO_NICHO, grade, sequencia, secao, imagem, titulos, direcaoMedida, comparar, parecidoDemais, vizinhos, maisParecidos, maisParecido, paraGuardar, texto, paraIA, paraIAPersonalizacao, camposParaTrocar, hamming, pct };

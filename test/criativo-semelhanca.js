@@ -224,8 +224,10 @@ const urb = caso('urbana-letreiro');
   const fim = linhas[linhas.length - 1];
   check('revisão (motor novo): o padrão em cache primeiro, depois as capturas do site e, por último, a primeira dobra dos sites anteriores mais parecidos (um bloco em cache só)',
     blocos.filter(b => b.cache_control).length === 1 && iCache >= 0 && iCache < iSite && iSite < iViz && iViz < iViz2 && iViz2 < linhas.length - 1, linhas.map(t => t.slice(0, 60)).join(' | '));
-  check('revisão (motor novo): o texto leva o resumo da direção criativa (sem o estilo exclusivo) e o pedido para descontar em personalização o site do mesmo modelo',
-    /<direcao_criativa>\nDireção: .+\n[\s\S]*<\/direcao_criativa>/.test(fim) && fim.includes('Personalização: compare com os sites anteriores mostrados') && !fim.includes(hum.previa.projeto.criativo.css || '@@nada@@'), fim.slice(0, 600));
+  check('revisão (motor novo): o texto leva o resumo da direção criativa (sem o estilo exclusivo) e o pedido para descontar em personalização o site com a mesma composição',
+    /<direcao_criativa>\nDireção: .+\n[\s\S]*<\/direcao_criativa>/.test(fim) && fim.includes('Personalização: compare a composição deste site com a dos sites anteriores mostrados') && !fim.includes(hum.previa.projeto.criativo.css || '@@nada@@'), fim.slice(0, 600));
+  check('revisão (motor novo): as peças que todo site da GBL tem não descontam (cabeçalho, botões, rodapé, localização, faixa de demonstração e barra de agendar)',
+    /Não desconte pelas peças que todo site da GBL tem: o cabeçalho, os botões, o rodapé, o cartão de localização, a faixa de demonstração e a barra de agendar ou de pedir\./.test(fim) && fim.includes('cores, fotos e textos diferentes não bastam'));
   const legado = { ...hum, previa: { ...hum.previa, projeto: { ...hum.previa.projeto, criativo: undefined } } };
   check('revisão (sites de hoje): o pedido de sempre (sem a direção criativa e sem os vizinhos, mesmo se vierem)',
     JSON.stringify(revisao.pedido(legado, legado.previa.projeto, qa, caps, { padrao, vizinhos: viz })) === JSON.stringify(revisao.pedido(legado, legado.previa.projeto, qa, caps, { padrao })) &&

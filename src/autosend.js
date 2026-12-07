@@ -246,7 +246,8 @@ function motivoParaParar(l) {
  * Mantém até 5 empresas preparadas à frente, uma por vez (só com o robô ligado):
  * primeiro a mensagem que faltou num site pronto; depois, na odontologia, os sites antigos que esperam aprovação,
  * refeitos com o padrão novo (com o padrão de qualidade guardado); nos nichos com o motor novo ligado, os sites feitos
- * antes da direção criativa, refeitos com o motor novo (até 5 por dia); depois o site da próxima empresa da fila.
+ * antes da direção criativa, refeitos com o motor novo, e os que ficaram com 8, refeitos com a correção nova (os dois
+ * somam até 5 por dia); depois o site da próxima empresa da fila.
  */
 function prepararAFrente(cfg, now = Date.now()) {
   if (!cfg.enabled || now < prepararDepois || !volume.atual().persistente || !ia.configurada() || messages.missingSenderName(storage.read('settings', {})) || ia.limiteAtingido(now)) return;
@@ -269,6 +270,14 @@ function prepararAFrente(cfg, now = Date.now()) {
   if (refazer) {
     if (previa.limiteDoDia(now) || leads.all().some(l => previa.montando(l))) return;
     previa.refazerComMotor(refazer).catch(e => falhaDaIA(refazer, e));
+    return;
+  }
+  // Os sites do motor novo que ficaram com 8 na revisão de antes: um por vez, refeitos com a correção nova (com cópia do
+  // anterior, que volta se o novo não ficar melhor), na mesma cota do dia do motor novo
+  const nota = previa.ligada() ? previa.proximaNota(fila, now) : null;
+  if (nota) {
+    if (previa.limiteDoDia(now) || leads.all().some(l => previa.montando(l))) return;
+    previa.refazerComNota(nota).catch(e => falhaDaIA(nota, e));
     return;
   }
   if (fila.filter(preparada).length >= PREPARAR_A_FRENTE) return;

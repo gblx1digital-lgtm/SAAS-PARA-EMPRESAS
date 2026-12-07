@@ -1460,7 +1460,7 @@ function renderSitesInfo() {
   $('#m-sites').hidden = !$('#m-previa').checked || !CONFIG.previa.configurada;
   const custo = CUSTO_SITE[$('#m-modelo-site').value] || '';
   const hoje = AS && AS.aprovar ? ` Hoje: ${AS.aprovar.sitesHoje} de ${AS.aprovar.sitesPorDia} sites montados.` : '';
-  $('#m-sites-info').textContent = `${custo ? `Cada site custa ${custo} (projeto, conferência com nota e mensagem; até 2 rodadas).` : ''}${hoje} ${CONFIG.previa.navegador
+  $('#m-sites-info').textContent = `${custo ? `Cada site custa ${custo} (projeto, conferência com nota e mensagem; 2 rodadas, ou 3 quando fica com 8).` : ''}${hoje} ${CONFIG.previa.navegador
     ? 'Conferência no navegador: instalada (capturas de celular, tablet e computador).'
     : 'Conferência no navegador: o Chromium não está instalado neste servidor, então os sites ficam sem capturas e sem nota.'}`;
 }
@@ -1788,8 +1788,13 @@ function renderAprovar(d, forcar = '') {
   const elM = $('#ap-motor');
   if (elM) {
     const n = pm ? pm.esperando || 0 : 0;
-    elM.hidden = !n;
-    elM.innerHTML = !n ? '' : `Motor novo (direção criativa própria): com o robô ligado, ele refaz <strong>${n} site${n === 1 ? '' : 's'}</strong> feito${n === 1 ? '' : 's'} antes, um por vez e até ${pm.porDia} por dia (hoje: ${pm.hoje}). O link continua o mesmo, e o site anterior volta se algo der errado.`;
+    const n8 = pm ? pm.nota || 0 : 0; // os sites com 8 esperando a correção nova (a mesma cota do dia)
+    elM.hidden = !n && !n8;
+    const partes = [
+      n ? `refaz <strong>${n} site${n === 1 ? '' : 's'}</strong> feito${n === 1 ? '' : 's'} antes do motor novo (direção criativa própria)` : '',
+      n8 ? `${n ? 'e ' : ''}tem <strong>${n8} site${n8 === 1 ? '' : 's'} com nota 8</strong> esperando a correção nova (fica a versão nova só se for melhor)` : ''
+    ].filter(Boolean);
+    elM.innerHTML = !partes.length ? '' : `Com o robô ligado, ele ${partes.join(' ')}, um por vez e até ${pm.porDia} por dia (hoje: ${pm.hoje}). O link continua o mesmo, e o site anterior volta se algo der errado.`;
   }
   reconciliar($('#ap-falhas'), falhas, cardFalha, forcar);
   reconciliar($('#ap-montando'), d.montando, cardMontando, forcar);

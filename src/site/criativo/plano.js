@@ -292,15 +292,17 @@ function criar(t) {
 
   /**
    * As restrições da correção automática pelas medições (src/site/qa-odontologia.js), somadas às anteriores. Cada
-   * problema traz a seção onde acontece pelo rótulo dela na página (data-arte: "secao:desenho"). Devolve null (nada a
-   * trocar) ou { restricoes: { evitar, faixa, apertar }, motivos }.
+   * problema traz a seção onde acontece pelo rótulo dela na página (data-arte: "secao:desenho"). A primeira dobra sem
+   * botão na primeira tela sai (dobra: as primeiras dobras a evitar; o motor troca por outra da direção que cabe nas
+   * fotos: motor.trocarDobra). Devolve null (nada a trocar) ou { restricoes: { evitar, faixa, apertar, dobra }, motivos }.
    */
   function correcoes(dna, problemas, anteriores = {}) {
     if (!dna || !Array.isArray(dna.plano)) return null;
     const evitar = new Set(anteriores.evitar || []);
     const apertar = { ...(anteriores.apertar || {}) };
     let faixa = anteriores.faixa || false;
-    const antes = JSON.stringify({ e: [...evitar].sort(), a: apertar, faixa });
+    const dobra = [...(anteriores.dobra || [])];
+    const antes = JSON.stringify({ e: [...evitar].sort(), a: apertar, faixa, d: dobra });
     const motivos = [];
     const atual = new Map(dna.plano.map(s => [s.secao, s.desenho]));
     // As seções do plano no trecho medido (pelos rótulos 'secao:desenho'), somadas às de outra largura
@@ -337,11 +339,14 @@ function criar(t) {
           if (!apertar.convite) motivos.push(`convites para ${verbo} longe ${onde}: o convite vai para o meio`);
           apertar.convite = doTrecho(secoes, apertar.convite);
         }
+      } else if (p.tipo === 'dobra' && dna.primeira_dobra && !dobra.includes(dna.primeira_dobra)) {
+        dobra.push(dna.primeira_dobra);
+        motivos.push(`primeira dobra ${dna.primeira_dobra} sai (sem botão de ${verbo} na primeira tela ${onde})`);
       }
     }
-    const depois = JSON.stringify({ e: [...evitar].sort(), a: apertar, faixa });
+    const depois = JSON.stringify({ e: [...evitar].sort(), a: apertar, faixa, d: dobra });
     if (depois === antes) return null;
-    return { restricoes: { evitar: [...evitar], faixa, apertar }, motivos };
+    return { restricoes: { evitar: [...evitar], faixa, apertar, ...(dobra.length ? { dobra } : {}) }, motivos };
   }
 
   /** O que mudou de um plano para o outro (o histórico da correção automática). */

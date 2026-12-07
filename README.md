@@ -203,7 +203,8 @@ Para cada empresa da fila, a IA monta um **site de demonstração completo, com 
    - na barbearia e na odontologia: um agendamento completo, até a confirmação, e o painel, no celular (veja [Barbearias](#barbearias-agendamento-online-e-painel-do-dono) e [Odontologia](#odontologia-site-agendamento-de-consultas-e-painel-do-consultório)).
 5. **Nota:** a IA vê as capturas e as medições e dá nota de 0 a 10 em 10 critérios: impacto visual, personalização, identidade, celular, textos, fluidez, animações, funcionalidades, desempenho e potencial comercial.
    - Onde o navegador mediu um problema, vale a nota menor, com o motivo medido.
-   - Se algum critério ficar abaixo de 9, a IA refaz o projeto sabendo o que corrigir e o site é conferido de novo. São no máximo 2 rodadas, e fica a melhor.
+   - Se algum critério ficar abaixo de 9, a IA refaz o projeto sabendo o que corrigir e o site é conferido de novo. São 2 rodadas, e fica a melhor.
+   - **3ª rodada:** quando a melhor das 2 ficou com menor nota 8, sem erro técnico e dentro do limite de gasto, a IA refaz mais uma vez, a partir dela. Com 7 ou menos, param as 2.
 6. **Publicação:** o site vai para `/p/<código>` e o sistema abre o link público (página, estilo, script e foto de capa) para validar.
 7. **Mensagem:** a IA escreve a mensagem já com o link, contando o que o site realmente tem.
 8. **Aprovar:** a empresa aparece na aba **Aprovar**. Cada passo fica no histórico da empresa.
@@ -291,6 +292,7 @@ Para cada empresa da fila, a IA monta um **site de demonstração completo, com 
 | Sonnet 5.5 | US$ 0,10 a 0,15 |
 
 - A direção criativa soma cerca de US$ 0,10 a 0,15 por site no Opus 5.5 (a resposta da IA é maior e a revisão recebe as primeiras dobras de 2 sites anteriores). A comparação com os sites anteriores não usa IA.
+- A 3ª rodada (só nos sites que ficariam com 8) soma cerca de US$ 0,10 a 0,20 em cada um. Refazer um site que ficou com 8 custa como um site novo (cerca de US$ 0,30 a 0,45), até 5 por dia.
 - Com 20 empresas por dia em dias úteis, o Opus 5.5 fica em uns US$ 130 a 200 por mês. Ajuste o **limite de gasto por mês** (em Mensagens e IA) ao que você quer gastar.
 - As fotos contam na cota de fotos do Google Places: até 8 por site, baixadas uma vez só.
 
@@ -334,11 +336,15 @@ Nos 3 nichos (odontologia, barbearia e pizzaria), cada site novo sai com uma **d
    - Sobre: 6;
    - convite e final: 5 cada;
    - equipe, "como funciona", dúvidas, localização, galeria e rodapé: 4 cada.
-5. **Conferência no navegador:** as medições de sempre e as do padrão premium (espaço vazio, laterais vazias, trecho longo sem foto, convites longe, foto esticada). O que dá para corrigir sem IA é corrigido sozinho, por exemplo trocar o desenho de uma seção ou pôr uma seção com foto no meio do trecho.
+5. **Conferência no navegador:** as medições de sempre e as do padrão premium (espaço vazio, laterais vazias, trecho longo sem foto, convites longe, primeira dobra sem botão, foto esticada). O que dá para corrigir sem IA é corrigido sozinho, por exemplo trocar o desenho de uma seção, pôr uma seção com foto no meio do trecho ou trocar o desenho da primeira dobra quando o botão não aparece na primeira tela.
+   - **Sem correção possível:** quando não há outra estrutura com o conteúdo da empresa (ou a ajustada não mede melhor), o trecho sem foto, os convites longe e a primeira dobra sem botão deixam de travar a nota em 8: a revisão decide pelas capturas, e o histórico explica. Espaço vazio, laterais vazias e foto esticada continuam limitando a nota.
 6. **Comparação com os sites anteriores:** o sistema compara a "assinatura" do site com a dos últimos 20 sites e dos últimos 10 do mesmo nicho. A assinatura junta o desenho das duas primeiras telas, a sequência da página, a direção, a imagem da primeira dobra e os títulos.
    - **Parecido demais:** o sistema troca sozinho o que mais pesa, dentro da direção.
    - Se não bastar, a IA refaz sabendo com qual site ficou parecido e em quê.
-7. **Revisão:** a mesma nota de 0 a 10 nos 10 critérios. A IA também recebe o resumo da direção e as primeiras dobras dos 2 sites anteriores mais parecidos.
+7. **Revisão:** a mesma nota de 0 a 10 nos 10 critérios, com a mesma régua (9 em todos). A IA também recebe o resumo da direção e as primeiras dobras dos 2 sites anteriores mais parecidos.
+   - **Personalização:** a IA compara a composição: a primeira dobra e a ordem e o desenho das seções. Cores, fotos e textos diferentes não bastam se a composição for a mesma. As peças que todo site da GBL tem não descontam: o cabeçalho, os botões, o rodapé, o cartão de localização, a faixa de demonstração e a barra de agendar ou de pedir.
+   - **Medições:** onde o navegador limitou a nota, o limite já vale sozinho; a IA não desconta de novo pelo mesmo problema. Os avisos sem limite só contam se aparecerem nas capturas.
+8. **Correção:** a lista do que a IA corrige leva primeiro o que a revisão pediu (em todos os nichos) e depois as medições. Com personalização abaixo de 9, a IA recebe a direção dos 2 sites anteriores mais parecidos e muda a composição em relação a eles. Quem fica com 8 depois de 2 rodadas ganha a 3ª.
 
 **Na ficha da empresa**, em **Direção criativa**: o conceito, por que combina, a paleta, as fontes, a primeira dobra, a ordem das seções e **Mais parecido com: X (N%)**.
 
@@ -368,6 +374,14 @@ Nos 3 nichos (odontologia, barbearia e pizzaria), cada site novo sai com uma **d
 - o link continua o mesmo.
 
 A aba **Aprovar** mostra quantos esperam. Cada site refeito custa um site inteiro.
+
+**Sites que ficaram com 8:** com o robô ligado, ele também refaz, uma vez cada, os sites do motor novo que ficaram com menor nota 8 na revisão de antes desta correção:
+- só os que estão em **Aprovar**, não aprovados, não enviados e sem mensagem editada por você;
+- na mesma cota do dia (os dois "refazer" somam no máximo 5 por dia), depois dos sites feitos antes do motor novo;
+- fica a versão nova só se for melhor: 9 em tudo, menor nota maior ou a mesma menor nota com média maior. Senão, o site anterior volta (com a mensagem e as fotos), e o histórico explica;
+- com **Aprovar antes** ligado, nada sai sem você aprovar.
+
+A aba **Aprovar** mostra "N sites com nota 8 esperando a correção nova".
 
 ## Barbearias: agendamento online e painel do dono
 

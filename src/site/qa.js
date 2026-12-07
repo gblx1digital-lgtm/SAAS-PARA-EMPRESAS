@@ -697,9 +697,11 @@ async function rodar(url, { pasta, tempoMax = 150000, odonto = false, limitesOdo
   let od = null;
   if (QO) {
     const a = QO.avaliar(medOd, limitesOdonto || QO.LIMITES);
+    // Os tetos de antes destas medições: sem eles, QO.semTetos não refaz os tetos sem os problemas sem correção possível
+    const gerais = { tetos: { ...tetos }, motivosTeto: JSON.parse(JSON.stringify(motivosTeto)) };
     for (const t of a.tetos) limitar(t.criterio, t.nota, t.motivo);
     for (const x of a.avisos) avisos.add(x);
-    od = { medidas: medOd, problemas: a.problemas, avisos: a.avisos, erro: errosOd.join(' | '), ...(typeof odonto === 'string' ? { nicho: odonto } : {}) };
+    od = { medidas: medOd, problemas: a.problemas, avisos: a.avisos, tetos: a.tetos, gerais, erro: errosOd.join(' | '), ...(typeof odonto === 'string' ? { nicho: odonto } : {}) };
   }
   const ass = QA_A ? (Object.keys(medA).length ? QA_A.juntar(medA) : null) : undefined;
   return { disponivel: true, ok: erros.size === 0, erros: [...erros], avisos: [...avisos], tetos, motivosTeto, medidas, interacoes, capturas, ...(od ? { odonto: od } : {}), ...(ass !== undefined ? { assinatura: ass } : {}), ...(estiloIA.medido.length ? { estiloIA } : {}), duracaoMs: Date.now() - inicio };

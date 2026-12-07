@@ -84,11 +84,15 @@ const comProjeto = (lead, projeto) => ({ ...lead, previa: { ...lead.previa, proj
  */
 function estruturar(lead, projeto, { restricoes = {} } = {}) {
   const A = adaptadorDe(lead.segment);
-  const semArte = { ...projeto };
+  let semArte = { ...projeto };
   delete semArte.arte;
   try {
+    // A primeira dobra que a correção pelas medições tirou (sem botão na primeira tela) troca antes do plano
+    const td = trocarDobra(lead, semArte, (restricoes || {}).dobra, A);
+    if (td) semArte = td.projeto;
     const alvo = comProjeto(lead, semArte);
     const r = A.estrutura(alvo, { restricoes, fatosDaClinica: A.fatos(alvo) });
+    if (td) r.trocas = [td.troca, ...r.trocas];
     const plano = `Plano: ${r.criativo.plano.map(s => `${s.secao} ${s.desenho}`).join(' > ')}.`;
     // Os nichos sem a estrutura de hoje (a barbearia e a pizzaria): só o plano
     if (!r.arte) return { projeto: { ...semArte, criativo: r.criativo }, evento: ['estrutura', `${plano}${r.trocas.length ? ` Trocas: ${r.trocas.join('; ')}.` : ''}`] };
@@ -103,6 +107,25 @@ function estruturar(lead, projeto, { restricoes = {} } = {}) {
     delete sem.criativo;
     return { projeto: sem, evento: ['erro', `A estrutura do motor novo não foi montada (${String(e.message || e).slice(0, 160)}). O site saiu com a página de sempre.`] };
   }
+}
+
+/**
+ * A correção da primeira dobra sem botão na primeira tela (plano.correcoes: restricoes.dobra, as primeiras dobras que
+ * saíram): outra da mesma direção que cabe nas fotos da empresa e não está entre as que saíram, a menos usada nos sites
+ * recentes (D.mutar), com a direção de hoje refeita para ela. Devolve null (nada a trocar) ou { projeto, troca }.
+ */
+function trocarDobra(lead, projeto, evitar, A) {
+  const dna = D.criativoDe(projeto);
+  if (!dna || !A || !A.dobraCabe || !Array.isArray(evitar) || !evitar.includes(dna.primeira_dobra)) return null;
+  const fatos = A.fatos(comProjeto(lead, projeto));
+  const cabe = { dobraCabe: (v, ctx) => !evitar.includes(v) && A.dobraCabe(v, ctx) };
+  const { dna: novo, trocas } = D.mutar(dna, ['primeira_dobra'], { recentes: recentes(lead), adaptador: cabe, ctx: { chave: lead.previa.slug || lead.id, fatos } });
+  if (!trocas.length) return null;
+  const d = projeto.direcao || {};
+  return {
+    projeto: { ...projeto, criativo: novo, direcao: { ...d, ...D.paraDirecao(novo, lead.segment, { capa: d.capa, foco: d.foco, fotos: d.fotos, lead }) } },
+    troca: `${trocas[0]} (sem botão na primeira dobra)`
+  };
 }
 
 /**
@@ -163,4 +186,4 @@ function variar(lead, projeto, m, { restricoes = {} } = {}) {
   return { projeto: est.projeto, trocas, evento: est.evento };
 }
 
-module.exports = { LIGADOS, COM_BANCO, ligado, ligar, recentes, bancoRecente, contexto, criar, estruturar, variar };
+module.exports = { LIGADOS, COM_BANCO, ligado, ligar, recentes, bancoRecente, contexto, criar, estruturar, variar, trocarDobra };

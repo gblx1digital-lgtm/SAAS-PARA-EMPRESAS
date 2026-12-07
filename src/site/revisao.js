@@ -47,7 +47,7 @@ const SISTEMA = `Você é o diretor de criação da GBL, uma agência que cria s
 Você recebe:
 - capturas do site no celular e no computador (primeira dobra e página inteira);
 - a ficha da empresa (dados públicos do Google) e o projeto do site (análise, direção de arte, seções e textos);
-- as medições automáticas do navegador (rolagem lateral, textos cortados, alvos de toque, cliques testados, peso, LCP, CLS). As medições são confiáveis: não contradiga o que elas mediram.
+- as medições automáticas do navegador (rolagem lateral, textos cortados, alvos de toque, cliques testados, peso, LCP, CLS). As medições são confiáveis: não contradiga o que elas mediram. Os tetos das medições já entram sozinhos na nota final (fica a menor entre a sua nota e o teto): não desconte de novo pelo mesmo problema medido. Os avisos sem teto só contam se o problema aparecer nas capturas.
 
 Critérios:
 ${CRITERIOS.map(c => `- ${c.id} (${c.nome}): ${c.o}`).join('\n')}
@@ -87,6 +87,8 @@ function resumoDaConferencia(qa) {
   if (it) linhas.push(`Cliques testados: ${it}.`);
   if ((qa.erros || []).length) linhas.push(`Erros técnicos: ${qa.erros.join(' | ')}`);
   if ((qa.avisos || []).length) linhas.push(`Avisos: ${qa.avisos.join(' | ')}`);
+  // A correção automática não achou outra estrutura para esses problemas (QO.semTetos): eles não limitam a nota
+  if ((qa.semCorrecao || []).length) linhas.push(`Medido, sem correção possível com o conteúdo desta empresa (avalie pelas capturas): ${qa.semCorrecao.join(' | ')}`);
   const tetos = Object.entries(qa.tetos || {}).filter(([, v]) => v < 10).map(([k, v]) => `${k} no máximo ${v}`);
   linhas.push(tetos.length ? `Tetos pelas medições: ${tetos.join(', ')}.` : 'Nenhum teto pelas medições.');
   return linhas.join('\n');
@@ -143,7 +145,10 @@ const FIM_DO_PADRAO = 'Fim das capturas do padrão. A seguir, as capturas e os d
 
 // Motor novo: a primeira dobra dos sites anteriores mais parecidos (para a personalização) e a direção criativa
 const VIZINHOS = 'A seguir, só para comparar a personalização: a primeira dobra (computador) dos sites anteriores da GBL mais parecidos com este, pelas medições. São de outras empresas: não são modelos a seguir.';
-const NOTA_VIZINHOS = 'Personalização: compare com os sites anteriores mostrados. Desconte se este site parecer do mesmo modelo que um deles (a mesma composição da primeira dobra, o mesmo cabeçalho, os mesmos botões, a mesma ordem e o mesmo desenho das seções), mesmo com outras cores, fotos e textos: cores, fotos e textos diferentes não bastam para um site ser pensado para esta empresa.';
+// Régua 2 (qualidade.regua): compara a composição, sem as peças que todo site da GBL tem; os tetos das medições não descontam
+// de novo na nota da IA; a medição sem correção possível (QO.semTetos) é decidida pelas capturas
+const REGUA = 2;
+const NOTA_VIZINHOS = 'Personalização: compare a composição deste site com a dos sites anteriores mostrados: a primeira dobra (onde ficam o título, a foto e o botão e como se organizam) e a ordem e o desenho das seções principais. Desconte se a composição for a mesma de um deles, mesmo com outras cores, fotos e textos: cores, fotos e textos diferentes não bastam para um site ser pensado para esta empresa. Não desconte pelas peças que todo site da GBL tem: o cabeçalho, os botões, o rodapé, o cartão de localização, a faixa de demonstração e a barra de agendar ou de pedir.';
 const NOTA_DIRECAO = 'A direção criativa acima foi escolhida para esta empresa. Em identidade e em personalização, confira se o site a transmite e se ela combina com a empresa.';
 
 /**
@@ -239,18 +244,21 @@ function situacao(qa, q) {
   return 'publicada';
 }
 
+const MAX_PROBLEMAS = 20;
 /**
- * Problemas para a IA refazer o projeto (notas abaixo de 9 e erros técnicos). notasAntes (odontologia): as notas da
- * revisão vêm antes dos avisos das medições, que são muitos e empurrariam as notas para fora da lista.
+ * Problemas para a IA refazer o projeto, em todos os nichos: os erros técnicos, as notas abaixo de 9 (o que a revisão
+ * pediu vem antes: os avisos das medições são muitos e empurrariam as notas para fora da lista) e depois os avisos das
+ * medições que as notas ainda não citam (as sem correção possível pela estrutura também). Até 20 itens.
  */
-function problemasParaRefazer(q, qa, { notasAntes = false } = {}) {
+function problemasParaRefazer(q, qa) {
   const erros = ((qa && qa.erros) || []).map(e => `Erro técnico: ${e}`);
-  const medicoes = ((qa && qa.avisos) || []).map(a => `Medição: ${a}`);
   const notas = ((q && q.abaixo) || []).map(id => {
     const n = q.notas[id];
     return `${NOMES[id]} (nota ${n.nota}): ${n.motivo}${n.correcao ? ` Correção: ${n.correcao}` : ''}`;
   });
-  return (notasAntes ? [...erros, ...notas, ...medicoes] : [...erros, ...medicoes, ...notas]).slice(0, 16);
+  const ditas = notas.join(' ');
+  const medicoes = [...new Set([...((qa && qa.avisos) || []), ...((qa && qa.semCorrecao) || [])])].filter(a => a && !ditas.includes(a)).map(a => `Medição: ${a}`);
+  return [...erros, ...notas, ...medicoes].slice(0, MAX_PROBLEMAS);
 }
 
 /** Melhor de duas rodadas: menos erros, depois a menor nota maior, depois a média. */
@@ -263,4 +271,4 @@ function melhor(a, b) {
   return b; // empate: fica a mais nova (já corrigida)
 }
 
-module.exports = { SISTEMA, SCHEMA, CRITERIOS, IDS, NOMES, META, CAPTURAS, REGUA_ODONTO, FIM_DO_PADRAO, pedido, capturasParaIA, resumoDaConferencia, combinar, situacao, problemasParaRefazer, melhor };
+module.exports = { SISTEMA, SCHEMA, CRITERIOS, IDS, NOMES, META, REGUA, MAX_PROBLEMAS, CAPTURAS, REGUA_ODONTO, FIM_DO_PADRAO, pedido, capturasParaIA, resumoDaConferencia, combinar, situacao, problemasParaRefazer, melhor };

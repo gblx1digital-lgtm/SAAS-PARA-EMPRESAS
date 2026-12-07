@@ -8,7 +8,7 @@
  *     direção de arte, seções e textos). O sistema confere; se a IA falhar, entra o projeto padrão;
  *  3. montagem com os componentes testados (src/site/pagina.js);
  *  4. conferência no navegador (src/site/qa.js) e 5. revisão com nota de 0 a 10 (src/site/revisao.js).
- *     Com nota abaixo de 9 ou erro técnico, a IA refaz o projeto uma vez (no máximo 2 rodadas);
+ *     Com nota abaixo de 9 ou erro técnico, a IA refaz o projeto (2 rodadas; a 3ª só quando a menor nota ficou em 8);
  *  6. publicação e validação do link público (a página, o CSS, o script, a capa);
  *  7. a IA escreve a mensagem, já com o link;
  *  8. o site espera a sua aprovação (aba Aprovar). Tudo fica no histórico da empresa.
@@ -47,6 +47,7 @@ const { adaptadorDe } = require('./site/criativo/pagina');
 const VALIDADE_MS = 30 * 86400000;
 const MAX_FOTOS = 8;
 const MAX_RODADAS = 2;
+const RODADA_EXTRA = 3; // a 3ª rodada: só quando a melhor rodada ficou com menor nota 8, sem erro e dentro do limite de gasto
 const QA_TEMPO_ODONTO = 210000; // a conferência da odontologia mede e captura mais (src/site/qa-odontologia.js)
 const SITES_POR_DIA_PADRAO = 20;
 const SITES_POR_DIA_MAX = 200;
@@ -152,7 +153,7 @@ const EVENTOS = {
   aberto: 'Primeira abertura', aberto_painel: 'Painel aberto', desativado: 'Desativado', reativado: 'Reativado', exportado: 'Exportado',
   pulado: 'Empresa pulada', interrompido: 'Montagem interrompida', erro: 'Erro', falha: 'Não deu para montar',
   estrutura: 'Estrutura do site', padrao: 'Padrão de qualidade', padrao_novo: 'Padrão novo', semelhanca: 'Comparação com os anteriores',
-  motor_novo: 'Motor novo', estilo_ia: 'Estilo exclusivo'
+  motor_novo: 'Motor novo', estilo_ia: 'Estilo exclusivo', rodada_extra: 'Mais uma rodada', nota_nova: 'Correção nova'
 };
 function evento(lead, tipo, detalhe = '') {
   if (!lead.previa) return;
@@ -242,9 +243,16 @@ function estruturar(lead, projeto, { restricoes } = {}) {
  * estrutura não piora, nenhum erro técnico a mais e menos parecida pelo que a página mostra (ou com menos problemas
  * de estrutura). Um site que não era parecido não pode ficar parecido.
  */
-async function ajustarEstrutura(lead, projeto, conf, { slug, pasta, restricoes = {}, sem = null }) {
+async function ajustarEstrutura(lead, projeto, conf, { slug, pasta, restricoes = {}, sem = null, semCorrecao = null }) {
   const QO = require('./site/qa-odontologia');
   const antes = conf.odonto ? QO.gravidade(conf.odonto) : 0;
+  // O trecho sem foto, os convites longe e a primeira dobra sem botão que a correção não resolve: a revisão da IA decide
+  // pelas capturas e eles deixam de limitar a nota (QO.semTetos), nesta rodada e nas seguintes
+  const marcar = (lista) => {
+    const tipos = [...new Set((lista || []).filter(p => QO.SEM_CORRECAO.includes(p.tipo)).map(p => p.tipo))];
+    if (semCorrecao) tipos.forEach(t => semCorrecao.add(t));
+    return semCorrecao && tipos.length ? ` Sem correção possível pela estrutura (${tipos.map(t => TIPO_SEM_CORRECAO[t]).join(', ')}): a revisão da IA decide pelas capturas, sem teto de nota.` : '';
+  };
   const parecido = Boolean(sem && sem.parecido && DNA.criativoDe(projeto));
   // Os nichos do motor novo sem a estrutura de hoje (a barbearia e a pizzaria): a correção vai direto ao plano do DNA
   const doPlano = projeto && !projeto.arte && DNA.criativoDe(projeto) ? adaptadorDe(lead.segment) : null;
@@ -255,12 +263,16 @@ async function ajustarEstrutura(lead, projeto, conf, { slug, pasta, restricoes =
   const novas = cor ? cor.restricoes : restricoes;
   const v = parecido ? motor.variar(lead, projeto, sem, { restricoes: novas }) : null;
   if (parecido && !v) evento(lead, 'semelhanca', `${maiuscula(SEM.texto(sem))}. Nada a trocar sem sair da direção escolhida; a melhoria da IA tenta.`);
-  if (!cor && !v) return null;
+  if (!cor && !v) {
+    const txt = marcar(problemas);
+    if (txt) evento(lead, 'estrutura', `Medições: ${porque}. A correção automática não tem o que trocar.${txt}`);
+    return null;
+  }
   const est = v ? { projeto: v.projeto } : estruturar(lead, projeto, { restricoes: novas });
   const difs = doPlano ? (DNA.criativoDe(est.projeto) ? doPlano.diferencas(projeto.criativo, est.projeto.criativo) : []) : est.projeto.arte ? E.diferencas(projeto.arte, est.projeto.arte) : [];
   const trocas = v ? v.trocas : [];
   if (!difs.length && !trocas.length) {
-    evento(lead, 'estrutura', `Medições: ${porque}. Não há outra estrutura possível com o conteúdo ${doPlano ? 'desta empresa' : 'desta clínica'}; a revisão da IA decide.`);
+    evento(lead, 'estrutura', `Medições: ${porque}. Não há outra estrutura possível com o conteúdo ${doPlano ? 'desta empresa' : 'desta clínica'}; a revisão da IA decide.${marcar(problemas)}`);
     return null;
   }
   etapa(lead, 'ajustando', 1);
@@ -281,16 +293,20 @@ async function ajustarEstrutura(lead, projeto, conf, { slug, pasta, restricoes =
     lead.previa.projeto = projeto;
     storage.save('leads');
     fs.rmSync(pasta2, { recursive: true, force: true });
-    if (cor) evento(lead, 'estrutura', `Medições: ${porque}. A estrutura ajustada (${difs.join('; ')}) não mediu melhor; ficou a anterior.`);
+    if (cor) evento(lead, 'estrutura', `Medições: ${porque}. A estrutura ajustada (${difs.join('; ')}) não mediu melhor; ficou a anterior.${marcar(problemas)}`);
+    else marcar(problemas);
     if (parecido) evento(lead, 'semelhanca', `${maiuscula(SEM.texto(sem))}. O ajuste sem IA (${resumoTrocas}) não ficou melhor; ficou a versão anterior.`);
     return null;
   }
   fs.rmSync(pasta, { recursive: true, force: true });
   fs.renameSync(pasta2, pasta);
+  // Os que continuam depois do ajuste (eram medidos antes e a estrutura ajustada não os tirou) não têm outra correção
+  const antesTipos = new Set(problemas.map(p => p.tipo));
+  const ficaram = conf2.odonto && conf2.odonto.problemas ? conf2.odonto.problemas.filter(p => QO.deEstrutura(p) && antesTipos.has(p.tipo)) : [];
   if (cor) {
     const restam = conf2.odonto.problemas.filter(QO.deEstrutura).map(QO.curto);
-    evento(lead, 'estrutura', `Estrutura ajustada pelas medições (${porque}): ${difs.join('; ')}.${restam.length ? ` Depois do ajuste: ${restam.join('; ')}.` : ' Depois do ajuste, as medições de estrutura passaram.'}`);
-  }
+    evento(lead, 'estrutura', `Estrutura ajustada pelas medições (${porque}): ${difs.join('; ')}.${restam.length ? ` Depois do ajuste: ${restam.join('; ')}.` : ' Depois do ajuste, as medições de estrutura passaram.'}${marcar(ficaram)}`);
+  } else marcar(ficaram);
   if (parecido) {
     evento(lead, 'semelhanca', `${maiuscula(SEM.texto(sem))}. Ajuste sem IA: ${resumoTrocas}. Depois: ${sem2 ? SEM.texto(sem2) : 'sem a comparação'}.`);
     if (v.evento && !cor) evento(lead, ...v.evento);
@@ -299,6 +315,7 @@ async function ajustarEstrutura(lead, projeto, conf, { slug, pasta, restricoes =
 }
 
 const maiuscula = (t) => (t ? t[0].toUpperCase() + t.slice(1) : '');
+const TIPO_SEM_CORRECAO = { sem_foto: 'trecho sem foto', convites: 'convites longe', dobra: 'primeira dobra sem botão' };
 
 /**
  * Motor novo: o estilo exclusivo da IA que quebrou alguma coisa na conferência (src/site/qa-estilo.js: sobreposição,
@@ -362,6 +379,15 @@ function melhorRodada(a, b) {
     if ((np.qualidade.minima ?? -1) >= (p.qualidade.minima ?? -1) - 1) return np;
   }
   return revisao.melhor(a, b);
+}
+
+/**
+ * A 3ª rodada (mais uma melhoria e mais uma revisão) só para quem ficou perto: a melhor rodada até aqui sem erro
+ * técnico, com a revisão completa e menor nota 8, e o limite de gasto da IA permitindo. Com 7 ou menos, param as 2.
+ */
+function maisUmaRodada(rodadas) {
+  const m = rodadas.reduce((x, r) => melhorRodada(x, r), null);
+  return Boolean(m && m.situacao === 'abaixo_do_padrao' && m.qualidade.completa && m.qualidade.minima === revisao.META - 1 && !ia.limiteAtingido());
 }
 
 const MINIATURA = 720; // a largura das miniaturas dos sites anteriores na revisão (menos imagem para a IA ler)
@@ -604,14 +630,15 @@ async function montar(lead, { motivo }) {
   evento(lead, antes ? 'refeito' : 'criado', `${origem === 'ia' ? 'Projeto da IA' : 'Projeto padrão'}: ${pj.combinacao(projeto, lead)}`);
   for (const ev of est.eventos || (est.evento ? [est.evento] : [])) evento(lead, ...ev);
 
-  // 4 e 5. Conferência no navegador e revisão com nota (até 2 rodadas)
+  // 4 e 5. Conferência no navegador e revisão com nota (2 rodadas; a 3ª só para quem ficou com menor nota 8)
   const rodadas = [];
   let fatal = null;
   let atual = projeto;
   let restricoes = {}; // odontologia: o que a correção automática da estrutura pediu (vale também na melhoria)
+  const semCorrecao = new Set(); // o que a correção automática da estrutura não resolve (não limita a nota: QO.semTetos)
   // Motor novo: os sites anteriores sem assinatura ganham a deles antes da comparação (poucos por vez)
   if (DNA.criativoDe(projeto)) await completarAssinaturas(lead);
-  for (let n = 1; n <= MAX_RODADAS; n++) {
+  for (let n = 1; n <= RODADA_EXTRA; n++) {
     lead.previa.projeto = atual;
     storage.save('leads');
     etapa(lead, 'conferindo', n);
@@ -627,9 +654,11 @@ async function montar(lead, { motivo }) {
     // Odontologia, na primeira rodada: os problemas de estrutura medidos são corrigidos sem IA e o site é conferido
     // de novo (fica a versão que mediu melhor); só depois vem a revisão. Motor novo: o parecido demais também
     if (n === 1 && conf.disponivel && (ehOdonto(lead) || DNA.criativoDe(atual)) && (atual.arte || DNA.criativoDe(atual)) && leads.find(lead.id) === lead) {
-      const aj = await ajustarEstrutura(lead, atual, conf, { slug, pasta, restricoes, sem });
+      const aj = await ajustarEstrutura(lead, atual, conf, { slug, pasta, restricoes, sem, semCorrecao });
       if (aj) ({ projeto: atual, conf, restricoes, sem } = aj);
     }
+    // Os problemas de estrutura sem correção possível (na 1ª rodada) não limitam a nota em nenhuma rodada
+    if (semCorrecao.size) conf = require('./site/qa-odontologia').semTetos(conf, semCorrecao);
     if (sem) evento(lead, 'semelhanca', `Rodada ${n}: ${SEM.texto(sem)}.`);
     const parecido = Boolean(sem && sem.parecido);
     let rev = null;
@@ -651,18 +680,25 @@ async function montar(lead, { motivo }) {
     }
     const qualidade = revisao.combinar(rev, conf);
     const situacao = revisao.situacao(conf, qualidade);
-    rodadas.push({ n, projeto: atual, origem, qa: conf, qualidade, situacao, pasta, revErro, sem });
+    rodadas.push({ n, projeto: atual, origem, qa: conf, qualidade, situacao, pasta, revErro, sem, rev });
     evento(lead, 'conferido', `Rodada ${n}: ${conf.disponivel ? (conf.ok ? 'sem erros técnicos' : `${conf.erros.length} erro(s) técnico(s)`) : 'sem navegador no servidor'}${conf.avisos.length ? `, ${conf.avisos.length} aviso(s)` : ''}.`);
     if (qualidade.media !== null) evento(lead, 'nota', `Rodada ${n}: média ${String(qualidade.media).replace('.', ',')}, menor ${qualidade.minima}${qualidade.abaixo.length ? ` (abaixo de 9: ${qualidade.abaixo.map(id => revisao.NOMES[id]).join(', ')})` : ''}.${padrao ? ' Comparada com o padrão de qualidade.' : ''}`);
     else if (revErro) evento(lead, 'erro', `Revisão da IA: ${revErro}`);
-    // Motor novo: parecido demais com um site anterior também pede a melhoria (com o motivo)
-    if ((situacao === 'publicada' && !parecido) || n === MAX_RODADAS || fatal || !conf.disponivel || leads.find(lead.id) !== lead) break;
-    const problemas = revisao.problemasParaRefazer(qualidade, conf, { notasAntes: ehOdonto(lead) });
-    if (parecido) problemas.push(`O site ficou ${SEM.texto(sem, { semNome: true })}.`);
+    // Motor novo: parecido demais com um site anterior também pede a melhoria (com o motivo). Depois da 2ª rodada, só
+    // quem ficou perto (menor nota 8) ganha a 3ª
+    const ultima = n >= MAX_RODADAS && (n >= RODADA_EXTRA || !maisUmaRodada(rodadas));
+    if ((situacao === 'publicada' && !parecido) || ultima || fatal || !conf.disponivel || leads.find(lead.id) !== lead) break;
+    // A 3ª rodada parte da melhor rodada até aqui (a 2ª pode ter ficado pior que a 1ª)
+    const base = n >= MAX_RODADAS ? rodadas.reduce((m, r) => melhorRodada(m, r), null) : rodadas[rodadas.length - 1];
+    if (base !== rodadas[rodadas.length - 1]) ({ projeto: atual, origem } = base);
+    const problemas = revisao.problemasParaRefazer(base.qualidade, base.qa);
+    const baseParecida = Boolean(base.sem && base.sem.parecido);
+    if (baseParecida) problemas.push(`O site ficou ${SEM.texto(base.sem, { semNome: true })}.`);
     // Motor novo: o estilo exclusivo que saiu nesta rodada (a melhoria não repete o que quebrou)
     const tirado = (DNA.criativoDe(atual) || {}).estiloTirado || [];
     if (tirado.length) problemas.push(`O estilo exclusivo (css) desta versão saiu porque quebrou a página: ${tirado.slice(0, 3).join('; ')}. Se escrever outro, não mexa na visibilidade, no tamanho, na posição nem no contraste dos textos, dos avisos e dos botões.`);
-    if (!problemas.length || (origem === 'padrao' && !rev)) break;
+    if (!problemas.length || (base.origem === 'padrao' && !base.rev)) break;
+    if (n >= MAX_RODADAS) evento(lead, 'rodada_extra', `Menor nota 8 (rodada ${base.n}): mais uma rodada de melhoria e revisão, a partir dela.`);
     etapa(lead, 'melhorando', n);
     try {
       // Odontologia: a IA vê de novo as estruturas dos últimos sites, e o montador confere a estrutura nova. Motor
@@ -670,11 +706,16 @@ async function montar(lead, { motivo }) {
       let estM;
       if (DNA.criativoDe(atual)) {
         const ctx = ctxV3 || motor.contexto(lead, { fotos: prontas });
-        const r = await ia.projetarSiteV3(lead, { fotos: prontas, imagens, contexto: ctx, anterior: { criativo: atual.criativo, textos: atual.textos }, problemas, revisao: rev ? rev.resumo : '', parecido: parecido ? SEM.paraIA(sem) : '', motivo: 'melhoria' });
+        // Personalização abaixo de 9: a direção dos 2 sites anteriores mais parecidos, para a composição se afastar deles
+        const pers = base.qualidade.notas.personalizacao;
+        const vizinhos = pers && pers.nota !== null && pers.nota < revisao.META && base.qa.assinatura
+          ? SEM.paraIAPersonalizacao(SEM.maisParecidos(base.qa.assinatura, DNA.criativoDe(atual), SEM.vizinhos(lead, leads.all()), 2)) : '';
+        const avisoSem = [baseParecida ? SEM.paraIA(base.sem) : '', vizinhos].filter(Boolean).join('\n');
+        const r = await ia.projetarSiteV3(lead, { fotos: prontas, imagens, contexto: ctx, anterior: { criativo: atual.criativo, textos: atual.textos }, problemas, revisao: base.rev ? base.rev.resumo : '', parecido: avisoSem, motivo: 'melhoria' });
         custo += r.custo;
         estM = motor.criar(lead, r.projeto, { bruto: r.bruto, ctx, origem: 'ia', restricoes });
       } else {
-        const r = await ia.projetarSite(lead, { fotos: prontas, imagens, anterior: atual, problemas, revisao: rev ? rev.resumo : '', motivo: 'melhoria', ...(ehOdonto(lead) ? { recentes: recentes(lead) } : {}) });
+        const r = await ia.projetarSite(lead, { fotos: prontas, imagens, anterior: atual, problemas, revisao: base.rev ? base.rev.resumo : '', motivo: 'melhoria', ...(ehOdonto(lead) ? { recentes: recentes(lead) } : {}) });
         custo += r.custo;
         estM = estruturar(lead, r.projeto, { restricoes });
       }
@@ -705,11 +746,13 @@ async function montar(lead, { motivo }) {
     projeto: escolhida.projeto,
     origem: escolhida.origem, // por rodada: a estrutura ajustada continua com a origem do projeto (IA ou padrão)
     situacao: escolhida.situacao,
-    qualidade: { ...escolhida.qualidade, rodadas: rodadas.length, rodada: escolhida.n, semConferencia: !c.disponivel, revisaoErro: escolhida.revErro },
+    // regua: a revisão de hoje (revisao.REGUA); os sites revisados antes dela não têm (o robô refaz os que ficaram com 8)
+    qualidade: { ...escolhida.qualidade, rodadas: rodadas.length, rodada: escolhida.n, semConferencia: !c.disponivel, revisaoErro: escolhida.revErro, regua: revisao.REGUA },
     conferencia: {
       disponivel: c.disponivel, ok: c.ok, erros: c.erros, avisos: c.avisos, interacoes: c.interacoes, duracaoMs: c.duracaoMs || 0,
       medidas: Object.fromEntries(Object.entries(c.medidas || {}).map(([w, m]) => [w, { pesoKb: m.pesoKb, pesoInicialKb: m.pesoInicialKb, lcpMs: m.lcpMs, cls: m.cls, altura: m.altura }])),
       ...(c.odonto ? { odonto: require('./site/qa-odontologia').compacto(c.odonto) } : {}),
+      ...((c.semCorrecao || []).length ? { semCorrecao: c.semCorrecao } : {}),
       em: new Date().toISOString()
     },
     capturas: c.capturas || [],
@@ -757,8 +800,9 @@ async function montar(lead, { motivo }) {
 function iniciar() {
   let mudou = false;
   for (const l of leads.all()) {
-    // O sistema reiniciou no meio de um "refazer com o padrão novo" ou "com o motor novo": o site anterior volta (refazerComCopia)
-    for (const marca of ['refazerPadrao', 'refazerCriativo']) {
+    // O sistema reiniciou no meio de um "refazer" do robô (o padrão novo, o motor novo ou a correção nova dos sites com 8):
+    // o site anterior volta (refazerComCopia)
+    for (const marca of Object.keys(REFAZER)) {
       if (l[marca] && l[marca].copia) {
         voltarCopia(l, 'o sistema reiniciou no meio', marca);
         mudou = true;
@@ -1127,7 +1171,7 @@ function painelPadrao(now = Date.now()) {
 // ─── Refazer com o padrão novo (odontologia antiga que espera aprovação) ──────
 // e refazer com o motor novo (a direção criativa, nos nichos com o motor ligado). Os dois guardam uma cópia do site
 // antes (a prévia, a mensagem e os arquivos), cada um com a sua marca na empresa e a sua pasta de cópias.
-const PASTAS_COPIA = { refazerPadrao: 'copias-padrao', refazerCriativo: 'copias-motor' };
+const PASTAS_COPIA = { refazerPadrao: 'copias-padrao', refazerCriativo: 'copias-motor', refazerNota: 'copias-nota' };
 const pastaCopia = (slug, marca = 'refazerPadrao') => path.join(storage.DATA_DIR, PASTAS_COPIA[marca], slug);
 const clone = (o) => (o === undefined ? undefined : JSON.parse(JSON.stringify(o)));
 /** Site de odontologia feito antes do padrão novo (sem estrutura própria)? */
@@ -1177,10 +1221,15 @@ const REFAZER_POR_DIA = 5; // para não gastar o limite de sites do dia nem o li
 function refazerPorDia() {
   return Math.min(REFAZER_POR_DIA, Math.floor(sitesPorDia() / 2));
 }
-/** Os sites refeitos (ou tentados) hoje com o motor novo. Os que voltam para tentar depois (crédito, chave ou limite) não contam. */
+// Os "refazer" que dividem a cota do dia (refazerPorDia): o motor novo e a correção nova dos sites com 8
+const MARCAS_DA_COTA = ['refazerCriativo', 'refazerNota'];
+/**
+ * Os sites refeitos (ou tentados) hoje com o motor novo ou com a correção nova dos sites com 8 (a mesma cota). Os que
+ * voltam para tentar depois (crédito, chave ou limite) não contam.
+ */
 function refeitosHoje(now = Date.now()) {
   const ini = inicioDoDia(now);
-  return leads.all().filter(l => l.refazerCriativo && Date.parse(l.refazerCriativo.tentadoEm || l.refazerCriativo.inicio) >= ini).length;
+  return leads.all().reduce((n, l) => n + MARCAS_DA_COTA.filter(m => l[m] && Date.parse(l[m].tentadoEm || l[m].inicio) >= ini).length, 0);
 }
 
 /**
@@ -1193,9 +1242,33 @@ function refeitosHoje(now = Date.now()) {
 function esperaMotorNovo(l, now = Date.now()) {
   if (!l || !l.previa || l.previa.versao !== 2 || !l.previa.projeto || DNA.criativoDe(l.previa.projeto) || !motor.ligado(l)) return false;
   if (l.contactedAt || l.autoSkip || l.status !== 'novo' || refazerPorDia() < 1) return false;
-  if (l.aprovacao || (l.ia && l.ia.editada) || l.refazerCriativo || (l.refazerPadrao && l.refazerPadrao.copia) || l.previaFalha) return false;
+  if (l.aprovacao || (l.ia && l.ia.editada) || l.refazerCriativo || (l.refazerPadrao && l.refazerPadrao.copia) || (l.refazerNota && l.refazerNota.copia) || l.previaFalha) return false;
   if (!valida(l, now) || desativada(l) || montando(l) || l.previa.situacao === 'montando') return false;
   return !ehOuFoiPadrao(l);
+}
+
+/**
+ * Espera a correção nova (o robô refaz os sites que ficaram com 8): site do motor novo, "abaixo do padrão" com menor
+ * nota 8, revisado antes da régua de hoje (qualidade.regua), num nicho com o motor ligado, que aparece em Aprovar (no ar
+ * e dentro da validade), não aprovado, não enviado, com a mensagem sem edição sua, sem falha pendente nem montagem em
+ * andamento, que não é (nem foi) o padrão de qualidade e que ainda não foi tentado com a correção nova. Divide a cota
+ * do dia com o motor novo (refeitosHoje).
+ */
+function esperaNota(l, now = Date.now()) {
+  const p = l && l.previa;
+  if (!p || p.versao !== 2 || !p.projeto || !DNA.criativoDe(p.projeto) || !motor.ligado(l)) return false;
+  const q = p.qualidade;
+  if (p.situacao !== 'abaixo_do_padrao' || !q || q.completa === false || q.minima !== revisao.META - 1 || (q.regua || 0) >= revisao.REGUA) return false;
+  if (l.contactedAt || l.autoSkip || l.status !== 'novo' || refazerPorDia() < 1) return false;
+  if (l.aprovacao || (l.ia && l.ia.editada) || l.refazerNota || (l.refazerCriativo && l.refazerCriativo.copia) || (l.refazerPadrao && l.refazerPadrao.copia) || l.previaFalha) return false;
+  if (!valida(l, now) || desativada(l) || montando(l) || p.situacao === 'montando') return false;
+  return !ehOuFoiPadrao(l);
+}
+
+/** O próximo site com 8 a refazer com a correção nova (o robô, um por vez), dentro da cota do dia (a mesma do motor novo). */
+function proximaNota(fila = [], now = Date.now()) {
+  if (refeitosHoje(now) >= refazerPorDia()) return null;
+  return proximaDe(fila, (l) => esperaNota(l, now));
 }
 
 /**
@@ -1212,6 +1285,7 @@ function painelMotor(now = Date.now()) {
   if (!motor.LIGADOS.size) return null;
   return {
     nichos: [...motor.LIGADOS], esperando: leads.all().filter(l => esperaMotorNovo(l, now)).length,
+    nota: leads.all().filter(l => esperaNota(l, now)).length, // os sites com 8 esperando a correção nova
     hoje: refeitosHoje(now), porDia: refazerPorDia()
   };
 }
@@ -1225,8 +1299,27 @@ const REFAZER = {
   refazerCriativo: {
     motivo: 'motor', tipo: 'motor_novo', nome: 'o motor novo', novo: (p) => Boolean(DNA.criativoDe(p.projeto)),
     feito: 'Refeito com o motor novo: direção criativa própria, comparação com os sites anteriores e conferência completa. O link continua o mesmo.'
+  },
+  // Os sites que ficaram com 8 na revisão de antes: fica a versão nova só se for melhor (melhorQue)
+  refazerNota: {
+    motivo: 'nota', tipo: 'nota_nova', nome: 'a correção nova', novo: (p) => Boolean(DNA.criativoDe(p.projeto)), soMelhor: true,
+    feito: 'Refeito com a correção nova (a revisão compara a composição, a 3ª rodada para quem fica com 8 e a medição sem correção possível decidida pela revisão). O link continua o mesmo.'
   }
 };
+
+/**
+ * O site novo ficou melhor que o anterior? 9 em tudo (publicada), ou menor nota maior, ou a mesma menor nota com média
+ * maior. Devolve '' (melhor) ou o motivo para ficar o anterior.
+ */
+function melhorQue(novo, antigo) {
+  const a = (antigo && antigo.qualidade) || {};
+  const n = (novo && novo.qualidade) || {};
+  if (novo.situacao === 'publicada') return '';
+  if ((n.minima ?? -1) > (a.minima ?? -1)) return '';
+  if ((n.minima ?? -1) === (a.minima ?? -1) && (n.media ?? -1) > (a.media ?? -1)) return '';
+  const fmt = (v) => String(v ?? '—').replace('.', ',');
+  return `o site novo não ficou melhor: menor nota ${fmt(n.minima)} e média ${fmt(n.media)}, contra ${fmt(a.minima)} e ${fmt(a.media)} do anterior`;
+}
 
 /**
  * Refaz com o padrão novo: guarda uma cópia do site (a prévia, a mensagem e os arquivos) e monta de novo, com o mesmo
@@ -1238,6 +1331,8 @@ const REFAZER = {
 const refazerComPadrao = (lead) => refazerComCopia(lead, 'refazerPadrao');
 /** Refaz com o motor novo, do mesmo jeito (a cópia volta nos mesmos casos e quando o site novo não sai do motor novo). */
 const refazerComMotor = (lead) => refazerComCopia(lead, 'refazerCriativo');
+/** Refaz um site do motor novo que ficou com 8 (a cópia volta nos mesmos casos e quando o site novo não fica melhor). */
+const refazerComNota = (lead) => refazerComCopia(lead, 'refazerNota');
 
 async function refazerComCopia(lead, marca) {
   const R = REFAZER[marca];
@@ -1255,7 +1350,8 @@ async function refazerComCopia(lead, marca) {
   const motivo = falha ? String(falha.message || falha).slice(0, 200)
     : !n || !n.projeto || !R.novo(n) ? 'a montagem não terminou'
       : n.origem === 'padrao' ? 'a IA não montou o projeto, e o site anterior é melhor que o projeto padrão'
-        : n.situacao === 'com_erro' ? `o site novo saiu com erro${n.linkErro ? ` (${n.linkErro})` : ''}` : '';
+        : n.situacao === 'com_erro' ? `o site novo saiu com erro${n.linkErro ? ` (${n.linkErro})` : ''}`
+          : R.soMelhor ? melhorQue(n, lead[marca].copia.previa) : '';
   if (!motivo) {
     lead[marca] = { tentadoEm: new Date().toISOString(), resultado: 'refeito' };
     fs.rmSync(dir, { recursive: true, force: true });
@@ -1300,6 +1396,7 @@ module.exports = {
   aprovada, aprovar, desaprovar, desativar, reativar, exportar, registrarAbertura, registrarAberturaPainel, registrarEnvio, arquivoCaptura, info, evento, estruturar, recentesArte,
   marcarPadrao, tirarPadrao, padraoAutomatico, infoPadrao, painelPadrao, motivoSemPadrao, esperaPadraoNovo, proximaPadraoNovo, refazerComPadrao, parecidaDemais,
   REFAZER_POR_DIA, refazerPorDia, refeitosHoje, esperaMotorNovo, proximaMotorNovo, painelMotor, refazerComMotor, limitesSemBanco,
+  esperaNota, proximaNota, refazerComNota, melhorQue, RODADA_EXTRA,
   pagina: (lead) => pagina.pagina(lead, { base: base() }),
   css: (lead) => pagina.css(lead),
   icone: (lead) => pagina.iconeSvg(lead),

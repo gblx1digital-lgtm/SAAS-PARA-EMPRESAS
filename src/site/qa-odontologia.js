@@ -417,7 +417,7 @@ function ajustar(padrao) {
 
 /**
  * Problemas, tetos de nota e avisos pelas medições (por largura). limites: LIMITES ou ajustar(padrao).
- * Devolve { problemas: [{ tipo, largura, secao, secoes, valor, limite, texto }], tetos: [{ criterio, nota, motivo }], avisos }.
+ * Devolve { problemas: [{ tipo, largura, secao, secoes, valor, limite, texto }], tetos: [{ criterio, nota, motivo, tipo }], avisos }.
  * Tetos: vazio e laterais vazias → fluidez 7; trecho sem foto → impacto e identidade 8; convites longe e sem botão na
  * primeira dobra → potencial comercial 8; foto esticada → identidade 8; imagem sem texto alternativo, botão sem nome
  * e id repetido → funcionalidades 8. Texto pequeno, linha longa, títulos e foco: só aviso.
@@ -427,7 +427,7 @@ function avaliar(medidas, limites = LIMITES) {
   const problemas = [];
   const tetos = [];
   const avisos = [];
-  const teto = (criterio, nota, motivo) => tetos.push({ criterio, nota, motivo });
+  const teto = (criterio, nota, motivo, tipo) => tetos.push({ criterio, nota, motivo, tipo });
   const a11yFeita = new Set();
   for (const [largura, m] of Object.entries(medidas || {})) {
     if (!m) continue;
@@ -436,25 +436,25 @@ function avaliar(medidas, limites = LIMITES) {
     const onde = ondeTxt(movel);
     const prob = (tipo, secoes, valor, limite, texto, extra = {}) => { problemas.push({ tipo, largura: Number(largura), secao: (secoes && secoes[0]) || '', secoes: secoes || [], valor, limite, texto, ...extra }); return texto; };
     const v = (m.vazios || []).find(x => x.altura >= L.vazio[chave]);
-    if (v) teto('fluidez', 7, prob('vazio', v.secoes, v.altura, L.vazio[chave], `Espaço vazio de ${v.altura} px ${onde}${lista(v.secoes)}.`));
+    if (v) teto('fluidez', 7, prob('vazio', v.secoes, v.altura, L.vazio[chave], `Espaço vazio de ${v.altura} px ${onde}${lista(v.secoes)}.`), 'vazio');
     if (!movel) {
       const l = (m.laterais || []).find(x => x.altura >= L.lateral.altura);
-      if (l) teto('fluidez', 7, prob('lateral', l.secoes, l.altura, L.lateral.altura, `Laterais vazias ${onde}: ${l.altura} px de conteúdo em ${Math.round(l.cobertura * 100)}% da largura${lista(l.secoes)}.`));
+      if (l) teto('fluidez', 7, prob('lateral', l.secoes, l.altura, L.lateral.altura, `Laterais vazias ${onde}: ${l.altura} px de conteúdo em ${Math.round(l.cobertura * 100)}% da largura${lista(l.secoes)}.`), 'lateral');
     }
     const sf = m.semFoto && m.semFoto.maior;
     if (sf && sf.telas > L.semFoto[chave]) {
       const txt = prob('sem_foto', sf.secoes, sf.telas, L.semFoto[chave], `Trecho sem foto de ${fmt(sf.telas)} telas ${onde}${lista(sf.secoes)}.`, { inteiras: sf.inteiras || [] });
-      teto('impacto', 8, txt);
-      teto('identidade', 8, txt);
+      teto('impacto', 8, txt, 'sem_foto');
+      teto('identidade', 8, txt, 'sem_foto');
     }
     const cv = m.convites || {};
     if (cv.total) {
-      if (!movel && cv.maior && cv.maior.telas > L.convites.computador) teto('comercial', 8, prob('convites', cv.maior.secoes, cv.maior.telas, L.convites.computador, `Convites para agendar longe: ${fmt(cv.maior.telas)} telas sem botão de agendar ${onde}${lista(cv.maior.secoes)}.`));
-      if (!cv.dobra) teto('comercial', 8, prob('dobra', [], cv.dobraBaixo, m.alturaTela, `Sem botão de agendar na primeira dobra ${onde}.`));
+      if (!movel && cv.maior && cv.maior.telas > L.convites.computador) teto('comercial', 8, prob('convites', cv.maior.secoes, cv.maior.telas, L.convites.computador, `Convites para agendar longe: ${fmt(cv.maior.telas)} telas sem botão de agendar ${onde}${lista(cv.maior.secoes)}.`), 'convites');
+      if (!cv.dobra) teto('comercial', 8, prob('dobra', [], cv.dobraBaixo, m.alturaTela, `Sem botão de agendar na primeira dobra ${onde}.`), 'dobra');
     }
     for (const e of m.esticadas || []) {
       if (e.res >= L.esticada) continue;
-      teto('identidade', 8, prob('esticada', [e.secao], e.res, L.esticada, `Foto esticada ${onde}${lista([e.secao])}: o arquivo tem ${Math.round(e.res * 100)}% da resolução em que aparece.`));
+      teto('identidade', 8, prob('esticada', [e.secao], e.res, L.esticada, `Foto esticada ${onde}${lista([e.secao])}: o arquivo tem ${Math.round(e.res * 100)}% da resolução em que aparece.`), 'esticada');
       break;
     }
     const t = m.textos || {};
@@ -469,7 +469,7 @@ function avaliar(medidas, limites = LIMITES) {
       if (a.nSemAlt) falhas.push(`${a.nSemAlt} imagem(ns) sem texto alternativo`);
       if (a.nSemNome) falhas.push(`${a.nSemNome} botão(ões) ou link(s) sem nome (${a.semNome.slice(0, 2).join(', ')})`);
       if (a.nRepetidos) falhas.push(`${a.nRepetidos} id(s) repetido(s) (${a.repetidos.slice(0, 2).join(', ')})`);
-      if (falhas.length) teto('funcionalidades', 8, prob('acessibilidade', [], falhas.length, 0, `Acessibilidade: ${falhas.join('; ')}.`));
+      if (falhas.length) teto('funcionalidades', 8, prob('acessibilidade', [], falhas.length, 0, `Acessibilidade: ${falhas.join('; ')}.`), 'acessibilidade');
       if (a.h1 !== undefined && a.h1 !== 1) avisos.push(`Títulos: ${a.h1} título(s) principal(is) (h1) na página; o certo é um.`);
       if (a.pulos && a.pulos.length) avisos.push(`Títulos pulando nível: ${a.pulos.join(', ')}.`);
     }
@@ -545,4 +545,40 @@ function curto(p) {
   }
 }
 
-module.exports = { LIMITES, coletarNaPagina, focoVisivel, medir, analisar, avaliar, ajustar, resumo, compacto, uniao, gravidade, deEstrutura, curto };
+// ─── Medição sem correção possível (src/previa.js) ─────────────────────────────
+/**
+ * Os problemas de estrutura que a revisão da IA decide pelas capturas quando a correção automática não acha outra
+ * estrutura (ou a ajustada não mede melhor): o trecho sem foto, os convites longe e a primeira dobra sem botão. O espaço
+ * vazio, as laterais vazias e a foto esticada continuam limitando a nota.
+ */
+const SEM_CORRECAO = ['sem_foto', 'convites', 'dobra'];
+/**
+ * A conferência sem os tetos dos tipos de problema sem correção possível (tipos: Set ou lista de SEM_CORRECAO): os tetos
+ * e os motivos são refeitos a partir dos de antes das medições daqui (odonto.gerais, guardados em src/site/qa.js) e
+ * dos que ficam; os textos dos que saem passam dos avisos para semCorrecao (a revisão avalia pelas capturas). Sem as
+ * medições daqui ou sem nada a tirar, devolve a mesma conferência.
+ */
+function semTetos(conf, tipos) {
+  const od = conf && conf.odonto;
+  const fora = new Set([...(tipos || [])].filter(t => SEM_CORRECAO.includes(t)));
+  if (!od || !od.gerais || !Array.isArray(od.tetos) || !fora.size) return conf;
+  const sai = od.tetos.filter(t => fora.has(t.tipo));
+  if (!sai.length) return conf;
+  const ficam = od.tetos.filter(t => !fora.has(t.tipo));
+  const tetos = { ...od.gerais.tetos };
+  const motivosTeto = JSON.parse(JSON.stringify(od.gerais.motivosTeto || {}));
+  for (const t of ficam) {
+    tetos[t.criterio] = Math.min(tetos[t.criterio] ?? 10, t.nota);
+    const m = motivosTeto[t.criterio] || (motivosTeto[t.criterio] = []);
+    if (!m.includes(t.motivo) && m.length < 4) m.push(t.motivo);
+  }
+  const textosQueFicam = new Set(ficam.map(t => t.motivo));
+  const textos = [...new Set(sai.map(t => t.motivo))].filter(t => !textosQueFicam.has(t));
+  return {
+    ...conf, tetos, motivosTeto,
+    avisos: (conf.avisos || []).filter(a => !textos.includes(a)),
+    semCorrecao: [...new Set([...(conf.semCorrecao || []), ...textos])]
+  };
+}
+
+module.exports = { LIMITES, SEM_CORRECAO, coletarNaPagina, focoVisivel, medir, analisar, avaliar, ajustar, resumo, compacto, uniao, gravidade, deEstrutura, curto, semTetos };
