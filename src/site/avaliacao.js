@@ -221,6 +221,11 @@ function pedido(lead, conf, pasta, { padrao = null, vizinhos = [], historico = n
     textos.length ? `<textos_da_pagina>\n${textos.map(t => `${t.rotulo}${t.titulo ? ` (${t.titulo})` : ''}:\n${t.texto}`).join('\n\n')}\n</textos_da_pagina>` : 'Os textos da página não foram lidos nesta conferência: avalie os textos pelas capturas.',
     lead && NICHOS[lead.segment] ? `Este site é do nicho: ${NICHOS[lead.segment]}` : ''
   ];
+  // As fotos do Google aparecem ao vivo só para quem abre o site: a conferência recebe um bloco neutro no lugar de cada
+  // uma (a regra do Google não permite mandar as fotos para a IA)
+  if (lead && lead.previa && Array.isArray(lead.previa.fotos) && lead.previa.fotos.length) {
+    partes.push('Fotos do Google: os blocos cinza com o ícone de foto são as fotos do Google da empresa, que o site mostra ao vivo para quem abre (a regra do Google não permite mandar essas fotos para análise), e "Autor da foto" é o lugar do nome de quem publicou. Não desconte pelos blocos cinza nem pela cor deles: avalie o lugar, o tamanho e o recorte de cada foto na página, e não a foto em si.');
+  }
   if (lead && lead.segment === 'odontologia') {
     partes.push('Odontologia: as imagens com o selo "Imagem ilustrativa" vêm de um banco de imagens licenciado e são de propósito (sem foto boa do consultório, o site usa uma imagem marcada). Não desconte por serem ilustrativas. Desconte em personalização e em textos se uma delas aparecer no lugar do dentista, da equipe ou da estrutura do consultório, como resultado de tratamento, ou sem o selo. Sem retrato autorizado, o dentista aparece num bloco tipográfico e a equipe em placas numeradas, sem rosto: também é de propósito.');
   }

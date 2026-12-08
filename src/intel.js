@@ -80,6 +80,12 @@ function normalizeInstagram(raw) {
   return `https://www.instagram.com/${s}/`;
 }
 
+/** Quantas fotos a empresa tem no Google (só a contagem fica guardada: lead.fotosGoogle; antes da regra, lead.photos). */
+function fotosNoGoogle(lead) {
+  const c = lead && lead.fotosGoogle;
+  return c && Number.isFinite(Number(c.total)) ? Number(c.total) : ((lead && lead.photos) || []).length;
+}
+
 /**
  * Nota de 0 a 100 e os motivos. Alta >= 70, Média >= 45, Baixa < 45.
  */
@@ -105,7 +111,7 @@ function score(lead) {
   if (Number(lead.rating) >= 4.5) add(15, `Nota ${lead.rating}`);
   else if (Number(lead.rating) >= 4) add(8, `Nota ${lead.rating}`);
 
-  if ((lead.photos || []).length >= 3) add(10, 'Tem fotos no Google');
+  if (fotosNoGoogle(lead) >= 3) add(10, 'Tem fotos no Google');
 
   s = Math.max(0, Math.min(100, s));
   return { score: s, level: s >= 70 ? 'alta' : s >= 45 ? 'media' : 'baixa', site, reasons };

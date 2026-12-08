@@ -42,6 +42,8 @@ const ESTILO = ['tipografia', 'detalhe', 'titulos', 'botao_forma', 'botao_preenc
   'foto_tratamento', 'foto_enquadramento', 'elementos', 'cabecalho', 'barra_celular', 'secundario', 'modo', ...Object.keys(CORES)];
 const ABERTURA = ['primeira_dobra', 'capa', 'foco', 'cabecalho', 'barra_celular', 'titulo', 'subtitulo', 'cta', 'rotulo'];
 // Os textos que não são para reescrever (ícones, a origem dos itens e as categorias que ligam os itens às abas)
+// As fotos do site vindas do Google (as guardadas só com a posição na lista do Google e a orientação)
+const ehDoGoogle = (f) => Boolean(f) && (!f.origem || f.origem === 'google');
 const NAO_TEXTO = new Set(['icone', 'origem', 'categoria', 'categorias', 'acao', 'uso', 'n']);
 const MAX_OPERACOES = 12;
 
@@ -339,6 +341,9 @@ function aplicar(lead, projeto, operacoes, ctx = {}) {
       const n = Number(op.valor);
       const foto = (p.direcao.fotos || []).find(f => f.n === n);
       if (!Number.isInteger(n) || n < 1 || n > totalFotos) return recusa(op, `a foto ${op.valor} não existe`);
+      // As fotos do Google não são vistas pela IA (na conferência elas são blocos neutros): a capa segue a regra fixa
+      // (src/site/fotos-vivo.js capaPelaRegra), e o corretor não a troca
+      if (ehDoGoogle(((lead.previa && lead.previa.fotos) || [])[n - 1])) return recusa(op, 'a capa com foto do Google segue a regra fixa (a IA não vê as fotos do Google)');
       if (foto && foto.uso === 'nao_usar') return recusa(op, `a foto ${n} foi marcada para não usar`);
       if (p.direcao.capa === n) return recusa(op, `a capa já é a foto ${n}`);
       const antes = p.direcao.capa;

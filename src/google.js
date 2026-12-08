@@ -7,20 +7,18 @@
  * - Text Search: até 20 empresas por página, no máximo 3 páginas (60) por busca.
  * - Pede TODOS os dados úteis de cada empresa: contato, endereço, horário, avaliações,
  *   fotos, serviços (delivery, retirada...), formas de pagamento, estacionamento, acessibilidade.
- * - Fotos: baixadas pelo servidor (a chave nunca vai para o navegador) e guardadas em cache.
+ * - Fotos: só a contagem fica guardada (fotosGoogle: quantas e quantas a própria empresa publicou). As fotos são
+ *   pedidas ao Google na hora de mostrar (src/fotos-google.js), sem cópia no servidor, como o Google exige.
  */
-const fs = require('fs');
-const path = require('path');
-const crypto = require('crypto');
 const storage = require('./storage');
 const leads = require('./leads');
 const { BY_ID } = require('./segments');
 const cities = require('./cities');
 const intel = require('./intel');
+const regras = require('./ia-regras');
 
 const BASE_URL = () => (process.env.PLACES_BASE_URL || 'https://places.googleapis.com/v1').trim().replace(/\/+$/, '');
 const REDO_AFTER_DAYS = 30; // depois disso, uma busca igual pode ser refeita (empresas novas)
-const PHOTO_CACHE_DAYS = 30;
 
 // Campos pedidos ao Google (sem o prefixo "places.")
 const FIELDS = [
@@ -150,12 +148,11 @@ function toLead(place, segment) {
       when: r.relativePublishTimeDescription || '',
       at: r.publishTime || ''
     })),
-    photos: (place.photos || []).slice(0, 10).map(p => ({
-      name: p.name,
-      width: p.widthPx || null,
-      height: p.heightPx || null,
-      authors: (p.authorAttributions || []).map(a => ({ name: a.displayName || '', uri: a.uri || '' }))
-    })),
+    // Só a contagem (o Google não permite guardar as fotos, os nomes delas nem os autores)
+    fotosGoogle: regras.contarFotos({
+      name: place.displayName?.text || '',
+      photos: (place.photos || []).slice(0, 10).map(p => ({ authors: (p.authorAttributions || []).map(a => ({ name: a.displayName || '' })) }))
+    }),
     fetchedAt: new Date().toISOString()
   };
 }
@@ -249,39 +246,4 @@ async function refresh(id) {
   });
 }
 
-// ─── Fotos ────────────────────────────────────────────────────────────────────
-
-const PHOTO_NAME = /^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+$/;
-const PHOTO_DIR = path.join(storage.DATA_DIR, 'photos');
-
-const IMAGE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
-
-/**
- * Devolve { file, type } de uma foto em cache (baixa do Google se ainda não tiver).
- * width: 400 (miniatura) ou 1200 (tamanho grande).
- */
-async function photo(name, width) {
-  if (!PHOTO_NAME.test(String(name || ''))) throw Object.assign(new Error('Foto inválida.'), { status: 400 });
-  if (!isConfigured()) throw Object.assign(new Error('Sem chave do Google.'), { status: 503 });
-  // 400 para a lista, 1200 para ampliar, 1600 para usar no site do cliente
-  const w = Number(width) >= 1400 ? 1600 : Number(width) >= 800 ? 1200 : 400;
-  const base = path.join(PHOTO_DIR, crypto.createHash('sha1').update(`${name}|${w}`).digest('hex'));
-  for (const [type, ext] of Object.entries(IMAGE_TYPES)) {
-    try {
-      const st = fs.statSync(`${base}.${ext}`);
-      if (Date.now() - st.mtimeMs < PHOTO_CACHE_DAYS * 86400000) return { file: `${base}.${ext}`, type };
-    } catch (e) { /* não está em cache */ }
-  }
-  const res = await fetch(`${BASE_URL()}/${name}/media?maxWidthPx=${w}`, { headers: { 'X-Goog-Api-Key': apiKey() } });
-  const type = String(res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-  if (!res.ok || !IMAGE_TYPES[type]) throw Object.assign(new Error(`Foto indisponível (HTTP ${res.status}).`), { status: 502 });
-  const buf = Buffer.from(await res.arrayBuffer());
-  fs.mkdirSync(PHOTO_DIR, { recursive: true });
-  const file = `${base}.${IMAGE_TYPES[type]}`;
-  const tmp = `${file}.tmp-${process.pid}`;
-  fs.writeFileSync(tmp, buf);
-  fs.renameSync(tmp, file);
-  return { file, type };
-}
-
-module.exports = { run, plan, refresh, photo, isConfigured, log, toLead, FIELDS };
+module.exports = { run, plan, refresh, isConfigured, log, toLead, FIELDS };

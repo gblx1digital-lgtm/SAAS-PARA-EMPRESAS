@@ -33,6 +33,9 @@ const whatsapp = require('./whatsapp');
 const pj = require('./site/projeto');
 const pagina = require('./site/pagina');
 const fotos = require('./site/fotos');
+const migracaoFotos = require('./migracao-fotos-google');
+const fotosGoogle = require('./fotos-google');
+const fotosVivo = require('./site/fotos-vivo');
 const qa = require('./site/qa');
 const revisao = require('./site/revisao');
 const exportador = require('./site/exportar');
@@ -119,6 +122,29 @@ function urlEnviavel(lead) { return pronta(lead) ? urlPublica(lead) : ''; }
 /** Barbearia: o painel do dono da demonstração (o segundo link da mensagem). Os outros nichos não têm painel. */
 const urlPainel = (lead) => (lead && lead.previa && pj.segmentoDe(lead).agenda && urlPublica(lead) ? `${urlPublica(lead)}/painel` : '');
 function urlPainelEnviavel(lead) { return pronta(lead) ? urlPainel(lead) : ''; }
+
+/**
+ * A prévia do link na mensagem do WhatsApp, feita aqui: o título e a descrição da própria página (os mesmos do
+ * og:title e do og:description), sem miniatura. Assim o WhatsApp não vai buscar a página nem a imagem dela (a foto da
+ * abertura pode ser do Google, e a regra do Google não permite copiar a foto). null: sem prévia nenhuma (a mensagem não
+ * tem o link do site).
+ */
+function previaDoLink(lead, texto) {
+  const pv = lead && lead.previa;
+  const urls = String(texto || '').match(/https?:\/\/[^\s<>"']+/g) || [];
+  const url = pv && pv.slug ? urls.find(u => u.includes(`/p/${pv.slug}`)) : '';
+  const ab = pv && pv.projeto && pv.projeto.textos && pv.projeto.textos.abertura;
+  if (!url || !ab) return null;
+  const limpo = (x) => String(x || '').replace(/\*/g, '').replace(/\s+/g, ' ').trim();
+  const titulo = limpo(ab.titulo);
+  const sub = limpo(ab.subtitulo);
+  return {
+    'canonical-url': url,
+    'matched-text': url,
+    title: `Demonstração do site — ${regras.nomeCurto(lead.name)}`.slice(0, 120),
+    description: [titulo, sub].filter(Boolean).join('. ').slice(0, 300)
+  };
+}
 const urlLocal = (slug) => `http://127.0.0.1:${process.env.PORT || 3000}/p/${slug}`;
 
 function porSlug(slug) {
@@ -132,15 +158,15 @@ function novoSlug(lead) {
   return `${nome}-${sorte}`;
 }
 
-/** Até 8 fotos: primeiro as publicadas pela própria empresa, depois as dos clientes. */
-function escolherFotos(lead) {
-  const nomes = [regras.semAcento(lead.name), regras.semAcento(regras.nomeCurto(lead.name))];
-  const lista = (lead.photos || []).map((p, i) => {
-    const autor = (p.authors || []).map(a => a.name).filter(Boolean).join(', ');
-    const daEmpresa = (p.authors || []).some(a => a.name && nomes.includes(regras.semAcento(a.name)));
-    return { i, autor, daEmpresa };
-  });
-  return [...lista.filter(f => f.daEmpresa), ...lista.filter(f => !f.daEmpresa)].slice(0, MAX_FOTOS);
+/**
+ * Até 8 fotos da lista ao vivo do Google (src/fotos-google.js vivo), só pelos dados (a IA não vê as fotos do Google):
+ * primeiro as publicadas pela própria empresa, depois as dos clientes. Na odontologia, só as da própria clínica (as de
+ * clientes podem mostrar pacientes). Devolve [{ j, w, h, o, daEmpresa }] (j: a posição na lista do Google).
+ */
+function escolherFotos(lead, lista) {
+  const todas = fotosVivo.daLista(lista, lead);
+  const deClientes = ehOdonto(lead) ? [] : todas.filter(f => !f.daEmpresa);
+  return [...todas.filter(f => f.daEmpresa), ...deClientes].slice(0, MAX_FOTOS);
 }
 
 /** Quem prospecta (para o botão "Gostou? Fale com..."): seu nome e o número do chip conectado. */
@@ -610,46 +636,40 @@ async function montar(lead, { motivo }) {
   lead.montagem = { inicio: new Date().toISOString(), motivo };
   storage.save('leads');
   const antes = lead.previa || null;
-  const v2 = antes && antes.versao === 2 ? antes : null;
   const slug = (antes && antes.slug) || novoSlug(lead);
   let custo = 0;
   const avisos = [];
 
-  // 1. Fotos (as já preparadas são reaproveitadas ao refazer)
+  // 1. Fotos do Google: a lista ao vivo (src/fotos-google.js), só na memória. A IA não vê as fotos (regra do Google): a
+  // escolha, a capa e o lugar de cada uma vêm só do tamanho, da orientação e de quem publicou. No site ficam guardadas
+  // só a posição de cada foto na lista do Google e a orientação ({ i, o }); a página pede a lista de novo a cada visita
   etapa(lead, 'fotos');
-  let prontas = v2 && fotos.aindaValem(slug, lead, v2.fotos) ? v2.fotos : null;
-  // Barbearia e pizzaria do motor novo (ela também tira as fotos quase iguais pela assinatura): fotos preparadas antes
-  // da assinatura ganham a assinatura agora (lida do disco, sem baixar de novo). A odontologia segue como estava.
-  if (prontas && (pj.segmentoDe(lead).agenda || (lead.segment === 'pizzaria' && motor.ligado(lead))) && prontas.some(f => !f.dh)) {
-    try { prontas = await fotos.assinar(slug, prontas); } catch (e) { /* sem assinatura: o site só não tira as quase iguais */ }
-  }
-  if (!prontas) {
-    const escolhidas = escolherFotos(lead);
-    try { prontas = escolhidas.length ? await fotos.preparar(slug, lead, escolhidas) : []; } catch (e) {
-      prontas = [];
-      avisos.push(`As fotos não ficaram prontas (${String(e.message || e).slice(0, 120)}).`);
-    }
-    if (escolhidas.length && prontas.length < escolhidas.length) avisos.push(`${escolhidas.length - prontas.length} foto(s) do Google não puderam ser baixadas.`);
-  }
-  const imagens = fotos.miniaturas(slug, prontas.length);
+  const lista = await fotosGoogle.vivo(lead.placeId);
+  const escolhidas = escolherFotos(lead, lista);
+  if (!lista && fotosGoogle.configurado() && regras.contarFotos(lead).total) avisos.push('O Google não mandou a lista de fotos agora: o site saiu sem as fotos do Google.');
+  const prontas = escolhidas.map(f => ({ i: f.j, o: f.o }));
+  // Os dados das fotos para a IA e para o motor: o tamanho, a orientação e se a própria empresa publicou (nada além disso)
+  const dadosFotos = escolhidas.map(f => ({ o: f.o, w: f.w, h: f.h, daEmpresa: f.daEmpresa }));
 
   // 2. Projeto da IA (ou o padrão do nicho). Com o motor novo ligado no nicho, o pedido novo: a direção criativa
   // própria da empresa, a partir da lista curta de direções pelos dados dela e dos DNAs dos últimos sites
   etapa(lead, 'projeto');
   let projeto;
   let origem = 'ia';
-  const ctxV3 = motor.ligado(lead) ? motor.contexto(lead, { fotos: prontas }) : null;
+  const ctxV3 = motor.ligado(lead) ? motor.contexto(lead, { fotos: dadosFotos }) : null;
   let bruto = {}; // a direção criativa como a IA mandou (o motor confere e completa)
   try {
+    // As fotos vão só como dados (semImagens): nenhuma imagem do Google segue para a IA
     const r = ctxV3
-      ? await ia.projetarSiteV3(lead, { fotos: prontas, imagens, contexto: ctxV3, motivo })
-      : await ia.projetarSite(lead, { fotos: prontas, imagens, recentes: recentes(lead), motivo });
-    projeto = r.projeto;
+      ? await ia.projetarSiteV3(lead, { fotos: dadosFotos, semImagens: true, contexto: ctxV3, motivo })
+      : await ia.projetarSite(lead, { fotos: dadosFotos, semImagens: true, recentes: recentes(lead), motivo });
+    // A capa e o lugar das fotos pela regra fixa; o texto alternativo neutro (a IA não viu as fotos)
+    projeto = fotosVivo.fotosNaRegra(r.projeto, lead, dadosFotos);
     if (ctxV3) bruto = r.bruto || {};
     custo += r.custo;
   } catch (e) {
     if (FATAIS.includes(e.tipo)) { if (!antes) fotos.apagar(slug); throw e; }
-    projeto = pj.projetoPadrao(lead, { totalFotos: prontas.length });
+    projeto = fotosVivo.fotosNaRegra(pj.projetoPadrao(lead, { totalFotos: prontas.length }), lead, dadosFotos);
     origem = 'padrao';
     avisos.push(`A IA não montou o projeto (${String(e.message || e).slice(0, 160)}). Entrou o projeto padrão do nicho.`);
   }
@@ -765,19 +785,19 @@ async function montar(lead, { motivo }) {
       // novo: a IA recebe o resumo da direção (sem o estilo exclusivo) e os textos, e pode mudar a direção visual
       let estM;
       if (DNA.criativoDe(atual)) {
-        const ctx = ctxV3 || motor.contexto(lead, { fotos: prontas });
+        const ctx = ctxV3 || motor.contexto(lead, { fotos: dadosFotos });
         // Personalização abaixo de 9: a direção dos 2 sites anteriores mais parecidos, para a composição se afastar deles
         const pers = base.qualidade.notas.personalizacao;
         const vizinhos = pers && pers.nota !== null && pers.nota < revisao.META && base.qa.assinatura
           ? SEM.paraIAPersonalizacao(SEM.maisParecidos(base.qa.assinatura, DNA.criativoDe(atual), SEM.vizinhos(lead, leads.all()), 2)) : '';
         const avisoSem = [baseParecida ? SEM.paraIA(base.sem) : '', vizinhos].filter(Boolean).join('\n');
-        const r = await ia.projetarSiteV3(lead, { fotos: prontas, imagens, contexto: ctx, anterior: { criativo: atual.criativo, textos: atual.textos }, problemas, revisao: base.rev ? base.rev.resumo : '', parecido: avisoSem, motivo: 'melhoria' });
+        const r = await ia.projetarSiteV3(lead, { fotos: dadosFotos, semImagens: true, contexto: ctx, anterior: { criativo: atual.criativo, textos: atual.textos }, problemas, revisao: base.rev ? base.rev.resumo : '', parecido: avisoSem, motivo: 'melhoria' });
         custo += r.custo;
-        estM = motor.criar(lead, r.projeto, { bruto: r.bruto, ctx, origem: 'ia', restricoes });
+        estM = motor.criar(lead, fotosVivo.fotosNaRegra(r.projeto, lead, dadosFotos), { bruto: r.bruto, ctx, origem: 'ia', restricoes });
       } else {
-        const r = await ia.projetarSite(lead, { fotos: prontas, imagens, anterior: atual, problemas, revisao: base.rev ? base.rev.resumo : '', motivo: 'melhoria', ...(ehOdonto(lead) ? { recentes: recentes(lead) } : {}) });
+        const r = await ia.projetarSite(lead, { fotos: dadosFotos, semImagens: true, anterior: atual, problemas, revisao: base.rev ? base.rev.resumo : '', motivo: 'melhoria', ...(ehOdonto(lead) ? { recentes: recentes(lead) } : {}) });
         custo += r.custo;
-        estM = estruturar(lead, r.projeto, { restricoes });
+        estM = estruturar(lead, fotosVivo.fotosNaRegra(r.projeto, lead, dadosFotos), { restricoes });
       }
       atual = estM.projeto;
       origem = 'ia';
@@ -918,6 +938,13 @@ function versoes(lead) {
 
 /** Ao iniciar: prévias antigas ganham projeto (sem IA) e montagens interrompidas viram erro. */
 function iniciar() {
+  // Uma vez só: as fotos do Google deixam de ficar guardadas no servidor (src/migracao-fotos-google.js). Roda antes de
+  // qualquer outra coisa mexer nas empresas (tudo aqui é síncrono: nenhuma alteração entra no meio)
+  try {
+    migracaoFotos.migrar({ pastasCopia: PASTAS_COPIA, padrao: padraoQ });
+  } catch (e) {
+    console.error('[fotos do Google] a migração falhou (tenta de novo no próximo início):', e.message);
+  }
   let mudou = false;
   for (const l of leads.all()) {
     // O sistema reiniciou no meio de um "refazer" do robô (o padrão novo, o motor novo ou a correção nova dos sites com 8):
@@ -1137,7 +1164,7 @@ function info(lead) {
       corrigir: ciclo.motivoParaNao(lead, 'ciclo'), reavaliar: ciclo.motivoParaNao(lead, 'reavaliar'),
       esperaRobo: esperaQualidade(lead)
     },
-    capturas: (p.capturas || []).map(nome => ({ nome, url: capturaUrl(lead, nome) })),
+    capturas: (p.capturas || []).map(nome => ({ nome, url: capturaUrl(lead, nome) })), capturasApagadas: Boolean(p.capturasApagadas),
     validadaEm: p.validadaEm || null, linkErro: p.linkErro || '', desativadaEm: p.desativadaEm || null,
     analise: pr.analise ? { segmento: pr.analise.segmento, publico: pr.analise.publico, dor: pr.analise.dor, acao: pr.analise.acao, posicionamento: pr.analise.posicionamento, oportunidades: pr.analise.oportunidades } : null,
     estilo: pr.direcao ? pr.direcao.estilo : '', combinacao: pj.combinacao(pr, lead),
@@ -1247,7 +1274,9 @@ function motivoSemPadrao(lead) {
   if (p.desativadaEm) return 'O site está desativado.';
   if (!valida(lead) || p.arquivosApagados) return `O site venceu em ${dataBR(p.expiraEm)}: o padrão precisa de um site no ar.`;
   if (p.situacao === 'com_erro') return 'O site está com erro.';
-  if (!(p.capturas || []).length) return 'O site ainda não tem as capturas da conferência.';
+  // capturasApagadas: as capturas saíram na migração das fotos do Google (src/migracao-fotos-google.js), mas a conferência
+  // no navegador aconteceu; marcar captura o site de novo
+  if (!(p.capturas || []).length && !p.capturasApagadas) return 'O site ainda não tem as capturas da conferência.';
   return '';
 }
 
@@ -1309,6 +1338,23 @@ function tirarPadrao(lead) {
  */
 function padraoAutomatico({ nome = NOME_PADRAO_INICIAL } = {}) {
   if (padraoQ.atual() || padraoEmCaptura) return null;
+  // As capturas do padrão saíram (mostravam fotos do Google: src/migracao-fotos-google.js): o mesmo site é capturado de
+  // novo, uma vez (a conferência mostra blocos neutros no lugar das fotos do Google)
+  const rc = padraoQ.recapturar();
+  if (rc) {
+    padraoQ.recapturado();
+    const lead = leads.find(rc.leadId);
+    const motivo = !lead ? 'a empresa não está mais no sistema' : motivoSemPadrao(lead);
+    const falhou = (m) => {
+      padraoQ.registrarAutomatico({ feito: false, leadId: rc.leadId, nome: rc.nome || (lead && lead.name) || '', motivo: `As capturas do padrão saíram (tinham fotos do Google) e não deu para capturar o site de novo: ${m}. Marque o padrão de novo na ficha.` });
+      return null;
+    };
+    if (motivo) return falhou(motivo);
+    return marcarPadrao(lead, { automatico: rc.automatico }).then(
+      (r) => { if (rc.automatico) padraoQ.registrarAutomatico({ feito: true, leadId: lead.id, nome: lead.name }); return r; },
+      (e) => falhou(String(e.message || e).slice(0, 160))
+    );
+  }
   const est = padraoQ.automatico();
   if (est && est.feito) return null;
   const alvo = semAcento(nome);
@@ -1653,7 +1699,7 @@ function voltarCopia(lead, motivo, marca = 'refazerPadrao') {
 }
 
 module.exports = {
-  base, configurada, ligada, aprovarAntes, sitesPorDia, sitesHoje, limiteDoDia, valida, pronta, desativada, urlPublica, urlDe, urlEnviavel, urlPainel, urlPainelEnviavel, porSlug, escolherFotos,
+  base, configurada, ligada, aprovarAntes, sitesPorDia, sitesHoje, limiteDoDia, valida, pronta, desativada, urlPublica, urlDe, urlEnviavel, urlPainel, urlPainelEnviavel, previaDoLink, porSlug, escolherFotos,
   preparar, montando, criando: montando, prepararTudo, validarLink, revalidar, iniciar, limparVencidas,
   aprovada, aprovar, desaprovar, desativar, reativar, exportar, registrarAbertura, registrarAberturaPainel, registrarEnvio, arquivoCaptura, info, evento, estruturar, recentesArte,
   status, statusMontado, liberacao, textoLiberacao,

@@ -21,7 +21,8 @@ Antes de apagar, o sistema grava uma cópia em `backup/` (na pasta de dados). As
   - só Instagram, Facebook, WhatsApp ou link na bio;
   - só perfil em plataforma (iFood, Anota AI, Goomer, Doctoralia...).
 - **Ficha completa de cada empresa**, com tudo que o Google informa:
-  - até **10 fotos** (com ampliação) e até **5 avaliações** com texto (para conhecer a empresa e conversar com o dono; o site não mostra avaliações);
+  - quantas **fotos** a empresa tem no Google (até 10): o botão **Ver fotos do Google (ao vivo)** mostra as fotos na hora, com o crédito, sem guardar nada (veja [Fotos do Google ao vivo](#fotos-do-google-ao-vivo));
+  - até **5 avaliações** com texto (para conhecer a empresa e conversar com o dono; o site não mostra avaliações);
   - telefone (marca se é celular), link do WhatsApp, Instagram (quando é o link cadastrado; se não, um atalho para procurar);
   - endereço completo, bairro, CEP, coordenadas, link do Google Maps;
   - nota, número de avaliações, categoria, faixa de preço e descrição;
@@ -33,8 +34,8 @@ Antes de apagar, o sistema grava uma cópia em `backup/` (na pasta de dados). As
 - **Instagram encontrado por você**: na ficha, cole o @perfil ou o link (o código `?igsh=` é removido). Ele aparece no cartão, na busca e na planilha, e não é apagado quando você atualiza os dados do Google.
 - **Status e anotações**: Nova, Mensagem enviada, Respondeu, Negociando, Virou cliente, Não quer contato, Número sem WhatsApp e Descartada.
 - **Exportar planilha** (CSV, abre no Excel e no Google Planilhas) com todas as informações.
-- **Fotos e dados para o site**: na ficha, **Baixar fotos e dados para o site (.zip)** baixa todas as fotos em 1600 px e a ficha em texto (endereço, CEP, coordenadas, horário, link do Maps, Place ID). **Copiar dados** copia só a ficha, para colar numa conversa.
-- **Atualizar dados do Google** de uma empresa quando quiser (nota, fotos e avaliações novas), sem perder suas anotações.
+- **Dados para o site**: na ficha, **Baixar dados (.zip)** baixa a ficha em texto e em JSON (endereço, CEP, coordenadas, horário, link do Maps, Place ID). As fotos do Google não vão no arquivo: a regra do Google não permite baixar e guardar as fotos. **Copiar dados** copia só a ficha, para colar numa conversa.
+- **Atualizar dados do Google** de uma empresa quando quiser (nota, número de fotos e avaliações novas), sem perder suas anotações.
 - **WhatsApp automático** (opcional, conectado por QR Code): envia a primeira mensagem para as empresas sem site, uma por vez, com limites. **Cada mensagem é escrita pela IA só para aquela empresa**, com os dados reais dela. Quem responde aparece para você assumir a conversa. Veja abaixo.
 - **Mensagem de prospecção na ficha**: a IA escreve a mensagem da empresa; você edita se quiser e abre o WhatsApp com ela pronta.
 - **Site de demonstração feito pela IA para cada empresa**: a IA monta um site completo, com a cara da empresa. O sistema confere o site no navegador (celular, tablet e computador) e a IA dá nota de 0 a 10 em 10 critérios e escreve a mensagem com o link. Você aprova cada empresa antes do envio, vê quem abriu e exporta o site quando a empresa fechar.
@@ -44,7 +45,7 @@ Antes de apagar, o sistema grava uma cópia em `backup/` (na pasta de dados). As
 ## Publicar no Railway (cerca de 10 minutos)
 
 1. No Railway, abra o seu projeto e clique em **New → GitHub Repo → SAAS-PARA-EMPRESAS**. O Railway detecta o `Dockerfile`.
-2. No serviço criado: **Volumes → Add Volume**, com Mount Path `/data`. As empresas, as fotos e a conexão do WhatsApp ficam guardadas ali.
+2. No serviço criado: **Volumes → Add Volume**, com Mount Path `/data`. As empresas, os sites, as fotos enviadas pelos clientes e a conexão do WhatsApp ficam guardados ali (as fotos do Google não: elas aparecem ao vivo).
 3. Em **Variables**, adicione:
 
    | Variável | O que colocar |
@@ -70,7 +71,7 @@ Se você já tem a chave do Clinova, use a mesma. Para criar uma nova:
 ### Custo
 
 - Como o sistema pede **todos** os dados (fotos, avaliações, horário, serviços), cada consulta de busca entra na faixa mais completa da *Text Search* (Enterprise + Atmosphere). Cada consulta traz até 20 empresas.
-- As fotos são cobradas à parte (*Place Photos*), **só quando você abre** a lista ou a ficha, e ficam guardadas por 30 dias para não pagar de novo.
+- As fotos são cobradas à parte (*Place Photos*), **a cada foto mostrada** nos sites ou em **Ver fotos do Google**, dentro do limite de fotos por dia (veja [Fotos do Google ao vivo](#fotos-do-google-ao-vivo)). A lista de fotos de cada empresa é uma consulta sem custo.
 - O sistema não repete uma busca feita nos últimos 30 dias e para no limite de consultas que você escolher em cada rodada.
 - Confira os preços atuais e a cota gratuita na página de preços do Google Maps Platform.
 
@@ -289,10 +290,10 @@ O que a conferência não verificou conta como falha. Por isso, os sites feitos 
 
 **Exportar (.zip):** para quando a empresa fechar. O arquivo traz:
 - a **versão oficial** do site: sem a faixa da GBL, com o WhatsApp e o telefone de verdade e liberada para o Google;
-- o estilo, o script, as fontes e as fotos;
+- o estilo, o script e as fontes (e as fotos autorizadas pela empresa, quando houver). As fotos do Google não vão: a regra do Google não permite copiar as fotos para outro site, e o site oficial se ajusta sem elas;
 - um `LEIA-ME`, que explica como:
   - subir o site na Hostinger (`public_html`);
-  - trocar as fotos do Google pelas oficiais da empresa;
+  - colocar as fotos oficiais da empresa;
   - trocar os itens "exemplo" pelo cardápio e pelos preços reais;
   - na odontologia, colocar o CRO do responsável técnico.
 
@@ -301,7 +302,7 @@ O que a conferência não verificou conta como falha. Por isso, os sites feitos 
 - a conferência do navegador;
 - o robô que monta o cartão do link no WhatsApp.
 
-**Validade:** 30 dias, o mesmo prazo em que o sistema guarda as fotos do Google. Depois, o link mostra que expirou, com o botão para falar com você. Dá para refazer na ficha, com o mesmo link.
+**Validade:** 30 dias. Depois, o link mostra que expirou, com o botão para falar com você. Dá para refazer na ficha, com o mesmo link.
 
 **Configurações** (em **Mensagens e IA**):
 
@@ -311,6 +312,7 @@ O que a conferência não verificou conta como falha. Por isso, os sites feitos 
 | **IA dos sites** | Opus 5.5 |
 | **Sites novos por dia** | 20 (máximo 200) |
 | **Aprovar cada empresa antes do envio** | Ligado |
+| **Fotos do Google por dia** | 300 (máximo 5.000; 0 desliga as fotos do Google) |
 
 **Custo** (pago à Anthropic, aproximado):
 
@@ -323,7 +325,7 @@ O que a conferência não verificou conta como falha. Por isso, os sites feitos 
 - A metodologia nova (avaliação com evidências e correção em rodadas) custa mais por site: veja o custo em [Qualidade dos sites](#qualidade-dos-sites).
 - A 3ª rodada (só nos sites que ficariam com 8) soma cerca de US$ 0,10 a 0,20 em cada um. Refazer um site que ficou com 8 custa como um site novo (cerca de US$ 0,30 a 0,45), até 5 por dia.
 - Com 20 empresas por dia em dias úteis, o Opus 5.5 fica em uns US$ 130 a 200 por mês. Ajuste o **limite de gasto por mês** (em Mensagens e IA) ao que você quer gastar.
-- As fotos contam na cota de fotos do Google Places: até 8 por site, baixadas uma vez só.
+- As fotos do Google aparecem ao vivo em cada visita e contam no limite de fotos do Google por dia (veja [Fotos do Google ao vivo](#fotos-do-google-ao-vivo)). A IA não vê essas fotos.
 
 **Servidor:**
 - O `Dockerfile` instala o Chromium. A imagem fica uns 300 MB maior, e cada site usa uns 300 MB a mais de memória durante a conferência.
@@ -331,7 +333,7 @@ O que a conferência não verificou conta como falha. Por isso, os sites feitos 
 - Sem o Chromium, o site sai sem conferência e sem nota: fica **Abaixo do padrão** (status **Aguardando revisão manual**), e o modo automático não o envia.
 
 **Limitações:**
-- O Google não traz cardápio, preços nem logo. Por isso há os itens "exemplo" e o logo em texto, e a cor da marca é deduzida das fotos.
+- O Google não traz cardápio, preços nem logo. Por isso há os itens "exemplo" e o logo em texto, e a cor da marca é escolhida pelo segmento e pelo estilo (a IA não vê as fotos do Google).
 - As fotos do Google valem só para a demonstração. No site definitivo, use as fotos oficiais da empresa.
 - A nota é uma avaliação da IA somada às medições do navegador. Não é garantia de resultado.
 
@@ -844,6 +846,24 @@ Quando o consultório fecha e manda fotos, envie pela ficha, no quadro **Versão
 ## Fotos e avaliações no site do cliente
 
 As fotos e avaliações vêm do Google Maps e pertencem a quem as publicou. Use-as para **conhecer a empresa e montar a prévia**. O site não mostra avaliações. No site final, use fotos que o próprio cliente enviar (ou que ele autorize). Na odontologia, o envio já está na ficha: veja **Fotos autorizadas pelo consultório**.
+
+## Fotos do Google ao vivo
+
+As regras do Google Maps Platform só permitem guardar o **Place ID** de cada empresa. As fotos, os nomes das fotos e os créditos não podem ficar guardados, e nada pode ser feito a partir delas (nem pela IA). Por isso:
+
+- **Nos sites de demonstração**, as fotos do Google aparecem **ao vivo**: a cada visita, o sistema pede a lista de fotos ao Google (consulta sem custo) e o navegador de quem abre vai direto à foto no Google. Nada fica guardado no servidor, e a chave do Google nunca sai dele.
+- **Cada foto leva o crédito**: "Google Maps", quem publicou (com o link do perfil) e o link para denunciar a foto. O crédito fica num selo por cima da foto, num canto livre, sem mudar o desenho da página. Na foto ampliada, ele aparece na legenda.
+- **A IA não vê as fotos do Google.** O lugar de cada foto no site vem só do tamanho e da orientação dela. O texto alternativo é neutro ("Foto 2 de <empresa>").
+- **Fora do site:** as fotos do Google não vão no .zip do site, nos dados da empresa nem na miniatura do link no WhatsApp (a mensagem leva uma prévia do link feita pelo sistema, com o título e a descrição da página).
+- **Se a foto sumir do Google** (ou o Google estiver fora do ar), o site sai sem ela, sem imagem quebrada.
+- **A conferência do sistema** (as capturas que vão para a IA avaliar) recebe blocos cinza no lugar das fotos do Google, sem pedir nada ao Google. Robôs (buscadores e leitores de link) não recebem as fotos.
+- **Na ficha**, o botão **Ver fotos do Google (ao vivo)** mostra as fotos na hora, com o crédito.
+
+**Limite e custo:** cada foto mostrada é cobrada pelo Google (*Place Photos*: cerca de US$ 7 por 1.000 fotos; as primeiras 1.000 do mês são grátis). O limite **Fotos do Google por dia** (em **Mensagens e IA**, padrão 300) segura o gasto em no máximo cerca de US$ 56 por mês. Quando o limite do dia acaba, os sites saem sem as fotos do Google até o dia seguinte (o desenho se ajusta, sem imagem quebrada). A conferência e os robôs não contam.
+
+**Prévias já enviadas:** o link e o desenho continuam os mesmos. Mudam três coisas: as fotos chegam ao vivo, com o crédito; os textos alternativos que a IA tinha escrito olhando as fotos saem; e as capturas antigas da conferência saem da ficha (elas mostravam fotos do Google). Essa limpeza acontece uma vez só, ao iniciar depois da atualização.
+
+**Recomendado:** no Google Cloud, em **Faturamento → Orçamentos e alertas**, um alerta de gasto na conta da chave.
 
 ## Rodar no computador (opcional)
 

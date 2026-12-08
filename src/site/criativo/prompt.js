@@ -293,15 +293,19 @@ const SCHEMA_V3 = obj({
  * anterior), problemas, revisao (o resumo da revisão) e parecido (o aviso da comparação com os sites anteriores).
  * Na reescrita dos textos: resposta (a resposta anterior, crua) e problemas.
  */
-function pedidoV3(lead, { fotos = [], curta = null, recentes = [], anterior = null, resposta = null, problemas = [], revisao = '', parecido = '' } = {}) {
+function pedidoV3(lead, { fotos = [], curta = null, recentes = [], anterior = null, resposta = null, problemas = [], revisao = '', parecido = '', semImagens = false } = {}) {
   const partes = [`<ficha>\n${regras.ficha(lead)}\n</ficha>`];
   const nome = regras.nomeCurto(lead && lead.name);
   if (pj.semPontoFinal(nome) !== nome) partes.push(`O nome da empresa termina com ponto ("${nome}"). Nos textos, escreva "${pj.semPontoFinal(nome)}", sem esse ponto, para não ficar um ponto no meio da frase.`);
+  // semImagens: as fotos do Google, sem as imagens (só os dados); sem a opção, o pedido de sempre (as imagens vão junto)
   partes.push(fotos.length
-    ? `Fotos recebidas (na ordem das imagens): ${fotos.map((f, i) => `Foto ${i + 1}${f.daEmpresa ? ' (publicada pela empresa)' : ' (publicada por cliente)'}`).join('; ')}. Use estes números em fotos.capa e em fotos.itens[].n.`
+    ? (semImagens
+      ? pj.textoFotosDoGoogle(fotos, lead, { capa: 'fotos.capa', itens: 'fotos.itens', abertura: 'a primeira dobra "tipografica"' })
+      : `Fotos recebidas (na ordem das imagens): ${fotos.map((f, i) => `Foto ${i + 1}${f.daEmpresa ? ' (publicada pela empresa)' : ' (publicada por cliente)'}`).join('; ')}. Use estes números em fotos.capa e em fotos.itens[].n.`)
     : 'Nenhuma foto da empresa: fotos.capa 0 e fotos.itens vazia. O sistema usa imagens ilustrativas onde couber; a primeira dobra "tipografica" também é uma boa escolha.');
   const lf = curta && curta.fotos;
-  if (lf && lf.total) {
+  // A leitura só existe com as fotos medidas (as do Google não são analisadas: a luz fica null)
+  if (lf && lf.total && lf.luz !== null && lf.luz !== undefined) {
     const luz = lf.luz < 0.22 ? 'escuras' : lf.luz > 0.6 ? 'claras' : 'de luz média';
     partes.push(`Leitura das fotos boas (${lf.total}): ${luz}, tons ${lf.clima}${lf.cores.length ? `; cores médias ${lf.cores.join(', ')}` : ''}.`);
   }

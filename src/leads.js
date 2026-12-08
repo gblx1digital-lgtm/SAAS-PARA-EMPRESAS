@@ -8,6 +8,7 @@ const storage = require('./storage');
 const { BY_ID, ANTIGOS, rotulo } = require('./segments');
 const intel = require('./intel');
 const { STATE_NAMES } = require('./cities');
+const { contarFotos } = require('./ia-regras');
 
 const STATUSES = {
   novo: 'Nova',
@@ -24,7 +25,7 @@ const STATUSES = {
 const GOOGLE_FIELDS = [
   'name', 'category', 'types', 'phone', 'phoneIntl', 'address', 'shortAddress', 'street', 'bairro', 'city', 'uf', 'cep',
   'lat', 'lng', 'plusCode', 'website', 'mapsUrl', 'rating', 'ratingCount', 'priceLevel', 'priceRange', 'businessStatus',
-  'hours', 'summary', 'services', 'payment', 'parking', 'accessibility', 'reviews', 'photos', 'fetchedAt'
+  'hours', 'summary', 'services', 'payment', 'parking', 'accessibility', 'reviews', 'fotosGoogle', 'fetchedAt'
 ];
 
 function all() { return storage.read('leads', []); }
@@ -61,6 +62,7 @@ function upsert(input) {
   const existing = byPlace(input.placeId);
   if (existing) {
     for (const f of [...GOOGLE_FIELDS, 'mobile']) if (data[f] !== undefined) existing[f] = data[f];
+    if (data.fotosGoogle !== undefined) delete existing.photos; // as fotos não ficam guardadas: só a contagem
     existing.updatedAt = new Date().toISOString();
     return 'updated';
   }
@@ -91,7 +93,7 @@ function filter(q = {}) {
     (!q.state || String(l.uf || '').toUpperCase() === String(q.state).toUpperCase()) &&
     (!q.city || norm(l.city) === norm(q.city)) &&
     (!q.mobile || l.mobile) &&
-    (!q.photos || (l.photos || []).length > 0) &&
+    (!q.photos || contarFotos(l).total > 0) &&
     (!minRating || Number(l.rating) >= minRating) &&
     (!maxRating || (Number(l.rating) > 0 && Number(l.rating) <= maxRating)) &&
     (!q.complaints || intel.complaints(l).length > 0) &&
@@ -108,7 +110,7 @@ function summary(l, i) {
     id: l.id, name: l.name, segment: l.segment, category: l.category, phone: l.phone, mobile: l.mobile,
     bairro: l.bairro, city: l.city, uf: l.uf, address: l.shortAddress || l.address, website: l.website, mapsUrl: l.mapsUrl,
     rating: l.rating, ratingCount: l.ratingCount, priceLevel: l.priceLevel, status: l.status, notes: l.notes,
-    photo: (l.photos || [])[0]?.name || '', photoCount: (l.photos || []).length, reviewCount: (l.reviews || []).length,
+    photoCount: contarFotos(l).total, reviewCount: (l.reviews || []).length,
     instagram: intel.instagramOf(l), complaintCount: intel.complaints(l).length, intel: i,
     contactedAt: l.contactedAt || null, contactedVia: l.contactedVia || '', autoSkip: Boolean(l.autoSkip),
     lastReply: l.lastReply || null,
@@ -151,7 +153,7 @@ function stats() {
       if (l.city) (citiesByState[l.uf] = citiesByState[l.uf] || new Set()).add(l.city);
     }
     if (l.mobile) mobile++;
-    if ((l.photos || []).length) withPhotos++;
+    if (contarFotos(l).total) withPhotos++;
   }
   const cities = Object.fromEntries(Object.entries(citiesByState).map(([uf, s]) => [uf, [...s].sort()]));
   return { total: list.length, noSite: list.length - bySite.proprio, mobile, withPhotos, bySegment, bySite, byState, byStatus, cities };
@@ -259,7 +261,7 @@ function toCsv(q = {}) {
     l.website, l.address, l.bairro, l.city, l.uf, l.cep, l.lat, l.lng, l.rating || '', l.ratingCount || '',
     intel.complaints(l).map(r => `${r.rating}★ ${r.author}: ${r.text}`).join(' | '),
     l.priceLevel || (l.priceRange ? `R$ ${l.priceRange.start ?? ''}–${l.priceRange.end ?? ''}` : ''),
-    (l.hours || []).join(' | '), l.summary, yes(l.services), yes(l.payment), (l.photos || []).length,
+    (l.hours || []).join(' | '), l.summary, yes(l.services), yes(l.payment), contarFotos(l).total,
     STATUSES[l.status] || l.status,
     l.contactedAt ? `${new Date(l.contactedAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}${l.contactedVia === 'automatico' ? ' (automático)' : ''}` : '',
     l.lastReply ? l.lastReply.text : '', l.notes, l.mapsUrl

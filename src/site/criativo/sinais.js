@@ -119,7 +119,8 @@ function corDaFoto(dh) {
 
 /**
  * O que as fotos reais dizem: quantas há (e quantas são da própria empresa), a luz média e o clima das cores.
- * fotos: as fotos preparadas da prévia ({ daEmpresa, w, h, luz, dh }).
+ * fotos: as fotos preparadas da prévia ({ daEmpresa, w, h, luz, dh }) ou os dados das fotos do Google ao vivo ({ daEmpresa,
+ * w, h }: sem a luz e sem as cores, que não podem ser medidas; a luz fica null e o clima, "sem fotos").
  */
 function leituraDasFotos(fotos = []) {
   const boas = fotos.filter(f => f && f.w >= 600 && f.h >= 400);
@@ -140,7 +141,8 @@ function leituraDasFotos(fotos = []) {
   return {
     total: boas.length,
     daEmpresa: boas.filter(f => f.daEmpresa).length,
-    luz: Math.round(media(boas.map(f => Number(f.luz) || 0)) * 1000) / 1000,
+    // Sem a luz de nenhuma foto (as fotos do Google não são analisadas: src/fotos-google.js), a luz fica desconhecida
+    luz: boas.some(f => Number.isFinite(f.luz)) ? Math.round(media(boas.map(f => Number(f.luz) || 0)) * 1000) / 1000 : null,
     clima,
     cores: cores.slice(0, 6).map(c => c.hex)
   };

@@ -482,18 +482,20 @@ for (const c of CASOS) {
     visPad.every(d => d.estilo && bb.identidadeDe(d) === bb.identidadeDe({ fontes: d.fontes })) && pj.projetoPadrao(fx.PIZZARIA, { totalFotos: 0 }).direcao.estilo === '',
     visPad.map(d => `${d.estilo}/${d.fontes}`).join(', '));
 
-  // Assinatura calculada de verdade, pela thread das fotos, num DATA_DIR temporário (outro processo)
+  // Assinatura calculada de verdade, pela thread das fotos, num DATA_DIR temporário (outro processo).
+  // As fotos do Google não são mais preparadas nem guardadas (regra do Google): a assinatura vale para as fotos
+  // autorizadas (hoje, as do consultório), que passam pela mesma thread.
   const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'gbl-assinatura-'));
   const codigo = `
     const path = require('path'); const fs = require('fs');
     const raiz = ${JSON.stringify(path.join(__dirname, '..'))};
     const { Jimp } = require(path.join(raiz, 'node_modules', 'jimp'));
     const fotos = require(path.join(raiz, 'src', 'site', 'fotos'));
+    const consultorio = require(path.join(raiz, 'src', 'agenda', 'fotos-consultorio'));
     const { distancia } = require(path.join(raiz, 'src', 'site', 'barbearia'));
     (async () => {
-      const dir = path.join(process.env.DATA_DIR, 'origem');
-      fs.mkdirSync(dir, { recursive: true });
       // Grade de 9 x 8 blocos cinza (vizinhos sempre bem diferentes), como a textura de uma foto
+      const W = 960, H = 720;
       const desenho = (semente) => {
         let r = semente >>> 0;
         const rnd = () => (r = (Math.imul(r, 1103515245) + 12345) >>> 0) / 4294967296;
@@ -502,34 +504,32 @@ for (const c of CASOS) {
           for (let i = 1; i < 9; i++) { let v; do { v = 20 + rnd() * 200; } while (Math.abs(v - linha[i - 1]) < 40); linha.push(v); }
           return linha;
         });
-        const img = new Jimp({ width: 480, height: 360, color: 0x000000ff });
+        const img = new Jimp({ width: W, height: H, color: 0x000000ff });
         const d = img.bitmap.data;
-        for (let y = 0; y < 360; y++) for (let x = 0; x < 480; x++) {
-          const v = Math.round(cel[Math.min(7, Math.floor(y / 45))][Math.min(8, Math.floor(x / (480 / 9)))]);
-          const i = (y * 480 + x) * 4;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const v = Math.round(cel[Math.min(7, Math.floor(y / (H / 8)))][Math.min(8, Math.floor(x / (W / 9)))]);
+          const i = (y * W + x) * 4;
           d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
         }
         return img;
       };
-      const arq = async (img, nome) => { const f = path.join(dir, nome); fs.writeFileSync(f, await img.getBuffer('image/jpeg', { quality: 80 })); return f; };
+      const jpeg = (img) => img.getBuffer('image/jpeg', { quality: 80 });
       const a = desenho(1);
-      const files = [await arq(a, 'a.jpg'), await arq(a.clone().brightness(0.9), 'a2.jpg'), await arq(desenho(2), 'b.jpg')];
-      const lead = { photos: files.map((f, i) => ({ name: 'places/x/photos/' + i })) };
-      const slug = 'teste-assinatura-abc123';
-      const prontas = await fotos.preparar(slug, lead, files.map((f, i) => ({ i })), { baixar: async (name) => ({ file: files[Number(name.split('/').pop())] }) });
+      const bufs = [await jpeg(a), await jpeg(a.clone().brightness(0.9)), await jpeg(desenho(2))];
+      const prontas = [];
+      for (const b of bufs) prontas.push(await consultorio.preparar('teste-assinatura', b, 'image/jpeg'));
       const dh = prontas.map(f => f.dh);
       const formato = dh.length === 3 && dh.every(h => /^[0-9a-f]{22}$/.test(h));
       const perto = distancia(dh[0], dh[1]);
       const longe = distancia(dh[0], dh[2]);
-      const assinadas = await fotos.assinar(slug, prontas.map(({ dh, ...f }) => f));
-      const doDisco = assinadas.every(f => /^[0-9a-f]{22}$/.test(f.dh)) && distancia(assinadas[0].dh, dh[0]) <= 10;
-      console.log(JSON.stringify({ ok: formato && perto <= 10 && longe > 10 && doDisco, perto, longe, dh }));
+      const semGoogle = !('preparar' in fotos) && !('miniaturas' in fotos) && !('arquivo' in fotos) && !fs.existsSync(path.join(process.env.DATA_DIR, 'photos'));
+      console.log(JSON.stringify({ ok: formato && perto <= 10 && longe > 10 && semGoogle, perto, longe, dh, semGoogle }));
     })().catch(e => { console.error(e); process.exit(1); });`;
   const r = require('child_process').spawnSync(process.execPath, ['-e', codigo], { env: { ...process.env, DATA_DIR: tmp }, encoding: 'utf8', timeout: 90000 });
   fs.rmSync(tmp, { recursive: true, force: true });
   let res = {};
   try { res = JSON.parse(String(r.stdout || '').trim().split('\n').pop()); } catch (e) { /* sem resultado */ }
-  check('fotos: a assinatura sai ao preparar (22 letras); a mesma foto mais escura fica perto e outra foto longe; as antigas ganham assinatura lida do disco',
+  check('fotos autorizadas: a assinatura sai ao preparar (22 letras); a mesma foto mais escura fica perto e outra foto longe; as fotos do Google não são mais preparadas nem guardadas',
     res.ok === true, `${String(r.stderr || '').slice(0, 300)} ${String(r.stdout || '').slice(0, 300)}`);
 }
 

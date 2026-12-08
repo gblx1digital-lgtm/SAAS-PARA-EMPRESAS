@@ -35,7 +35,7 @@ function ler() {
   if (cache !== undefined) return cache;
   try {
     const d = JSON.parse(fs.readFileSync(arquivo(), 'utf8'));
-    cache = d && d.atual && Array.isArray(d.atual.capturas) ? d : { atual: null, automatico: (d && d.automatico) || null };
+    cache = d && d.atual && Array.isArray(d.atual.capturas) ? d : { atual: null, automatico: (d && d.automatico) || null, ...(d && d.recapturar ? { recapturar: d.recapturar } : {}) };
   } catch (e) {
     cache = { atual: null, automatico: null };
   }
@@ -136,7 +136,29 @@ function arquivoCaptura(nome) {
   return fs.existsSync(f) ? f : '';
 }
 
+/**
+ * As capturas guardadas saem (migração das fotos do Google: elas mostravam fotos do Google). O padrão deixa de valer
+ * até o mesmo site ser capturado de novo (previa.padraoAutomatico, ao iniciar). Devolve { leadId, automatico } ou null.
+ */
+function semCapturas() {
+  const d = ler();
+  try {
+    for (const f of fs.readdirSync(pasta())) if (/\.jpe?g$/i.test(f)) fs.rmSync(path.join(pasta(), f), { force: true });
+  } catch (e) { /* sem pasta: nada a apagar */ }
+  const a = d.atual;
+  if (!a) return null;
+  gravar({ ...d, atual: null, recapturar: { leadId: a.leadId, nome: a.nome, automatico: Boolean(a.automatico), em: new Date().toISOString() } });
+  return { leadId: a.leadId, automatico: Boolean(a.automatico) };
+}
+/** O site a capturar de novo como padrão (depois de semCapturas), ou null. */
+const recapturar = () => ler().recapturar || null;
+/** A captura de novo foi tentada (deu certo ou não): não tenta outra vez. */
+function recapturado() {
+  const { recapturar: _r, ...resto } = ler();
+  gravar(resto);
+}
+
 /** Esquece o que está em memória (os testes trocam DATA_DIR e mexem nos arquivos). */
 function recarregar() { cache = undefined; }
 
-module.exports = { NICHO, pasta, atual, automatico, registrarAutomatico, guardar, tirar, paraRevisao, limites, arquivoCaptura, recarregar, MAX_PARTES, MAX_FOLHAS };
+module.exports = { NICHO, pasta, atual, automatico, registrarAutomatico, guardar, tirar, paraRevisao, limites, arquivoCaptura, semCapturas, recapturar, recapturado, recarregar, MAX_PARTES, MAX_FOLHAS };

@@ -24,7 +24,6 @@ function formatPhone(d) {
   if (!d) return '';
   return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
 }
-const photoUrl = (name, w = 400) => `/api/photo?name=${encodeURIComponent(name)}&w=${w}`;
 // Nichos antigos não são mais buscados, mas as empresas que tiveram contato continuam com o nome deles
 const segLabel = (id) => [...CONFIG.segments, ...(CONFIG.segmentosAntigos || [])].find(s => s.id === id)?.label || id;
 const stars = (r) => r ? `★ ${Number(r).toFixed(1).replace('.', ',')}` : 'sem nota';
@@ -114,12 +113,11 @@ function fillStateCity(s) {
 
 function card(l) {
   const site = l.intel.site;
-  const img = l.photo
-    ? `<img loading="lazy" src="${photoUrl(l.photo)}" alt="Foto de ${esc(l.name)}">`
-    : `<div class="no-photo">${esc(segLabel(l.segment))}</div>`;
+  // As fotos do Google não ficam guardadas (regra do Google): a lista mostra só quantas a empresa tem
+  const img = `<div class="no-photo">${esc(segLabel(l.segment))}</div>`;
   const wa = l.mobile ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" data-wa-open="${esc(l.id)}" href="https://wa.me/55${esc(l.phone)}">WhatsApp</a>` : '';
   return `<article class="emp" data-id="${esc(l.id)}">
-    <div class="emp-photo">${img}${l.photoCount > 1 ? `<span class="photo-count">${l.photoCount} fotos</span>` : ''}</div>
+    <div class="emp-photo">${img}${l.photoCount ? `<span class="photo-count">${l.photoCount >= 10 ? '10+' : l.photoCount} foto${l.photoCount > 1 ? 's' : ''} no Google</span>` : ''}</div>
     <div class="emp-body">
       <div class="emp-tags">
         <span class="tag seg-${esc(l.segment)}">${esc(segLabel(l.segment))}</span>
@@ -273,7 +271,10 @@ function capturasHtml(p) {
   const cap = (nome) => (p.capturas || []).find(c => c.nome === nome);
   const cel = cap('celular-topo.jpg');
   const pc = cap('computador-topo.jpg');
-  if (!cel && !pc) return p.qualidade && p.qualidade.semConferencia ? '<p class="muted small">Sem capturas: o navegador não está instalado no servidor.</p>' : '';
+  if (!cel && !pc) {
+    if (p.capturasApagadas) return '<p class="muted small">As capturas saíram: elas mostravam fotos do Google, que não podem ficar guardadas. A próxima conferência faz capturas novas (com blocos cinza no lugar das fotos do Google). Para ver o site, use <strong>Abrir site</strong>.</p>';
+    return p.qualidade && p.qualidade.semConferencia ? '<p class="muted small">Sem capturas: o navegador não está instalado no servidor.</p>' : '';
+  }
   const img = (c, cls, alt) => (c ? `<a class="cap ${cls}" href="${esc(c.url)}" target="_blank" rel="noopener" title="Abrir em tamanho real"><img loading="lazy" src="${esc(c.url)}" alt="${esc(alt)}"></a>` : '');
   const pagina = (nome, txt) => { const c = cap(nome); return c ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${txt}</a>` : ''; };
   const inteiras = [pagina('celular-pagina.jpg', 'celular'), pagina('computador-pagina.jpg', 'computador')].filter(Boolean);
@@ -993,14 +994,18 @@ function renderDetail(l) {
   $('#d-name').textContent = l.name;
   $('#d-sub').textContent = [segLabel(l.segment), l.category !== segLabel(l.segment) ? l.category : '', [l.city, l.uf].filter(Boolean).join(' - ')].filter(Boolean).join(' · ');
   const i = l.intel;
-  const photos = l.photos || [];
-  const gallery = photos.length
-    ? `<div class="gallery">${photos.map((p, idx) => `<button class="thumb" data-photo="${idx}"><img loading="lazy" src="${photoUrl(p.name)}" alt="Foto ${idx + 1} de ${esc(l.name)}"></button>`).join('')}</div>
-       <p class="muted small">Fotos do Google Maps. Clique para ampliar. Para usar no site do cliente, peça autorização ou use as fotos que ele mesmo enviar.</p>`
+  // As fotos do Google não ficam guardadas (regra do Google): a ficha mostra quantas são e, no botão, as fotos ao vivo
+  const fg = l.fotosGoogle || { total: (l.photos || []).length, daEmpresa: 0 };
+  FOTOS_VIVO = [];
+  const gallery = fg.total
+    ? `<p>${fg.total >= 10 ? 'Pelo menos 10 fotos' : `${fg.total} foto${fg.total > 1 ? 's' : ''}`} no Google Maps${fg.daEmpresa ? ` (${fg.daEmpresa} publicada${fg.daEmpresa > 1 ? 's' : ''} pela própria empresa)` : ''}.</p>
+       <div class="actions"><button class="btn btn-ghost btn-sm" id="d-fotos-google" type="button">🖼️ Ver fotos do Google (ao vivo)</button></div>
+       <div id="d-fotos-google-lista" aria-live="polite"></div>
+       <p class="muted small">As fotos do Google aparecem só ao vivo, com o crédito de quem publicou: a regra do Google não permite baixar nem guardar as fotos. Cada foto mostrada conta no limite de fotos do Google por dia (Mensagens e IA). Para o site oficial, use fotos enviadas ou autorizadas pela empresa.</p>`
     : '<p class="muted">O Google não tem fotos desta empresa.</p>';
-  // Para montar a prévia do site: fotos em boa qualidade + ficha em texto, num clique
+  // A ficha em texto e em JSON, num clique (as fotos do Google não vão: a regra do Google não permite)
   const kitBox = `<div class="actions kit">
-      <a class="btn btn-primary btn-sm" href="/api/leads/${esc(encodeURIComponent(l.id))}/kit.zip" download>📥 Baixar ${photos.length ? 'fotos e dados' : 'dados'} para o site (.zip)</a>
+      <a class="btn btn-primary btn-sm" href="/api/leads/${esc(encodeURIComponent(l.id))}/kit.zip" download>📥 Baixar dados (.zip)</a>
       <button class="btn btn-ghost btn-sm" id="d-copy" type="button">📋 Copiar dados</button>
       <span class="muted small" id="d-copy-msg" aria-live="polite"></span>
     </div>`;
@@ -1084,7 +1089,7 @@ function renderDetail(l) {
     ${section('Mensagem de prospecção', `<div id="d-ia">${iaHtml(l)}</div>`)}
     ${section('Site da empresa', `<div id="d-previa">${previaHtml(l)}</div>`)}
     ${l.oficial ? section('Versão oficial do agendamento', `<div id="d-oficial">${oficialHtml(l)}</div>`) : ''}
-    ${section(`Fotos (${photos.length})`, gallery + kitBox)}
+    ${section(`Fotos (${fg.total >= 10 ? '10+' : fg.total})`, gallery + kitBox)}
     <div class="d-cols">
       ${section('Contato', contact)}
       ${section('Endereço', address)}
@@ -1215,6 +1220,7 @@ $('#d-body').addEventListener('click', async (e) => {
   if (!t || !CURRENT) return;
   const msg = (s) => { const m = $('#d-msg'); if (m) m.textContent = s; };
   if (t.dataset.photo) return openViewer(Number(t.dataset.photo));
+  if (t.id === 'd-fotos-google') return verFotosGoogle(t);
   if (t.id === 'd-ia-escrever') return escreverMensagem(false);
   if (t.dataset.site) return acaoSite(t, t.dataset.site);
   if (t.dataset.qualidade) {
@@ -1276,18 +1282,43 @@ $('#d-body').addEventListener('click', async (e) => {
   }
 });
 
+// ─── Fotos do Google, ao vivo (nada fica guardado; cada foto mostrada conta no limite do dia) ──────────────────
+let FOTOS_VIVO = [];
+const fotoVivoUrl = (j, w) => `/api/leads/${encodeURIComponent(CURRENT.id)}/fotos-google/${j}?w=${w}`;
+const linkSeguro = (texto, href) => (/^https:\/\//i.test(href || '') ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer nofollow">${esc(texto)}</a>` : esc(texto));
+async function verFotosGoogle(b) {
+  const box = $('#d-fotos-google-lista');
+  b.disabled = true;
+  box.innerHTML = '<p class="muted small">Pedindo a lista de fotos ao Google…</p>';
+  try {
+    const r = await api(`/api/leads/${encodeURIComponent(CURRENT.id)}/fotos-google`);
+    if (!r.configurado) { box.innerHTML = '<p class="muted small">A chave do Google não está configurada neste servidor.</p>'; b.disabled = false; return; }
+    FOTOS_VIVO = r.fotos || [];
+    const resta = Math.max(0, r.limite.porDia - r.limite.hoje);
+    box.innerHTML = FOTOS_VIVO.length
+      ? `<div class="gallery">${FOTOS_VIVO.map((f, j) => `<button class="thumb" type="button" data-photo="${j}"><img loading="lazy" src="${esc(fotoVivoUrl(j, 400))}" alt="Foto ${j + 1} de ${esc(CURRENT.name)}${f.daEmpresa ? ' (publicada pela empresa)' : ''}"></button>`).join('')}</div>
+         <p class="muted small">Fotos do Google Maps, ao vivo. Clique para ampliar e ver quem publicou. ${resta < FOTOS_VIVO.length ? `<strong>Restam ${resta} fotos do Google hoje</strong> (as outras aparecem em cinza).` : `Hoje: ${r.limite.hoje} de ${r.limite.porDia} fotos do Google.`}</p>`
+      : '<p class="muted small">O Google não mandou nenhuma foto desta empresa agora.</p>';
+    b.hidden = true;
+  } catch (err) {
+    box.innerHTML = `<p class="error small">${esc(err.message)}</p>`;
+    b.disabled = false;
+  }
+}
+
 // Visualizador de fotos
 let VIEW = 0;
 function showPhoto() {
-  const p = CURRENT.photos[VIEW];
-  $('#viewer-img').src = photoUrl(p.name, 1200);
+  const f = FOTOS_VIVO[VIEW];
+  if (!f) return;
+  $('#viewer-img').src = fotoVivoUrl(VIEW, 1200);
   $('#viewer-img').alt = `Foto ${VIEW + 1} de ${CURRENT.name}`;
-  const authors = (p.authors || []).map(a => a.name).filter(Boolean).join(', ');
-  $('#viewer-credit').textContent = `${VIEW + 1} de ${CURRENT.photos.length}${authors ? ` · Foto: ${authors}` : ''} · Google Maps`;
+  const autores = (f.autores || []).map(a => linkSeguro(a.nome, a.uri)).join(', ');
+  $('#viewer-credit').innerHTML = `${VIEW + 1} de ${FOTOS_VIVO.length}${autores ? ` · Foto: ${autores}` : ''} · Google Maps${f.denunciar ? ` · ${linkSeguro('Denunciar a foto', f.denunciar)}` : ''}`;
 }
 function openViewer(i) { VIEW = i; showPhoto(); $('#viewer').showModal(); }
-$('#viewer-prev').addEventListener('click', () => { VIEW = (VIEW - 1 + CURRENT.photos.length) % CURRENT.photos.length; showPhoto(); });
-$('#viewer-next').addEventListener('click', () => { VIEW = (VIEW + 1) % CURRENT.photos.length; showPhoto(); });
+$('#viewer-prev').addEventListener('click', () => { if (!FOTOS_VIVO.length) return; VIEW = (VIEW - 1 + FOTOS_VIVO.length) % FOTOS_VIVO.length; showPhoto(); });
+$('#viewer-next').addEventListener('click', () => { if (!FOTOS_VIVO.length) return; VIEW = (VIEW + 1) % FOTOS_VIVO.length; showPhoto(); });
 $('#viewer-close').addEventListener('click', () => $('#viewer').close());
 
 // ─── Buscar no Google ─────────────────────────────────────────────────────────
@@ -1710,6 +1741,8 @@ function renderMessages() {
   $('#m-modelo-site').value = s.iaModeloSite || CONFIG.previa.modeloSitePadrao;
   $('#m-sites-dia').value = s.sitesPorDia;
   $('#m-sites-dia').max = CONFIG.previa.sitesPorDiaMax;
+  $('#m-google-fotos').value = s.googleFotosPorDia;
+  $('#m-google-fotos').max = CONFIG.googleFotos.porDiaMax;
   $('#m-aprovar').checked = s.aprovarAntes !== false;
   $('#m-metodologia').checked = s.metodologiaNova === true;
   $('#m-rodadas').value = s.rodadasQualidade || 5;
@@ -1726,12 +1759,17 @@ function renderSitesInfo() {
   $('#m-sites-info').textContent = `${custo ? `Cada site custa ${custo} (projeto, conferência com nota e mensagem; 2 rodadas, ou 3 quando fica com 8).` : ''}${hoje} ${CONFIG.previa.navegador
     ? 'Conferência no navegador: instalada (capturas de celular, tablet e computador).'
     : 'Conferência no navegador: o Chromium não está instalado neste servidor, então os sites ficam sem capturas e sem nota.'}`;
+  const gf = CONFIG.googleFotos;
+  const porDia = Number($('#m-google-fotos').value);
+  $('#m-google-fotos-info').textContent = `As fotos do Google aparecem nos sites ao vivo, com o crédito de quem publicou (a regra do Google não permite guardar as fotos). Cada foto mostrada custa US$ 0,007 (as primeiras 1.000 do mês são grátis): ${porDia
+    ? `com ${porDia.toLocaleString('pt-BR')} por dia, no máximo cerca de US$ ${Math.max(0, (porDia * 30 - 1000) * 0.007).toLocaleString('pt-BR', { maximumFractionDigits: 0 })} por mês.`
+    : 'com 0, os sites saem sem as fotos do Google.'} Hoje: ${gf.hoje.fotos} fotos mostradas. Neste mês: ${gf.mes.fotos.toLocaleString('pt-BR')}. A conferência do sistema e os robôs não pedem fotos.`;
   const r = Number($('#m-rodadas').value) || 5;
   $('#m-qualidade-info').textContent = `${$('#m-metodologia').checked
     ? 'Ligada: cada site novo passa pelo ciclo (avaliação com evidências e correção em rodadas, com a confirmação), e o robô passa pelo ciclo os sites pendentes em Aprovar, até 5 por dia.'
     : 'Desligada: os sites novos seguem o processo de hoje (já com a conferência nova), e o ciclo roda só pelo botão Avaliar e corrigir, na ficha e na aba Aprovar.'} Até ${r} rodada${r > 1 ? 's' : ''} por site, cerca de US$ 0,50 cada (no máximo US$ 6 e 75 minutos por site).`;
 }
-['#m-previa', '#m-modelo-site', '#m-sites-dia', '#m-metodologia', '#m-rodadas'].forEach(sel => $(sel).addEventListener('change', renderSitesInfo));
+['#m-previa', '#m-modelo-site', '#m-sites-dia', '#m-metodologia', '#m-rodadas', '#m-google-fotos'].forEach(sel => $(sel).addEventListener('change', renderSitesInfo));
 
 function renderModeloInfo() {
   const m = CONFIG.ia.modelos.find(x => x.id === $('#m-modelo').value);
@@ -1847,7 +1885,7 @@ $('#btn-save-msgs').addEventListener('click', async () => {
     CONFIG.settings = await api('/api/settings', { method: 'PUT', body: {
       senderName: $('#m-sender').value, iaModelo: $('#m-modelo').value, iaLimiteMes: $('#m-limite').value, iaInstrucoes: $('#m-instrucoes').value,
       previaLigada: $('#m-previa').checked, aprovarAntes: $('#m-aprovar').checked,
-      iaModeloSite: $('#m-modelo-site').value, sitesPorDia: $('#m-sites-dia').value,
+      iaModeloSite: $('#m-modelo-site').value, sitesPorDia: $('#m-sites-dia').value, googleFotosPorDia: $('#m-google-fotos').value,
       metodologiaNova: $('#m-metodologia').checked, rodadasQualidade: $('#m-rodadas').value
     } });
     renderMessages();
