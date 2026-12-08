@@ -42,7 +42,18 @@
     var li = document.createElement('li');
     li.className = 'fd-foto';
     var figura = document.createElement(img ? 'img' : 'span');
-    if (img) { figura.src = img; figura.alt = ''; figura.width = 64; figura.height = 64; figura.loading = 'lazy'; figura.decoding = 'async'; }
+    if (img) {
+      var local = /^blob:/.test(img);
+      figura.src = img; figura.alt = ''; figura.width = 64; figura.height = 64; figura.loading = 'lazy'; figura.decoding = 'async';
+      figura.addEventListener('load', function () { if (local) URL.revokeObjectURL(img); });
+      // O navegador não abre a foto (arquivo com defeito): fica o quadro neutro, sem ícone de imagem quebrada
+      figura.addEventListener('error', function () {
+        if (local) URL.revokeObjectURL(img);
+        var neutro = document.createElement('span');
+        neutro.className = 'fd-miniatura';
+        if (figura.parentNode) figura.parentNode.replaceChild(neutro, figura);
+      });
+    }
     figura.className = img ? '' : 'fd-miniatura';
     var texto = document.createElement('span');
     texto.className = 'fd-foto-texto';
@@ -101,12 +112,13 @@
   }
 
   function enviar(arq, nome, pessoas) {
-    var it = item(arq.name || 'foto', window.URL && URL.createObjectURL ? URL.createObjectURL(arq) : '');
+    // A miniatura local só para os formatos aceitos (o navegador não mostra HEIC)
+    var p = problemaDe(arq);
+    var it = item(arq.name || 'foto', !p && window.URL && URL.createObjectURL ? URL.createObjectURL(arq) : '');
     enviando.unshift(it);
     lista.insertBefore(it.li, lista.firstChild);
     var vazio = lista.querySelector('.fd-vazio');
     if (vazio) vazio.remove();
-    var p = problemaDe(arq);
     if (p) { marcar(it, 'Não enviada', 'fd-selo-erro', p); return Promise.resolve(true); }
     marcar(it, 'Enviando…', '', '');
     // O nome vai num cabeçalho (não no endereço)

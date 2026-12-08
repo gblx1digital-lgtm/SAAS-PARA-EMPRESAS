@@ -320,8 +320,8 @@ const fotoDe = (lead, id) => fotosReais.listar(lead).fotos.find(f => f.id === id
     const m1 = fotosReais.atualizar(barbearia, f1.id, { categoria: 'estrutura', funcao: 'abertura', alt: 'Foto de cadeiras antigas restauradas' });
     check('categoria, função e texto alternativo escolhidos por você valem no lugar dos da análise',
       m1.categoria === 'estrutura' && m1.categoriaEscolhida === 'estrutura' && m1.funcao === 'abertura' && m1.alt === 'Cadeiras antigas restauradas');
-    const m2 = fotosReais.atualizar(barbearia, f1.id, { categoria: '', funcao: '', alt: '' });
-    check('vazio volta para o da análise', m2.categoria === 'interno' && m2.funcao === 'sobre' && m2.alt === 'Salão com cadeiras de couro e espelhos iluminados');
+    const volta = fotosReais.atualizar(barbearia, f1.id, { categoria: '', funcao: '', alt: '' });
+    check('vazio volta para o da análise', volta.categoria === 'interno' && volta.funcao === 'sobre' && volta.alt === 'Salão com cadeiras de couro e espelhos iluminados');
     const eCat = await falha(() => fotosReais.atualizar(barbearia, f1.id, { categoria: 'xyz' }));
     const eFun = await falha(() => fotosReais.atualizar(barbearia, f1.id, { funcao: 'cardapio' }));
     check('categoria inválida e função de outro nicho (cardápio na barbearia): 400', eCat && eCat.status === 400 && eFun && eFun.status === 400);
@@ -331,6 +331,14 @@ const fotoDe = (lead, id) => fotosReais.listar(lead).fotos.find(f => f.id === id
     check('com a autorização das pessoas marcada: aprovada por você, com o registro', ap.status === 'aprovada' && ap.pessoasAutorizadas && ap.revisada && ap.revisada.de === 'revisar');
     const eOdonto = await falha(() => fotosReais.atualizar(clinica, fo.id, { status: 'aprovada', pessoas: true }));
     check('odontologia: foto de paciente não pode ser aprovada nem à mão (422)', eOdonto && eOdonto.status === 422);
+    // Crianças (LGPD): aprovar só com a autorização dos responsáveis
+    const cru = storage.read('fotos-reais', { empresas: {} }).empresas[barbearia.id].fotos.find(x => x.id === f1.id);
+    cru.analise.pessoas = { ...cru.analise.pessoas, criancas: true };
+    cru.autorizacao.pessoas = false;
+    const eCriancas = await falha(() => fotosReais.atualizar(barbearia, f1.id, { status: 'aprovada' }));
+    const apCriancas = fotosReais.atualizar(barbearia, f1.id, { status: 'aprovada', pessoas: true });
+    check('crianças na foto: aprovar só marcando que os responsáveis autorizaram (sem isso, 422)',
+      eCriancas && eCriancas.status === 422 && /responsáveis/.test(eCriancas.message) && apCriancas.status === 'aprovada' && apCriancas.pessoasAutorizadas, eCriancas && eCriancas.message);
     const rec = fotosReais.atualizar(barbearia, f1.id, { status: 'recusada' });
     check('recusar à mão', rec.status === 'recusada' && /Recusada por você/.test(rec.motivo));
     check('as aprovadas (para o montador do site) trazem as medidas e a análise', fotosReais.aprovadas(barbearia).every(f => f.status === 'aprovada' && f.medidas && f.medidas.dh) && fotosReais.aprovadas(barbearia).some(f => f.id === fp.id));

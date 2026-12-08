@@ -80,8 +80,9 @@ function paraTela(f, lead) {
   return {
     id: f.id, em: f.em, origem: f.origem, status: f.status, rotuloStatus: STATUS[f.status] || f.status, motivo: f.motivo || '',
     duplicadaDe: f.duplicadaDe || '', w: f.w, h: f.h, larguras: f.larguras,
-    categoria: categoriaDe(f), categoriaEscolhida: f.categoria || '', funcao: funcaoDe(f, nicho), funcaoEscolhida: f.funcao || '',
-    alt: altDe(f), altEscolhido: f.alt || '', problemas: f.problemas || [],
+    categoria: categoriaDe(f), categoriaEscolhida: f.categoria || '', categoriaAnalise: (f.analise && f.analise.categoria) || '',
+    funcao: funcaoDe(f, nicho), funcaoEscolhida: f.funcao || '', funcaoAutomatica: regras.funcaoPadrao(categoriaDe(f), nicho),
+    alt: altDe(f), altEscolhido: f.alt || '', altAnalise: (f.analise && f.analise.alt) || '', problemas: f.problemas || [],
     analise: f.analise ? { qualidade: f.analise.qualidade, pessoas: f.analise.pessoas, ve: f.analise.ve, resumo: f.analise.resumo, ladoCalmo: f.analise.ladoCalmo, foco: f.analise.foco, coresMarca: f.analise.coresMarca } : null,
     pessoasAutorizadas: Boolean(f.autorizacao && f.autorizacao.pessoas), revisada: f.revisada || null,
     cores: (f.medidas && f.medidas.cores) || []
@@ -287,6 +288,10 @@ function atualizar(lead, fotoId, mudancas = {}, agora = new Date()) {
       if (a && a.impropria) throw erro(422, 'Foto imprópria não pode entrar no site.');
       if (lead.segment === 'odontologia' && (categoriaDe(f) === 'resultados' || (a && a.pessoas.paciente))) {
         throw erro(422, 'Na odontologia, foto de paciente ou de resultado de tratamento não entra no site.');
+      }
+      // Crianças (LGPD, art. 14): só com a autorização dos responsáveis
+      if (a && a.pessoas.criancas && !(f.autorizacao && f.autorizacao.pessoas)) {
+        throw erro(422, 'Aparecem crianças: marque que os responsáveis por elas autorizaram o uso da imagem antes de aprovar.');
       }
       if (a && a.pessoas.identificaveis && !(f.autorizacao && f.autorizacao.pessoas)) {
         throw erro(422, 'Aparecem pessoas que dá para reconhecer: marque que elas autorizaram o uso da imagem antes de aprovar.');

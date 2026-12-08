@@ -347,7 +347,7 @@ function resposta(m = {}) {
     const pasta = path.join(D, 'fotos-reais', barbearia.id);
     const antes = fs.existsSync(pasta) && fs.readdirSync(pasta).length;
     r = await pedir(`/api/leads/${barbearia.id}`, { metodo: 'DELETE', login: true });
-    await pausa(100);
+    storage.flush();
     const json = JSON.parse(fs.readFileSync(path.join(D, 'fotos-reais.json'), 'utf8'));
     check('apagar a empresa: as fotos e os registros dela saem do disco', r.s === 200 && antes > 0 && !fs.existsSync(pasta) && !json.empresas[barbearia.id], `${r.s} ${antes}`);
     r = await pedir(`/p/${SLUG}/fotos?t=${T4}`);

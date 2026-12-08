@@ -845,7 +845,7 @@ Quando o consultório fecha e manda fotos, envie pela ficha, no quadro **Versão
 
 ## Fotos e avaliações no site do cliente
 
-As fotos e avaliações vêm do Google Maps e pertencem a quem as publicou. Use-as para **conhecer a empresa e montar a prévia**. O site não mostra avaliações. No site final, use fotos que o próprio cliente enviar (ou que ele autorize). Na odontologia, o envio já está na ficha: veja **Fotos autorizadas pelo consultório**.
+As fotos e avaliações vêm do Google Maps e pertencem a quem as publicou. Use-as para **conhecer a empresa e montar a prévia**. O site não mostra avaliações. No site final, use fotos que o próprio cliente enviar (ou que ele autorize): veja [Fotos da empresa (autorizadas)](#fotos-da-empresa-autorizadas) e, no site oficial do consultório, **Fotos autorizadas pelo consultório**.
 
 ## Fotos do Google ao vivo
 
@@ -864,6 +864,78 @@ As regras do Google Maps Platform só permitem guardar o **Place ID** de cada em
 **Prévias já enviadas:** o link e o desenho continuam os mesmos. Mudam três coisas: as fotos chegam ao vivo, com o crédito; os textos alternativos que a IA tinha escrito olhando as fotos saem; e as capturas antigas da conferência saem da ficha (elas mostravam fotos do Google). Essa limpeza acontece uma vez só, ao iniciar depois da atualização.
 
 **Recomendado:** no Google Cloud, em **Faturamento → Orçamentos e alertas**, um alerta de gasto na conta da chave.
+
+## Fotos da empresa (autorizadas)
+
+Fotos reais que a própria empresa autorizou, em todos os nichos: enviadas por você, pelo dono (por um link) ou importadas do Perfil da Empresa no Google, com a permissão do dono. Cada foto passa por uma análise técnica e pela IA e fica com um status. **Nesta versão, as fotos aprovadas ficam guardadas: os sites passam a usá-las na próxima atualização.** As fotos do Google, que qualquer pessoa publica, não entram aqui (veja [Fotos do Google ao vivo](#fotos-do-google-ao-vivo)).
+
+O bloco **Fotos autorizadas pelo consultório**, da odontologia, continua como está: ele vale para o site oficial do consultório (fotos e retratos).
+
+### Na ficha da empresa
+
+No bloco **Fotos da empresa (autorizadas)**:
+1. Escolha as fotos: JPEG, PNG ou WebP, até 20 MB cada e até 40 por empresa.
+2. Marque **"A empresa autorizou o uso destas fotos no site dela (demonstração e site oficial)."** Sem ela, o envio é recusado.
+3. Se aparecem pessoas e elas autorizaram, marque também **"As pessoas que aparecem nas fotos autorizaram o uso da imagem delas no site."**
+4. Clique em **Enviar fotos**. A análise leva alguns segundos por foto, e a lista se atualiza sozinha.
+
+Cada foto mostra o status com o motivo, de onde veio, o que a IA viu, a nota de qualidade e os problemas. Você pode:
+- mudar a **categoria**, a **função na página** e o **texto alternativo** (em branco, valem os da análise) e clicar em **Salvar**;
+- **Aprovar**, **Recusar**, **Analisar de novo** ou **Remover** (apaga os arquivos).
+
+Ao aprovar uma foto com pessoas que dá para reconhecer, o painel pergunta se elas autorizaram o uso da imagem; com crianças, se os responsáveis autorizaram. A resposta fica registrada na foto. Foto imprópria e, na odontologia, foto de paciente ou de resultado de tratamento não podem ser aprovadas.
+
+**Status:**
+- **Aprovada:** pronta para o site.
+- **Revisar:** a análise pede o seu olhar. Os casos: pessoas reconhecíveis sem a autorização marcada, criança ou adolescente, qualidade a conferir (desfocada, escura ou com luz estourada), categoria desconhecida ou a IA sem resposta.
+- **Recusada:** imprópria, com dados pessoais à mostra (documento, placa de veículo, tela com dados, receita), que não combina com o segmento ou de qualidade baixa; na odontologia, também a foto de paciente ou de resultado. Se a análise errou, você ainda pode aprovar, menos a imprópria e a de paciente.
+- **Repetida:** quase igual a outra foto da empresa.
+
+### O link para o dono mandar as fotos
+
+Com o site de demonstração pronto, clique em **Criar link para o dono** e mande o link para ele (**Copiar link para o dono**).
+- O dono abre no celular, escreve o nome, marca a autorização e envia as fotos. O texto da autorização fica registrado em cada foto, com a versão. Ele acompanha o status de cada uma na mesma página.
+- O link vale 14 dias. **Trocar o link** faz o anterior parar na hora, e **Cancelar o link** também. As fotos já enviadas ficam.
+- **Limites:** 10 envios a cada 10 minutos por conexão, 15 fotos por dia pelo link e 40 no total por empresa. A página fica fora do Google (noindex) e só aceita envios feitos por ela mesma.
+- Foto em HEIC (iPhone) não é aceita, e a página mostra como mandar em JPEG.
+
+### O que o sistema faz com cada foto
+
+- **Confere** o formato pelo conteúdo do arquivo (JPEG, PNG ou WebP de verdade), o tamanho (até 20 MB) e as medidas (lado menor com 600 px ou mais, até 50 megapixels, sem animação).
+- **Regrava** a foto girada do jeito certo e **sem os dados da câmera** (EXIF, localização GPS, aparelho e data):
+  - AVIF e WebP em 480, 800, 1200 e 1600 px, sem aumentar a foto;
+  - um JPEG de 1200 px para a prévia do link e um de 768 px para a análise.
+  - O arquivo original não fica guardado.
+- **Mede** a nitidez, a luz, as cores, os lados calmos (onde um texto cabe) e a assinatura de fotos quase iguais.
+- **A IA analisa** a foto (cerca de US$ 0,02 por foto, dentro do limite de gasto da IA no mês):
+  - a categoria (fachada, ambiente interno, ambiente externo, equipe, produtos, serviços, equipamentos, estrutura, resultados ou identidade visual/logotipo);
+  - a qualidade e os problemas, e se combina com o segmento;
+  - as pessoas (rostos, se dá para reconhecer, crianças) e os dados pessoais à mostra;
+  - o ponto de foco, o lado calmo para texto, o texto alternativo, o que se vê (com a confiança) e as cores do logotipo.
+  - Cada foto ganha uma função na página (abertura, sobre, serviços, cardápio, equipe, estrutura, galeria, localização ou marca), que você pode trocar.
+- **Privacidade:**
+  - os arquivos ficam em `DATA_DIR/fotos-reais/<empresa>/` (pasta 700, arquivos 600);
+  - as miniaturas só abrem com login (no painel) ou pelo link do dono (só as fotos que ele mandou);
+  - nada da foto vai para os registros (logs);
+  - excluir a empresa apaga as fotos dela.
+
+### Importar do Perfil da Empresa no Google (opcional)
+
+Quando estiver configurado, a página do link do dono ganha o botão **Importar do Perfil da Empresa no Google**. O dono entra com a conta Google dele e autoriza. O sistema:
+- aceita só quem é proprietário ou administrador do perfil, e só o perfil com o mesmo Place ID da empresa (nunca uma empresa de nome parecido ou de outra cidade);
+- importa só as fotos publicadas pela empresa, nunca as dos clientes: até 30 por vez, sem repetir as já importadas;
+- usa o acesso só durante a importação: não guarda o acesso e cancela no fim. Fica só o registro da autorização.
+
+Para ligar:
+1. **Acesso à API:** peça o acesso no formulário de contato das APIs do Perfil da Empresa (*GBP API contact form*), na opção **Application for Basic API Access**.
+   - O Google pede um perfil verificado e ativo há mais de 60 dias, um site da empresa desse perfil e o número do projeto do Google Cloud. Use um e-mail que seja proprietário ou administrador desse perfil.
+   - A análise leva cerca de 14 dias. Para saber se foi aprovado, veja a cota da API no Google Cloud: com 0 pedidos por minuto, ainda não foi; com 300, foi.
+2. **No Google Cloud**, depois da aprovação, ative no projeto: **My Business Account Management API**, **My Business Business Information API** e **Google My Business API** (a das fotos).
+3. **Tela de consentimento OAuth:** tipo externo, com o escopo `https://www.googleapis.com/auth/business.manage`. Até o Google verificar o app, aparece o aviso "app não verificado" e só entram até 100 usuários de teste (cadastre o e-mail do dono em **Usuários de teste**).
+4. **Credenciais → Criar credenciais → ID do cliente OAuth → Aplicativo da Web**, com o URI de redirecionamento autorizado `https://<endereço das prévias>/oauth/gbp/retorno` (o mesmo endereço dos links das prévias).
+5. **Na Railway**, em **Variables**: `GBP_CLIENT_ID` e `GBP_CLIENT_SECRET`, do passo 4. Se o retorno usar outro endereço, crie também `GBP_REDIRECT_URI` com ele.
+
+Sem essas variáveis, o botão não aparece, e nada muda.
 
 ## Rodar no computador (opcional)
 
@@ -923,6 +995,11 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
   - o `test/qualidade-agentes.js` confere o avaliador (nota sem evidência não conta, os critérios medidos, sem a justificativa do criador) e o corretor (operações aceitas e recusadas, o resto do site idêntico);
   - o `test/qualidade-ciclo.js` confere o ciclo: a melhora até "Aprovado" com a confirmação, a regressão descartada, a nota empacada, os limites, os botões, as rotas e o robô;
   - o `test/qualidade-criador.js` confere as instruções do criador, a marca das peças revistas, a abertura tipográfica com ilustração e as peças revistas na calibração (as galerias da odontologia, a equipe em lista, o "sobre" com valores e em colagem, a linha do tempo, a panorâmica, o mosaico dos tratamentos, o convite dividido e a tabela sem botões), só nos sites novos e nos corrigidos.
+- As fotos:
+  - o `test/fotos-google.js` confere as fotos do Google ao vivo, com um Google simulado: os campos pedidos, o redirecionamento, a conferência sem custo, os robôs, o nome de foto vencido, o limite do dia, nada guardado no disco, o crédito, a CSP, o WhatsApp sem miniatura e a limpeza feita uma vez só;
+  - o `test/fotos-reais.js` confere as fotos autorizadas: formatos e recusas (inclusive HEIC), limites, a foto regravada sem EXIF nem GPS, os tamanhos, a nitidez, as repetidas, as regras da análise (com a IA simulada), as permissões dos arquivos e a fila;
+  - o `test/fotos-dono.js` confere a página do dono com um servidor de verdade: link vencido, trocado e cancelado, envio de outra origem, os limites, o noindex e as rotas do painel;
+  - o `test/gbp.js` confere a importação do Perfil da Empresa com um Google simulado: o PKCE, nenhum acesso guardado, o Place ID diferente recusado, o papel sem permissão recusado, nunca as fotos dos clientes e o acesso cancelado no fim.
 - O `test/consultorio-oficial.js` confere a versão oficial do consultório, também com um servidor de verdade:
   - ativação só com o responsável técnico e o CRO;
   - 20 pedidos ao mesmo tempo para o mesmo horário: só 1, nos dois tipos de confirmação;
@@ -938,6 +1015,7 @@ Para testar o agendamento e o painel num navegador de verdade, no celular e no c
 - a conferência completa dos sites (`test/qa-navegador.js`), com as medições da odontologia;
 - as evidências da conferência nova (`test/qualidade-navegador.js`: um site bom e um com defeitos de propósito, que perde nota na evidência certa) e o painel da metodologia nova (`test/qualidade-painel-navegador.js`: notas, rodadas, antes e depois, evidências e os botões, no computador e no celular);
 - a direção criativa (`test/criativo-navegador.js`): cada cabeçalho e cada primeira dobra de 360 a 1920 px, a página inteira, o teclado, o movimento reduzido e o estilo exclusivo, nas clínicas, nas barbearias e nas pizzarias (o pedido pelo formulário, com entrega ou retirada);
+- as fotos do Google ao vivo (`test/fotos-google-navegador.js`: as prévias dos 3 nichos com o crédito em 360 e 1440 px, sem deslocar o desenho, sem imagem quebrada e com o Google fora do ar) e as fotos autorizadas (`test/fotos-reais-navegador.js`: o bloco da ficha no computador e no celular e a página do dono no celular);
 - nos dois nichos, a mesma rotina com que a conferência dos sites percorre o agendamento.
 
 ```bash
@@ -952,6 +1030,8 @@ npm run test:navegador
 | `PREVIA_URL` | Endereço público das prévias, com um domínio seu (ex.: `https://previa.seudominio.com.br`). Sem ela, no Railway, usa o endereço público dele. |
 | `DATA_DIR` | Pasta dos dados (no Docker já é `/data`). |
 | `SESSION_SECRET` | Segredo das sessões. Sem ele, o segredo é derivado da senha, e trocar a senha desconecta todo mundo. |
+| `GBP_CLIENT_ID` e `GBP_CLIENT_SECRET` | Ligam a importação do Perfil da Empresa no Google (veja [Importar do Perfil da Empresa no Google](#importar-do-perfil-da-empresa-no-google-opcional)). |
+| `GBP_REDIRECT_URI` | Endereço de retorno do login do Google, se não for `<endereço das prévias>/oauth/gbp/retorno`. |
 
 População por município: IBGE, Censo 2022 (dados do pacote `municipios-br`, licença CC0 — domínio público; veja `src/data/LICENSE-municipios-br.txt`).
 
