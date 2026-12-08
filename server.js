@@ -25,6 +25,8 @@ const iaRegras = require('./src/ia-regras');
 const qa = require('./src/site/qa');
 const temas = require('./src/site/temas');
 const fotosSite = require('./src/site/fotos');
+const fotosGoogle = require('./src/fotos-google');
+const fotosVivo = require('./src/site/fotos-vivo');
 const agendaPaginas = require('./src/agenda/paginas');
 const agendaExemplo = require('./src/agenda/exemplo');
 const agendaContas = require('./src/agenda/contas');
@@ -43,7 +45,8 @@ app.use(helmet({
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'"],
       styleSrc: ["'self'"],
-      imgSrc: ["'self'", 'data:'],
+      // As fotos do Google, ao vivo, na ficha da empresa ("Ver fotos do Google"): o navegador vai direto ao Google
+      imgSrc: ["'self'", 'data:', ...fotosGoogle.HOSTS_FOTOS],
       connectSrc: ["'self'"],
       frameAncestors: ["'none'"]
     }
@@ -53,8 +56,9 @@ app.use(helmet({
 const jsonGeral = express.json({ limit: '200kb' });
 app.use((req, res, next) => (req.path.startsWith('/s/') ? next() : jsonGeral(req, res, next)));
 app.use((req, res, next) => { res.set('X-Robots-Tag', 'noindex, nofollow'); next(); });
-// Robôs de busca: o painel fica fechado; os sites de demonstração podem ser lidos só para verem o "noindex"
-app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nAllow: /p/\nDisallow: /\n'));
+// Robôs de busca: o painel fica fechado; os sites de demonstração podem ser lidos só para verem o "noindex". As fotos
+// do Google dos sites ficam fechadas (a regra do Google não permite copiar as fotos; cada foto mostrada custa)
+app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nDisallow: /p/*/foto/\nAllow: /p/\nDisallow: /\n'));
 
 // ─── Login ────────────────────────────────────────────────────────────────────
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false,
@@ -80,8 +84,9 @@ app.get('/api/health', (req, res) => res.json({ ok: true }));
 const previaLimiter = rateLimit({ windowMs: 60 * 1000, max: 240, standardHeaders: true, legacyHeaders: false,
   skip: (req) => qa.ehConferencia(req), message: 'Muitos acessos seguidos. Tente de novo em instantes.' });
 
-// As páginas dos sites podem mostrar o mapa do Google (só quando a pessoa pede); o resto continua só do sistema
-const CSP_PREVIA = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; " +
+// As páginas dos sites podem mostrar o mapa do Google (só quando a pessoa pede) e as fotos do Google, ao vivo (o
+// navegador vai direto à foto no Google); o resto continua só do sistema
+const CSP_PREVIA = `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: ${fotosGoogle.HOSTS_FOTOS.join(' ')}; font-src 'self'; ` +
   "frame-src https://www.google.com https://maps.google.com; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
 app.use('/p', compression(), (req, res, next) => {
   res.set('Content-Security-Policy', CSP_PREVIA);
@@ -96,6 +101,9 @@ const ARQUIVOS_PREVIA = {
   // nomes antigos (páginas abertas antes da atualização)
   'site.css': ['text/css; charset=utf-8', path.join(__dirname, 'src', 'site', 'estilo.css')],
   'site.js': ['application/javascript; charset=utf-8', path.join(__dirname, 'src', 'site', 'site.js')],
+  // O crédito das fotos do Google (quem publicou, "Google Maps" e o link para denunciar a foto)
+  'google-credito.css': ['text/css; charset=utf-8', path.join(__dirname, 'src', 'site', 'google-credito.css')],
+  'google-credito.js': ['application/javascript; charset=utf-8', path.join(__dirname, 'src', 'site', 'google-credito.js')],
   ...Object.fromEntries(Object.entries(temas.arquivosDeFontes()).map(([nome, arq]) => [nome, ['font/woff2', arq]])),
   // As fontes novas do motor de direção criativa (src/site/criativo/fontes.js); as de sempre continuam acima
   ...Object.fromEntries(Object.entries(require('./src/site/criativo/fontes').arquivosNovos()).map(([nome, arq]) => [nome, ['font/woff2', arq]]))
@@ -121,34 +129,80 @@ app.get(/^\/p\/arquivos\/(.+)$/, previaLimiter, (req, res) => {
   res.type(a[0]).sendFile(a[1]);
 });
 
-app.get('/p/:slug', previaLimiter, (req, res) => {
+/**
+ * As fotos do Google do site, ao vivo e só na memória (src/site/fotos-vivo.js): a página, o CSS e cada foto pedem a
+ * lista ao Google (consulta sem custo, 1 minuto na memória) e acham as fotos pela posição guardada. Sem a lista (Google
+ * fora do ar, sem chave ou limite do dia esgotado), o site sai sem as fotos do Google. A conferência do sistema recebe
+ * o mesmo desenho, com blocos neutros no lugar das fotos e sem o nome de quem publicou (nada do Google vai para a IA).
+ * Devolve { lead, mapa }: a cópia para montar a página e, para cada foto da página, a posição dela na lista do Google.
+ */
+async function aoVivo(req, lead) {
+  if (!fotosVivo.doSite(lead).length) return { lead, mapa: [] };
+  const conferencia = qa.ehConferencia(req);
+  const lista = conferencia || fotosGoogle.dentroDoLimite() ? await fotosGoogle.vivo(lead.placeId) : null;
+  return fotosVivo.hidratar(lead, lista, { conferencia });
+}
+
+/**
+ * O crédito das fotos do Google na página (as regras do Google Maps Platform): quem publicou cada foto (com o link do
+ * perfil), "Google Maps" e o link para denunciar a foto, num bloco de dados da própria página (src/site/google-credito.js
+ * põe o crédito por cima das fotos, sem mudar o desenho). Os dados vêm ao vivo: nada fica guardado.
+ */
+function comCreditoDoGoogle(html, lead) {
+  const f = {};
+  (lead.previa.fotos || []).forEach((x, k) => {
+    if (Array.isArray(x.autores)) f[k] = { a: x.autores.map(a => [a.nome, a.uri || '']), d: x.denunciar || '', m: x.maps || '' };
+  });
+  if (!Object.keys(f).length) return html;
+  const json = JSON.stringify({ v: 1, f }).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ');
+  const cabeca = `<link rel="preconnect" href="${fotosGoogle.PRECONECTAR}"><link rel="stylesheet" href="/p/arquivos/google-credito.css">`;
+  const fim = `<script type="application/json" id="gbl-google-fotos">${json}</script><script src="/p/arquivos/google-credito.js" defer></script>`;
+  return html.replace('</head>', () => `${cabeca}\n</head>`).replace(/<\/body>(?![\s\S]*<\/body>)/, () => `${fim}\n</body>`);
+}
+
+app.get('/p/:slug', previaLimiter, async (req, res) => {
   const lead = previa.porSlug(req.params.slug);
   res.set('Cache-Control', 'no-store');
   if (!lead || !lead.previa.projeto) return res.status(404).type('html').send(previa.paginaNaoEncontrada());
   if (!previa.valida(lead)) return res.status(410).type('html').send(previa.paginaExpirada(lead));
   if (previa.desativada(lead)) return res.status(410).type('html').send(previa.paginaDesativada(lead));
-  res.type('html').send(previa.pagina(lead));
+  try {
+    const vivo = (await aoVivo(req, lead)).lead;
+    const html = previa.pagina(vivo);
+    res.type('html').send(qa.ehConferencia(req) ? html : comCreditoDoGoogle(html, vivo));
+  } catch (e) {
+    console.error(`[site] ${req.params.slug}: ${e.message}`);
+    res.status(500).type('html').send(previa.paginaNaoEncontrada());
+  }
 });
 
 // O CSS da página também conta a abertura: robôs que só leem o HTML, você (com login) e a conferência não contam
-app.get('/p/:slug/estilo.css', previaLimiter, (req, res) => {
+app.get('/p/:slug/estilo.css', previaLimiter, async (req, res) => {
   const lead = previa.porSlug(req.params.slug);
   if (!lead || !lead.previa.projeto) return res.status(404).type('text/css').send('');
   if (previa.valida(lead) && !previa.desativada(lead) && !auth.isLoggedIn(req) && !qa.ehConferencia(req)) previa.registrarAbertura(lead);
   res.set('Cache-Control', 'no-store');
-  res.type('text/css').send(previa.css(lead));
+  try {
+    res.type('text/css').send(previa.css((await aoVivo(req, lead)).lead));
+  } catch (e) {
+    res.status(500).type('text/css').send('');
+  }
 });
 
 // Tema do site para as páginas do agendamento (não conta abertura do site: quem chega nelas já abriu o site).
 // O painel do dono (barbearia) pede ?pg=painel e conta à parte: é o segundo link da mensagem.
-app.get('/p/:slug/tema.css', previaLimiter, (req, res) => {
+app.get('/p/:slug/tema.css', previaLimiter, async (req, res) => {
   const lead = previa.porSlug(req.params.slug);
   if (!lead || !lead.previa.projeto) return res.status(404).type('text/css').send('');
   if (req.query.pg === 'painel' && agendaExemplo.temAgenda(lead) && previa.valida(lead) && !previa.desativada(lead) && !auth.isLoggedIn(req) && !qa.ehConferencia(req)) {
     previa.registrarAberturaPainel(lead);
   }
   res.set('Cache-Control', 'no-store');
-  res.type('text/css').send(previa.css(lead));
+  try {
+    res.type('text/css').send(previa.css((await aoVivo(req, lead)).lead));
+  } catch (e) {
+    res.status(500).type('text/css').send('');
+  }
 });
 
 // Agendamento online e painel do dono (só barbearias, demonstração: os dados ficam no aparelho de quem abre)
@@ -176,26 +230,34 @@ app.get('/p/:slug/icone.svg', previaLimiter, (req, res) => {
   res.type('image/svg+xml').send(previa.icone(lead));
 });
 
-// Só as fotos escolhidas para aquele site, enquanto ele vale e está ativo (preparadas em 480/800/1200 px)
+/**
+ * As fotos do Google do site, ao vivo: o navegador de quem abre vai direto à foto no Google (o endereço não leva a
+ * chave), e nada fica guardado aqui. Nesta ordem: site vencido ou desativado, 404; conferência do sistema, bloco neutro
+ * (nada do Google, sem custo); robô, 404; limite do dia esgotado ou Google sem resposta, bloco neutro (a página nunca
+ * mostra imagem quebrada); o resto, 302 para a foto, com cache curto só no navegador de quem abre e sem referência.
+ */
 async function enviarFoto(req, res, k, largura) {
   const lead = previa.porSlug(req.params.slug);
-  const escolhida = lead && previa.valida(lead) && !previa.desativada(lead) && Number.isInteger(k) && k >= 0 ? (lead.previa.fotos || [])[k] : null;
-  if (!escolhida) return res.status(404).end();
-  const local = fotosSite.arquivo(lead.previa.slug, k, largura);
-  if (local) {
-    res.set('Cache-Control', 'public, max-age=86400');
-    return res.type('image/jpeg').sendFile(local);
-  }
-  // Sites antigos (antes das fotos preparadas): a foto do Google, do cache
-  const foto = (lead.photos || [])[escolhida.i];
-  if (!foto) return res.status(404).end();
-  try {
-    const { file, type } = await google.photo(foto.name, 1200);
-    res.set('Cache-Control', 'public, max-age=86400');
-    res.type(type).sendFile(file);
-  } catch (e) {
-    res.status(404).end();
-  }
+  const guardada = lead && lead.previa && previa.valida(lead) && !previa.desativada(lead) && Number.isInteger(k) && k >= 0 ? fotosVivo.doSite(lead)[k] : null;
+  if (!guardada) return res.status(404).end();
+  const conferencia = qa.ehConferencia(req);
+  if (!conferencia && fotosGoogle.ehRobo(req)) return res.status(404).end();
+  let vivo;
+  try { vivo = await aoVivo(req, lead); } catch (e) { vivo = { lead, mapa: [] }; }
+  const foto = vivo.lead.previa.fotos[k];
+  const espera = () => {
+    const [w, h] = foto && foto.w > 0 && foto.h > 0 ? [foto.w, foto.h] : fotosVivo.RESERVA[guardada.o] || fotosVivo.RESERVA.h;
+    res.set('Cache-Control', 'no-store');
+    res.type('image/svg+xml').send(fotosVivo.svgEspera(w, h));
+  };
+  if (conferencia) return espera();
+  const j = foto ? vivo.mapa[k] : -1;
+  if (!(j >= 0) || !fotosGoogle.dentroDoLimite()) return espera();
+  const r = await fotosGoogle.midia(lead.placeId, j, largura);
+  if (!r.uri) return espera();
+  res.set('Cache-Control', `private, max-age=${fotosGoogle.CACHE_ENDERECO_S}`);
+  res.set('Referrer-Policy', 'no-referrer');
+  res.redirect(302, r.uri);
 }
 app.get('/p/:slug/foto/:k/:w', previaLimiter, (req, res) => enviarFoto(req, res, Number(req.params.k), Number(req.params.w)));
 app.get('/p/:slug/foto/:n', previaLimiter, (req, res) => enviarFoto(req, res, Number(req.params.n), 1200));
@@ -222,6 +284,8 @@ function settings() {
     previaLigada: s.previaLigada !== false,
     aprovarAntes: previa.aprovarAntes(),
     sitesPorDia: previa.sitesPorDia(),
+    // Fotos do Google mostradas nos sites por dia (cada foto mostrada custa; 0 desliga as fotos do Google nos sites)
+    googleFotosPorDia: fotosGoogle.fotosPorDia(),
     // A metodologia nova de qualidade em todos os sites (desligada até você aprovar o teste) e as rodadas de correção
     metodologiaNova: ciclo.opcoes().metodologiaNova,
     rodadasQualidade: ciclo.opcoes().rodadas
@@ -236,6 +300,7 @@ app.get('/api/config', (req, res) => {
     settings: settings(),
     states: cities.states(),
     googleConfigured: google.isConfigured(),
+    googleFotos: { porDiaMax: fotosGoogle.FOTOS_POR_DIA_MAX, padrao: fotosGoogle.FOTOS_POR_DIA_PADRAO, hoje: fotosGoogle.usoDoDia(), mes: fotosGoogle.usoDoMes() },
     ia: { configurada: ia.configurada(), modelos: iaRegras.MODELOS, instrucoesPadrao: iaRegras.INSTRUCOES_PADRAO, limiteDia: ia.LIMITE_DIA },
     previa: { configurada: previa.configurada(), base: previa.base(), navegador: qa.disponivel(), sitesPorDiaMax: previa.SITES_POR_DIA_MAX, modeloSitePadrao: ia.MODELO_SITE_PADRAO, rodadasMax: ciclo.RODADAS_MAX, focos: Object.fromEntries(Object.entries(ciclo.NOMES_ACAO)) },
     volume: { ...volume.atual(), aviso: volume.aviso(volume.atual()) }
@@ -263,6 +328,11 @@ app.put('/api/settings', (req, res) => {
     rodadasQualidade = Math.round(Number(b.rodadasQualidade));
     if (!(rodadasQualidade >= 1 && rodadasQualidade <= ciclo.RODADAS_MAX)) return res.status(400).json({ error: `As rodadas de correção vão de 1 a ${ciclo.RODADAS_MAX}.` });
   }
+  let googleFotosPorDia;
+  if (b.googleFotosPorDia !== undefined) {
+    googleFotosPorDia = Math.round(Number(b.googleFotosPorDia));
+    if (!(googleFotosPorDia >= 0 && googleFotosPorDia <= fotosGoogle.FOTOS_POR_DIA_MAX)) return res.status(400).json({ error: `Fotos do Google por dia vai de 0 a ${fotosGoogle.FOTOS_POR_DIA_MAX.toLocaleString('pt-BR')}.` });
+  }
   let limiteMes;
   if (b.iaLimiteMes !== undefined) {
     limiteMes = Number(String(b.iaLimiteMes).replace(',', '.'));
@@ -282,6 +352,7 @@ app.put('/api/settings', (req, res) => {
   if (typeof b.aprovarAntes === 'boolean') cur.aprovarAntes = b.aprovarAntes;
   if (typeof b.metodologiaNova === 'boolean') cur.metodologiaNova = b.metodologiaNova;
   if (rodadasQualidade !== undefined) cur.rodadasQualidade = rodadasQualidade;
+  if (googleFotosPorDia !== undefined) cur.googleFotosPorDia = googleFotosPorDia;
   delete cur.templates; // modelos fixos antigos: não são mais usados
   storage.save('settings');
   res.json(settings());
@@ -578,7 +649,7 @@ app.patch('/api/leads/:id', (req, res) => {
   }
 });
 
-// Fotos e dados para montar a prévia do site: .zip com as fotos em 1600 px + ficha em texto
+// Dados da empresa: .zip com a ficha em texto e em JSON (as fotos do Google não vão: a regra do Google não permite)
 app.get('/api/leads/:id/kit.zip', async (req, res) => {
   const lead = leads.full(req.params.id);
   if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
@@ -596,8 +667,7 @@ app.get('/api/leads/:id/kit.zip', async (req, res) => {
 app.get('/api/leads/:id/dados.txt', (req, res) => {
   const lead = leads.full(req.params.id);
   if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
-  const fotos = (lead.photos || []).map((p, i) => ({ arquivo: `foto-${String(i + 1).padStart(2, '0')}`, autores: (p.authors || []).map(a => a.name).filter(Boolean).join(', ') }));
-  res.type('text/plain; charset=utf-8').send(kit.fichaTexto(lead, fotos));
+  res.type('text/plain; charset=utf-8').send(kit.fichaTexto(lead));
 });
 
 // Você abriu o WhatsApp da empresa pelo sistema: ela sai do envio automático
@@ -800,16 +870,32 @@ app.post('/api/leads/:id/refresh', async (req, res) => {
   }
 });
 
-// ─── Fotos (baixadas do Google pelo servidor, a chave não vai para o navegador) ───
-app.get('/api/photo', async (req, res) => {
-  try {
-    const { file, type } = await google.photo(String(req.query.name || ''), req.query.w);
-    res.set('Cache-Control', 'private, max-age=604800');
-    res.type(type);
-    res.sendFile(file);
-  } catch (e) {
-    res.status(e.status || 500).json({ error: e.message });
-  }
+// ─── Fotos do Google da empresa, ao vivo (ficha da empresa: "Ver fotos do Google") ─────────────────────────────
+// A lista vem do Google na hora (sem custo) e nada fica guardado; cada foto mostrada conta no limite do dia. A chave
+// não vai para o navegador: ele recebe só o endereço da foto no Google.
+app.get('/api/leads/:id/fotos-google', async (req, res) => {
+  const lead = leads.full(req.params.id);
+  if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
+  const limite = { porDia: fotosGoogle.fotosPorDia(), hoje: fotosGoogle.usoDoDia().fotos };
+  if (!fotosGoogle.configurado()) return res.json({ configurado: false, fotos: [], limite });
+  const lista = await fotosGoogle.vivo(lead.placeId);
+  if (!lista) return res.status(502).json({ error: 'O Google não mandou a lista de fotos agora. Tente de novo em instantes.' });
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    configurado: true, limite,
+    fotos: fotosVivo.daLista(lista, lead).map((f, j) => ({ ...f, autores: lista.fotos[j].autores, denunciar: lista.fotos[j].denunciar, maps: lista.fotos[j].maps }))
+  });
+});
+app.get('/api/leads/:id/fotos-google/:j', async (req, res) => {
+  const lead = leads.full(req.params.id);
+  const j = Number(req.params.j);
+  if (!lead || !Number.isInteger(j) || j < 0 || j >= fotosGoogle.MAX_FOTOS) return res.status(404).end();
+  if (!fotosGoogle.dentroDoLimite()) return res.status(429).json({ error: 'O limite de fotos do Google de hoje acabou (Configurações).' });
+  const r = await fotosGoogle.midia(lead.placeId, j, Number(req.query.w) || 800);
+  if (!r.uri) return res.status(r.status === 429 ? 429 : 404).json({ error: r.erro || 'Foto indisponível.' });
+  res.set('Cache-Control', `private, max-age=${fotosGoogle.CACHE_ENDERECO_S}`);
+  res.set('Referrer-Policy', 'no-referrer');
+  res.redirect(302, r.uri);
 });
 
 // ─── Busca no Google Maps ─────────────────────────────────────────────────────

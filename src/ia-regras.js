@@ -205,6 +205,24 @@ function presencaNoGoogle(lead) {
 }
 
 /**
+ * Quantas fotos a empresa tem no Google e quantas a própria empresa publicou: { total, daEmpresa }. Só essa contagem
+ * fica guardada (lead.fotosGoogle): as fotos são pedidas ao Google na hora (src/fotos-google.js). As empresas
+ * buscadas antes disso têm lead.photos até a migração (src/migracao-fotos-google.js); a contagem é a mesma.
+ */
+function contarFotos(lead) {
+  const l = lead || {};
+  const c = l.fotosGoogle;
+  if (c && Number.isFinite(Number(c.total))) {
+    const total = Math.max(0, Math.round(Number(c.total)));
+    return { total, daEmpresa: Math.min(total, Math.max(0, Math.round(Number(c.daEmpresa) || 0))) };
+  }
+  const fotos = Array.isArray(l.photos) ? l.photos : [];
+  const nomes = [semAcento(l.name), semAcento(nomeCurto(l.name))];
+  const daEmpresa = fotos.filter(p => ((p && p.authors) || []).some(a => a && a.name && nomes.includes(semAcento(a.name)))).length;
+  return { total: fotos.length, daEmpresa };
+}
+
+/**
  * Ficha da empresa para a IA: só dados públicos do Google. Não vão o telefone, os nomes de quem
  * avaliou, as suas anotações nem a faixa de preço.
  */
@@ -215,9 +233,7 @@ function ficha(lead) {
     : 'sem nota no Google';
   const local = [l.bairro, [l.city, l.uf].filter(Boolean).join(' - ')].filter(Boolean).join(', ');
   const instaManual = l.instagramManual && intel.classifySite(l).network !== 'Instagram' ? handleInstagram(l.instagramManual) : '';
-  const fotos = (l.photos || []);
-  const nomes = [semAcento(l.name), semAcento(nomeCurto(l.name))];
-  const daEmpresa = fotos.filter(p => (p.authors || []).some(a => a.name && nomes.includes(semAcento(a.name)))).length;
+  const { total: fotos, daEmpresa } = contarFotos(l);
   const reviews = (l.reviews || []).filter(r => String(r.text || '').trim()).slice(0, 5);
   const linhas = [
     `Nome no Google: ${l.name || ''}`,
@@ -233,7 +249,7 @@ function ficha(lead) {
     sim(l.payment).length ? `Pagamento: ${sim(l.payment).join(', ')}` : null,
     sim(l.parking).length ? `Estacionamento: ${sim(l.parking).join(', ')}` : null,
     sim(l.accessibility).length ? `Acessibilidade: ${sim(l.accessibility).join(', ')}` : null,
-    `Fotos no Google: ${fotos.length ? `${fotos.length >= 10 ? 'pelo menos 10' : fotos.length}${daEmpresa ? ` (${daEmpresa} publicada${daEmpresa > 1 ? 's' : ''} pela própria empresa)` : ''}` : 'nenhuma'}`,
+    `Fotos no Google: ${fotos ? `${fotos >= 10 ? 'pelo menos 10' : fotos}${daEmpresa ? ` (${daEmpresa} publicada${daEmpresa > 1 ? 's' : ''} pela própria empresa)` : ''}` : 'nenhuma'}`,
     l.summary ? `<descricao_google>${umaLinha(l.summary, 400)}</descricao_google>` : null,
     reviews.length
       ? `<avaliacoes>\n${reviews.map(r => `- ${r.rating ? `${r.rating} estrela${r.rating > 1 ? 's' : ''}` : 'sem nota'}${r.when ? `, ${r.when}` : ''}: ${umaLinha(r.text)}`).join('\n')}\n</avaliacoes>`
@@ -450,5 +466,6 @@ function ajustarSaudacao(texto, date = new Date()) {
 
 module.exports = {
   MODELOS, MODELO_PADRAO, PRECOS, INSTRUCOES_PADRAO, MAX_INSTRUCOES, REGRAS_FIXAS, SCHEMA, TOKEN_LINK, TOKEN_PAINEL, ROTULO_SITE, ROTULO_SITE_OD, ROTULO_PAINEL,
-  instrucoesDe, sistema, ficha, pedido, conferir, ajustarSaudacao, nomeCurto, palavrasDoNome, contaPalavras, contaEmojis, semAcento, ehConsultorio
+  instrucoesDe, sistema, ficha, pedido, conferir, ajustarSaudacao, nomeCurto, palavrasDoNome, contaPalavras, contaEmojis, semAcento, ehConsultorio,
+  contarFotos
 };

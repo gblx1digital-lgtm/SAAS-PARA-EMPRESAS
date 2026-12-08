@@ -3,7 +3,9 @@
  * para subir na hospedagem (ex.: public_html da Hostinger), em modo OFICIAL:
  * - sem a faixa "demonstração não oficial" da GBL, indexável pelo Google;
  * - botões de WhatsApp e de ligar e formulários com as ações reais (WhatsApp da empresa);
- * - CSS, script, as fontes do par escolhido, as fotos em 480/800/1200 px e o ícone, tudo local;
+ * - CSS, script, as fontes do par escolhido, as fotos autorizadas pelo consultório e o ícone, tudo local;
+ * - sem as fotos do Google: a regra do Google não permite copiar as fotos para outro site (a demonstração mostra as
+ *   fotos ao vivo, com o crédito; o site oficial se ajusta sem elas, como numa empresa sem fotos);
  * - LEIA-ME com o que ainda precisa ser trocado antes de publicar (fotos oficiais, itens de exemplo...).
  * Consultório de odontologia: só com a versão oficial ativada, com o nome e o CRO do responsável técnico (o CFO exige
  * os dois na publicidade); o site sai com eles e sem nenhum tratamento de exemplo.
@@ -16,27 +18,11 @@ const kit = require('../kit');
 const regras = require('../ia-regras');
 const temas = require('./temas');
 const pagina = require('./pagina');
-const fotos = require('./fotos');
+const fotosVivo = require('./fotos-vivo');
 const pj = require('./projeto');
 const ilustrativas = require('./ilustrativas');
 
 const PASTA = __dirname;
-
-/** Foto k na largura w: o arquivo preparado ou, em prévias antigas, a foto do Google (cache). */
-async function bytesDaFoto(lead, k, w, { baixar } = {}) {
-  const pv = lead.previa;
-  const local = fotos.arquivo(pv.slug, k, w);
-  if (local) return fs.readFileSync(local);
-  const f = (pv.fotos || [])[k];
-  const g = f ? (lead.photos || [])[f.i] : null;
-  if (!g || !g.name) return null;
-  try {
-    const pegar = baixar || ((name) => require('../google').photo(name, 1200));
-    return fs.readFileSync((await pegar(g.name)).file);
-  } catch (e) {
-    return null;
-  }
-}
 
 /**
  * Barbearia ou consultório com a versão oficial ativa e a agenda aberta para clientes: os botões de agendar do site
@@ -85,7 +71,7 @@ function linhasAutorizadas(autorizadas) {
   ];
 }
 
-function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem' }, agora = new Date(), consultorio = null, ilustrativas: banco = [], autorizadas = [], comGoogle = true } = {}) {
+function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem' }, agora = new Date(), consultorio = null, ilustrativas: banco = [], autorizadas = [], comGoogle = true, fotosDoGoogleFora = 0 } = {}) {
   const n = regras.nomeCurto(lead.name);
   const odonto = lead.segment === 'odontologia';
   const digitos = String(lead.phone || '').replace(/\D/g, '');
@@ -104,8 +90,14 @@ function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem'
     '',
     'ANTES DE PUBLICAR, TROQUE OU CONFIRME COM A EMPRESA'
   ];
-  // Consultório com fotos autorizadas e sem nenhuma do Google no site: a linha das fotos do Google não vale
-  if (!autorizadas.length || comGoogle) {
+  // As fotos do Google ficaram fora do .zip (a regra do Google não permite copiar as fotos para outro site)
+  if (fotosDoGoogleFora) {
+    linhas.push(
+      `- Fotos: o site sai sem ${fotosDoGoogleFora === 1 ? 'a foto' : `as ${fotosDoGoogleFora} fotos`} do Google que a demonstração mostra: a regra do Google`,
+      '  não permite copiar essas fotos para outro site. Para o site oficial ter fotos, use fotos enviadas ou autorizadas pela empresa.'
+    );
+  } else if (!autorizadas.length || comGoogle) {
+    // Consultório com fotos autorizadas e sem nenhuma do Google no site: a linha das fotos do Google não vale
     linhas.push(
       '- Fotos: as fotos vieram do Google Maps (algumas publicadas por clientes). Troque pelas fotos oficiais',
       '  da empresa, com os mesmos nomes de arquivo, na pasta fotos/ (foto-1-480.jpg, foto-1-800.jpg, foto-1-1200.jpg...).',
@@ -172,7 +164,11 @@ function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem'
  * Monta o .zip do site em modo oficial. Devolve { zip, nome, arquivos }.
  * baixar(name) → { file }: só para prévias antigas, sem as fotos preparadas (os testes trocam).
  */
-async function exportar(lead, { agora = new Date(), baixar, base = '' } = {}) {
+async function exportar(leadSalvo, { agora = new Date(), base = '' } = {}) {
+  // As fotos do Google não vão para o .zip (a regra do Google não permite copiar as fotos): o site oficial sai sem elas
+  // (a abertura e as seções se ajustam, como numa empresa sem fotos), e o LEIA-ME avisa
+  const fotosDoGoogleFora = fotosVivo.doSite(leadSalvo).length;
+  const lead = fotosDoGoogleFora ? fotosVivo.semFotos(leadSalvo, 'todas') : leadSalvo;
   const pv = lead.previa;
   if (!pv || !pv.projeto) throw Object.assign(new Error('Esta empresa ainda não tem site.'), { status: 404 });
   const rotas = pagina.ROTAS_EXPORTACAO;
@@ -238,27 +234,13 @@ async function exportar(lead, { agora = new Date(), baixar, base = '' } = {}) {
     const mapa = temas.arquivosDeFontes();
     for (const a of temas.fontesDoPar(pv.projeto.direcao.fontes, '').arquivos) add(`assets/${a}`, fs.readFileSync(mapa[a]));
   }
-  // Fotos que o site usa (as marcadas "não usar" ficam de fora; a capa sempre entra)
-  const d = pv.projeto.direcao;
-  const semFotos = [];
-  // Com fotos autorizadas no site, do Google entram só as que a página ainda usa
-  const googleUsadas = autUsadas.length ? new Set((html.match(/fotos\/foto-\d+-(?:480|800|1200)\.jpg/g) || []).map(a => Number(a.split('-')[1]) - 1)) : null;
-  for (let k = 0; k < (pv.fotos || []).length; k++) {
-    const uso = (d.fotos.find(x => x.n === k + 1) || {}).uso;
-    if (googleUsadas && !googleUsadas.has(k)) continue;
-    if (uso === 'nao_usar' && d.capa !== k + 1) continue;
-    for (const w of pagina.LARGURAS) {
-      const bytes = await bytesDaFoto(lead, k, w, { baixar });
-      if (bytes) add(rotas.foto(k, w), bytes);
-      else if (!semFotos.includes(k)) semFotos.push(k);
-    }
-  }
+  // As fotos do Google ficaram de fora (acima): o .zip leva só as fotos autorizadas pelo consultório
   // Com a agenda de verdade, os serviços do site são os da barbearia (sem itens de exemplo); o consultório nunca tem
   const exemplos = agenda.situacao === 'ligada' || consultorio ? [] : pv.projeto.textos.catalogo.itens.filter(i => i.origem === 'exemplo').map(i => i.nome);
   const banco = ilustrativas.fotosDosArquivos(nomesBanco);
   add('LEIA-ME.txt', leiaMe(lead, {
-    semFotos, exemplos, agenda, agora, ...(consultorio ? { consultorio } : {}), ...(banco.length ? { ilustrativas: banco } : {}),
-    ...(autUsadas.length ? { autorizadas: autUsadas, comGoogle: googleUsadas.size > 0 } : {})
+    exemplos, agenda, agora, ...(consultorio ? { consultorio } : {}), ...(banco.length ? { ilustrativas: banco } : {}),
+    ...(autUsadas.length ? { autorizadas: autUsadas, comGoogle: false } : {}), ...(fotosDoGoogleFora ? { fotosDoGoogleFora } : {})
   }));
   const nome = `site-${kit.slug(regras.nomeCurto(lead.name))}.zip`;
   return { zip: kit.makeZip(arquivos, agora), nome, arquivos: arquivos.map(a => a.name) };

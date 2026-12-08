@@ -19,6 +19,8 @@ const exemplo = require('../agenda/exemplo');
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LARGURAS = [480, 800, 1200];
+// O tamanho de reserva de uma foto do Google pela orientação (o mesmo de src/site/fotos-vivo.js RESERVA)
+const RESERVA_FOTO = { h: [1600, 1067], v: [1067, 1600], q: [1200, 1200] };
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 const brt = (d) => new Date(d.getTime() - 3 * 3600000);
 const dataCurta = (iso) => { const d = brt(new Date(iso)); return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`; };
@@ -75,8 +77,10 @@ function contexto(lead, { base = '', agora = new Date(), modo = 'demo', rotas, a
   const fotos = (pv.fotos || []).map((f, k) => {
     const g = (l.photos || [])[f.i] || {};
     const proj = d.fotos.find(x => x.n === k + 1) || { uso: 'galeria', alt: '' };
-    const w = Number(f.w || g.width) || 1600;
-    const h = Number(f.h || g.height) || 1200;
+    // Fotos do Google guardadas só com a posição e a orientação (src/site/fotos-vivo.js): o tamanho de reserva dela
+    const [rw, rh] = RESERVA_FOTO[f.o] || [1600, 1200];
+    const w = Number(f.w || g.width) || rw;
+    const h = Number(f.h || g.height) || rh;
     return { k, n: k + 1, w, h, uso: proj.uso, alt: proj.alt || `Foto ${k + 1} de ${n}`, autor: f.autor || '' };
   });
   const usaveis = fotos.filter(f => f.uso !== 'nao_usar');

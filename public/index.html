@@ -204,14 +204,16 @@
         </div>
         <p class="muted small" id="m-modelo-info"></p>
         <p class="small" id="m-gasto"></p>
-        <label class="check m-previa"><input type="checkbox" id="m-previa"> <span><strong>Mandar junto o link do site da empresa</strong> <span class="muted">(a IA monta um site completo, com os dados e as fotos dela no Google, confere no navegador e dá nota)</span></span></label>
+        <label class="check m-previa"><input type="checkbox" id="m-previa"> <span><strong>Mandar junto o link do site da empresa</strong> <span class="muted">(a IA monta um site completo com os dados dela, mostra as fotos do Google ao vivo e com crédito, confere no navegador e dá nota)</span></span></label>
         <p class="muted small" id="m-previa-info"></p>
         <div class="m-sites" id="m-sites">
           <div class="row">
             <label>IA dos sites <select id="m-modelo-site"></select></label>
             <label>Sites novos por dia <input type="number" id="m-sites-dia" min="1" max="200" step="1" inputmode="numeric"></label>
+            <label>Fotos do Google por dia <input type="number" id="m-google-fotos" min="0" max="5000" step="10" inputmode="numeric"></label>
           </div>
           <p class="muted small" id="m-sites-info"></p>
+          <p class="muted small" id="m-google-fotos-info"></p>
           <label class="check m-metodologia"><input type="checkbox" id="m-metodologia"> <span><strong>Metodologia nova em todos os sites</strong> <span class="muted">(avaliação com evidências e correção automática em rodadas; deixe desligada até aprovar o resultado do teste)</span></span></label>
           <div class="row">
             <label>Rodadas de correção por site <input type="number" id="m-rodadas" min="1" max="8" step="1" inputmode="numeric"></label>

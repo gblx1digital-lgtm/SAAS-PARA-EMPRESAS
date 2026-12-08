@@ -1,10 +1,10 @@
 /**
- * Thread separada que redimensiona as fotos da prévia (o jimp é lento e travaria o servidor).
+ * Thread separada que redimensiona as fotos autorizadas (hoje, as do consultório: o jimp é lento e travaria o servidor).
  * Recebe { itens: [{ origem, k }], pasta, larguras, miniatura } e devolve [{ k, w, h, luz, dh } | { k, erro }].
  * luz: brilho da parte de baixo da foto (0 a 1), onde fica o texto da abertura imersiva.
  * dh: assinatura da foto (dHash de 64 bits + cor média, 22 letras hexadecimais): fotos quase iguais têm
- * assinaturas parecidas, e o site da barbearia não mostra duas vezes a mesma cena.
- * Com soAssinatura, só lê as fotos (já preparadas) e devolve [{ k, dh }]: nada é gravado.
+ * assinaturas parecidas, e o site não mostra duas vezes a mesma cena.
+ * As fotos do Google não passam por aqui: a regra do Google não permite guardar nem processar as fotos.
  */
 const { parentPort, workerData } = require('worker_threads');
 const fs = require('fs');
@@ -59,15 +59,8 @@ function assinaturaDe(img) {
 }
 
 (async () => {
-  const { itens, pasta, larguras, miniatura, soAssinatura } = workerData;
+  const { itens, pasta, larguras, miniatura } = workerData;
   const saida = [];
-  if (soAssinatura) {
-    for (const { origem, k } of itens) {
-      try { saida.push({ k, dh: assinaturaDe(await Jimp.read(origem)) }); } catch (e) { saida.push({ k, erro: String(e && e.message || e).slice(0, 200) }); }
-    }
-    parentPort.postMessage(saida);
-    return;
-  }
   fs.mkdirSync(pasta, { recursive: true });
   for (const { origem, k } of itens) {
     try {

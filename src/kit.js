@@ -1,13 +1,10 @@
 /**
- * "Fotos e dados para o site": um .zip com as fotos do Google em boa qualidade (1600 px)
- * e a ficha da empresa em texto (dados.txt) e em JSON (dados.json), para montar a prévia do site.
- * O .zip é gerado aqui mesmo, sem biblioteca (fotos já são comprimidas: vão sem recompressão).
+ * "Dados da empresa": um .zip com a ficha da empresa em texto (dados.txt) e em JSON (dados.json). As fotos do Google
+ * não vão no arquivo: a regra do Google não permite baixar e guardar as fotos (elas aparecem ao vivo na ficha, em
+ * "Ver fotos do Google", e nos sites). O .zip é gerado aqui mesmo, sem biblioteca (makeZip também monta o .zip do site).
  */
-const fs = require('fs');
-const google = require('./google');
 const { rotulo } = require('./segments');
-
-const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+const { contarFotos } = require('./ia-regras');
 
 // ─── CRC-32 (o mesmo do formato .zip) ─────────────────────────────────────────
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
@@ -60,8 +57,9 @@ function slug(s) {
 const yes = (list) => (list || []).filter(x => x.value).map(x => x.label).join(', ');
 
 /** Ficha da empresa em texto, do jeito que vai para o site (null = linha que não se aplica). */
-function fichaTexto(l, fotos = []) {
+function fichaTexto(l) {
   const se = (cond, texto) => (cond ? texto : null);
+  const f = contarFotos(l);
   const linhas = [
     `Nome no Google: ${l.name}`,
     `Nicho: ${rotulo(l.segment)}${l.category ? ` (categoria no Google: ${l.category})` : ''}`,
@@ -88,35 +86,28 @@ function fichaTexto(l, fotos = []) {
     se(yes(l.parking), `Estacionamento: ${yes(l.parking)}`),
     se(yes(l.accessibility), `Acessibilidade: ${yes(l.accessibility)}`),
     '',
-    `Fotos (${fotos.length}), do Google Maps. Para o site final, confirme a autorização de uso com a empresa:`,
-    ...fotos.map(f => `  ${f.arquivo}${f.autores ? ` · publicada por: ${f.autores}` : ''}`),
+    `Fotos no Google Maps: ${f.total ? `${f.total >= 10 ? 'pelo menos 10' : f.total}${f.daEmpresa ? ` (${f.daEmpresa} publicada${f.daEmpresa > 1 ? 's' : ''} pela própria empresa)` : ''}` : 'nenhuma'}.`,
+    se(f.total, '  As fotos não vão neste arquivo: a regra do Google não permite baixar e guardar as fotos. Veja ao vivo na ficha'),
+    se(f.total, '  da empresa ("Ver fotos do Google"). Para o site oficial, use fotos enviadas ou autorizadas pela empresa.'),
     se(l.notes, ''),
     se(l.notes, `Suas anotações: ${l.notes}`)
   ];
   return linhas.filter(x => x !== null).join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
 }
 
-/** Baixa as fotos (1600 px, guardadas em cache por 30 dias) e monta o .zip. */
+/** O .zip com a ficha em texto e em JSON (sem fotos: a regra do Google não permite baixar e guardar as fotos). */
 async function build(lead) {
-  const files = [];
-  const fotos = [];
-  for (const [i, p] of (lead.photos || []).entries()) {
-    try {
-      const { file, type } = await google.photo(p.name, 1600);
-      const arquivo = `foto-${String(i + 1).padStart(2, '0')}.${EXT[type] || 'jpg'}`;
-      files.push({ name: arquivo, data: fs.readFileSync(file) });
-      fotos.push({ arquivo, autores: (p.authors || []).map(a => a.name).filter(Boolean).join(', ') });
-    } catch (e) { /* foto indisponível no Google: segue com as outras */ }
-  }
-  const texto = fichaTexto(lead, fotos);
+  const texto = fichaTexto(lead);
+  const f = contarFotos(lead);
   const dados = {
     nome: lead.name, nicho: lead.segment, categoria: lead.category, telefone: lead.phone, celular: lead.mobile,
     endereco: { completo: lead.address, rua: lead.street, bairro: lead.bairro, cidade: lead.city, uf: lead.uf, cep: lead.cep, latitude: lead.lat, longitude: lead.lng },
     googleMapsUrl: lead.mapsUrl, placeId: lead.placeId, nota: lead.rating, avaliacoes: lead.ratingCount, site: lead.website,
-    instagram: lead.instagram || '', horarios: lead.hours || [], descricao: lead.summary || '', fotos
+    instagram: lead.instagram || '', horarios: lead.hours || [], descricao: lead.summary || '',
+    fotosNoGoogle: { total: f.total, daEmpresa: f.daEmpresa }
   };
-  files.unshift({ name: 'dados.txt', data: texto }, { name: 'dados.json', data: JSON.stringify(dados, null, 2) });
-  return { zip: makeZip(files), texto, nome: `${slug(lead.name)}-fotos-e-dados.zip`, fotos: fotos.length };
+  const files = [{ name: 'dados.txt', data: texto }, { name: 'dados.json', data: JSON.stringify(dados, null, 2) }];
+  return { zip: makeZip(files), texto, nome: `${slug(lead.name)}-dados.zip`, fotos: 0 };
 }
 
 module.exports = { build, fichaTexto, makeZip, crc32, slug };

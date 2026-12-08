@@ -448,15 +448,36 @@ Estrutura do site (campo secoes):
 - Varie: a estrutura precisa ser diferente das dos últimos sites deste segmento (listadas no fim do pedido), com outra ordem e outros desenhos nas seções principais.`;
 }
 
-function pedido(lead, { fotos = [], recentes = [], anterior, problemas, revisao } = {}) {
+const ORIENTACAO_TXT = { h: 'deitada', v: 'em pé', q: 'quase quadrada' };
+/**
+ * As fotos do Google no pedido à IA, sem as imagens (a regra do Google não permite que a IA analise essas fotos): só o
+ * número, quem publicou, a orientação e o tamanho, a capa pela regra fixa (src/site/fotos-vivo.js capaPelaRegra) e
+ * como preencher os campos. campos: { capa, itens, abertura } (os nomes dos campos no pedido).
+ */
+function textoFotosDoGoogle(fotos, lead, { capa: campoCapa = 'capa', itens = 'fotos[]', abertura = 'a abertura "tipografica"' } = {}) {
+  const nome = regras.nomeCurto(lead && lead.name);
+  const capa = require('./fotos-vivo').capaPelaRegra(fotos);
+  const lista = fotos.map((f, i) => `Foto ${i + 1} (${f.daEmpresa ? 'publicada pela empresa' : 'publicada por cliente'}, ${ORIENTACAO_TXT[f.o] || 'deitada'}, ${f.w}x${f.h} px)`).join('; ');
+  return [
+    `Fotos da empresa no Google (${fotos.length}): ${lista}.`,
+    'Você não vê estas fotos: pela regra do Google, nenhuma IA pode analisar essas fotos. Elas aparecem no site ao vivo, com o crédito de quem publicou. Não descreva as fotos e não escreva nenhum texto a partir delas: os textos saem só da ficha. O título e o texto da galeria ficam neutros (por exemplo, "Fotos" ou "No Google Maps"), sem dizer o que as fotos mostram.',
+    capa
+      ? `A capa é a Foto ${capa}: o sistema escolhe pela regra (publicada pela própria empresa, deitada e com boa resolução). Use ${campoCapa} ${capa}, ou 0 se preferir ${abertura}.`
+      : `Nenhuma foto serve de capa (a capa precisa ser publicada pela própria empresa, deitada e com boa resolução): use ${campoCapa} 0 e ${abertura}.`,
+    `Em ${itens}, para cada foto: o número, o uso "galeria" e o texto alternativo "Foto N de ${nome}" (N é o número da foto).`
+  ].join('\n');
+}
+
+function pedido(lead, { fotos = [], recentes = [], anterior, problemas, revisao, semImagens = false } = {}) {
   const partes = [`<ficha>\n${regras.ficha(lead)}\n</ficha>`];
   const guia = guiaDoNicho(lead);
   if (guia) partes.push(guia);
   // "Alemão Barber." no meio de uma frase parece fim de frase (e no fim vira "..")
   const nome = regras.nomeCurto(lead && lead.name);
   if (semPontoFinal(nome) !== nome) partes.push(`O nome da empresa termina com ponto ("${nome}"). Nos textos, escreva "${semPontoFinal(nome)}", sem esse ponto, para não ficar um ponto no meio da frase.`);
+  // semImagens: as fotos do Google, sem as imagens (só os dados); sem a opção, o pedido de sempre (as imagens vão junto)
   partes.push(fotos.length
-    ? `Fotos recebidas (na ordem das imagens): ${fotos.map((f, i) => `Foto ${i + 1}${f.daEmpresa ? ' (publicada pela empresa)' : ' (publicada por cliente)'}`).join('; ')}. Use estes números em capa e em fotos[].n.`
+    ? (semImagens ? textoFotosDoGoogle(fotos, lead) : `Fotos recebidas (na ordem das imagens): ${fotos.map((f, i) => `Foto ${i + 1}${f.daEmpresa ? ' (publicada pela empresa)' : ' (publicada por cliente)'}`).join('; ')}. Use estes números em capa e em fotos[].n.`)
     : 'Nenhuma foto disponível: use a abertura "tipografica", capa 0, fotos vazia e sem galeria.');
   const odonto = segmentoDe(lead).site === 'odontologia';
   if (recentes.length) {
@@ -1119,5 +1140,6 @@ function combinacao(projeto, lead) {
 module.exports = {
   SISTEMA, SCHEMA, pedido, conferir, projetoPadrao, projetoDeTextos, recursos, combinacao, provasDe, segmentoDe, visualPadrao, identidadeOdonto, guiaDoNicho, todosOsTextos,
   limparTextos, regraQuebrada, regrasOdontoQuebradas, chavoesOdonto, semPontoFinal, comPonto,
-  SEGMENTOS, ACOES, ACAO_TXT, SECOES, ABERTURAS, ORIGENS, LIM, USOS, USOS_AGENDA, TITULO_AGENDA, TITULO_ODONTO, sim, servico, origemConferida
+  SEGMENTOS, ACOES, ACAO_TXT, SECOES, ABERTURAS, ORIGENS, LIM, USOS, USOS_AGENDA, TITULO_AGENDA, TITULO_ODONTO, sim, servico, origemConferida,
+  textoFotosDoGoogle
 };

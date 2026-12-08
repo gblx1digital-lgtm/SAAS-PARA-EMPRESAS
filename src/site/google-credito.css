@@ -1,0 +1,25 @@
+/* Crédito das fotos do Google nos sites (src/site/google-credito.js): "Google Maps", quem publicou a foto e, nas fotos
+   sem a foto ampliada, o link para denunciar a foto. Fica por cima da foto, num lugar livre: não muda o desenho. O selo e
+   o botão têm elementos e regras próprios, para o estilo da página não pegar neles. */
+.gbl-host{position:relative}
+.gbl-gm{position:absolute;left:0;top:0;right:auto;bottom:auto;z-index:4;visibility:hidden;box-sizing:border-box;display:block;max-width:calc(100% - 16px);min-height:24px;margin:0;padding:5px 9px;border:0;border-radius:999px;background:rgba(17,19,23,.84);color:#fff;font:500 11px/14px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:0;text-align:left;text-transform:none;text-shadow:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:auto}
+.gbl-gm.gbl-pronto{visibility:visible}
+.gbl-gm .gbl-txt{display:inline;margin:0;padding:0}
+/* Foto estreita: o crédito em duas linhas */
+.gbl-gm.gbl-quebra{white-space:normal;border-radius:12px}
+/* Foto pequena: o crédito numa linha, com o botão "+" que abre o crédito inteiro (com os links) */
+.gbl-gm.gbl-compacto{display:flex;align-items:center;gap:3px;padding-left:2px}
+.gbl-gm.gbl-compacto .gbl-txt{display:block;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gbl-gm.gbl-compacto.gbl-aberto{z-index:5;align-items:flex-start;border-radius:12px}
+.gbl-gm.gbl-compacto.gbl-aberto .gbl-txt{white-space:normal;overflow:visible}
+.gbl-gm .gbl-abrir{all:unset;box-sizing:border-box;position:relative;flex:none;display:block;width:24px;height:24px;margin:-5px 0;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer}
+.gbl-gm:not(.gbl-compacto) .gbl-abrir{display:none}
+.gbl-gm .gbl-abrir::before{content:"";position:absolute;left:4px;top:4px;width:16px;height:16px;box-sizing:border-box;border:1px solid currentColor;border-radius:50%}
+.gbl-gm .gbl-abrir::after{content:"+";position:absolute;left:0;top:0;width:24px;height:24px;color:inherit;font:600 13px/24px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;text-align:center}
+.gbl-gm.gbl-aberto .gbl-abrir::after{content:"\2212"}
+.gbl-gm .gbl-txt a{color:inherit;font:inherit;text-decoration:underline;text-underline-offset:2px}
+.gbl-gm .gbl-txt a:focus-visible,.gbl-leg a:focus-visible,.gbl-gm .gbl-abrir:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button .gbl-gm,a .gbl-gm{pointer-events:none}
+.gbl-leg a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+@media print{.gbl-gm{visibility:visible;background:#fff;color:#000;border:1px solid #000}.gbl-gm .gbl-abrir{display:none}}
+@media (forced-colors:active){.gbl-gm{background:Canvas;color:CanvasText;border:1px solid CanvasText}}

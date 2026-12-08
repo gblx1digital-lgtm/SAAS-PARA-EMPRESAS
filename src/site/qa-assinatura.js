@@ -11,7 +11,8 @@
  * 3. d: a direção medida na página: as fontes do título e do texto, o botão principal (cantos, preenchimento e caixa),
  *    o cabeçalho (preso, transparente, nome no centro, menu aberto), o título das seções (caixa, alinhamento e tamanho),
  *    a cor do fundo e a da marca;
- * 4. i: a imagem da primeira tela abaixo do cabeçalho: o dHash (as mesmas 64 marcas das fotos) e as cores em 3 x 3;
+ * 4. i: a imagem da primeira tela abaixo do cabeçalho: o dHash (as mesmas 64 marcas das fotos) e as cores em 3 x 3
+ *    (fica de fora quando a primeira tela tem foto do Google: a regra do Google não permite analisar a foto);
  * 5. w (só no computador): as palavras dos títulos (sem acento, sem as palavras curtas e sem o nome da empresa).
  * Tudo junto fica em cerca de 2 KB por site (as imagens não são guardadas).
  */
@@ -322,17 +323,26 @@ async function imagem(buf, { corte = 0, escala = 1 } = {}) {
 /**
  * A assinatura numa largura (page: a página aberta e já rolada até o fim, ou com "reduzir movimento", para tudo estar
  * revelado). Volta ao topo, mede e fotografa a primeira tela. nome: o da empresa (fica fora das palavras).
- * Devolve { g, d, i, s?, w? }.
+ * Devolve { g, d, i?, s?, w? }.
  */
 async function medir(page, largura, { nome = '' } = {}) {
   const [colunas, linhas] = GRADE[largura] || GRADE[1440];
   await page.evaluate(() => window.scrollTo(0, 0));
   await new Promise(r => setTimeout(r, 350));
   const r = await page.evaluate(naPagina, { colunas, linhas, telas: TELAS, seq: SEQ, nome, tipos: TIPOS, comSequencia: largura >= 1000 });
-  const buf = Buffer.from(await page.screenshot({ type: 'jpeg', quality: 70 }));
-  const vp = page.viewport() || { deviceScaleFactor: 1 };
-  const i = await imagem(buf, { corte: r.corte, escala: vp.deviceScaleFactor || 1 });
-  const saida = { g: r.g, d: r.d, i };
+  // Primeira tela com foto do Google (na conferência, um bloco neutro no lugar dela): a imagem fica fora da assinatura
+  // (a regra do Google não permite analisar a foto, e o bloco neutro deixaria esses sites parecidos entre si)
+  const comFotoDoGoogle = await page.evaluate(() => [...document.querySelectorAll('img')].some((im) => {
+    if (!/^\/p\/[^/]+\/foto\/\d+\//.test(im.getAttribute('src') || '')) return false;
+    const x = im.getBoundingClientRect();
+    return x.width > 0 && x.height > 0 && x.bottom > 0 && x.top < innerHeight;
+  })).catch(() => false);
+  const saida = { g: r.g, d: r.d };
+  if (!comFotoDoGoogle) {
+    const buf = Buffer.from(await page.screenshot({ type: 'jpeg', quality: 70 }));
+    const vp = page.viewport() || { deviceScaleFactor: 1 };
+    saida.i = await imagem(buf, { corte: r.corte, escala: vp.deviceScaleFactor || 1 });
+  }
   // A sequência e as palavras dos títulos só no computador (a comparação usa as de lá)
   if (largura >= 1000) saida.w = r.w;
   if (r.s.length) saida.s = r.s;

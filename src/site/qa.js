@@ -410,6 +410,9 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
       const caixa = await page.evaluate(() => {
         const t = document.querySelector('.hero-imersiva .hero-tit');
         if (!t) return null;
+        // Foto do Google na abertura: na conferência, um bloco neutro no lugar dela (a regra do Google não permite
+        // analisar a foto). O véu sobre ela é o mais forte (src/site/fotos-vivo.js), e o contraste não é medido
+        if ([...document.querySelectorAll('.hero-imersiva img')].some(im => /^\/p\/[^/]+\/foto\/\d+\//.test(im.getAttribute('src') || ''))) return null;
         const r = t.getBoundingClientRect();
         document.querySelector('.hero-imersiva .hero-txt').style.visibility = 'hidden';
         return { x: Math.max(0, r.left), y: Math.max(0, r.top + window.scrollY), width: Math.min(r.width, document.documentElement.clientWidth), height: r.height };

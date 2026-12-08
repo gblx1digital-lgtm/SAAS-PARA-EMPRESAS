@@ -38,7 +38,7 @@ function place(id, name, extra = {}) {
   };
 }
 
-const calls = { search: [], details: 0, photo: 0, masks: [] };
+const calls = { search: [], details: 0, photo: 0, lista: 0, masks: [] };
 const google = http.createServer((req, res) => {
   let body = '';
   req.on('data', c => { body += c; });
@@ -62,15 +62,24 @@ const google = http.createServer((req, res) => {
       }
       return res.end(JSON.stringify({ places: [place('P4', 'Pizzaria Fechada', { businessStatus: 'CLOSED_PERMANENTLY' }), place('P5', 'Pizzaria iFood', { websiteUri: 'https://www.ifood.com.br/delivery/x', rating: 4.2, reviews: [{ authorAttribution: { displayName: 'Rui' }, rating: 2, text: { text: 'Pizza chegou fria e demorou 2 horas.' } }, { authorAttribution: { displayName: 'Lia' }, rating: 4, text: { text: 'Gostosa, mas o atendimento no telefone foi ruim.' } }, { authorAttribution: { displayName: 'Bia' }, rating: 5, text: { text: 'Atendimento excelente!' } }] })] }));
     }
+    // A lista de fotos ao vivo (src/fotos-google.js): Place Details só com id e photos
+    if (/^\/places\/\w+$/.test(req.url) && req.headers['x-goog-fieldmask'] === 'id,photos') {
+      calls.lista++;
+      const id = req.url.split('/')[2];
+      res.setHeader('Content-Type', 'application/json');
+      return res.end(JSON.stringify({ id, photos: place(id, 'x').photos }));
+    }
     if (req.url.startsWith('/places/P1?')) {
       calls.details++;
       res.setHeader('Content-Type', 'application/json');
       return res.end(JSON.stringify(place('P1', 'Pizzaria Sem Site', { rating: 4.9, userRatingCount: 130 })));
     }
-    if (/^\/places\/\w+\/photos\/\w+\/media\?maxWidthPx=\d+$/.test(req.url)) {
+    // O endereço de uma foto (skipHttpRedirect): o JSON com o photoUri, sem a chave
+    const media = req.url.match(/^\/places\/(\w+)\/photos\/(\w+)\/media\?maxWidthPx=(\d+)&skipHttpRedirect=true$/);
+    if (media) {
       calls.photo++;
-      res.setHeader('Content-Type', 'image/png');
-      return res.end(PNG);
+      res.setHeader('Content-Type', 'application/json');
+      return res.end(JSON.stringify({ name: `places/${media[1]}/photos/${media[2]}/media`, photoUri: `https://lh3.googleusercontent.com/places/teste-${media[1]}-${media[2]}=w${media[3]}` }));
     }
     res.writeHead(404); res.end('{}');
   });
@@ -146,7 +155,8 @@ async function main() {
   assert.equal(p1.mobile, true);
   assert.equal(p1.city, 'Joinville');
   assert.equal(p1.uf, 'SC');
-  assert.equal(p1.photo, 'places/P1/photos/F1');
+  assert.equal(p1.photo, undefined, 'a lista não mostra foto do Google (nada fica guardado)');
+  assert.equal(p1.photoCount, 3);
   const insta = r.data.items.find(i => i.name === 'Pizzaria do Insta');
   assert.equal(insta.instagram, 'https://instagram.com/pizzadoinsta');
   assert.equal(insta.intel.site.kind, 'social');
@@ -180,22 +190,39 @@ async function main() {
   assert.deepEqual(d.priceRange, { start: 40, end: 60, currency: 'BRL' });
   assert.equal(d.hours.length, 2);
   assert.equal(d.reviews[0].text, 'Melhor pizza da cidade!');
-  assert.equal(d.photos.length, 3);
-  assert.equal(d.photos[0].authors[0].name, 'Dono');
+  assert.equal(d.photos, undefined, 'as fotos do Google não ficam guardadas (só a contagem)');
+  assert.deepEqual(d.fotosGoogle, { total: 3, daEmpresa: 0 });
   assert.deepEqual(d.services.map(s => [s.label, s.value]), [['Delivery', true], ['Retirada no local', true], ['Comer no local', false]]);
   assert.deepEqual(d.payment.map(s => s.label), ['Cartão de crédito', 'Pagamento por aproximação']);
 
-  // Fotos: baixadas uma vez e guardadas em cache; nomes inválidos são recusados
-  r = await req('GET', `/api/photo?name=${encodeURIComponent('places/P1/photos/F1')}&w=400`);
-  assert.equal(r.status, 200);
-  assert.equal(r.type, 'image/png');
-  assert.ok(r.data.equals(PNG));
-  await req('GET', `/api/photo?name=${encodeURIComponent('places/P1/photos/F1')}&w=400`);
-  assert.equal(calls.photo, 1, 'segunda vez vem do cache');
-  r = await req('GET', `/api/photo?name=${encodeURIComponent('../../etc/passwd')}`);
-  assert.equal(r.status, 400);
+  // Fotos do Google: só ao vivo (a lista vem do Google na hora; cada foto é um endereço do Google, sem a chave)
+  assert.equal((await req('GET', `/api/photo?name=${encodeURIComponent('places/P1/photos/F1')}&w=400`)).status, 404, 'a rota antiga que baixava a foto saiu');
+  r = await req('GET', `/api/leads/${p1.id}/fotos-google`);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.configurado, true);
+  assert.equal(r.data.fotos.length, 3);
+  assert.deepEqual(r.data.fotos[0].autores, [{ nome: 'Dono', uri: '' }]);
+  assert.equal(r.data.fotos[0].o, 'h', '800 x 600: deitada');
+  assert.equal(r.data.fotos[0].name, undefined, 'o nome da foto no Google não vai para a tela');
+  r = await req('GET', `/api/leads/${p1.id}/fotos-google/1?w=400`);
+  assert.equal(r.status, 302);
+  assert.equal(calls.photo, 1, 'uma foto pedida ao Google');
+  r = await fetch(`${base}/api/leads/${p1.id}/fotos-google/1?w=400`, { redirect: 'manual', headers: { Cookie: cookie } });
+  assert.equal(r.headers.get('location'), 'https://lh3.googleusercontent.com/places/teste-P1-F2=w400', 'o navegador vai direto à foto no Google');
+  assert.ok(!/chave-de-teste/.test(r.headers.get('location')), 'a chave não vai para o navegador');
+  assert.match(r.headers.get('cache-control'), /^private, max-age=\d+$/);
+  assert.equal((await req('GET', `/api/leads/${p1.id}/fotos-google/99`)).status, 404);
+  assert.equal((await req('GET', '/api/leads/nao-existe/fotos-google')).status, 404);
+  // Nada das fotos fica no disco: nem a foto, nem o nome dela no Google
+  const arquivos = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? arquivos(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+  for (const a of arquivos(dataDir)) assert.ok(!fs.readFileSync(a).includes('photos/F'), `nenhum nome de foto do Google em ${path.relative(dataDir, a)}`);
+  assert.equal(fs.existsSync(path.join(dataDir, 'photos')), false, 'sem pasta de fotos baixadas');
+  r = await req('GET', '/api/config');
+  assert.equal(r.data.googleFotos.hoje.fotos, 2, 'o uso do dia conta as fotos mostradas');
+  assert.equal(r.data.googleFotos.hoje.listas, 1, 'e as listas pedidas (sem custo)');
+  assert.equal(r.data.settings.googleFotosPorDia, 300, 'limite padrão de fotos do Google por dia');
 
-  // Fotos e dados para o site: .zip com a ficha e as 3 fotos
+  // Dados para o site: .zip com a ficha (sem as fotos do Google: a regra do Google não permite baixar e guardar)
   r = await req('GET', `/api/leads/${p1.id}/kit.zip`);
   assert.equal(r.status, 200);
   assert.equal(r.type, 'application/zip');
@@ -203,16 +230,18 @@ async function main() {
   assert.equal(zip.readUInt32LE(0), 0x04034b50, 'começa como .zip');
   const fim = zip.length - 22;
   assert.equal(zip.readUInt32LE(fim), 0x06054b50, 'termina como .zip');
-  assert.equal(zip.readUInt16LE(fim + 10), 5, 'dados.txt + dados.json + 3 fotos');
+  assert.equal(zip.readUInt16LE(fim + 10), 2, 'dados.txt + dados.json');
   const nomes = zip.toString('latin1');
-  for (const n of ['dados.txt', 'dados.json', 'foto-01.png', 'foto-03.png']) assert.ok(nomes.includes(n), n);
-  assert.ok(zip.includes(PNG), 'a foto vai inteira');
+  for (const n of ['dados.txt', 'dados.json']) assert.ok(nomes.includes(n), n);
+  assert.ok(!nomes.includes('foto-01'), 'nenhuma foto do Google no .zip');
   assert.ok(zip.includes(Buffer.from('CEP: 89201-000')), 'a ficha vai junto');
+  assert.equal(calls.photo, 2, 'o .zip não pede foto ao Google');
   r = await req('GET', `/api/leads/${p1.id}/dados.txt`);
   assert.equal(r.status, 200);
   const ficha = r.data.toString('utf8');
   for (const s of ['Nome no Google: Pizzaria Sem Site', 'Telefone: (47) 99999-0001 (celular)', 'Bairro: Centro', 'CEP: 89201-000',
-    'Coordenadas: -26.3, -48.8', 'Place ID: P1', 'Nota no Google: 4,7 (120 avaliações)', 'segunda-feira: 18:00–23:00', 'foto-01 · publicada por: Dono']) {
+    'Coordenadas: -26.3, -48.8', 'Place ID: P1', 'Nota no Google: 4,7 (120 avaliações)', 'segunda-feira: 18:00–23:00', 'Fotos no Google Maps: 3.',
+    'As fotos não vão neste arquivo']) {
     assert.ok(ficha.includes(s), `ficha: ${s}`);
   }
   assert.equal((await req('GET', '/api/leads/nao-existe/kit.zip')).status, 404);

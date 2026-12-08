@@ -326,13 +326,13 @@ async function escrever(lead, op, motivo, comPrevia = false) {
 
 // ─── IA dos sites ─────────────────────────────────────────────────────────────
 /** Blocos do pedido do projeto: cada foto (miniatura de 768 px) com o número dela, e o texto. */
-function blocosDoProjeto(lead, { fotos = [], imagens = [], recentes = [], anterior, problemas, revisao: rev } = {}) {
+function blocosDoProjeto(lead, { fotos = [], imagens = [], recentes = [], anterior, problemas, revisao: rev, semImagens = false } = {}) {
   const blocos = [];
   for (const im of imagens) {
     blocos.push({ type: 'text', text: `Foto ${im.k + 1}` });
     blocos.push({ type: 'image', source: { type: 'base64', media_type: im.tipo || 'image/jpeg', data: im.base64 } });
   }
-  blocos.push({ type: 'text', text: pj.pedido(lead, { fotos, recentes, anterior, problemas, revisao: rev }) });
+  blocos.push({ type: 'text', text: pj.pedido(lead, { fotos, recentes, anterior, problemas, revisao: rev, semImagens }) });
   return blocos;
 }
 
@@ -341,11 +341,12 @@ function blocosDoProjeto(lead, { fotos = [], imagens = [], recentes = [], anteri
  * de arte, seções e textos. O sistema confere; se não passar, a IA refaz uma vez sabendo os problemas.
  * Com anterior/problemas/revisao, é a rodada de melhoria. Devolve { projeto, custo, tentativas }.
  */
-async function projetarSite(lead, { fotos = [], imagens = [], recentes = [], anterior, problemas, revisao: rev, motivo = 'site' } = {}) {
+async function projetarSite(lead, { fotos = [], imagens = [], recentes = [], anterior, problemas, revisao: rev, motivo = 'site', semImagens = false } = {}) {
   if (!configurada()) throw erro('config', SEM_CHAVE);
   const modelo = modeloSite();
+  // semImagens: as fotos do Google vão só como dados (a IA não vê essas fotos); nenhuma imagem segue no pedido
   const pedir = (extra) => chamarIA({
-    modelo, system: pj.SISTEMA, schema: pj.SCHEMA, user: blocosDoProjeto(lead, { fotos, imagens, recentes, ...extra }),
+    modelo, system: pj.SISTEMA, schema: pj.SCHEMA, user: blocosDoProjeto(lead, { fotos, imagens: semImagens ? [] : imagens, recentes, semImagens, ...extra }),
     motivo, leadId: lead.id, maxTokens: 32000, stream: true
   });
   try {
@@ -373,16 +374,17 @@ async function projetarSite(lead, { fotos = [], imagens = [], recentes = [], ant
  * fatos do nicho (src/site/criativo/motor.js), sem outra chamada. contexto: { nicho, curta, recentes } (motor.contexto).
  * Com anterior/problemas/revisao/parecido, é a rodada de melhoria. Devolve { projeto, bruto, trocas, custo, tentativas }.
  */
-async function projetarSiteV3(lead, { fotos = [], imagens = [], contexto = {}, anterior, problemas, revisao: rev, parecido, motivo = 'site' } = {}) {
+async function projetarSiteV3(lead, { fotos = [], imagens = [], contexto = {}, anterior, problemas, revisao: rev, parecido, motivo = 'site', semImagens = false } = {}) {
   if (!configurada()) throw erro('config', SEM_CHAVE);
   const modelo = modeloSite();
   const blocos = (extra) => {
     const b = [];
-    for (const im of imagens) {
+    // semImagens: as fotos do Google vão só como dados (a IA não vê essas fotos); nenhuma imagem segue no pedido
+    for (const im of semImagens ? [] : imagens) {
       b.push({ type: 'text', text: `Foto ${im.k + 1}` });
       b.push({ type: 'image', source: { type: 'base64', media_type: im.tipo || 'image/jpeg', data: im.base64 } });
     }
-    b.push({ type: 'text', text: pv3.pedidoV3(lead, { fotos, curta: contexto.curta, recentes: contexto.recentes || [], ...extra }) });
+    b.push({ type: 'text', text: pv3.pedidoV3(lead, { fotos, curta: contexto.curta, recentes: contexto.recentes || [], semImagens, ...extra }) });
     return b;
   };
   const pedir = (extra) => chamarIA({

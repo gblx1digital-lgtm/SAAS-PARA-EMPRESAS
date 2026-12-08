@@ -279,9 +279,11 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
  *   reason: not_connected | no_whatsapp | cancelado | error
  * antesDeEnviar: conferência feita logo antes de a mensagem sair, depois do "digitando..." (se
  * devolver falso, não envia: você pausou, a empresa respondeu ou saiu da fila nesse meio-tempo).
+ * linkPreview: a prévia do link feita pelo sistema ({ 'canonical-url', 'matched-text', title, description }, sem
+ * miniatura) ou null (sem prévia). Com ela, o WhatsApp não busca a página nem a imagem do link.
  */
-async function sendText(localDigits, text, { antesDeEnviar } = {}) {
-  if (FAKE) return fake.send(localDigits, text, { antesDeEnviar });
+async function sendText(localDigits, text, { antesDeEnviar, linkPreview } = {}) {
+  if (FAKE) return fake.send(localDigits, text, { antesDeEnviar, linkPreview });
   if (state.status !== 'connected' || !sock) return { ok: false, reason: 'not_connected' };
   try {
     const [found] = await sock.onWhatsApp(toIntl(localDigits));
@@ -296,7 +298,7 @@ async function sendText(localDigits, text, { antesDeEnviar } = {}) {
     } catch (e) { /* "digitando" é só cortesia */ }
     if (state.status !== 'connected' || !sock) return { ok: false, reason: 'not_connected' };
     if (antesDeEnviar && !antesDeEnviar()) return { ok: false, reason: 'cancelado' };
-    await sock.sendMessage(jid, { text });
+    await sock.sendMessage(jid, linkPreview === undefined ? { text } : { text, linkPreview });
     return { ok: true, jid, waPhone: jidToLocal(jid) };
   } catch (e) {
     return { ok: false, reason: 'error', error: e.message };
@@ -347,7 +349,7 @@ const fake = {
     avisarDesconexao();
     return status();
   },
-  async send(phone, text, { antesDeEnviar } = {}) {
+  async send(phone, text, { antesDeEnviar, linkPreview } = {}) {
     if (state.status !== 'connected') return { ok: false, reason: 'not_connected' };
     if (this.failNext > 0) { this.failNext--; return { ok: false, reason: 'error', error: 'falha simulada' }; }
     if (this.noWhatsApp.has(phone)) return { ok: false, reason: 'no_whatsapp' };
@@ -358,7 +360,7 @@ const fake = {
     }
     if (state.status !== 'connected') return { ok: false, reason: 'not_connected' };
     if (antesDeEnviar && !antesDeEnviar()) return { ok: false, reason: 'cancelado' };
-    this.sent.push({ phone, text, at: Date.now() });
+    this.sent.push({ phone, text, at: Date.now(), ...(linkPreview !== undefined ? { linkPreview } : {}) });
     return { ok: true, jid: `55${phone}@s.whatsapp.net`, waPhone: phone };
   },
   incoming(phone, text) { return onIncoming(phone, text); },

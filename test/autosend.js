@@ -290,10 +290,14 @@ function projetoFalsoV3(body) {
   };
 }
 const projetoFalso = (body) => (v3(body) ? projetoFalsoV3(body) : projetoFalsoDeSempre(body));
-/** O projeto de exemplo do nicho, com as fotos classificadas (a IA real vê as fotos). */
+/**
+ * O projeto de exemplo do nicho, com as fotos classificadas. As fotos do Google não vão para a IA (só os dados delas,
+ * no texto: "Fotos da empresa no Google (N)"); as imagens que vierem são contadas.
+ */
 function projetoFalsoDeSempre(body) {
   const texto = textoDo(body);
-  const n = (body.messages?.[0]?.content || []).filter(b => b.type === 'image').length;
+  const doTexto = texto.match(/Fotos da empresa no Google \((\d+)\)/);
+  const n = doTexto ? Number(doTexto[1]) : (Array.isArray(body.messages?.[0]?.content) ? body.messages[0].content : []).filter(b => b.type === 'image').length;
   const base = /Segmento: Pizzaria/.test(texto) ? fx.PROJETO_PIZZARIA : /Segmento: Barbearia/.test(texto) ? fx.PROJETO_BARBEARIA
     : /Segmento: Lanchonete/.test(texto) ? fx.PROJETO_HAMBURGUERIA : fx.PROJETO_CLINICA;
   const p = JSON.parse(JSON.stringify(base));
@@ -646,7 +650,8 @@ async function testesNichoAntigo() {
   fs.writeFileSync(path.join(D, 'leads.json'), JSON.stringify(seedN));
   fs.writeFileSync(path.join(D, 'contacted-phones.json'), JSON.stringify([phone(815)]));
   fs.writeFileSync(path.join(D, 'settings.json'), JSON.stringify({ autosend: { segments: ['lanchonete'] } }));
-  const arquivoDoSite = (slug) => path.join(D, 'previas', slug, 'fotos', '0-480.jpg');
+  // O histórico de versões do site (o que fica na pasta da prévia: as fotos do Google não ficam mais guardadas)
+  const arquivoDoSite = (slug) => path.join(D, 'previas', slug, 'versoes.json');
   for (const slug of ['lanchonete-site-nunca-aberto-a1b2c3', 'lanchonete-site-aberto-d4e5f6']) {
     fs.mkdirSync(path.dirname(arquivoDoSite(slug)), { recursive: true });
     fs.writeFileSync(arquivoDoSite(slug), 'foto');
@@ -952,24 +957,39 @@ async function testesSemChave() {
 }
 
 // ─── Sites (prévias): projeto da IA, conferência, nota, link, aprovação e envio ─
-// Fluxo inteiro com IA falsa (projetos de test/fixtures/sites.js), Google falso (fotos geradas na
-// hora), conferência rápida sem navegador (QA_FALSO; a real roda em test/site.js) e o endereço
-// público passando por um proxy que dá para derrubar (link quebrado).
+// Fluxo inteiro com IA falsa (projetos de test/fixtures/sites.js), Google falso (a lista de fotos ao vivo e o
+// endereço de cada foto, como a Places API nova responde), conferência rápida sem navegador (QA_FALSO; a real roda
+// em test/site.js) e o endereço público passando por um proxy que dá para derrubar (link quebrado).
 async function testesDaPrevia() {
   const D = path.join(TMP, 'data-previa');
   fs.mkdirSync(D, { recursive: true });
   const P = PORT + 500;
   const LOCAL = `http://localhost:${P}`;
-  const { Jimp } = require('jimp');
-  const jpg = async (cor) => Buffer.from(await new Jimp({ width: 1600, height: 1200, color: cor }).getBuffer('image/jpeg', { quality: 80 }));
-  const FOTOS = [await jpg(0x8a5a3cff), await jpg(0x2f6f73ff), await jpg(0xd9c7a7ff)];
+  // As fotos de cada empresa no Google (as das fichas de teste, antes da migração: só o tamanho e os autores)
+  const fotosNoGoogle = (placeId) => {
+    const l = seedP.find(x => x.placeId === placeId);
+    return ((l && l.photos) || []).map((p, i) => ({
+      name: `places/${placeId}/photos/${i}`, widthPx: p.width, heightPx: p.height,
+      authorAttributions: (p.authors || []).map(a => ({ displayName: a.name, uri: `https://maps.google.com/maps/contrib/teste-${i}` })),
+      flagContentUri: `https://www.google.com/local/imagery/report/?cb_client=maps_api_places&image_key=teste-${placeId}-${i}`,
+      googleMapsUri: `https://www.google.com/maps/place//data=teste-${placeId}-${i}`
+    }));
+  };
   const fotosPedidas = [];
+  const listasPedidas = [];
   const google = http.createServer((req, res) => {
-    const m = req.url.match(/^\/places\/[^/]+\/photos\/(\d+)\/media/);
-    if (!m) { res.writeHead(404); return res.end(); }
+    // A lista de fotos (Place Details só com id e photos): responde com uma pequena demora, como o Google
+    const l = req.url.match(/^\/places\/([\w-]+)$/);
+    if (l && req.headers['x-goog-fieldmask'] === 'id,photos') {
+      listasPedidas.push(l[1]);
+      return setTimeout(() => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ id: l[1], photos: fotosNoGoogle(l[1]) })); }, 450);
+    }
+    // O endereço de uma foto (skipHttpRedirect): JSON com o photoUri
+    const m = req.url.match(/^\/places\/([\w-]+)\/photos\/(\d+)\/media\?maxWidthPx=(\d+)&skipHttpRedirect=true$/);
+    if (!m) { res.writeHead(404); return res.end('{}'); }
     fotosPedidas.push(req.url);
-    res.writeHead(200, { 'content-type': 'image/jpeg' });
-    res.end(FOTOS[Number(m[1]) % FOTOS.length]);
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ name: `places/${m[1]}/photos/${m[2]}/media`, photoUri: `https://lh3.googleusercontent.com/places/teste-${m[1]}-${m[2]}=w${m[3]}` }));
   });
   const PROXY = { quebrado: false };
   const proxy = http.createServer((req, res) => {
@@ -1051,7 +1071,7 @@ async function testesDaPrevia() {
     }
     return fichaDe(id);
   };
-  const imagensDo = (body) => (body.messages[0].content || []).filter(b => b.type === 'image');
+  const imagensDo = (body) => (Array.isArray(body.messages[0].content) ? body.messages[0].content : []).filter(b => b.type === 'image');
 
   try {
     await c('POST', '/api/login', { password: PASSWORD });
@@ -1094,14 +1114,15 @@ async function testesDaPrevia() {
     const ch1 = IA.calls.slice(n0);
     check('site: chamadas na ordem: projeto, revisão com nota e mensagem com o link', ch1.map(x => x.tipo).join() === 'projeto,revisao,mensagem', ch1.map(x => x.tipo).join());
     const proj1 = ch1.find(x => x.tipo === 'projeto');
-    check('site: a IA dos sites (Opus 5.5) recebe a ficha e as 5 fotos numeradas, em streaming', proj1 && proj1.body.model === 'claude-opus-5-5' && proj1.body.stream === true &&
-      proj1.body.max_tokens === 32000 && imagensDo(proj1.body).length === 5 && proj1.body.messages[0].content.some(b => b.type === 'text' && b.text === 'Foto 1') &&
-      /<ficha>/.test(textoDo(proj1.body)) && /Foto 1 \(publicada pela empresa\)/.test(textoDo(proj1.body)) && /Foto 5 \(publicada por cliente\)/.test(textoDo(proj1.body)) &&
+    check('site: a IA dos sites (Opus 5.5) recebe a ficha e os dados das fotos do Google (só as 3 da própria clínica), em streaming', proj1 && proj1.body.model === 'claude-opus-5-5' && proj1.body.stream === true &&
+      proj1.body.max_tokens === 32000 && /<ficha>/.test(textoDo(proj1.body)) && /Fotos da empresa no Google \(3\): Foto 1 \(publicada pela empresa, deitada, 1600x1200 px\); Foto 2 \(publicada pela empresa, em pé, 1600x2000 px\); Foto 3 \(publicada pela empresa/.test(textoDo(proj1.body)) &&
+      /Você não vê estas fotos/.test(textoDo(proj1.body)) && !/Foto 4|publicada por cliente/.test(textoDo(proj1.body)) &&
       proj1.body.output_config.format.type === 'json_schema' && !JSON.stringify(proj1.body.output_config.format.schema).includes('"enum"') &&
       proj1.body.output_config.effort === 'medium' && proj1.body.system[0].cache_control.ttl === '1h',
     JSON.stringify(proj1 ? { ...proj1.body, messages: undefined, system: undefined } : null));
-    check('site: as fotos vão para a IA em miniatura JPEG', imagensDo(proj1.body).every(b => b.source.type === 'base64' && b.source.media_type === 'image/jpeg' && b.source.data.length > 500));
-    check('site: cada foto do Google é baixada uma vez, em 1600 px', fotosPedidas.length === 5 && fotosPedidas.every(u => /maxWidthPx=1600/.test(u)), JSON.stringify(fotosPedidas));
+    check('site: nenhuma foto do Google vai para a IA (regra do Google)', ch1.every(x => imagensDo(x.body).length === 0) && !ch1.some(x => /googleusercontent|photos\/\d/.test(JSON.stringify(x.body))),
+      ch1.map(x => imagensDo(x.body).length).join());
+    check('site: a montagem pede só a lista de fotos ao Google (sem custo) e nenhuma foto', fotosPedidas.length === 0 && listasPedidas.includes('p601'), JSON.stringify({ fotosPedidas, listasPedidas }));
     const rev1 = ch1.find(x => x.tipo === 'revisao');
     check('site: a revisão recebe a ficha, o projeto e as medições do navegador', rev1 && /<ficha>/.test(textoDo(rev1.body)) && /<projeto>/.test(textoDo(rev1.body)) && /<medicoes>/.test(textoDo(rev1.body)) && rev1.body.stream === true, rev1 ? textoDo(rev1.body).slice(0, 200) : '');
     check('site: nota 9 em tudo → publicado, com o link validado', pv1.situacao === 'publicada' && pv1.qualidade.media === 9 && pv1.qualidade.minima === 9 &&
@@ -1115,7 +1136,7 @@ async function testesDaPrevia() {
     check('site: link próprio, difícil de adivinhar, no endereço público', /^clinica-sorriso-leve-[a-z0-9]{6}$/.test(slug1) && pv1.url === `${BASE}/p/${slug1}`, pv1.url);
     // Odontologia (motor de direção criativa): a combinação mostra a estrutura do site, e a ficha, a direção criativa da IA
     check('site: estratégia da IA na ficha (dor, ação, oportunidades) e a combinação visual com a estrutura do site', pv1.analise && pv1.analise.acao === 'agendamento' && pv1.analise.oportunidades.length === 2 &&
-      /estrutura: abertura [^·]+ · /.test(pv1.combinacao) && pv1.fotos === 5 && pv1.origem === 'ia', JSON.stringify({ a: pv1.analise, c: pv1.combinacao }));
+      /estrutura: abertura [^·]+ · /.test(pv1.combinacao) && pv1.fotos === 3 && pv1.origem === 'ia', JSON.stringify({ a: pv1.analise, c: pv1.combinacao, f: pv1.fotos }));
     check('consultório (motor novo): a ficha mostra a direção criativa da IA (a primeira da lista curta, o conceito, as fontes, a primeira dobra e a ordem das seções)',
       pv1.criativo && pv1.criativo.origem === 'ia' && pv1.criativo.conceito === 'Cuidado perto de casa' && pv1.criativo.direcao && pv1.criativo.fontes && pv1.criativo.primeiraDobra &&
       pv1.criativo.ordem.length >= 6 && pv1.criativo.paleta.cores.length >= 3, JSON.stringify(pv1.criativo));
@@ -1149,21 +1170,46 @@ async function testesDaPrevia() {
     check('página: nenhum WhatsApp nem telefone da empresa (os botões abrem a demonstração)', !pg.text.includes(`wa.me/55${phone(601)}`) && !pg.text.includes('href="tel:') && /data-demo="whatsapp"/.test(pg.text));
     check('página: fora do Google (meta e cabeçalho noindex, nofollow, noarchive)', /<meta name="robots" content="noindex/.test(pg.text) && pg.robots === 'noindex, nofollow, noarchive', pg.robots);
     const rb = await publico('/robots.txt');
-    check('robots.txt válido: painel fechado, sites de demonstração lidos só para verem o noindex', rb.s === 200 && /text\/plain/.test(rb.type) && /User-agent: \*\nAllow: \/p\/\nDisallow: \/\n/.test(rb.text), rb.text.slice(0, 120));
+    check('robots.txt válido: painel fechado, sites de demonstração lidos só para verem o noindex, fotos do Google fechadas', rb.s === 200 && /text\/plain/.test(rb.type) &&
+      /User-agent: \*\nDisallow: \/p\/\*\/foto\/\nAllow: \/p\/\nDisallow: \/\n/.test(rb.text), rb.text.slice(0, 120));
     const scripts = pg.text.match(/<script[^>]*>[\s\S]*?<\/script>/gi) || [];
-    // Odontologia: o script de todos os sites e o dela (janelas "Saiba mais" e o selo "Aberto agora")
-    check('página: só os scripts do próprio sistema, sem nada em linha (CSP)', scripts.length === 2 && scripts[0] === '<script src="/p/arquivos/v2/site.js" defer></script>' &&
+    // Odontologia: o script de todos os sites e o dela (janelas "Saiba mais" e o selo "Aberto agora"); com fotos do
+    // Google, o bloco de dados do crédito (não executa) e o script do crédito
+    check('página: só os scripts do próprio sistema, sem nada em linha (CSP)', scripts.length === 4 && scripts[0] === '<script src="/p/arquivos/v2/site.js" defer></script>' &&
       /^<script src="\/p\/arquivos\/v2\/odontologia\.js\?v=[0-9a-f]+" defer><\/script>$/.test(scripts[1]) &&
-      /script-src 'self'/.test(pg.csp) && /style-src 'self'/.test(pg.csp) && !/ style="/.test(pg.text) && !/ on[a-z]+="/.test(pg.text), JSON.stringify(scripts));
+      /^<script type="application\/json" id="gbl-google-fotos">\{"v":1,"f":\{/.test(scripts[2]) && scripts[3] === '<script src="/p/arquivos/google-credito.js" defer></script>' &&
+      /script-src 'self'/.test(pg.csp) && /style-src 'self'/.test(pg.csp) && /img-src 'self' data: https:\/\/\*\.googleusercontent\.com;/.test(pg.csp) && !/ style="/.test(pg.text) && !/ on[a-z]+="/.test(pg.text),
+    JSON.stringify(scripts.map(x => x.slice(0, 120))));
+    {
+      // O crédito de cada foto do Google, ao vivo: quem publicou (com o link do perfil) e o link para denunciar a foto
+      const dados = JSON.parse((scripts[2] || '').replace(/^<script[^>]*>|<\/script>$/g, '') || '{}');
+      const f0 = dados.f && dados.f['0'];
+      check('página: o crédito das fotos do Google vem ao vivo (autor com link, denunciar) e nada da conferência', f0 && f0.a[0][0] === 'Clínica Sorriso Leve' && /^https:\/\/maps\.google\.com\/maps\/contrib\//.test(f0.a[0][1]) &&
+        /^https:\/\/www\.google\.com\/local\/imagery\/report\//.test(f0.d) && Object.keys(dados.f).length === 3 && pg.text.includes('<link rel="stylesheet" href="/p/arquivos/google-credito.css">') &&
+        !pg.text.includes('Autor da foto'), JSON.stringify(dados).slice(0, 300));
+    }
     check('página: compactada (gzip)', pg.encoding === 'gzip', pg.encoding);
     const arquivosPg = [...new Set([...pg.text.matchAll(/(?:href|src)="(\/p\/[^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&')))];
-    const respostas = await Promise.all(arquivosPg.map(async a => [a, (await fetch(`${BASE}${a}`, { headers: { Cookie: ck } })).status]));
-    check('página: estilo, script, fontes, ícone e fotos respondem', respostas.length >= 5 && respostas.every(([, st]) => st === 200) &&
+    // As fotos do Google: o navegador vai direto à foto no Google (302, sem seguir aqui)
+    const respostas = await Promise.all(arquivosPg.map(async a => [a, (await fetch(`${BASE}${a}`, { headers: { Cookie: ck }, redirect: 'manual' })).status]));
+    check('página: estilo, script, fontes, ícone e fotos respondem', respostas.length >= 5 && respostas.every(([a, st]) => st === (/\/foto\/\d+\/\d+$/.test(a) ? 302 : 200)) &&
       [`/p/${slug1}/estilo.css`, `/p/${slug1}/icone.svg`].every(a => arquivosPg.includes(a)) && arquivosPg.some(a => /^\/p\/arquivos\/v2\/criativo\.css(?:\?v=[0-9a-f]+)?$/.test(a)) &&
       !arquivosPg.some(a => /^\/p\/arquivos\/v2\/(?:site|odontologia)\.css/.test(a)) && arquivosPg.some(a => /\/foto\/\d+\/\d+$/.test(a)), JSON.stringify(respostas));
-    const foto = await fetch(`${BASE}/p/${slug1}/foto/0/480`);
-    check('página: fotos em 480, 800 e 1200 px, e só as do site', foto.status === 200 && /image\/jpeg/.test(foto.headers.get('content-type')) && (await publico(`/p/${slug1}/foto/9/480`)).s === 404 &&
+    const pedidasAntesDaFoto = fotosPedidas.length;
+    const foto = await fetch(`${BASE}/p/${slug1}/foto/0/480`, { redirect: 'manual' });
+    check('página: fotos em 480, 800 e 1200 px, e só as do site', foto.status === 302 && (await publico(`/p/${slug1}/foto/9/480`)).s === 404 &&
       (await publico(`/p/${slug1}/foto/abc/480`)).s === 404 && /srcset="[^"]*480w[^"]*800w[^"]*1200w/.test(pg.text));
+    check('foto do Google: o navegador vai direto à foto no Google (sem a chave, cache curto só no navegador, sem referência)',
+      /^https:\/\/lh3\.googleusercontent\.com\/places\/teste-p601-0=w480$/.test(foto.headers.get('location') || '') && !/chave-google-falsa/.test(foto.headers.get('location') || '') &&
+      /^private, max-age=\d+$/.test(foto.headers.get('cache-control') || '') && foto.headers.get('referrer-policy') === 'no-referrer' && fotosPedidas.length === pedidasAntesDaFoto + 1,
+    JSON.stringify({ l: foto.headers.get('location'), c: foto.headers.get('cache-control'), n: fotosPedidas.length - pedidasAntesDaFoto }));
+    {
+      // (a conferência do sistema, com blocos neutros no lugar das fotos, fica em test/fotos-google.js)
+      const antes = fotosPedidas.length;
+      const robo = await fetch(`${BASE}/p/${slug1}/foto/0/480`, { headers: { 'User-Agent': 'WhatsApp/2.23.20.0 A' }, redirect: 'manual' });
+      const busca = await fetch(`${BASE}/p/${slug1}/foto/1/800`, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' }, redirect: 'manual' });
+      check('foto do Google para robôs (WhatsApp, buscadores): 404, sem pedir nada ao Google', robo.status === 404 && busca.status === 404 && fotosPedidas.length === antes, `${robo.status} ${busca.status}`);
+    }
     const ic = await publico(`/p/${slug1}/icone.svg`);
     check('página: ícone na aba do navegador', ic.s === 200 && /image\/svg\+xml/.test(ic.type) && ic.text.startsWith('<svg'), ic.type);
     check('abertura: a conferência e a validação do link não contam', (await fichaDe('emp-601')).previa.aberturas === 0);
@@ -1297,6 +1343,12 @@ async function testesDaPrevia() {
     let env = await enviados();
     check('robô: só a aprovada sai, com o link do site dela e a sua edição', env.length === 1 && env[0].phone === phone(602) && env[0].text.includes(f.previa.url) &&
       /O que vocês acharam do site\?/.test(env[0].text) && !env[0].text.includes('[['), JSON.stringify(env));
+    // A prévia do link vai pronta, sem miniatura: o WhatsApp não busca a página nem a foto (que pode ser do Google)
+    {
+      const lp = env[0] && env[0].linkPreview;
+      check('WhatsApp: a prévia do link é feita pelo sistema (título e descrição da página), sem miniatura', lp && lp['matched-text'] === f.previa.url && lp['canonical-url'] === f.previa.url &&
+        /^Demonstração do site — /.test(lp.title) && lp.description.length > 10 && !('jpegThumbnail' in lp) && !('highQualityThumbnail' in lp) && !('originalThumbnailUrl' in lp), JSON.stringify(lp));
+    }
     f = await fichaDe('emp-602');
     check('robô: o histórico do site registra aprovado e enviado', ['aprovado', 'enviado'].every(t => f.previa.historico.some(h => h.tipo === t)) && f.status === 'contatado', f.previa.historico.map(h => h.tipo).join());
     st = (await c('GET', '/api/autosend')).json;
@@ -1423,8 +1475,11 @@ async function testesDaPrevia() {
     check('exportar: modo oficial (WhatsApp real da empresa, indexável, sem a faixa da GBL)', zs.includes(`wa.me/55${phone(601)}`) && zs.includes('data-modo="oficial"') &&
       /content="index, follow"/.test(zs) && !zs.includes('class="gbl"') && !zs.includes('data-demo='), '');
     // A clínica é do motor de direção criativa: o estilo das páginas novas (criativo.css) no lugar da base de sempre
-    check('exportar: estilo, script, tema, ícone, fontes, fotos e LEIA-ME', ['index.html', 'assets/criativo.css', 'assets/site.js', 'assets/odontologia.js', 'assets/tema.css', 'assets/icone.svg', 'fotos/foto-1-480.jpg', 'fotos/foto-1-1200.jpg', 'LEIA-ME.txt'].every(n => zs.includes(n)) &&
+    check('exportar: estilo, script, tema, ícone, fontes e LEIA-ME', ['index.html', 'assets/criativo.css', 'assets/site.js', 'assets/odontologia.js', 'assets/tema.css', 'assets/icone.svg', 'LEIA-ME.txt'].every(n => zs.includes(n)) &&
       !zs.includes('assets/site.css') && /assets\/fontes\/[a-z0-9-]+\.woff2/.test(zs) && /CRO/.test(zs));
+    // As fotos do Google não vão para o site oficial (a regra do Google não permite copiar as fotos): o LEIA-ME avisa
+    check('exportar: nenhuma foto do Google no .zip, e o LEIA-ME explica', !zs.includes('fotos/foto-') && !/\/foto\/\d+\//.test(zs) && !zs.includes('googleusercontent') &&
+      zip.toString('utf8').includes('o site sai sem as 3 fotos do Google que a demonstração mostra'), (zip.toString('utf8').match(/- Fotos:.{0,200}/) || [''])[0]);
     check('exportar (consultório): o rodapé do .zip leva o responsável técnico e o CRO', zip.toString('utf8').replace(/<[^>]+>/g, '').includes('Responsável técnico: Helena Prado Costa · CRO-SC 12345'));
     check('exportar: fica no histórico', (await fichaDe('emp-601')).previa.historico.some(h => h.tipo === 'exportado'));
     r = await c('GET', '/api/leads/emp-999/previa/exportar.zip');

@@ -460,7 +460,8 @@ async function tick() {
     lead.contactedAt = reserva;
     storage.save('leads');
     storage.flush();
-    const r = await whatsapp.sendText(lead.phone, text, { antesDeEnviar: () => !motivoParaParar(lead) });
+    // A prévia do link vai pronta (título e descrição da página, sem miniatura): o WhatsApp não busca a foto do Google
+    const r = await whatsapp.sendText(lead.phone, text, { antesDeEnviar: () => !motivoParaParar(lead), linkPreview: previa.previaDoLink(lead, text) });
     if (r.reason === 'cancelado') {
       // Não saiu: volta para a fila se continua "Nova" (quem respondeu fica de fora, como sempre)
       if (lead.status === 'novo' && lead.contactedAt === reserva) lead.contactedAt = null;
