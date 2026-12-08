@@ -4,6 +4,7 @@
  * e, se você ligar, envia a primeira mensagem pelo WhatsApp sozinho, com limites.
  */
 const path = require('path');
+const crypto = require('crypto');
 const express = require('express');
 const helmet = require('helmet');
 const compression = require('compression');
@@ -27,6 +28,11 @@ const temas = require('./src/site/temas');
 const fotosSite = require('./src/site/fotos');
 const fotosGoogle = require('./src/fotos-google');
 const fotosVivo = require('./src/site/fotos-vivo');
+const fotosReais = require('./src/fotos-reais');
+const regrasFotos = require('./src/fotos-reais-ia');
+const prepFotos = require('./src/fotos-reais-sharp');
+const gbp = require('./src/gbp');
+const paginaFotosDono = require('./src/site/pagina-fotos-dono');
 const agendaPaginas = require('./src/agenda/paginas');
 const agendaExemplo = require('./src/agenda/exemplo');
 const agendaContas = require('./src/agenda/contas');
@@ -57,8 +63,9 @@ const jsonGeral = express.json({ limit: '200kb' });
 app.use((req, res, next) => (req.path.startsWith('/s/') ? next() : jsonGeral(req, res, next)));
 app.use((req, res, next) => { res.set('X-Robots-Tag', 'noindex, nofollow'); next(); });
 // Robôs de busca: o painel fica fechado; os sites de demonstração podem ser lidos só para verem o "noindex". As fotos
-// do Google dos sites ficam fechadas (a regra do Google não permite copiar as fotos; cada foto mostrada custa)
-app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nDisallow: /p/*/foto/\nAllow: /p/\nDisallow: /\n'));
+// do Google dos sites ficam fechadas (a regra do Google não permite copiar as fotos; cada foto mostrada custa), e a
+// página do dono para mandar as fotos também
+app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nDisallow: /p/*/foto/\nAllow: /p/\nDisallow: /\nDisallow: /p/*/fotos\n'));
 
 // ─── Login ────────────────────────────────────────────────────────────────────
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false,
@@ -104,6 +111,9 @@ const ARQUIVOS_PREVIA = {
   // O crédito das fotos do Google (quem publicou, "Google Maps" e o link para denunciar a foto)
   'google-credito.css': ['text/css; charset=utf-8', path.join(__dirname, 'src', 'site', 'google-credito.css')],
   'google-credito.js': ['application/javascript; charset=utf-8', path.join(__dirname, 'src', 'site', 'google-credito.js')],
+  // A página do dono para mandar as fotos do site (src/site/pagina-fotos-dono.js)
+  'fotos-dono.css': ['text/css; charset=utf-8', path.join(__dirname, 'src', 'site', 'fotos-dono.css')],
+  'fotos-dono.js': ['application/javascript; charset=utf-8', path.join(__dirname, 'src', 'site', 'fotos-dono.js')],
   ...Object.fromEntries(Object.entries(temas.arquivosDeFontes()).map(([nome, arq]) => [nome, ['font/woff2', arq]])),
   // As fontes novas do motor de direção criativa (src/site/criativo/fontes.js); as de sempre continuam acima
   ...Object.fromEntries(Object.entries(require('./src/site/criativo/fontes').arquivosNovos()).map(([nome, arq]) => [nome, ['font/woff2', arq]]))
@@ -261,6 +271,128 @@ async function enviarFoto(req, res, k, largura) {
 }
 app.get('/p/:slug/foto/:k/:w', previaLimiter, (req, res) => enviarFoto(req, res, Number(req.params.k), Number(req.params.w)));
 app.get('/p/:slug/foto/:n', previaLimiter, (req, res) => enviarFoto(req, res, Number(req.params.n), 1200));
+
+// ─── Fotos autorizadas pela empresa: a página do dono (/p/<site>/fotos?t=...) ─────────────────────────────────
+// O link vem da ficha da empresa ("Copiar link para o dono"): assinado, vale 14 dias e pode ser cancelado. A página
+// fica fora dos buscadores, sem login: quem tem o link manda as fotos, e a análise e a sua revisão decidem o que entra
+// no site. Os envios só da própria página (mesma origem), com limites por IP (10 em 10 minutos), por dia e por site.
+// O nome de quem envia vai num cabeçalho (não no endereço, que pode aparecer nos registros de acesso).
+const CSP_DONO = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; " +
+  "base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+const donoLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Muitos envios seguidos. Espere alguns minutos e continue.' } });
+const corpoDaFotoReal = express.raw({ type: () => true, limit: prepFotos.MAX_BYTES });
+const avisosDoDono = new Map(); // a mensagem da volta do Perfil da Empresa (id → { tipo, texto, leadId, em }), 10 minutos
+
+/** A empresa do link do dono, ou responde (página ou JSON) e devolve null. */
+function linkDoDono(req, res, json) {
+  res.set('Cache-Control', 'no-store');
+  res.set('Referrer-Policy', 'no-referrer');
+  const lead = previa.porSlug(req.params.slug);
+  const estado = lead ? fotosReais.conferirToken(lead, String(req.query.t || '')) : 'invalido';
+  if (estado === 'ok') return lead;
+  const st = estado === 'vencido' ? 410 : 404;
+  if (json) res.status(st).json({ error: estado === 'vencido' ? 'Este link venceu ou foi cancelado. Peça um link novo para a GBL.' : 'Link não encontrado.' });
+  else res.status(st).type('html').send(paginaFotosDono.paginaLinkInvalido(lead, estado === 'vencido'));
+  return null;
+}
+/** Volta para a página do dono com um aviso (a volta do Perfil da Empresa). */
+function voltarAoDono(res, lead, token, mensagem) {
+  const agora = Date.now();
+  for (const [k, a] of avisosDoDono) if (agora - a.em > 10 * 60 * 1000) avisosDoDono.delete(k);
+  let q = `t=${encodeURIComponent(token)}`;
+  if (mensagem && mensagem.texto && avisosDoDono.size < 500) {
+    const id = crypto.randomBytes(9).toString('base64url');
+    avisosDoDono.set(id, { tipo: mensagem.tipo, texto: mensagem.texto, leadId: lead.id, em: agora });
+    q += `&aviso=${id}`;
+  }
+  res.redirect(303, `/p/${encodeURIComponent(lead.previa.slug)}/fotos?${q}`);
+}
+/** O envio vem da própria página? (sem os cabeçalhos, num navegador antigo, vale o token do link) */
+function mesmaOrigem(req) {
+  const site = String(req.get('sec-fetch-site') || '');
+  if (site) return site === 'same-origin';
+  const origem = String(req.get('origin') || '');
+  if (!origem) return true;
+  try { return new URL(origem).host === req.get('host'); } catch (e) { return false; }
+}
+/** Recebe a foto pura no corpo (até 20 MB). */
+function receberFotoReal(req, res, next) {
+  corpoDaFotoReal(req, res, (e) => {
+    if (e && e.type === 'entity.too.large') return res.status(413).json({ error: 'A foto passa de 20 MB. Envie uma versão menor.' });
+    if (e) return res.status(400).json({ error: 'A foto não chegou inteira. Tente de novo.' });
+    next();
+  });
+}
+function erroDaFoto(res, e, onde) {
+  if (!e.status) console.error(`[fotos-reais] ${onde}:`, e.code || e.message);
+  res.status(e.status || 500).json({ error: e.status ? e.message : 'Não deu para receber a foto agora. Tente de novo.' });
+}
+
+app.get('/p/:slug/fotos', previaLimiter, (req, res) => {
+  res.set('Content-Security-Policy', CSP_DONO);
+  const lead = linkDoDono(req, res, false);
+  if (!lead) return;
+  const a = avisosDoDono.get(String(req.query.aviso || ''));
+  const link = fotosReais.linkAtual(lead);
+  res.type('html').send(paginaFotosDono.paginaFotosDono(lead, {
+    token: String(req.query.t), expira: link.expira, gbp: gbp.configurado(), mensagem: a && a.leadId === lead.id ? a : null
+  }));
+});
+app.post('/p/:slug/fotos/enviar', donoLimiter, (req, res, next) => {
+  const lead = linkDoDono(req, res, true);
+  if (!lead) return;
+  if (!mesmaOrigem(req)) return res.status(403).json({ error: 'Envie as fotos pela página do link.' });
+  if (String(req.query.autorizo || '') !== '1') return res.status(400).json({ error: 'Marque a autorização para enviar.' });
+  let nome = '';
+  try { nome = decodeURIComponent(String(req.get('x-fotos-nome') || '')).replace(/\s+/g, ' ').trim(); } catch (e) { nome = ''; }
+  if (nome.length < 2 || nome.length > 80) return res.status(400).json({ error: 'Escreva o seu nome.' });
+  const limite = fotosReais.limiteDoDono(lead);
+  if (limite) return res.status(429).json({ error: limite });
+  res.locals.dono = { lead, nome };
+  next();
+}, receberFotoReal, async (req, res) => {
+  const { lead, nome } = res.locals.dono;
+  try {
+    const f = await fotosReais.adicionar(lead, Buffer.isBuffer(req.body) ? req.body : null, req.get('content-type'),
+      { origem: 'dono', autorizacao: { pessoas: req.query.pessoas === '1', nome } });
+    res.json({ foto: { id: f.id, status: f.status } });
+  } catch (e) { erroDaFoto(res, e, 'envio do dono'); }
+});
+app.get('/p/:slug/fotos/lista', previaLimiter, (req, res) => {
+  const lead = linkDoDono(req, res, true);
+  if (lead) res.json({ fotos: fotosReais.doDono(lead) });
+});
+app.get('/p/:slug/fotos/f/:foto', previaLimiter, (req, res) => {
+  const lead = linkDoDono(req, res, true);
+  if (!lead) return;
+  const foto = String(req.params.foto);
+  const arq = fotosReais.doDono(lead).some(f => f.id === foto) ? fotosReais.arquivo(lead.id, foto, '480.webp') : '';
+  if (!arq) return res.status(404).end();
+  res.type('image/webp').sendFile(arq);
+});
+// Perfil da Empresa no Google: vai para o login do Google (src/gbp.js) e volta em /oauth/gbp/retorno
+app.get('/p/:slug/fotos/gbp', previaLimiter, (req, res) => {
+  const lead = linkDoDono(req, res, false);
+  if (!lead) return;
+  const token = String(req.query.t);
+  if (!gbp.configurado()) return voltarAoDono(res, lead, token, { tipo: 'erro', texto: 'A importação do Perfil da Empresa não está ligada. Envie as fotos por esta página.' });
+  try {
+    res.redirect(303, gbp.inicio(lead, token));
+  } catch (e) {
+    voltarAoDono(res, lead, token, { tipo: 'erro', texto: e.status ? e.message : 'Não deu para conectar agora. Tente de novo em alguns minutos.' });
+  }
+});
+app.get('/oauth/gbp/retorno', previaLimiter, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.set('Referrer-Policy', 'no-referrer');
+  const q = (k) => (typeof req.query[k] === 'string' ? req.query[k] : '');
+  const r = await gbp.retorno({ code: q('code'), state: q('state'), error: q('error') });
+  if (!r.lead || !r.lead.previa || !r.lead.previa.slug) {
+    return res.status(400).type('html').send(paginaFotosDono.paginaLinkInvalido(null, true, 'A conexão com o Google venceu. Volte ao link que você recebeu e tente de novo.'));
+  }
+  voltarAoDono(res, r.lead, r.tokenDoLink, r.mensagem);
+});
 
 // Versão oficial do agendamento das barbearias e dos consultórios (página do cliente e painel do dono, com senha)
 app.use('/s', agendaRotas.criar({ csp: CSP_PREVIA, leads }));
@@ -677,10 +809,12 @@ app.post('/api/leads/:id/whatsapp-aberto', (req, res) => {
   res.json({ ok: true });
 });
 
-app.delete('/api/leads/:id', (req, res) => {
+app.delete('/api/leads/:id', async (req, res) => {
   const lead = leads.find(req.params.id);
   if (lead && lead.oficial && lead.oficial.codigo) return res.status(409).json({ error: oficialTxt(lead).naoApagar });
   if (!leads.remove(req.params.id)) return res.status(404).json({ error: 'Empresa não encontrada.' });
+  // As fotos autorizadas da empresa saem junto (arquivos e registros)
+  await fotosReais.apagarDaEmpresa(req.params.id).catch(e => console.error('[fotos-reais] apagar com a empresa:', e.code || e.message));
   res.json({ ok: true });
 });
 
@@ -861,6 +995,103 @@ app.delete('/api/leads/:id/oficial/fotos/:foto', async (req, res) => {
   }
 });
 
+// ─── Fotos autorizadas pela empresa (todos os nichos): a ficha da empresa ─────────────────────────────────────
+// Você envia fotos que a empresa autorizou (a foto pura no corpo, até 20 MB; autorizado=1 e pessoas=1 no endereço),
+// cria o link para o dono mandar as dele (ou importar do Perfil da Empresa), revisa a análise de cada foto (categoria,
+// função na página, texto alternativo), aprova, recusa ou remove. Arquivos e regras: src/fotos-reais.js.
+function empresaDasFotos(req, res) {
+  const lead = leads.find(req.params.id);
+  if (!lead) res.status(404).json({ error: 'Empresa não encontrada.' });
+  return lead || null;
+}
+function fotosReaisDaFicha(lead) {
+  const slug = lead.previa && lead.previa.slug;
+  const link = fotosReais.linkAtual(lead);
+  return {
+    ...fotosReais.listar(lead),
+    categorias: regrasFotos.CATEGORIAS,
+    funcoes: Object.fromEntries(regrasFotos.funcoesDo(lead.segment).map(f => [f, regrasFotos.FUNCOES[f]])),
+    autorizacao: { gbl: fotosReais.AUTORIZACAO.gbl, pessoas: fotosReais.AUTORIZACAO.pessoas },
+    podeLink: Boolean(slug && previa.base()),
+    link: link && slug && previa.base() ? { expira: link.expira, url: `${previa.base()}/p/${slug}/fotos?t=${link.token}` } : null,
+    gbp: gbp.configurado()
+  };
+}
+app.get('/api/leads/:id/fotos-reais', (req, res) => {
+  const lead = empresaDasFotos(req, res);
+  if (lead) res.json(fotosReaisDaFicha(lead));
+});
+app.post('/api/leads/:id/fotos-reais', (req, res, next) => {
+  const lead = empresaDasFotos(req, res);
+  if (!lead) return;
+  if (String(req.query.autorizado || '') !== '1') return res.status(400).json({ error: 'Marque a autorização: a empresa autorizou o uso destas fotos no site.' });
+  res.locals.lead = lead;
+  next();
+}, receberFotoReal, async (req, res) => {
+  try {
+    const foto = await fotosReais.adicionar(res.locals.lead, Buffer.isBuffer(req.body) ? req.body : null, req.get('content-type'),
+      { origem: 'painel', autorizacao: { pessoas: req.query.pessoas === '1' } });
+    res.json({ foto });
+  } catch (e) { erroDaFoto(res, e, 'envio do painel'); }
+});
+app.get('/api/leads/:id/fotos-reais/:foto/:arquivo', (req, res) => {
+  const arq = fotosReais.arquivo(String(req.params.id), String(req.params.foto), String(req.params.arquivo));
+  if (!arq) return res.status(404).json({ error: 'Foto não encontrada.' });
+  const ext = path.extname(arq).slice(1);
+  res.set('Cache-Control', 'private, no-store');
+  res.type(ext === 'jpg' ? 'image/jpeg' : `image/${ext}`).sendFile(arq);
+});
+app.put('/api/leads/:id/fotos-reais/:foto', (req, res) => {
+  const lead = empresaDasFotos(req, res);
+  if (!lead) return;
+  const b = req.body || {};
+  const m = {};
+  for (const k of ['categoria', 'funcao', 'alt']) if (typeof b[k] === 'string') m[k] = b[k];
+  if (typeof b.status === 'string') m.status = b.status;
+  if (b.pessoas === true) m.pessoas = true;
+  try {
+    res.json({ foto: fotosReais.atualizar(lead, String(req.params.foto), m) });
+  } catch (e) {
+    if (!e.status) console.error('[fotos-reais] mudança:', e.code || e.message);
+    res.status(e.status || 500).json({ error: e.status ? e.message : 'Não deu para salvar agora. Nada foi alterado.' });
+  }
+});
+app.post('/api/leads/:id/fotos-reais/:foto/analisar', iaLimiter, (req, res) => {
+  const lead = empresaDasFotos(req, res);
+  if (!lead) return;
+  try {
+    res.json({ foto: fotosReais.analisarDeNovo(lead, String(req.params.foto)) });
+  } catch (e) {
+    res.status(e.status || 500).json({ error: e.status ? e.message : 'Não deu para pedir a análise agora.' });
+  }
+});
+app.delete('/api/leads/:id/fotos-reais/:foto', async (req, res) => {
+  const lead = empresaDasFotos(req, res);
+  if (!lead) return;
+  try {
+    await fotosReais.remover(lead, String(req.params.foto));
+    res.json({ ok: true });
+  } catch (e) {
+    if (!e.status) console.error('[fotos-reais] remover:', e.code || e.message);
+    res.status(e.status || 500).json({ error: e.status ? e.message : 'Não deu para remover agora. Tente de novo.' });
+  }
+});
+// O link para o dono mandar as fotos (o anterior deixa de valer) e o cancelamento
+app.post('/api/leads/:id/fotos-link', (req, res) => {
+  const lead = empresaDasFotos(req, res);
+  if (!lead) return;
+  if (!(lead.previa && lead.previa.slug)) return res.status(409).json({ error: 'A empresa ainda não tem o site de demonstração: o link do dono usa o endereço do site.' });
+  if (!previa.base()) return res.status(409).json({ error: 'Falta o endereço público do sistema (PREVIA_URL ou o domínio da Railway): sem ele, o link não abre.' });
+  fotosReais.criarLink(lead);
+  res.json(fotosReaisDaFicha(lead));
+});
+app.delete('/api/leads/:id/fotos-link', (req, res) => {
+  const lead = empresaDasFotos(req, res);
+  if (!lead) return;
+  fotosReais.cancelarLink(lead);
+  res.json(fotosReaisDaFicha(lead));
+});
+
 app.post('/api/leads/:id/refresh', async (req, res) => {
   try {
     await google.refresh(req.params.id);
@@ -1004,7 +1235,10 @@ app.use((err, req, res, next) => {
 /** Apaga as empresas dos nichos antigos que nunca tiveram contato (com cópia em backup/). */
 function apagarNichosAntigos() {
   try {
-    const r = leads.apagarNichosAntigos({ aoApagar: (l) => { if (l.previa && l.previa.slug) fotosSite.apagar(l.previa.slug); } });
+    const r = leads.apagarNichosAntigos({ aoApagar: (l) => {
+      if (l.previa && l.previa.slug) fotosSite.apagar(l.previa.slug);
+      fotosReais.apagarDaEmpresa(l.id).catch(() => {});
+    } });
     if (r.apagadas) console.log(`[empresas] ${r.apagadas} empresa${r.apagadas === 1 ? '' : 's'} de nicho antigo (sem contato) apagada${r.apagadas === 1 ? '' : 's'}; cópia em ${path.relative(storage.DATA_DIR, r.copia)}`);
   } catch (e) {
     console.error('[empresas] não deu para apagar as empresas dos nichos antigos (nada foi apagado):', e.message);

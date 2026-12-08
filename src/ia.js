@@ -22,6 +22,7 @@ const revisao = require('./site/revisao');
 const pv3 = require('./site/criativo/prompt');
 const avaliacao = require('./site/avaliacao');
 const correcao = require('./site/criativo/correcao');
+const fotosIa = require('./fotos-reais-ia');
 
 // A prévia do site (src/previa.js) usa este módulo; aqui ela é lida só na hora (evita o ciclo de require)
 const previaMod = () => require('./previa');
@@ -232,7 +233,7 @@ function classificar(e, modelo) {
 // direto sem o formato, com o molde do JSON na mensagem (src/ia-formato.js)
 const semFormato = new Set();
 const NOMES_DOS_PEDIDOS = new Map([[pj.SCHEMA, 'projeto do site'], [pv3.SCHEMA_V3, 'projeto do site (direção criativa)'], [revisao.SCHEMA, 'revisão do site'],
-  [avaliacao.SCHEMA, 'avaliação do site'], [correcao.SCHEMA, 'correção do site']]);
+  [avaliacao.SCHEMA, 'avaliação do site'], [correcao.SCHEMA, 'correção do site'], [fotosIa.SCHEMA, 'análise de foto']]);
 const nomeDoPedido = (schema) => NOMES_DOS_PEDIDOS.get(schema) || 'mensagem';
 
 /**
@@ -472,6 +473,27 @@ async function corrigirSite(lead, dados = {}) {
   }
 }
 
+/**
+ * A análise de uma foto autorizada pela empresa (src/fotos-reais.js; o pedido e as regras: src/fotos-reais-ia.js): a
+ * foto (JPEG de até 768 px, sem metadados) e só o segmento da empresa, sem o nome, o telefone ou quem enviou. Esforço
+ * baixo: é a leitura de uma foto. As fotos do Google nunca chegam aqui. Devolve { analise, custo, servidoPor }.
+ */
+async function analisarFoto(lead, foto, base64) {
+  if (!configurada()) throw erro('config', SEM_CHAVE);
+  const modelo = modeloSite();
+  try {
+    const r = await chamarIA({
+      modelo, system: fotosIa.SISTEMA, schema: fotosIa.SCHEMA, user: fotosIa.pedido(lead, foto, base64),
+      motivo: 'foto', leadId: lead.id, maxTokens: 4000, effort: 'low'
+    });
+    const analise = fotosIa.normalizar(r.json);
+    if (!analise) throw erro('empresa', 'A análise da foto veio fora do formato combinado.');
+    return { analise, custo: r.custo, servidoPor: r.servidoPor };
+  } catch (e) {
+    throw classificar(e, modelo);
+  }
+}
+
 const emAndamento = new Map(); // `${id}:${chave}` → Promise
 
 /** A IA está escrevendo a mensagem desta empresa agora? */
@@ -587,5 +609,5 @@ const EMPRESA_EXEMPLO = {
 
 module.exports = {
   configurada, opcoes, modeloSite, chaveDe, pronta, bloqueada, preparar, editar, exemplo, escrevendo, gasto, limiteAtingido, classificar,
-  projetarSite, projetarSiteV3, revisarSite, avaliarSite, corrigirSite, comPreviaDe, doisLinksDe, faltaPainel, VERSAO, EMPRESA_EXEMPLO, LIMITE_DIA, LIMITE_MES_PADRAO, MODELO_SITE_PADRAO, EFFORT
+  projetarSite, projetarSiteV3, revisarSite, avaliarSite, corrigirSite, analisarFoto, comPreviaDe, doisLinksDe, faltaPainel, VERSAO, EMPRESA_EXEMPLO, LIMITE_DIA, LIMITE_MES_PADRAO, MODELO_SITE_PADRAO, EFFORT
 };

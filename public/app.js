@@ -1090,6 +1090,7 @@ function renderDetail(l) {
     ${section('Site da empresa', `<div id="d-previa">${previaHtml(l)}</div>`)}
     ${l.oficial ? section('Versão oficial do agendamento', `<div id="d-oficial">${oficialHtml(l)}</div>`) : ''}
     ${section(`Fotos (${fg.total >= 10 ? '10+' : fg.total})`, gallery + kitBox)}
+    ${section('Fotos da empresa (autorizadas)', '<div id="d-fotos-reais"><p class="muted small">Carregando as fotos…</p></div>')}
     <div class="d-cols">
       ${section('Contato', contact)}
       ${section('Endereço', address)}
@@ -1106,6 +1107,7 @@ function renderDetail(l) {
     ${section('Acessibilidade', yesNo(l.accessibility))}
     ${section(`Avaliações (${(l.reviews || []).length})${l.complaintCount ? ` · ${l.complaintCount} com reclamação` : ''}`, reviews)}
     ${section('Suas anotações', notes)}`;
+  carregarFotosReais();
 }
 
 async function openDetail(id) {
@@ -1320,6 +1322,218 @@ function openViewer(i) { VIEW = i; showPhoto(); $('#viewer').showModal(); }
 $('#viewer-prev').addEventListener('click', () => { if (!FOTOS_VIVO.length) return; VIEW = (VIEW - 1 + FOTOS_VIVO.length) % FOTOS_VIVO.length; showPhoto(); });
 $('#viewer-next').addEventListener('click', () => { if (!FOTOS_VIVO.length) return; VIEW = (VIEW + 1) % FOTOS_VIVO.length; showPhoto(); });
 $('#viewer-close').addEventListener('click', () => $('#viewer').close());
+
+// ─── Fotos da empresa autorizadas (todos os nichos) ─────────────────────────────────────────────────────────
+// Enviadas por você (com a autorização da empresa), pelo dono (pela página do link) ou importadas do Perfil da Empresa
+// no Google. Cada foto passa pela análise (src/fotos-reais.js): aprovada, para revisar, recusada ou repetida. Você muda
+// a categoria, a função na página e o texto alternativo, aprova, recusa ou remove. Enquanto alguma foto está em
+// análise, a lista se atualiza sozinha (sem apagar o que você está editando nem as fotos escolhidas para enviar).
+let FR_TIMER = null;
+const ORIGEM_FR = { painel: 'Enviada por você', dono: 'Enviada pelo dono', gbp: 'Do Perfil da Empresa no Google' };
+const PROBLEMA_FR = { desfocada: 'desfocada', escura: 'escura', estourada: 'com luz estourada', baixa_resolucao: 'menos de 1200 px (não serve para a abertura)', proporcao: 'formato muito alongado' };
+const CLASSE_FR = { aprovada: 'fr-ok', revisar: 'fr-revisar', recusada: 'fr-fora', duplicada: 'fr-fora', analisando: 'fr-analisando' };
+const frUrl = (id, sufixo = '') => `/api/leads/${encodeURIComponent(id)}/fotos-reais${sufixo}`;
+const frLinkUrl = (id) => `/api/leads/${encodeURIComponent(id)}/fotos-link`;
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+async function carregarFotosReais() {
+  clearTimeout(FR_TIMER);
+  const id = CURRENT && CURRENT.id;
+  if (!id || !$('#d-fotos-reais')) return;
+  try {
+    const r = await api(frUrl(id));
+    const box = $('#d-fotos-reais');
+    if (!box || !CURRENT || CURRENT.id !== id) return;
+    const escolhidas = (($('#d-fr-arq') || {}).files || []).length;
+    if (!box.querySelector('[data-fr-sujo]') && !escolhidas) box.innerHTML = fotosReaisHtml(id, r);
+    if (r.contagem.analisando > 0) FR_TIMER = setTimeout(() => { if ($('#detail').open && CURRENT && CURRENT.id === id) carregarFotosReais(); }, 4000);
+  } catch (err) {
+    const box = $('#d-fotos-reais');
+    if (box && CURRENT && CURRENT.id === id) box.innerHTML = `<p class="error small">${esc(err.message)}</p>`;
+  }
+}
+
+function fotosReaisHtml(id, r) {
+  const opcoes = (lista, escolhida, automatica) => `<option value="">Automática${automatica && lista[automatica] ? ` (${esc(lista[automatica])})` : ''}</option>` +
+    Object.entries(lista).map(([v, t]) => `<option value="${esc(v)}"${v === escolhida ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  const item = (f) => {
+    const a = f.analise;
+    const problemas = (f.problemas || []).map(p => PROBLEMA_FR[p] || p);
+    const ve = a && (a.ve || []).length ? ` Na foto: ${a.ve.map(v => `${v.item}${v.confianca === 'baixa' ? ' (talvez)' : ''}`).join(', ')}.` : '';
+    const campos = f.status === 'analisando' ? '<p class="muted">Analisando a foto…</p>' : `<div class="fr-campos">
+        <label class="small">Categoria<select data-fr-campo="categoria">${opcoes(r.categorias, f.categoriaEscolhida, f.categoriaAnalise)}</select></label>
+        <label class="small">Função na página<select data-fr-campo="funcao">${opcoes(r.funcoes, f.funcaoEscolhida, f.funcaoAutomatica)}</select></label>
+        <label class="small fr-alt">Texto alternativo (em branco: o da análise)<input data-fr-campo="alt" maxlength="125" value="${esc(f.altEscolhido)}" placeholder="${esc(f.altAnalise || 'O que se vê na foto')}"></label>
+      </div>
+      <div class="actions">
+        <button class="btn btn-ghost btn-sm" type="button" data-fr="salvar">Salvar</button>
+        ${f.status !== 'aprovada' ? '<button class="btn btn-ghost btn-sm" type="button" data-fr="aprovar">Aprovar</button>' : ''}
+        ${f.status === 'aprovada' || f.status === 'revisar' ? '<button class="btn btn-ghost btn-sm" type="button" data-fr="recusar">Recusar</button>' : ''}
+        <button class="btn btn-ghost btn-sm" type="button" data-fr="analisar">Analisar de novo</button>
+        <button class="btn btn-ghost btn-sm danger" type="button" data-fr="remover">Remover</button>
+      </div>`;
+    // Pessoas reconhecíveis (ou crianças) sem a autorização delas: aprovar pergunta antes
+    const pessoas = a && a.pessoas && !f.pessoasAutorizadas ? (a.pessoas.criancas ? 'criancas' : a.pessoas.identificaveis ? 'pessoas' : '') : '';
+    return `<li class="fr-foto ${CLASSE_FR[f.status] || ''}" data-fr-foto="${esc(f.id)}"${pessoas ? ` data-fr-pessoas="${pessoas}"` : ''}>
+      <img src="${esc(frUrl(id, `/${encodeURIComponent(f.id)}/480.webp`))}" alt="${esc(f.alt || 'Foto da empresa')}" loading="lazy" width="120" height="${Math.round(120 * (f.h || 3) / (f.w || 4))}">
+      <div class="fr-info small">
+        <p><strong>${esc(f.rotuloStatus)}</strong>${f.motivo ? ` · ${esc(f.motivo)}` : ''}</p>
+        <p class="muted">${esc(ORIGEM_FR[f.origem] || f.origem)} em ${esc(when(f.em))} · ${f.w} × ${f.h} px${problemas.length ? ` · ${esc(problemas.join(', '))}` : ''}${f.pessoasAutorizadas ? ' · as pessoas da foto autorizaram' : ''}</p>
+        ${a ? `<p class="muted">${esc(a.resumo || '')}${esc(ve)} Qualidade ${a.qualidade.nota}/10.</p>` : ''}
+        ${campos}
+      </div>
+    </li>`;
+  };
+  const c = r.contagem;
+  const partes = [plural(c.aprovada, 'aprovada', 'aprovadas')];
+  if (c.revisar) partes.push(`<strong>${plural(c.revisar, 'para você revisar', 'para você revisar')}</strong>`);
+  if (c.analisando) partes.push(`${c.analisando} em análise`);
+  if (c.recusada) partes.push(plural(c.recusada, 'recusada', 'recusadas'));
+  if (c.duplicada) partes.push(plural(c.duplicada, 'repetida', 'repetidas'));
+  const resumo = r.fotos.length ? `${partes.join(' · ')} · ${r.fotos.length} de ${r.max} fotos` : 'Nenhuma foto ainda.';
+  const link = !r.podeLink
+    ? '<p class="muted small">O link para o dono mandar as fotos aparece quando a empresa tiver o site de demonstração.</p>'
+    : r.link
+      ? `<div class="fr-link">
+          <label class="small" for="d-fr-link"><strong>Link para o dono mandar as fotos</strong> (vale até ${esc(dataCurta(r.link.expira))})</label>
+          <input id="d-fr-link" readonly value="${esc(r.link.url)}">
+          <div class="actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-fr="copiar-link">Copiar link para o dono</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-fr="criar-link">Trocar o link</button>
+            <button class="btn btn-ghost btn-sm danger" type="button" data-fr="cancelar-link">Cancelar o link</button>
+            <span class="muted small" id="d-fr-link-msg" aria-live="polite"></span>
+          </div>
+          <p class="muted small">${r.gbp ? 'Pela página do link, o dono também pode importar as fotos do Perfil da Empresa no Google (só as publicadas pela empresa, nunca as dos clientes).' : 'A importação do Perfil da Empresa no Google aparece na página do dono quando estiver configurada (veja o README).'}</p>
+        </div>`
+      : `<div class="actions"><button class="btn btn-ghost btn-sm" type="button" data-fr="criar-link">Criar link para o dono</button><span class="muted small" id="d-fr-link-msg" aria-live="polite"></span></div>
+         <p class="muted small">O dono abre a página do link no celular e manda as fotos${r.gbp ? ' ou importa do Perfil da Empresa no Google' : ''}. O link vale 14 dias, e você pode cancelar.</p>`;
+  return `<p class="muted small">Fotos reais que a empresa autorizou. Cada foto passa pela análise da IA (qualidade, o que aparece, pessoas e dados pessoais) e pela sua revisão. As fotos do Google não entram aqui. Por enquanto, as aprovadas ficam guardadas: os sites passam a usá-las na próxima etapa.</p>
+    <p class="small fr-resumo">${resumo}</p>
+    ${r.fotos.length ? `<ul class="fr-lista">${r.fotos.map(item).join('')}</ul>` : ''}
+    <div class="fr-envio">
+      <label class="small" for="d-fr-arq"><strong>Enviar fotos</strong> (JPEG, PNG ou WebP, até 20 MB cada)</label>
+      <input id="d-fr-arq" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+      <label class="fr-autorizo small"><input type="checkbox" id="d-fr-autorizo"> <span>${esc(r.autorizacao.gbl)}</span></label>
+      <label class="fr-autorizo small"><input type="checkbox" id="d-fr-pessoas"> <span>${esc(r.autorizacao.pessoas)}</span></label>
+      <div class="actions"><button class="btn btn-primary btn-sm" type="button" data-fr="enviar">Enviar fotos</button><span class="muted small" id="d-fr-msg" aria-live="polite"></span></div>
+    </div>
+    ${link}`;
+}
+
+/** O tipo da foto (pelo navegador ou pela extensão do nome). */
+function tipoDaFoto(arq) {
+  if (arq.type) return arq.type.toLowerCase();
+  const n = String(arq.name || '').toLowerCase();
+  if (/\.jpe?g$/.test(n)) return 'image/jpeg';
+  if (/\.png$/.test(n)) return 'image/png';
+  if (/\.webp$/.test(n)) return 'image/webp';
+  return /\.hei[cf]$/.test(n) ? 'image/heic' : 'application/octet-stream';
+}
+
+async function enviarFotosReais(id, out) {
+  const entrada = $('#d-fr-arq');
+  const arqs = [...((entrada && entrada.files) || [])];
+  if (!arqs.length) return out('Escolha as fotos.');
+  if (!$('#d-fr-autorizo').checked) return out('Marque a autorização da empresa antes de enviar.');
+  const pessoas = $('#d-fr-pessoas').checked ? '1' : '0';
+  const erros = [];
+  let enviadas = 0;
+  for (const [i, arq] of arqs.entries()) {
+    out(`Enviando ${i + 1} de ${arqs.length}…`);
+    const tipo = tipoDaFoto(arq);
+    if (/hei[cf]/.test(tipo)) { erros.push(`${arq.name}: foto em HEIC não é aceita (no iPhone, exporte em JPEG).`); continue; }
+    if (arq.size > 20 * 1024 * 1024) { erros.push(`${arq.name}: passa de 20 MB.`); continue; }
+    const res = await fetch(frUrl(id, `?autorizado=1&pessoas=${pessoas}`), { method: 'POST', headers: { 'Content-Type': tipo }, body: arq });
+    if (res.status === 401) { window.location.href = '/login'; return; }
+    if (res.ok) { enviadas++; continue; }
+    const j = await res.json().catch(() => ({}));
+    erros.push(`${arq.name}: ${j.error || `erro ${res.status}`}`);
+    if (res.status === 409) break; // limite de fotos da empresa
+  }
+  entrada.value = '';
+  await carregarFotosReais();
+  out(`${enviadas ? `${plural(enviadas, 'foto recebida', 'fotos recebidas')} ✓ A análise leva alguns segundos por foto.` : ''}${erros.length ? ` ${erros.join(' ')}` : ''}`.trim());
+}
+
+async function acaoFotosReais(t) {
+  const id = CURRENT && CURRENT.id;
+  if (!id) return;
+  const acao = t.dataset.fr;
+  const li = t.closest('[data-fr-foto]');
+  const foto = li ? li.dataset.frFoto : '';
+  const out = (s) => { const m = $('#d-fr-msg'); if (m) m.textContent = s; };
+  const outLink = (s) => { const m = $('#d-fr-link-msg'); if (m) m.textContent = s; };
+  const fotoUrl = (sufixo = '') => frUrl(id, `/${encodeURIComponent(foto)}${sufixo}`);
+  const recarregar = () => { if (li) delete li.dataset.frSujo; return carregarFotosReais(); };
+  t.disabled = true;
+  try {
+    if (acao === 'enviar') return await enviarFotosReais(id, out);
+    if (acao === 'criar-link') {
+      if ($('#d-fr-link') && !confirm('Trocar o link? O link atual deixa de funcionar na hora (as fotos já enviadas ficam).')) return;
+      await api(frLinkUrl(id), { method: 'POST' });
+      await carregarFotosReais();
+      return outLink('Link criado ✓ Copie e mande para o dono.');
+    }
+    if (acao === 'cancelar-link') {
+      if (!confirm('Cancelar o link do dono? Ele deixa de funcionar na hora (as fotos já enviadas ficam).')) return;
+      await api(frLinkUrl(id), { method: 'DELETE' });
+      return await carregarFotosReais();
+    }
+    if (acao === 'copiar-link') {
+      const campo = $('#d-fr-link');
+      try { await navigator.clipboard.writeText(campo ? campo.value : ''); outLink('Link copiado ✓ Mande para o dono pelo WhatsApp.'); }
+      catch (err) { if (campo) campo.select(); outLink('Não deu para copiar: o link está selecionado, copie com Ctrl+C.'); }
+      return;
+    }
+    if (!foto) return;
+    if (acao === 'salvar') {
+      const campo = (k) => { const x = li.querySelector(`[data-fr-campo="${k}"]`); return x ? x.value : ''; };
+      await api(fotoUrl(), { method: 'PUT', body: { categoria: campo('categoria'), funcao: campo('funcao'), alt: campo('alt') } });
+      return await recarregar();
+    }
+    if (acao === 'aprovar') {
+      const pergunta = (criancas) => (criancas
+        ? 'Aparecem crianças nesta foto. Os responsáveis por elas autorizaram o uso da imagem no site?'
+        : 'Aparecem pessoas que dá para reconhecer nesta foto. Elas autorizaram o uso da imagem delas no site?');
+      const pessoas = li.dataset.frPessoas;
+      if (pessoas && !confirm(pergunta(pessoas === 'criancas'))) return;
+      try {
+        await api(fotoUrl(), { method: 'PUT', body: pessoas ? { status: 'aprovada', pessoas: true } : { status: 'aprovada' } });
+      } catch (err) {
+        // A análise mudou depois que a lista foi aberta: o servidor pede a autorização das pessoas
+        if (pessoas || !(err.status === 422 && /autorizaram/.test(err.message))) throw err;
+        if (!confirm(pergunta(/crianças/.test(err.message)))) return;
+        await api(fotoUrl(), { method: 'PUT', body: { status: 'aprovada', pessoas: true } });
+      }
+      return await recarregar();
+    }
+    if (acao === 'recusar') { await api(fotoUrl(), { method: 'PUT', body: { status: 'recusada' } }); return await recarregar(); }
+    if (acao === 'analisar') { await api(fotoUrl('/analisar'), { method: 'POST' }); return await recarregar(); }
+    if (acao === 'remover') {
+      if (!confirm('Remover esta foto? Os arquivos dela são apagados.')) return;
+      await api(fotoUrl(), { method: 'DELETE' });
+      return await recarregar();
+    }
+  } catch (err) {
+    if (!li) { (acao.includes('link') ? outLink : out)(err.message); return; }
+    let p = li.querySelector('.fr-erro');
+    if (!p) { p = document.createElement('p'); p.className = 'fr-erro error'; li.querySelector('.fr-info').appendChild(p); }
+    p.textContent = err.message;
+  } finally {
+    t.disabled = false;
+  }
+}
+$('#d-body').addEventListener('click', (e) => {
+  const t = e.target.closest && e.target.closest('[data-fr]');
+  if (t && CURRENT) acaoFotosReais(t);
+});
+function marcarFotoEditada(e) {
+  const li = e.target.closest && e.target.closest('[data-fr-foto]');
+  if (li && e.target.matches('[data-fr-campo]')) li.dataset.frSujo = '1';
+}
+$('#d-body').addEventListener('input', marcarFotoEditada);
+$('#d-body').addEventListener('change', marcarFotoEditada);
+$('#detail').addEventListener('close', () => clearTimeout(FR_TIMER));
 
 // ─── Buscar no Google ─────────────────────────────────────────────────────────
 function searchBody() {
