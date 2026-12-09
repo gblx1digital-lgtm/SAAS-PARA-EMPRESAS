@@ -83,6 +83,16 @@ function fotosPorDia() {
   return Number.isFinite(v) && v >= 0 ? Math.min(Math.round(v), FOTOS_POR_DIA_MAX) : FOTOS_POR_DIA_PADRAO;
 }
 const dentroDoLimite = () => usoDoDia().fotos < fotosPorDia();
+/**
+ * As fotos do Google de hoje estão no fim? Restam menos que o menor entre 40 fotos e 15% do limite do dia (só com o
+ * limite maior que 0). Nessa hora o envio automático segura os sites com fotos do Google: quem abrisse o site depois do
+ * limite o veria sem as fotos (src/autosend.js).
+ */
+function noFim(ms = Date.now()) {
+  const lim = fotosPorDia();
+  if (lim <= 0) return false;
+  return lim - usoDoDia(ms).fotos < Math.min(40, lim * 0.15);
+}
 
 // ─── Chamadas ao Google ───────────────────────────────────────────────────────
 async function chamar(url, { mascara, tempo }) {
@@ -230,6 +240,6 @@ function _limpar() { memoria.clear(); }
 
 module.exports = {
   vivo, midia, situacao, ehRobo, orientacao, configurado, larguraDe,
-  usoDoDia, usoDoMes, fotosPorDia, dentroDoLimite, registrar,
+  usoDoDia, usoDoMes, fotosPorDia, dentroDoLimite, noFim, registrar,
   FOTOS_POR_DIA_PADRAO, FOTOS_POR_DIA_MAX, MEMORIA_MS, MAX_FOTOS, NOME_FOTO, HOSTS_FOTOS, HOST_FOTO, PRECONECTAR, CACHE_ENDERECO_S, _limpar
 };

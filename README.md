@@ -245,7 +245,7 @@ O que a conferência não verificou conta como falha. Por isso, os sites feitos 
 **Quando não dá para montar:** se a IA recusar o pedido, faltar crédito ou o sistema reiniciar no meio (por exemplo, numa atualização do Railway), a empresa aparece no topo da aba **Aprovar** com "Não ficou pronto", a etapa em que parou, o motivo e o botão **Tentar de novo**. Nada é enviado.
 - O mesmo aviso aparece na ficha da empresa e na caixa de **Escrever um exemplo**.
 - Uma tentativa que falhou não conta nos sites do dia.
-- **Preparar a próxima** e o robô passam para a empresa seguinte. Só a montagem interrompida por um reinício volta sozinha.
+- **Preparar a próxima** e o robô passam para a empresa seguinte. O robô tenta de novo sozinho, uma vez, no momento certo (veja [Envio automático só com site 100%](#envio-automático-só-com-site-100)).
 
 **Modo demonstração:** o site é uma **demonstração não oficial**.
 - No topo há uma faixa discreta "GBL · Demonstração não oficial", com o botão **Gostou? Fale com [seu nome]**.
@@ -266,7 +266,7 @@ O que a conferência não verificou conta como falha. Por isso, os sites feitos 
   - na odontologia, do Google entram só as fotos publicadas pela própria clínica, e foto de paciente ou de resultado de tratamento nunca é aprovada entre as autorizadas.
 
 **Aba Aprovar** (em WhatsApp automático, com contador):
-- **Preparar a próxima:** monta o site da próxima empresa da fila. Com o robô ligado, ele mesmo mantém até 5 empresas prontas à frente.
+- **Preparar a próxima:** monta o site da próxima empresa da fila (pula os separados). Com o robô ligado, ele mesmo mantém os sites que vão sair prontos à frente (veja [Envio automático só com site 100%](#envio-automático-só-com-site-100)).
 - **Cada cartão mostra:**
   - as capturas do celular e do computador;
   - as notas, com o motivo;
@@ -510,10 +510,11 @@ A metodologia nova avalia o site montado com evidências e corrige só o que fic
 
 **Liberação:**
 - O padrão 9,5 vale para todos os sites. Nenhum abaixo do padrão sai sozinho.
+- Com a metodologia nova ligada, só sai sozinho o site com a avaliação nova confirmada (a segunda avaliação). A nota antiga "Aprovado" não basta.
 - **Teste:** em **Aprovar**, abra a Victorina e clique em **Avaliar e corrigir**. Para olhar o resultado antes do envio, deixe **Aprovar cada empresa antes do envio** ligado durante o teste.
 - **Depois de aprovar o resultado:** ligue **Metodologia nova em todos os sites** (Mensagens e IA).
   - Os sites novos passam pelo ciclo na montagem.
-  - O robô aplica o ciclo nos sites que esperam em **Aprovar** (não aprovados, não enviados e sem mensagem editada), no lugar do refazer dos sites com 8. Ele usa a cota dos sites refeitos por dia: até 5, e no máximo metade dos sites do dia.
+  - O robô aplica o ciclo nos sites que esperam em **Aprovar** (não aprovados, não enviados e sem mensagem editada), no lugar do refazer dos sites com 8. Ele usa a cota dos **Sites corrigidos ou refeitos por dia pelo robô** (Mensagens e IA; de 1 a 50, começa em 5), no máximo metade dos sites do dia.
 - Desligada, os sites novos seguem o processo de antes (já com a conferência nova), e o ciclo roda só pelos botões.
 - **Conferência corrigida (dezembro de 2026):** a conferência apontava 2 problemas que não existiam, e a nota caía para 7:
   - o crédito das fotos do Google "saindo da tela" no celular (e contado como frase repetida);
@@ -535,6 +536,79 @@ A metodologia nova avalia o site montado com evidências e corrige só o que fic
   - o processo de antes fica perto de US$ 0,50.
 - **Por mês:** com o limite padrão de US$ 50, cabem de 15 a 30 sites. O limite muda em Mensagens e IA.
 - **Tempo:** cada rodada leva de 5 a 8 minutos (navegador e IA), e um site com 5 rodadas leva até uns 40 minutos. O robô faz um site por vez.
+
+### Envio automático só com site 100%
+
+Com o robô ligado, tudo acontece sozinho, e só sai site **Aprovado**: média 9,5 ou mais, nenhum critério abaixo de 9, os testes de uso, as 5 telas conferidas, o link validado e nenhum erro (as 9 condições da liberação). Nenhuma regra fica mais fraca e nenhuma nota é aumentada. O link continua sendo aberto de novo antes de cada envio.
+
+**Reserva à frente:** o robô deixa prontos à frente só os sites que vão sair.
+- **Tamanho:**
+  - com **Aprovar cada empresa antes do envio** ligado: 5 sites no padrão, esperando a sua aprovação;
+  - no automático: o máximo por dia do envio, de 5 a 30. De noite, o robô deixa pronto o envio do dia seguinte (é gasto antecipado, não gasto a mais).
+- Um site abaixo do padrão não ocupa vaga, e o robô não trava.
+- **Com a metodologia nova ligada,** só sai sozinho o site com a avaliação nova confirmada. A nota antiga "Aprovado" não basta, nem quando o ciclo do robô deu erro ou a cota do dia acabou.
+
+**Segunda chance** (com a metodologia nova):
+- **O que faz:** o site do motor novo que não chegou ao padrão é montado do zero, uma vez, com outra direção criativa, e passa pelo ciclo completo.
+- **A IA aprende com a 1ª tentativa:** recebe a direção anterior (que sai da lista curta), os critérios abaixo de 9 com o problema e onde, e o que falhou na liberação.
+- **Fica o melhor dos dois para enviar:** primeiro pelo status ("Aprovado", depois "Aguardando revisão manual", depois "Reprovado"), depois pelo que falta para o padrão, depois pela média.
+- **Quando:** na cota dos sites corrigidos ou refeitos por dia, sem limite do dia e sem outra montagem em andamento.
+- **Ficam de fora,** como nos outros "refazer":
+  - o site enviado, aprovado por você ou com a mensagem editada por você;
+  - a empresa fora do envio automático, o padrão de qualidade e o site desativado ou vencido;
+  - o site que já teve a segunda chance.
+- **Reinício no meio:** a cópia volta e a chance não é gasta. Depois de 2 interrupções seguidas, conta como tentada.
+
+**Não chegaram ao padrão (separados):**
+- Quando o robô não tem mais o que tentar (a segunda chance já rodou, ou a metodologia nova está desligada), o site vai para a lista **Não chegaram ao padrão (o robô não envia)**, na aba **Aprovar**, com o motivo e os botões de sempre.
+- O separado não ocupa vaga e nunca sai sozinho. Quando vence, a empresa não ganha site novo do robô (sem refazer todo mês).
+- A marca sai com o seu clique: **Refazer site**, **Avaliar e corrigir** ou **Aprovar**.
+
+**O que o robô tenta de novo sozinho:**
+- **Link que falhou** (com o resto aprovado): confere de novo 1 vez por hora, sem IA e sem refazer o site, até ele vencer. Deu certo: o status volta e a mensagem é escrita.
+- **Montagem que falhou** (uma nova tentativa):
+  - créditos, chave ou pedido recusado (o robô pausa): depois que você liga o robô de novo;
+  - limite do dia ou do mês: quando o limite libera;
+  - outros erros: depois de 1 hora.
+- **Montagem interrompida por uma atualização:** até 2 tentativas seguidas.
+- **Site "Reprovado" sem nota porque a montagem parou no meio:** é montado de novo, uma vez.
+
+**Fotos do Google:** quando o limite do dia está no fim (restam menos que 40 fotos ou 15% do limite), o site com fotos do Google espera; os outros continuam saindo. O aviso sugere aumentar **Fotos do Google por dia** (Mensagens e IA).
+
+**Sites corrigidos ou refeitos por dia pelo robô** (Mensagens e IA):
+- De 1 a 50 (começa em 5), no máximo metade dos **Sites por dia**.
+- Aumentar faz a fila de **Aprovar** andar mais rápido; cada site refeito custa como um site novo.
+- A tela avisa quando **Sites por dia** é menor que o máximo por dia do envio.
+
+**Freio de qualidade** (protege o gasto):
+- **Registro:** cada tentativa do robô fica registrada (`qualidade-log`, 90 dias):
+  - o tipo (site novo, ciclo ou segunda chance) e o status;
+  - as notas abaixo de 9, com o problema;
+  - por que o ciclo parou.
+- **Quando freia:** dos últimos 10 sites novos, menos de 3 chegaram ao padrão. As segundas chances não contam.
+- **O que para:** o robô para de montar e corrigir. O envio dos aprovados, a mensagem e a conferência do link continuam.
+- **Aviso:** aparece no alto da aba **Aprovar**. Mande o relatório, ou clique em **Continuar** (a contagem recomeça daí).
+
+**Relatório da qualidade** (aba **Aprovar**, bloco **Qualidade dos sites**, botão **Copiar relatório**; rota `GET /api/qualidade/relatorio`):
+- **agora:** os sites em Aprovar: no padrão, aprovados por você, com o robô e separados;
+- **últimos 30 dias:** as tentativas, os que chegaram ao padrão na 1ª e na 2ª, os separados e o gasto da IA, com o custo por site no padrão;
+- **por critério:** quantas vezes ficou abaixo de 9, com até 3 exemplos do motivo, e as notas 9 ou 10 sem evidência;
+- **as causas mais comuns:** as condições da liberação que falharam, as notas limitadas pelas medições do navegador e por que o ciclo parou.
+
+Funciona logo depois de publicar: o "agora" usa as avaliações que já existem.
+
+**Como ligar:**
+1. Em **Mensagens e IA**, deixe a **Metodologia nova** ligada. Para andar mais rápido, aumente **Sites corrigidos ou refeitos por dia pelo robô**.
+2. **Primeiro, só preparar:** ligue o robô com **Aprovar cada empresa antes do envio** ligado.
+   - O robô corrige, refaz e separa sozinho; nada sai sem você.
+   - Os que você já tinha aprovado antes saem.
+3. Copie o relatório da qualidade e mande para quem cuida do sistema: com ele, as causas repetidas são corrigidas nas peças e nas instruções, sem baixar o padrão.
+4. **Quando aparecerem sites "Aprovado":** desligue **Aprovar antes**. O robô passa a enviar sozinho só esses.
+
+**Limites que continuam:**
+- **Um site por vez:** de 30 a 75 minutos cada, de 20 a 30 tentativas por dia.
+- **Custo:** cada tentativa (site novo ou segunda chance) custa como um site novo (veja o custo acima). Continuam valendo o limite de gasto do mês, o limite de sites por dia e o freio.
+- **Sem ciclo infinito:** uma segunda chance por site, um separado não é refeito, e as novas tentativas e os reinícios têm limite.
 
 ### Direção criativa de cada site
 
@@ -1050,6 +1124,7 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
   - o `test/qualidade-liberacao.js` confere o padrão: cada uma das 9 condições bloqueia sozinha, a média exata e os status;
   - o `test/qualidade-agentes.js` confere o avaliador (nota sem evidência não conta, os critérios medidos, sem a justificativa do criador) e o corretor (operações aceitas e recusadas, o resto do site idêntico);
   - o `test/qualidade-ciclo.js` confere o ciclo: a melhora até "Aprovado" com a confirmação, a regressão descartada, a nota empacada, os limites, os botões, as rotas e o robô;
+  - o `test/robo-automatico.js` confere o envio automático só com site 100%: a reserva à frente (5 sites abaixo do padrão não travam o robô), o envio só do "Aprovado" com a avaliação confirmada, a segunda chance (quem entra, as lições, a outra direção, o melhor dos dois e os reinícios), os separados, a conferência do link sem IA, as novas tentativas das montagens que falharam, a espera das fotos do Google, o freio e o relatório;
   - o `test/qualidade-criador.js` confere as instruções do criador, a marca das peças revistas, a abertura tipográfica com ilustração e as peças revistas na calibração (as galerias da odontologia, a equipe em lista, o "sobre" com valores e em colagem, a linha do tempo, a panorâmica, o mosaico dos tratamentos, o convite dividido e a tabela sem botões), só nos sites novos e nos corrigidos.
 - As fotos:
   - o `test/fotos-google.js` confere as fotos do Google ao vivo, com um Google simulado: os campos pedidos, o redirecionamento, a conferência sem custo, os robôs, o nome de foto vencido, o limite do dia, nada guardado no disco, o crédito, a CSP, o WhatsApp sem miniatura e a limpeza feita uma vez só;
@@ -1071,7 +1146,7 @@ Para testar o agendamento e o painel num navegador de verdade, no celular e no c
 - barbearia: a demonstração (`test/agenda-navegador.js`) e a versão oficial (`test/oficial-navegador.js`: duas abas disputando o mesmo horário, internet caindo, login e painel do dono);
 - odontologia: a demonstração (`test/odontologia-navegador.js`), os módulos da estrutura própria (`test/odontologia-modulos-navegador.js`: abas e carrossel com clique e teclado, fotos e selos, botão na primeira dobra, movimento reduzido, de 360 a 1440 px) e a versão oficial (`test/consultorio-navegador.js`: o paciente nos dois tipos de confirmação, o consultório confirma e recusa no painel e o paciente vê a resposta, a resposta que se perde no caminho, duas abas disputando o mesmo horário);
 - a conferência completa dos sites (`test/qa-navegador.js`), com as medições da odontologia;
-- as evidências da conferência nova (`test/qualidade-navegador.js`: um site bom e um com defeitos de propósito, que perde nota na evidência certa) e o painel da metodologia nova (`test/qualidade-painel-navegador.js`: notas, rodadas, antes e depois, evidências e os botões, no computador e no celular);
+- as evidências da conferência nova (`test/qualidade-navegador.js`: um site bom e um com defeitos de propósito, que perde nota na evidência certa) e o painel da metodologia nova (`test/qualidade-painel-navegador.js`: notas, rodadas, antes e depois, evidências, os botões, os separados, o relatório da qualidade, o freio e os sites corrigidos ou refeitos por dia, no computador e no celular);
 - a direção criativa (`test/criativo-navegador.js`): cada cabeçalho e cada primeira dobra de 360 a 1920 px, a página inteira, o teclado, o movimento reduzido e o estilo exclusivo, nas clínicas, nas barbearias e nas pizzarias (o pedido pelo formulário, com entrega ou retirada);
 - as fotos do Google ao vivo (`test/fotos-google-navegador.js`: as prévias dos 3 nichos com o crédito em 360 e 1440 px, sem deslocar o desenho, sem imagem quebrada e com o Google fora do ar) e as fotos autorizadas (`test/fotos-reais-navegador.js`: o bloco da ficha no computador e no celular e a página do dono no celular);
 - os sites novos com as fotos reais (`test/fotos-sites-navegador.js`): 2 sites por nicho, um com a capa autorizada (o texto no lado calmo da foto) e outro com a capa do Google (a foto ao lado do texto), em 360 e 1440 px. Confere as autorizadas em WebP pela rota delas, o crédito em cada foto do Google, nenhum texto por cima delas, nenhuma foto repetida, nenhuma imagem de banco, a prévia do link, o movimento reduzido, a conferência com os blocos neutros e sem as fotos do Google, e a conferência completa num site de cada nicho. Com `LIGHTHOUSE=<caminho do cli.js do Lighthouse>`, mede também o Lighthouse no celular em cada site (meta: 90 ou mais); com `CAPTURAS=<pasta>`, guarda a primeira tela de cada site (390 e 1440 px);

@@ -49,6 +49,7 @@ const DNA = require('./site/criativo/dna');
 const SEM = require('./site/criativo/semelhanca');
 const { adaptadorDe } = require('./site/criativo/pagina');
 const ciclo = require('./site/ciclo');
+const relatorio = require('./site/relatorio');
 
 const VALIDADE_MS = 30 * 86400000;
 const MAX_FOTOS = 8;
@@ -230,7 +231,8 @@ const EVENTOS = {
   pulado: 'Empresa pulada', interrompido: 'Montagem interrompida', erro: 'Erro', falha: 'Não deu para montar',
   estrutura: 'Estrutura do site', padrao: 'Padrão de qualidade', padrao_novo: 'Padrão novo', semelhanca: 'Comparação com os anteriores',
   motor_novo: 'Motor novo', estilo_ia: 'Estilo exclusivo', rodada_extra: 'Mais uma rodada', nota_nova: 'Correção nova',
-  liberacao: 'Liberação', qualidade: 'Avaliação e correção', fotos: 'Fotos do site', fotos_reais: 'Fotos reais'
+  liberacao: 'Liberação', qualidade: 'Avaliação e correção', fotos: 'Fotos do site', fotos_reais: 'Fotos reais',
+  segunda_chance: 'Segunda chance', separado: 'Não chegou ao padrão', repeticao: 'Nova tentativa'
 };
 function evento(lead, tipo, detalhe = '') {
   if (!lead.previa) return;
@@ -642,8 +644,17 @@ function preparar(lead, { motivo = 'site' } = {}) {
   if (limite) return Promise.reject(erro('limite', limite));
   etapa(lead, 'fila');
   const p = fila.then(() => montar(lead, { motivo }))
-    .then((r) => { if (r && lead.previaFalha) { delete lead.previaFalha; storage.save('leads'); } return r; },
-      (e) => { registrarFalha(lead, e); throw e; })
+    .then((r) => {
+      // A montagem terminou: a falha, a nova tentativa do robô e as interrupções seguidas ficam para trás
+      if (r && (lead.previaFalha || lead.repetirFalha || lead.interrompidas)) {
+        delete lead.previaFalha;
+        delete lead.repetirFalha;
+        delete lead.interrompidas;
+        storage.save('leads');
+      }
+      return r;
+    },
+    (e) => { registrarFalha(lead, e); throw e; })
     .finally(() => {
       emAndamento.delete(lead.id);
       etapa(lead, null);
@@ -660,9 +671,11 @@ function registrarFalha(lead, e) {
   const em = etapas.get(lead.id);
   const motivo = String((e && e.message) || e || 'Erro desconhecido.').slice(0, 300);
   if (lead.previa && lead.previa.situacao === 'montando') {
-    // Parou com a página já começada: o próprio site fica com erro (o cartão mostra o motivo e o Refazer)
+    // Parou com a página já começada: o próprio site fica com erro (o cartão mostra o motivo e o Refazer). A marca parou
+    // diz ao robô que o site ficou sem nota por isso (ele monta de novo, uma vez: repeticaoDevida)
     lead.previa.situacao = 'com_erro';
     lead.previa.aviso = [lead.previa.aviso, `A montagem parou no meio: ${motivo}`].filter(Boolean).join(' ');
+    lead.previa.parou = { em: new Date().toISOString(), tipo: (e && e.tipo) || 'erro', motivo };
     delete lead.previaFalha;
   } else {
     lead.previaFalha = {
@@ -712,7 +725,12 @@ async function montar(lead, { motivo }) {
     : {};
   // A capa e o lugar das fotos: pela escolha (fotos reais) ou pela regra fixa (a IA não viu as fotos do Google)
   const naRegra = (p) => (escolha ? CF.naRegra(p, escolha) : fotosVivo.fotosNaRegra(p, lead, dadosFotos));
-  const contextoV3 = () => motor.contexto(lead, escolha ? { fotos: dadosFotos, fotos2: true, coresMarca: escolha.coresMarca } : { fotos: dadosFotos });
+  // Segunda chance (refazerSegundaChance): o site da 1ª tentativa (a cópia) ensina a IA (licoes) e a direção dele sai da
+  // lista curta (evitar), para o site novo sair com outra direção
+  const primeira = motivo === 'segunda' && lead.segundaChance && lead.segundaChance.copia ? lead.segundaChance.copia.previa : null;
+  const dnaPrimeira = primeira ? DNA.criativoDe(primeira.projeto) : null;
+  const evitar = dnaPrimeira ? { evitar: [dnaPrimeira.direcao] } : {};
+  const contextoV3 = () => motor.contexto(lead, escolha ? { fotos: dadosFotos, fotos2: true, coresMarca: escolha.coresMarca, ...evitar } : { fotos: dadosFotos, ...evitar });
 
   // 2. Projeto da IA (ou o padrão do nicho). Com o motor novo ligado no nicho, o pedido novo: a direção criativa
   // própria da empresa, a partir da lista curta de direções pelos dados dela e dos DNAs dos últimos sites
@@ -724,7 +742,7 @@ async function montar(lead, { motivo }) {
   try {
     // As fotos do Google vão só como dados (semImagens): nenhuma imagem do Google segue para a IA
     const r = ctxV3
-      ? await ia.projetarSiteV3(lead, { fotos: dadosFotos, semImagens: true, contexto: ctxV3, motivo, ...paraIA })
+      ? await ia.projetarSiteV3(lead, { fotos: dadosFotos, semImagens: true, contexto: ctxV3, motivo, ...paraIA, ...(primeira ? { licoes: licoesDe(primeira) } : {}) })
       : await ia.projetarSite(lead, { fotos: dadosFotos, semImagens: true, recentes: recentes(lead), motivo });
     // A capa e o lugar das fotos pela regra (o texto alternativo: o da foto autorizada; o das do Google, neutro)
     projeto = naRegra(r.projeto);
@@ -973,6 +991,8 @@ function qualidade(lead, { acao = 'ciclo', origem = 'manual' } = {}) {
   if (!qa.disponivel()) return Promise.reject(erro('', 'A avaliação nova precisa do navegador no servidor (Chromium), que não está instalado.', 503));
   const limite = ia.limiteAtingido();
   if (limite) return Promise.reject(erro('limite', limite));
+  // O seu clique (Avaliar e corrigir, as correções focadas, Reavaliar): o site volta para o robô (sai dos separados)
+  if (origem === 'manual') limparMarcasDoRobo(lead);
   etapa(lead, 'fila_qualidade');
   const p = fila.then(async () => {
     if (leads.find(lead.id) !== lead) return null; // excluída enquanto esperava
@@ -1024,12 +1044,19 @@ function iniciar() {
     console.error('[qualidade] a marca dos sites para avaliar de novo falhou:', e.message);
   }
   let mudou = false;
+  const agoraIso = new Date().toISOString();
   for (const l of leads.all()) {
     // O sistema reiniciou no meio de um "refazer" do robô (o padrão novo, o motor novo ou a correção nova dos sites com 8):
     // o site anterior volta (refazerComCopia)
     for (const marca of Object.keys(REFAZER)) {
       if (l[marca] && l[marca].copia) {
-        voltarCopia(l, 'o sistema reiniciou no meio', marca);
+        if (marca === 'segundaChance') {
+          // A segunda chance não é gasta por um reinício: a cópia volta e o robô tenta de novo. Depois de 2 reinícios
+          // seguidos no meio dela, conta como tentada (a própria montagem pode estar derrubando o servidor)
+          const n = (l[marca].interrupcoes || 0) + 1;
+          voltarCopia(l, n >= MAX_INTERRUPCOES ? `o sistema reiniciou no meio ${n} vezes seguidas` : '', marca);
+          if (n < MAX_INTERRUPCOES) l[marca] = { interrupcoes: n };
+        } else voltarCopia(l, 'o sistema reiniciou no meio', marca);
         mudou = true;
       }
     }
@@ -1037,11 +1064,21 @@ function iniciar() {
       voltarDoCiclo(l, 'o sistema reiniciou no meio');
       mudou = true;
     }
+    // O ciclo de qualidade do robô parou no meio por um reinício: o robô tenta de novo (até 2 reinícios seguidos)
+    if (l.qualidadeRobo && l.qualidadeRobo.inicio && !l.qualidadeRobo.tentadoEm) {
+      const n = (l.qualidadeRobo.interrupcoes || 0) + 1;
+      l.qualidadeRobo = n >= MAX_INTERRUPCOES
+        ? { tentadoEm: agoraIso, resultado: 'erro', motivo: `o sistema reiniciou no meio ${n} vezes seguidas` }
+        : { interrupcoes: n };
+      mudou = true;
+    }
     if (l.montagem) {
       l.previaFalha = {
-        em: new Date().toISOString(), inicio: l.montagem.inicio || null, etapa: '', tipo: 'interrompida',
+        em: agoraIso, inicio: l.montagem.inicio || null, etapa: '', tipo: 'interrompida',
         motivo: 'A montagem foi interrompida porque o sistema reiniciou (por exemplo, numa atualização). Nada foi enviado.'
       };
+      // As interrupções seguidas (o robô tenta de novo até 2: repeticaoDevida)
+      l.interrompidas = (l.interrompidas || 0) + 1;
       delete l.montagem;
       mudou = true;
     }
@@ -1057,7 +1094,9 @@ function iniciar() {
     if (p.situacao === 'montando') {
       p.situacao = 'com_erro';
       p.aviso = 'A montagem foi interrompida (o sistema reiniciou). Clique em Refazer site.';
-      (p.historico || (p.historico = [])).push({ em: new Date().toISOString(), tipo: 'interrompido', detalhe: p.aviso });
+      (p.historico || (p.historico = [])).push({ em: agoraIso, tipo: 'interrompido', detalhe: p.aviso });
+      // Sem nota porque parou no meio: o robô monta de novo (repeticaoDevida)
+      p.parou = { em: agoraIso, tipo: 'interrompida', motivo: p.aviso };
       delete l.previaFalha; // o próprio site já diz o que houve
       mudou = true;
     }
@@ -1131,6 +1170,7 @@ function aprovar(lead, { mensagem } = {}) {
   } else if (!atual) throw erro('', 'A mensagem desta empresa ainda não foi escrita.', 409);
   lead.aprovacao = { em: new Date().toISOString(), versaoSite: ligada() ? lead.previa.versaoSite : null, mensagem: hash(lead.ia.mensagem) };
   if (lead.refazerFotos) delete lead.refazerFotos.aprovar; // o site refeito com as fotos novas foi aprovado por você
+  limparMarcasDoRobo(lead); // aprovado por você: sai dos separados
   if (lead.previa) evento(lead, 'aprovado', `Site versão ${lead.previa.versaoSite || 1} e mensagem aprovados.`);
   storage.save('leads');
   return lead.aprovacao;
@@ -1258,6 +1298,9 @@ function info(lead) {
     // Fotos reais: por que o robô vai refazer o site (novas, banco ou antes) e o site refeito com as fotos novas que
     // espera a sua aprovação
     esperaFotos: PORQUE_FOTOS[esperaFotos(lead)] || '', fotosAprovar: esperaSuaAprovacao(lead),
+    // O envio automático só com site 100%: chegou ao padrão (sai sozinho), a segunda chance, o link que o robô confere
+    // de novo e os separados ("Não chegaram ao padrão")
+    robo: infoRobo(lead),
     // Site com as fotos reais (a marca fotos: 2): o .zip pergunta antes de sair sem nenhuma foto autorizada
     marcaFotos: fotosVivo.comFotosReais(p.projeto),
     historico: (p.historico || []).slice(-40).reverse().map(h => ({ ...h, titulo: EVENTOS[h.tipo] || h.tipo }))
@@ -1490,7 +1533,8 @@ function painelPadrao(now = Date.now()) {
 // ─── Refazer com o padrão novo (odontologia antiga que espera aprovação) ──────
 // e refazer com o motor novo (a direção criativa, nos nichos com o motor ligado). Os dois guardam uma cópia do site
 // antes (a prévia, a mensagem e os arquivos), cada um com a sua marca na empresa e a sua pasta de cópias.
-const PASTAS_COPIA = { refazerPadrao: 'copias-padrao', refazerCriativo: 'copias-motor', refazerNota: 'copias-nota', refazerQualidade: 'copias-qualidade', refazerFotos: 'copias-fotos' };
+const PASTAS_COPIA = { refazerPadrao: 'copias-padrao', refazerCriativo: 'copias-motor', refazerNota: 'copias-nota', refazerQualidade: 'copias-qualidade', refazerFotos: 'copias-fotos', segundaChance: 'copias-segunda' };
+const MAX_INTERRUPCOES = 2; // reinícios seguidos no meio da segunda chance, do ciclo do robô ou da montagem: depois, para
 /** Algum "refazer" com a cópia do site guardada (em andamento ou interrompido)? */
 const comCopia = (l) => Object.keys(PASTAS_COPIA).some(m => l[m] && l[m].copia);
 const pastaCopia = (slug, marca = 'refazerPadrao') => path.join(storage.DATA_DIR, PASTAS_COPIA[marca], slug);
@@ -1534,17 +1578,23 @@ function proximaDe(fila, espera) {
 }
 
 // ─── Refazer com o motor novo ─────────────────────────────────────────────────
-const REFAZER_POR_DIA = 5; // para não gastar o limite de sites do dia nem o limite mensal da IA
+const REFAZER_POR_DIA = 5; // o padrão: para não gastar o limite de sites do dia nem o limite mensal da IA
+const REFAZER_POR_DIA_MAX = 50;
+/** "Sites corrigidos ou refeitos por dia pelo robô" (Mensagens e IA): de 1 a 50, padrão 5. */
+function refazerPorDiaEscolhido() {
+  const v = Math.round(Number(storage.read('settings', {}).refazerPorDia));
+  return v >= 1 && v <= REFAZER_POR_DIA_MAX ? v : REFAZER_POR_DIA;
+}
 /**
- * Quantos sites o robô refaz por dia com o motor novo: até 5 e no máximo metade do limite de sites do dia (a outra
- * metade fica para as empresas novas da fila). Com o limite de 1 site por dia, o robô não refaz.
+ * Quantos sites o robô corrige ou refaz por dia: o que você escolheu (padrão 5) e no máximo metade do limite de sites
+ * do dia (a outra metade fica para as empresas novas da fila). Com o limite de 1 site por dia, o robô não refaz.
  */
 function refazerPorDia() {
-  return Math.min(REFAZER_POR_DIA, Math.floor(sitesPorDia() / 2));
+  return Math.min(refazerPorDiaEscolhido(), Math.floor(sitesPorDia() / 2));
 }
 // Os "refazer" que dividem a cota do dia (refazerPorDia): o motor novo, a correção nova dos sites com 8, o ciclo da
-// metodologia nova pelo robô e as fotos reais
-const MARCAS_DA_COTA = ['refazerCriativo', 'refazerNota', 'qualidadeRobo', 'refazerFotos'];
+// metodologia nova pelo robô, as fotos reais e a segunda chance
+const MARCAS_DA_COTA = ['refazerCriativo', 'refazerNota', 'qualidadeRobo', 'refazerFotos', 'segundaChance'];
 /**
  * Os sites refeitos (ou tentados) hoje com o motor novo ou com a correção nova dos sites com 8 (a mesma cota). Os que
  * voltam para tentar depois (crédito, chave ou limite) não contam.
@@ -1607,7 +1657,9 @@ function esperaQualidade(l, now = Date.now()) {
   const rec = reconferirPeloRobo(l);
   if ((p.qualidade && p.qualidade.metodo === 'avaliador' && !rec) || p.situacao === 'com_erro') return false;
   if (l.contactedAt || l.autoSkip || l.status !== 'novo' || refazerPorDia() < 1) return false;
-  if (l.aprovacao || (l.ia && l.ia.editada) || (l.qualidadeRobo && !rec) || l.cicloQualidade || comCopia(l) || l.previaFalha) return false;
+  // O ciclo que um reinício interrompeu (só a contagem das interrupções: iniciar) não conta como tentado
+  const tentado = Boolean(l.qualidadeRobo && (l.qualidadeRobo.tentadoEm || l.qualidadeRobo.inicio));
+  if (l.aprovacao || (l.ia && l.ia.editada) || (tentado && !rec) || l.cicloQualidade || comCopia(l) || l.previaFalha) return false;
   if (!valida(l, now) || desativada(l) || montando(l) || p.situacao === 'montando') return false;
   return !ehOuFoiPadrao(l);
 }
@@ -1674,11 +1726,15 @@ function proximaReconferir(fila = [], now = Date.now()) {
  * Crédito, chave ou limite: a marca sai e o robô tenta de novo depois (o erro sobe para ele).
  */
 async function qualidadePeloRobo(lead) {
-  lead.qualidadeRobo = { inicio: new Date().toISOString() };
+  const interrupcoes = (lead.qualidadeRobo && lead.qualidadeRobo.interrupcoes) || 0;
+  lead.qualidadeRobo = { inicio: new Date().toISOString(), ...(interrupcoes ? { interrupcoes } : {}) };
   storage.save('leads');
   try {
     const r = await qualidade(lead, { acao: 'ciclo', origem: 'robo' });
-    if (leads.find(lead.id) === lead) lead.qualidadeRobo = { tentadoEm: new Date().toISOString(), resultado: r ? r.status : 'erro' };
+    if (leads.find(lead.id) === lead) {
+      lead.qualidadeRobo = { tentadoEm: new Date().toISOString(), resultado: r ? r.status : 'erro' };
+      if (r) registrarTentativa(lead, 'ciclo');
+    }
   } catch (e) {
     // Sem a avaliação nova (nenhuma, ou só a da conferência errada): o robô tenta de novo depois
     const semAvaliacao = !(lead.previa && lead.previa.qualidade && lead.previa.qualidade.metodo === 'avaliador') || Boolean(lead.previa && lead.previa.reconferir);
@@ -1868,6 +1924,12 @@ const REFAZER = {
   refazerNota: {
     motivo: 'nota', tipo: 'nota_nova', nome: 'a correção nova', novo: (p) => Boolean(DNA.criativoDe(p.projeto)), soMelhor: true,
     feito: 'Refeito com a correção nova (a revisão compara a composição, a 3ª rodada para quem fica com 8 e a medição sem correção possível decidida pela revisão). O link continua o mesmo.'
+  },
+  // A segunda chance (o site que não chegou ao padrão): do zero, com outra direção e o que a 1ª tentativa ensinou; fica
+  // o melhor para enviar (melhorParaEnviar: primeiro o status, depois o que falta, depois a média)
+  segundaChance: {
+    motivo: 'segunda', tipo: 'segunda_chance', nome: 'a segunda chance', novo: (p) => Boolean(DNA.criativoDe(p.projeto)), comparar: 'enviar',
+    feito: 'Refeito do zero pela segunda chance: outra direção criativa, com o que a 1ª tentativa ensinou, e o ciclo de qualidade completo. Ficou o site novo, melhor para enviar. O link continua o mesmo.'
   }
 };
 
@@ -1912,6 +1974,7 @@ const refazerComNota = (lead) => refazerComCopia(lead, 'refazerNota');
  * cópia do site e só troca se o novo ficar melhor (refazerComCopia); nos outros casos, monta como sempre.
  */
 function refazer(lead, { motivo = 'manual' } = {}) {
+  limparMarcasDoRobo(lead); // o seu clique: o site volta para o robô (sai dos separados) e a falha recomeça a contagem
   const p = lead.previa;
   if (ciclo.metodologiaNova() && p && p.versao === 2 && p.projeto && p.situacao !== 'montando' && !lead.contactedAt && !montando(lead) && valida(lead) && !comCopia(lead)) {
     return refazerComCopia(lead, 'refazerQualidade');
@@ -1925,18 +1988,24 @@ async function refazerComCopia(lead, marca) {
   const dir = pastaCopia(slug, marca);
   fs.rmSync(dir, { recursive: true, force: true });
   if (fs.existsSync(fotos.pastaDaPrevia(slug))) fs.cpSync(fotos.pastaDaPrevia(slug), dir, { recursive: true });
-  lead[marca] = { inicio: new Date().toISOString(), copia: { previa: clone(lead.previa), ia: clone(lead.ia) } };
+  // As interrupções seguidas por reinício (só a segunda chance conta: iniciar) seguem com a marca
+  const interrupcoes = (lead[marca] && lead[marca].interrupcoes) || 0;
+  lead[marca] = { inicio: new Date().toISOString(), copia: { previa: clone(lead.previa), ia: clone(lead.ia) }, ...(interrupcoes ? { interrupcoes } : {}) };
   storage.save('leads');
   storage.flush(); // a cópia precisa estar no disco antes de a montagem trocar o site
   let falha = null;
   try { await preparar(lead, { motivo: R.motivo }); } catch (e) { falha = e; }
   if (leads.find(lead.id) !== lead) { fs.rmSync(dir, { recursive: true, force: true }); return null; } // excluída no meio
   const n = lead.previa;
+  const montado = Boolean(!falha && n && n.projeto && R.novo(n) && n.situacao !== 'montando');
+  // Segunda chance: o site novo entra no registro da qualidade antes de a cópia voltar (o freio e o relatório)
+  if (marca === 'segundaChance' && montado) registrarTentativa(lead, 'segunda');
   const motivo = falha ? String(falha.message || falha).slice(0, 200)
-    : !n || !n.projeto || !R.novo(n) ? 'a montagem não terminou'
+    : !montado ? 'a montagem não terminou'
       : n.origem === 'padrao' ? 'a IA não montou o projeto, e o site anterior é melhor que o projeto padrão'
-        : n.situacao === 'com_erro' ? `o site novo saiu com erro${n.linkErro ? ` (${n.linkErro})` : ''}`
-          : R.soMelhor ? melhorQue(n, lead[marca].copia.previa) : '';
+        : R.comparar === 'enviar' ? melhorParaEnviar(n, lead[marca].copia.previa)
+          : n.situacao === 'com_erro' ? `o site novo saiu com erro${n.linkErro ? ` (${n.linkErro})` : ''}`
+            : R.soMelhor ? melhorQue(n, lead[marca].copia.previa) : '';
   if (!motivo) {
     lead[marca] = { tentadoEm: new Date().toISOString(), resultado: 'refeito' };
     fs.rmSync(dir, { recursive: true, force: true });
@@ -1975,6 +2044,404 @@ function voltarCopia(lead, motivo, marca = 'refazerPadrao') {
   storage.save('leads');
 }
 
+// ─── Envio automático só com site 100% ────────────────────────────────────────
+// Com o robô ligado, tudo acontece sozinho e só sai site no padrão: média 9,5 ou mais, nada abaixo de 9, todas as
+// condições da liberação e, com a metodologia nova ligada, a avaliação nova confirmada. O site que não chega ao padrão
+// ganha uma segunda chance (do zero, com outra direção e o que a 1ª tentativa ensinou); se também não chegar, é separado
+// ("Não chegaram ao padrão") e nunca sai sozinho. O link que falhou é conferido de novo (sem IA), as montagens que pararam
+// ganham uma nova tentativa, o freio protege o gasto e o relatório mostra o que segura as notas.
+const HORA_MS = 3600000;
+const FREIO_JANELA = 10; // os últimos 10 sites novos que o robô terminou...
+const FREIO_MINIMO = 3;  // ...com menos de 3 no padrão: o robô para de montar e corrigir
+const LOG_QUALIDADE_DIAS = 90;
+
+/** O site chegou ao padrão: "Aprovado" e, com a metodologia nova ligada, com a avaliação nova confirmada. */
+function noPadrao(l) {
+  const p = l && l.previa;
+  if (!p || p.versao !== 2 || !p.projeto || p.situacao === 'montando' || statusMontado(l) !== 'aprovado') return false;
+  return !ciclo.metodologiaNova() || Boolean(p.qualidade && p.qualidade.metodo === 'avaliador' && p.qualidade.confirmada);
+}
+
+/** Separado pelo robô: não chegou ao padrão e o robô não tenta mais sozinho (só com um clique seu). */
+const separado = (l) => Boolean(l && l.separado);
+
+/**
+ * Pode sair sozinho (sem a sua aprovação)? O site pronto (no ar, validado, ativo e sem montagem), no padrão (noPadrao),
+ * sem nenhum passo do robô ou seu esperando por ele e fora dos separados. Não olha a mensagem nem as fotos do Google do
+ * dia (src/autosend.js).
+ */
+function saiSozinho(l, now = Date.now()) {
+  if (!pronta(l, now) || montando(l) || separado(l)) return false;
+  if (esperaPadraoNovo(l, now) || esperaMotorNovo(l, now) || esperaFotos(l, now) || esperaSuaAprovacao(l) || esperaQualidade(l, now) || parecidaDemais(l)) return false;
+  return noPadrao(l);
+}
+
+// ─── Segunda chance ───────────────────────────────────────────────────────────
+const segundaChanceUsada = (l) => Boolean(l.segundaChance && (l.segundaChance.tentadoEm || l.segundaChance.copia));
+
+/**
+ * Espera a segunda chance (refazerSegundaChance): com a metodologia nova ligada, o site do motor novo que não sai sozinho
+ * e que nenhum outro passo do robô vai cuidar. De fora, como nos outros "refazer": o site enviado, aprovado por você ou com
+ * a mensagem editada por você, a empresa fora do envio automático, o padrão de qualidade, o site desativado ou vencido, a
+ * cópia ou o ciclo em andamento, a falha pendente, a montagem que parou no meio (o robô monta de novo), o site que espera
+ * a sua aprovação, as fotos novas ou o link, os separados e o site que já teve a segunda chance.
+ */
+function esperaSegundaChance(l, now = Date.now()) {
+  const p = l && l.previa;
+  if (!ciclo.metodologiaNova() || !p || p.versao !== 2 || !p.projeto || !DNA.criativoDe(p.projeto) || !motor.ligado(l)) return false;
+  if (l.contactedAt || l.autoSkip || l.status !== 'novo' || refazerPorDia() < 1) return false;
+  if (l.aprovacao || (l.ia && l.ia.editada) || separado(l) || segundaChanceUsada(l)) return false;
+  if (comCopia(l) || l.cicloQualidade || l.previaFalha || p.parou) return false;
+  if (!valida(l, now) || desativada(l) || montando(l) || p.situacao === 'montando' || ehOuFoiPadrao(l)) return false;
+  if (esperaPadraoNovo(l, now) || esperaMotorNovo(l, now) || esperaNota(l, now) || esperaQualidade(l, now) || esperaFotos(l, now) || esperaSuaAprovacao(l) || esperaLink(l, now)) return false;
+  return !saiSozinho(l, now);
+}
+
+/** A próxima segunda chance (o robô, um por vez), dentro da cota do dia: as da fila do robô primeiro, depois as outras. */
+function proximaSegundaChance(fila = [], now = Date.now()) {
+  if (refeitosHoje(now) >= refazerPorDia()) return null;
+  return proximaDe(fila, (l) => esperaSegundaChance(l, now));
+}
+
+/** A segunda chance: monta de novo, do zero (refazerComCopia), e fica o site melhor para enviar (melhorParaEnviar). */
+async function refazerSegundaChance(lead) {
+  evento(lead, 'segunda_chance', 'O site não chegou ao padrão: o robô monta de novo, do zero, com outra direção criativa e com o que esta tentativa ensinou.');
+  return refazerComCopia(lead, 'segundaChance');
+}
+
+/**
+ * O que a 1ª tentativa ensina à segunda chance (src/site/criativo/prompt.js pedidoV3): a direção criativa dela, os critérios
+ * abaixo de 9 (o problema e onde) e o que falhou na liberação (informação inventada, parecido demais, testes de uso,
+ * demonstração e erros técnicos). { criativo, problemas } ou null.
+ */
+function licoesDe(p) {
+  if (!p || !p.projeto) return null;
+  const q = p.qualidade || {};
+  const problemas = [];
+  for (const c of revisao.CRITERIOS) {
+    const n = q.notas && q.notas[c.id];
+    if (!n || !Number.isFinite(n.nota) || n.nota >= revisao.META) continue;
+    const t = String(n.problema || n.motivo || '').replace(/\s+/g, ' ').trim();
+    problemas.push(`${c.nome} (nota ${n.nota})${t ? `: ${t}` : ''}${n.onde ? ` Onde: ${String(n.onde).trim()}.` : ''}`.slice(0, 400));
+  }
+  const lib = liberacao({ previa: p });
+  const comErros = Boolean(p.conferencia && (p.conferencia.erros || []).length);
+  for (const f of (lib ? lib.falhas : [])) {
+    if (!f.motivo || !['inventado', 'parecido', 'testes', 'demonstracao', 'erros'].includes(f.id) || (f.id === 'erros' && !comErros)) continue;
+    problemas.push(`${f.nome}: ${f.motivo}`.slice(0, 400));
+  }
+  return { criativo: DNA.criativoDe(p.projeto), problemas: problemas.slice(0, 14) };
+}
+
+/**
+ * Segunda chance: o site novo é melhor para enviar que o anterior? Primeiro o status (no padrão; depois "Aprovado" sem a
+ * confirmação ou "Aguardando revisão manual"; depois "Reprovado"), depois o que falta para o padrão, depois a média.
+ * Assim um "Aprovado" com média menor ganha de um anterior com média maior e parecido demais. Devolve '' (fica o novo) ou
+ * o motivo para ficar o anterior.
+ */
+function melhorParaEnviar(novo, antigo) {
+  const AVm = require('./site/avaliacao');
+  const resumo = (p) => {
+    const l = { previa: p };
+    const st = statusMontado(l);
+    const q = (p && p.qualidade) || {};
+    return { st, chave: [noPadrao(l) ? 2 : st === 'reprovado' ? 0 : 1, -AVm.falta(q), Number.isFinite(q.media) ? q.media : -1], media: q.media };
+  };
+  const n = resumo(novo);
+  const a = resumo(antigo);
+  for (let i = 0; i < n.chave.length; i++) {
+    if (n.chave[i] === a.chave[i]) continue;
+    if (n.chave[i] > a.chave[i]) return '';
+    break;
+  }
+  const fmt = (x) => `${revisao.STATUS[x.st] || x.st}${Number.isFinite(x.media) ? `, média ${String(x.media).replace('.', ',')}` : ''}`;
+  return `o site da segunda chance não ficou melhor para enviar: ${fmt(n)}, contra ${fmt(a)} do anterior`;
+}
+
+// ─── Link que falhou: conferir de novo, sem IA ────────────────────────────────
+const conferindoLink = new Set(); // as conferências do link em andamento (só em memória)
+
+/**
+ * O link falhou e todo o resto passaria (o site "Reprovado" só pelo link, ou sem a validação depois de uma falha no
+ * envio): o robô confere de novo, sem IA, 1 vez por hora, até o site vencer. Uma falha no link é do servidor ou da rede, e
+ * um site novo não resolve. Com a metodologia nova ligada, só o site com a avaliação nova confirmada (o resto o robô refaz).
+ */
+function esperaLink(l, now = Date.now()) {
+  const p = l && l.previa;
+  if (!p || p.versao !== 2 || !p.projeto || p.validadaEm || !p.linkErro || p.situacao === 'montando' || montando(l)) return false;
+  if (l.contactedAt || l.autoSkip || l.status !== 'novo' || !valida(l, now) || desativada(l)) return false;
+  const q = p.qualidade || {};
+  if (ciclo.metodologiaNova() && !(q.metodo === 'avaliador' && q.confirmada)) return false;
+  const sit = revisao.situacao(p.conferencia, p.qualidade);
+  return revisao.portao({ qualidade: p.qualidade, conferencia: p.conferencia, validadaEm: 'a conferir', linkErro: '', situacao: sit, parecido: parecidaDemais(l) }).ok;
+}
+
+/** Quando o link deste site foi conferido pela última vez (a conferência do robô ou o último registro do link). */
+function ultimaConferenciaDoLink(p) {
+  let t = Date.parse(p.linkConferidoEm || '') || 0;
+  for (const h of p.historico || []) if (h.tipo === 'link_erro' || h.tipo === 'link') t = Math.max(t, Date.parse(h.em) || 0);
+  return t;
+}
+
+/** O próximo link para conferir de novo: 1 hora depois da última conferência, e nunca dois ao mesmo tempo no mesmo site. */
+function proximaLink(fila = [], now = Date.now()) {
+  return proximaDe(fila, (l) => !conferindoLink.has(l.id) && esperaLink(l, now) && now - ultimaConferenciaDoLink(l.previa) >= HORA_MS);
+}
+
+/**
+ * Confere o link de novo (sem IA). A hora fica guardada antes da resposta (o robô não confere duas vezes). Abriu: a
+ * situação é recalculada com a conferência e as notas guardadas, e o passo de sempre escreve a mensagem que faltou.
+ */
+async function conferirLinkDeNovo(lead) {
+  const p = lead && lead.previa;
+  if (!p || conferindoLink.has(lead.id)) return null;
+  conferindoLink.add(lead.id);
+  p.linkConferidoEm = new Date().toISOString();
+  storage.save('leads');
+  try {
+    const v = await validarLink(lead);
+    // Mudou no meio (outra montagem, outro site ou validado por você): não mexe
+    if (leads.find(lead.id) !== lead || lead.previa !== p || p.validadaEm || montando(lead) || p.situacao === 'montando') return v;
+    if (v.ok) {
+      p.validadaEm = new Date().toISOString();
+      p.linkErro = '';
+      p.situacao = revisao.situacao(p.conferencia, p.qualidade);
+      evento(lead, 'link', 'O robô conferiu o link de novo e ele abriu (a página, o estilo, o script e a capa).');
+      evento(lead, 'liberacao', textoLiberacao(lead));
+    } else {
+      p.linkErro = v.erro;
+      storage.save('leads');
+    }
+    return v;
+  } finally {
+    conferindoLink.delete(lead.id);
+  }
+}
+
+// ─── Montagens que pararam: nova tentativa sozinha ────────────────────────────
+/**
+ * A montagem que não terminou: a falha antes de a empresa ter um site no ar (previaFalha) ou a página que ficou
+ * "Reprovado" sem nota porque a montagem parou no meio (previa.parou). { tipo, em, comSite } ou null.
+ */
+function montagemParada(l, now = Date.now()) {
+  const p = l && l.previa;
+  const noAr = Boolean(p && p.versao === 2 && p.projeto && valida(l, now) && p.situacao !== 'montando');
+  if (l && l.previaFalha && !noAr) return { tipo: l.previaFalha.tipo || 'erro', em: l.previaFalha.em, comSite: false };
+  if (p && p.versao === 2 && p.parou && p.situacao === 'com_erro' && valida(l, now)) return { tipo: p.parou.tipo || 'erro', em: p.parou.em, comSite: true };
+  return null;
+}
+
+/**
+ * A montagem parada ainda pode ganhar a nova tentativa sozinha (agora ou depois)? Uma vez (a marca repetirFalha); a
+ * interrompida por um reinício, até 2 seguidas. Nunca com a empresa fora do envio automático, enviada ou desativada.
+ */
+function repeticaoPossivel(l, now = Date.now()) {
+  const m = montagemParada(l, now);
+  if (!m || l.autoSkip || l.contactedAt || l.status !== 'novo' || desativada(l) || montando(l)) return false;
+  if (m.tipo === 'interrompida') return (l.interrompidas || 0) < MAX_INTERRUPCOES;
+  return !l.repetirFalha;
+}
+
+/**
+ * A nova tentativa já pode? Créditos, chave ou pedido recusado (o robô pausou): depois que você liga o robô de novo
+ * (ligadoEm). O limite do dia ou do mês: quando ele libera. Os outros erros: depois de 1 hora. A interrompida: já.
+ */
+function repeticaoDevida(l, { ligadoEm = null, now = Date.now() } = {}) {
+  if (!repeticaoPossivel(l, now)) return false;
+  const m = montagemParada(l, now);
+  if (m.tipo === 'interrompida') return true;
+  const em = Date.parse(m.em || '') || 0;
+  if (m.tipo === 'pausa' || m.tipo === 'config') return Boolean(ligadoEm) && Date.parse(ligadoEm) > em;
+  if (m.tipo === 'limite') return !limiteDoDia(now) && !ia.limiteAtingido(now);
+  return now - em >= HORA_MS;
+}
+
+/** A próxima montagem parada da fila do robô cuja nova tentativa já pode (repeticaoDevida). */
+function proximaReconstrucao(fila = [], { ligadoEm = null, now = Date.now() } = {}) {
+  return fila.find(l => repeticaoDevida(l, { ligadoEm, now })) || null;
+}
+
+/**
+ * O robô monta o site de uma empresa da fila: a nova, a nova tentativa de uma montagem que parou (a marca repetirFalha:
+ * uma vez) ou a interrompida por um reinício. O site que terminou entra no registro da qualidade (o freio e o relatório).
+ */
+async function prepararPeloRobo(lead, now = Date.now()) {
+  const m = montagemParada(lead, now);
+  const falhaAntes = lead.previaFalha;
+  if (m && m.tipo !== 'interrompida') {
+    lead.repetirFalha = { em: new Date().toISOString(), tipo: m.tipo };
+    if (lead.previa) evento(lead, 'repeticao', `O robô monta de novo, uma vez, a montagem que ${m.comSite ? 'parou no meio' : 'não terminou'}.`);
+    storage.save('leads');
+  }
+  try {
+    const r = await preparar(lead, { motivo: 'envio' });
+    if (r && leads.find(lead.id) === lead && lead.previa && lead.previa.situacao !== 'montando') registrarTentativa(lead, 'novo');
+    return r;
+  } catch (e) {
+    // Não chegou a montar (a falha é a mesma de antes): a nova tentativa não foi gasta
+    if (m && m.tipo !== 'interrompida' && lead.previaFalha === falhaAntes && !(lead.previa && lead.previa.parou && lead.previa.parou.em !== m.em)) {
+      delete lead.repetirFalha;
+      storage.save('leads');
+    }
+    throw e;
+  }
+}
+
+// ─── Separados ("Não chegaram ao padrão") ─────────────────────────────────────
+/**
+ * O robô ainda vai fazer alguma coisa sozinho com o site desta empresa? (montar, corrigir, refazer, conferir o link,
+ * montar de novo a que parou ou devolver a cópia)
+ */
+function pendenteDoRobo(l, { now = Date.now() } = {}) {
+  if (montando(l) || comCopia(l) || l.cicloQualidade) return true;
+  if (esperaPadraoNovo(l, now) || esperaMotorNovo(l, now) || esperaNota(l, now) || esperaQualidade(l, now) || esperaFotos(l, now) || esperaSuaAprovacao(l)) return true;
+  return esperaSegundaChance(l, now) || esperaLink(l, now) || repeticaoPossivel(l, now);
+}
+
+/** Por que o site foi separado (o histórico e a lista "Não chegaram ao padrão"). */
+function motivoDoSeparado(l) {
+  const sc = l.segundaChance;
+  const porque = sc && sc.tentadoEm ? 'A segunda chance também não chegou ao padrão.'
+    : !ciclo.metodologiaNova() ? 'Não chegou ao padrão (a segunda chance vale com a metodologia nova ligada).'
+      : 'Não chegou ao padrão.';
+  const lib = liberacao(l);
+  const falta = lib ? lib.falhas.map(f => f.motivo).filter(Boolean).slice(0, 3).join(' ') : '';
+  return `${porque}${falta ? ` ${falta}` : ''}`.slice(0, 500);
+}
+
+/**
+ * Separa os sites que não chegaram ao padrão e que o robô não vai mais tentar sozinho (a segunda chance já rodou, ou
+ * ela não cabe: a metodologia nova desligada). O separado não ocupa vaga à frente, nunca sai sozinho e, quando vence, a
+ * empresa não ganha site novo do robô. A marca sai com o seu clique (Refazer site, Avaliar e corrigir ou Aprovar).
+ * Os sites que você aprovou ou cuja mensagem você editou ficam com você. Devolve quantos foram separados agora.
+ */
+function marcarSeparados({ now = Date.now() } = {}) {
+  let n = 0;
+  for (const l of leads.all()) {
+    if (l.separado || l.contactedAt || l.autoSkip || l.status !== 'novo' || l.aprovacao || (l.ia && l.ia.editada)) continue;
+    const p = l.previa;
+    if (!p || p.versao !== 2 || !p.projeto || p.situacao === 'montando' || !valida(l, now) || desativada(l)) continue;
+    if (saiSozinho(l, now) || pendenteDoRobo(l, { now })) continue;
+    l.separado = { em: new Date(now).toISOString(), motivo: motivoDoSeparado(l) };
+    evento(l, 'separado', `${l.separado.motivo} O robô não envia este site: ele fica em "Não chegaram ao padrão", na aba Aprovar.`);
+    n++;
+  }
+  return n;
+}
+
+/** O seu clique (Refazer site, Avaliar e corrigir, Aprovar ou Tentar de novo): sai dos separados e a nova tentativa sozinha recomeça. */
+function limparMarcasDoRobo(lead) {
+  if (!lead || !(lead.separado || lead.repetirFalha || lead.interrompidas)) return;
+  delete lead.separado;
+  delete lead.repetirFalha;
+  delete lead.interrompidas;
+  storage.save('leads');
+}
+
+/** O site mostra fotos do Google? (cada foto mostrada conta no limite do dia: src/fotos-google.js) */
+const comFotosDoGoogle = (l) => Boolean(l && l.previa && (l.previa.fotos || []).some(f => f && !f.real));
+
+/** Para a ficha e a aba Aprovar: no padrão, a segunda chance, o link que o robô confere de novo, a montagem que parou e o separado. */
+function infoRobo(lead, now = Date.now()) {
+  const p = lead && lead.previa;
+  if (!p || p.versao !== 2) return null;
+  const sc = lead.segundaChance || null;
+  return {
+    noPadrao: noPadrao(lead),
+    separado: lead.separado || null,
+    segunda: esperaSegundaChance(lead, now) ? 'espera' : sc && sc.copia ? 'refazendo' : sc && sc.tentadoEm ? (sc.resultado || 'tentada') : '',
+    segundaMotivo: (sc && sc.motivo) || '',
+    link: esperaLink(lead, now),
+    parou: Boolean(p.parou && p.situacao === 'com_erro')
+  };
+}
+
+// ─── Registro da qualidade, freio e relatório ─────────────────────────────────
+/**
+ * O retrato da qualidade de um site (o registro e o relatório): o status, se chegou ao padrão, as notas abaixo de 9 (com
+ * o problema e onde), as notas 9 ou 10 sem evidência, as limitadas pelas medições do navegador, o que falhou na liberação
+ * e por que o ciclo parou.
+ */
+function retratoDaQualidade(lead, p = lead && lead.previa) {
+  const l = { previa: p };
+  const q = (p && p.qualidade) || {};
+  const notas = q.notas || {};
+  const lib = liberacao(l);
+  const com = (id) => notas[id] && Number.isFinite(notas[id].nota);
+  return {
+    leadId: lead.id, segmento: lead.segment || '',
+    status: statusMontado(l), noPadrao: noPadrao(l), metodo: q.metodo || (q.completa ? 'revisao' : ''), confirmada: Boolean(q.confirmada),
+    media: Number.isFinite(q.media) ? q.media : null, minima: Number.isFinite(q.minima) ? q.minima : null,
+    abaixo: revisao.IDS.filter(id => com(id) && notas[id].nota < revisao.META).map(id => ({
+      id, nota: notas[id].nota, problema: String(notas[id].problema || notas[id].motivo || '').slice(0, 300), onde: String(notas[id].onde || '').slice(0, 120)
+    })),
+    semEvidencia: revisao.IDS.filter(id => com(id) && notas[id].nota >= revisao.META && notas[id].semEvidencia),
+    tetos: revisao.IDS.filter(id => com(id) && Number.isFinite(notas[id].ia) && Number.isFinite(notas[id].teto) && notas[id].teto < notas[id].ia)
+      .map(id => ({ id, teto: notas[id].teto, ia: notas[id].ia, problema: String(notas[id].problema || '').slice(0, 300) })),
+    falhas: lib ? lib.falhas.map(f => f.id) : [],
+    parada: String((q.ciclo && q.ciclo.parada) || '').slice(0, 200),
+    custo: Math.round(((p && p.custo) || 0) * 1e6) / 1e6
+  };
+}
+
+/**
+ * Uma linha por tentativa do robô (qualidade-log): o tipo (novo, ciclo ou segunda chance) e o retrato da qualidade do site
+ * que ela produziu (na segunda chance, o site novo, antes de a cópia voltar). Guarda 90 dias.
+ */
+function registrarTentativa(lead, tipo, p = lead && lead.previa) {
+  if (!lead || !p || p.versao !== 2 || !p.projeto || p.situacao === 'montando') return null;
+  const linha = { at: new Date().toISOString(), tipo, ...retratoDaQualidade(lead, p) };
+  const log = storage.read('qualidade-log', []);
+  log.push(linha);
+  const corte = Date.now() - LOG_QUALIDADE_DIAS * 86400000;
+  while (log.length && Date.parse(log[0].at) < corte) log.shift();
+  if (log.length > 5000) log.splice(0, log.length - 5000);
+  storage.save('qualidade-log');
+  return linha;
+}
+
+/**
+ * O freio de qualidade (protege o gasto): dos últimos 10 sites novos que o robô terminou (depois do último Continuar),
+ * menos de 3 chegaram ao padrão. O robô para de montar e corrigir; o envio dos aprovados, a mensagem e a conferência do
+ * link continuam. As segundas chances não contam. Devolve { bons, total, texto } ou null.
+ */
+function freio() {
+  const liberado = Date.parse(storage.read('settings', {}).freioLiberadoEm || '') || 0;
+  const ultimos = storage.read('qualidade-log', []).filter(e => e.tipo === 'novo' && Date.parse(e.at) > liberado).slice(-FREIO_JANELA);
+  if (ultimos.length < FREIO_JANELA) return null;
+  const bons = ultimos.filter(e => e.noPadrao).length;
+  if (bons >= FREIO_MINIMO) return null;
+  return {
+    bons, total: ultimos.length,
+    texto: `A maioria dos sites não está chegando ao padrão: dos últimos ${ultimos.length} sites novos, ${bons === 0 ? 'nenhum chegou' : bons === 1 ? 'só 1 chegou' : `só ${bons} chegaram`}. O robô parou de montar e corrigir (o envio dos aprovados continua). Mande o relatório da qualidade, ou clique em Continuar.`
+  };
+}
+
+/** Continuar (o aviso do freio): a contagem recomeça daqui. */
+function liberarFreio() {
+  const s = storage.read('settings', {});
+  s.freioLiberadoEm = new Date().toISOString();
+  storage.save('settings');
+  return s.freioLiberadoEm;
+}
+
+/**
+ * O relatório da qualidade (src/site/relatorio.js): os sites em Aprovar agora, as tentativas do robô dos últimos 30 dias
+ * (qualidade-log), os separados e o gasto da IA no período (ia-log, que guarda o custo de cada chamada).
+ */
+function relatorioQualidade(now = Date.now()) {
+  const desde = now - relatorio.DIAS * 86400000;
+  const agora = leads.all()
+    .filter(l => !l.contactedAt && !l.autoSkip && l.status === 'novo' && l.previa && l.previa.versao === 2 && l.previa.projeto &&
+      l.previa.situacao !== 'montando' && valida(l, now) && !desativada(l))
+    .map(l => ({ ...retratoDaQualidade(l), separado: separado(l), noRobo: pendenteDoRobo(l, { now }), aprovadaPorVoce: aprovada(l) }));
+  const gasto30 = storage.read('ia-log', []).reduce((s, e) => s + (Date.parse(e.at) >= desde && Number.isFinite(e.custo) ? e.custo : 0), 0);
+  const separados30 = leads.all().filter(l => l.separado && Date.parse(l.separado.em) >= desde).length;
+  return relatorio.montar({
+    agora, log: storage.read('qualidade-log', []), gasto30, separados30, metodologiaNova: ciclo.metodologiaNova(), aprovarAntes: aprovarAntes(), now
+  });
+}
+
 module.exports = {
   base, configurada, ligada, aprovarAntes, sitesPorDia, sitesHoje, limiteDoDia, valida, pronta, desativada, urlPublica, urlDe, urlEnviavel, urlPainel, urlPainelEnviavel, previaDoLink, previaDoLinkComMiniatura, miniaturaDoLink, porSlug, escolherFotos,
   preparar, montando, criando: montando, prepararTudo, validarLink, revalidar, iniciar, limparVencidas,
@@ -1987,6 +2454,11 @@ module.exports = {
   conferenciaErrada, reconferirPeloRobo, marcarReconferir, proximaReconferir, RECONFERIR, CONF_ERRADA,
   ESPERA_FOTOS_MS, fotosNovas, esperaFotos, proximaFotos, refazerComFotos, esperaSuaAprovacao, infoFotos,
   opcoesDaConferencia,
+  // Envio automático só com site 100%
+  noPadrao, saiSozinho, separado, esperaSegundaChance, proximaSegundaChance, refazerSegundaChance, licoesDe, melhorParaEnviar,
+  esperaLink, proximaLink, conferirLinkDeNovo, montagemParada, repeticaoPossivel, repeticaoDevida, proximaReconstrucao, prepararPeloRobo,
+  pendenteDoRobo, marcarSeparados, limparMarcasDoRobo, comFotosDoGoogle, infoRobo, retratoDaQualidade, registrarTentativa, freio, liberarFreio,
+  relatorioQualidade, refazerPorDiaEscolhido, REFAZER_POR_DIA_MAX, MAX_INTERRUPCOES, FREIO_JANELA, FREIO_MINIMO,
   arquivoCapturaVersao: (lead, n, nome) => ciclo.arquivoCapturaVersao(lead, n, nome),
   pagina: (lead) => pagina.pagina(lead, { base: base() }),
   css: (lead) => pagina.css(lead),

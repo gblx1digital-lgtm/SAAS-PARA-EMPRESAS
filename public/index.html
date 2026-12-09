@@ -155,6 +155,13 @@
           <p class="muted small" id="ap-resumo"></p>
           <p class="muted small" id="ap-padrao" hidden></p>
           <p class="muted small" id="ap-motor" hidden></p>
+          <div class="ap-freio" id="ap-freio" role="status" hidden>
+            <p class="small" id="ap-freio-texto"></p>
+            <div class="actions">
+              <button class="btn btn-primary btn-sm" type="button" id="btn-ap-continuar">Continuar</button>
+              <button class="btn btn-ghost btn-sm" type="button" data-copiar-relatorio>Copiar relatório</button>
+            </div>
+          </div>
           <p class="small ap-msg" id="ap-msg" aria-live="polite"></p>
           <div id="ap-falhas"></div>
           <div id="ap-montando"></div>
@@ -164,6 +171,20 @@
             <h3>Aprovadas, esperando a vez no envio</h3>
             <div id="ap-aprovadas"></div>
           </div>
+          <details class="ap-separados" id="ap-separados-box" hidden>
+            <summary>Não chegaram ao padrão (o robô não envia) <span class="tab-badge" id="ap-separados-n"></span></summary>
+            <p class="muted small">Estes sites não chegaram ao padrão (média 9,5 ou mais e nada abaixo de 9), nem depois da correção e da segunda chance. O robô não envia e não refaz sozinho. Você pode aprovar como está, clicar em <strong>Refazer site</strong> ou em <strong>Avaliar e corrigir</strong>.</p>
+            <div id="ap-separados"></div>
+          </details>
+          <section class="ap-qualidade" id="ap-qualidade" aria-labelledby="ap-qualidade-h">
+            <h3 id="ap-qualidade-h">Qualidade dos sites</h3>
+            <p class="muted small" id="ap-qualidade-resumo">O relatório mostra o que ainda segura as notas: os critérios abaixo de 9, com exemplos, e as causas mais comuns.</p>
+            <div class="actions">
+              <button class="btn btn-ghost btn-sm" type="button" data-copiar-relatorio>Copiar relatório</button>
+              <span class="muted small" id="ap-relatorio-msg" aria-live="polite"></span>
+            </div>
+            <textarea id="ap-relatorio-texto" rows="12" readonly aria-label="Relatório da qualidade dos sites" hidden></textarea>
+          </section>
         </div>
       </div>
 
@@ -217,7 +238,9 @@
           <label class="check m-metodologia"><input type="checkbox" id="m-metodologia"> <span><strong>Metodologia nova em todos os sites</strong> <span class="muted">(avaliação com evidências e correção automática em rodadas; deixe desligada até aprovar o resultado do teste)</span></span></label>
           <div class="row">
             <label>Rodadas de correção por site <input type="number" id="m-rodadas" min="1" max="8" step="1" inputmode="numeric"></label>
+            <label>Sites corrigidos ou refeitos por dia pelo robô <input type="number" id="m-refazer-dia" min="1" max="50" step="1" inputmode="numeric"></label>
           </div>
+          <p class="muted small" id="m-refazer-info"></p>
           <p class="muted small" id="m-qualidade-info"></p>
         </div>
         <label class="check m-aprovar"><input type="checkbox" id="m-aprovar"> <span><strong>Aprovar cada empresa antes do envio</strong> <span class="muted">(recomendado: só sai o que você aprovar na aba Aprovar. Desligado, o robô envia sozinho só os sites "Aprovados" no padrão: média 9,5 ou mais e nada abaixo de 9)</span></span></label>
