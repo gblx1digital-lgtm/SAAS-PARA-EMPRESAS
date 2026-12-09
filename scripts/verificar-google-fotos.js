@@ -326,7 +326,11 @@ async function medirValidade(enderecos) {
       enderecos.push({ empresa: n.nicho, uri });
 
       console.log(`\n4. O nome de uma foto que não vale mais (${n.nicho})`);
-      const vencido = fotos[0].name.replace(/.$/, c => (c === 'A' ? 'B' : 'A'));
+      // Uma letra do meio da referência trocada. A última letra não serve: num texto em base64 ela pode ser só
+      // enchimento, e o Google aceitou o nome com a última letra trocada (dava a mesma foto, com 200)
+      const [baseFoto, ref = ''] = fotos[0].name.split('/photos/');
+      const meio = Math.floor(ref.length / 2);
+      const vencido = `${baseFoto}/photos/${ref.slice(0, meio)}${ref[meio] === 'A' ? 'B' : 'A'}${ref.slice(meio + 1)}`;
       const v = await google(`/${vencido}/media?maxWidthPx=800&skipHttpRedirect=true`, { tipo: 'fotoComNomeVencido' });
       console.log(`     o Google responde ${v.status}: ${JSON.stringify((v.json.error || {}).message || '').slice(0, 160)}`);
       check(`${n.nicho}: o nome que não vale mais responde 400 ou 404 (o sistema pede a lista nova)`, [400, 404].includes(v.status), v.status);
