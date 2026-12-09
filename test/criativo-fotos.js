@@ -41,6 +41,7 @@ const cores = require('../src/site/criativo/cores');
 const motor = require('../src/site/criativo/motor');
 const CF = require('../src/site/criativo/fotos');
 const CM = require('../src/site/criativo/comum');
+const C = require('../src/site/criativo/componentes');
 const KP = require('../src/site/criativo/pagina');
 const TK = require('../src/site/criativo/tokens');
 const correcao = require('../src/site/criativo/correcao');
@@ -361,6 +362,71 @@ for (const nicho of Object.keys(BASE)) {
 check('a conferência viu seções com texto por cima e com fotos (não passa no vazio)', vistoTexto.secoes >= 6 && vistoTexto.fotos >= 6 && vistoTexto.fotosNasSecoes >= 60, JSON.stringify(vistoTexto));
 // Variedade: a mesma regra não força a mesma abertura (os casos com capa autorizada têm desenhos diferentes entre os nichos)
 check('as aberturas variam entre os casos (a regra não força um desenho só)', new Set(resumo.map(x => x.split(': ')[1])).size >= 3, resumo.join('; '));
+
+// O quadro dos próximos horários (barbearia e odontologia) nas aberturas com foto ao lado do texto: por cima da foto
+// autorizada, como sempre; com uma foto do Google onde ele ficaria (a capa; na colagem, também as fotos menores), no
+// bloco do texto, como na moldura (nada por cima da foto do Google)
+const CC = require('./fixtures/criativo-casos');
+const BB = require('./fixtures/criativo-casos-barbearia');
+const MINI_NA_FOTO = ['dividida', 'editorial', 'colagem', 'arco', 'panoramica'];
+const vistoMini = { foto: 0, texto: 0 };
+for (const [nicho, casos] of [['odontologia', CC.CASOS], ['barbearia', BB.CASOS]]) {
+  for (const dobraPedida of MINI_NA_FOTO) {
+    const base = casos.find(c => c.bruto.primeira_dobra === dobraPedida) || casos.find(c => c.bruto.primeira_dobra === 'dividida');
+    for (const capaDe of ['google', 'autorizada', 'misturada']) {
+      n++;
+      const rot = `${nicho}/${dobraPedida}, capa ${capaDe}`;
+      const lead = copia(BASE[nicho]);
+      lead.id = `cf-mini-${n}`;
+      lead.name = `${nicho === 'barbearia' ? 'Barbearia' : 'Clínica'} Quadro ${n} Fictícia`;
+      // misturada: a capa autorizada e as fotos menores do Google (só muda a colagem)
+      const entrada = capaDe === 'google' ? { reais: [], google: [google(0), google(1), google(2), google(3)] }
+        : capaDe === 'autorizada' ? { reais: [real({ funcao: 'abertura', nota: 9, lc: 'direita' }), real({ funcao: 'galeria' }), real({ funcao: 'galeria', categoria: 'servicos' }), real({ funcao: 'galeria', w: 1400, h: 1050 })], google: [] }
+          : { reais: [real({ funcao: 'abertura', nota: 9, lc: 'direita' })], google: [google(0), google(1), google(2)] };
+      const escolha = CF.escolher(lead, entrada);
+      const projeto = CF.naRegra(pj.projetoPadrao(lead, { totalFotos: escolha.fotos.length }), escolha);
+      lead.previa = { versao: 2, slug: `cfmini${n}`, fotos: escolha.fotos, projeto, criadaEm: AGORA.toISOString(), expiraEm: new Date(AGORA.getTime() + 20 * 86400000).toISOString() };
+      const ctx = motor.contexto(lead, { fotos: escolha.dados, fotos2: true, coresMarca: escolha.coresMarca });
+      const bruto = { ...copia(base.bruto), primeira_dobra: dobraPedida };
+      if (!ctx.curta.permitidas.includes(bruto.direcao)) ctx.curta.permitidas.push(bruto.direcao);
+      let html;
+      try {
+        const r = motor.criar(lead, projeto, { bruto, ctx, origem: 'ia' });
+        lead.previa.projeto = r.projeto;
+        html = pagina.pagina(lead, { base: 'https://exemplo.com.br' });
+      } catch (e) { check(`${rot}: o site monta`, false, e.stack); continue; }
+      const dobra = lead.previa.projeto.criativo.primeira_dobra;
+      const sec = secoes(html).find(x => /c-dobra--/.test(x.cls));
+      const problemas = [];
+      if (dobra !== dobraPedida) problemas.push(`a abertura pedida (${dobraPedida}) virou ${dobra}`);
+      if (!sec) problemas.push('sem a abertura');
+      else {
+        const doGoogle = sec.fotos.filter(f => f.startsWith('g:'));
+        const naFoto = sec.corpo.includes(`od-mini-${dobraPedida}`);
+        const noTexto = sec.corpo.includes('od-mini-moldura');
+        if (!naFoto && !noTexto) problemas.push('sem o quadro dos horários');
+        else if (doGoogle.length) {
+          vistoMini.texto++;
+          if (naFoto || !noTexto) problemas.push(`o quadro por cima da foto do Google (${doGoogle.join(', ')})`);
+        } else {
+          vistoMini.foto++;
+          if (!naFoto || noTexto) problemas.push('o quadro saiu de cima da foto autorizada');
+        }
+      }
+      // O arco: o tamanho da foto pela medida dela no celular, o mesmo na foto e no preload (componentes.tamanhoDaDobra)
+      if (sec && dobraPedida === 'arco') {
+        const tam = C.tamanhoDaDobra('arco', true);
+        const img = (sec.corpo.match(/<img\b[^>]*\bfetchpriority="high"[^>]*>/) || [''])[0];
+        const pre = (html.match(/<link rel="preload" as="image"[^>]*>/) || [''])[0];
+        if (tam === C.TAM_DOBRA.arco) problemas.push('o arco sem o tamanho próprio das fotos reais');
+        if (!img.includes(`sizes="${tam}"`)) problemas.push(`a foto do arco com outro sizes: ${(img.match(/sizes="[^"]*"/) || ['nenhum'])[0]}`);
+        if (!pre.includes(`imagesizes="${tam}"`)) problemas.push(`o preload do arco com outro sizes: ${(pre.match(/imagesizes="[^"]*"/) || ['nenhum'])[0]}`);
+      }
+      check(`${rot}: o quadro dos horários ${sec && sec.fotos.some(f => f.startsWith('g:')) ? 'no bloco do texto (há foto do Google na abertura)' : 'por cima da foto autorizada'}${dobraPedida === 'arco' ? '; a foto e o preload com o tamanho do arco no celular' : ''}`, !problemas.length, lista(problemas));
+    }
+  }
+}
+check('o quadro dos horários conferido nos dois lugares (não passa no vazio)', vistoMini.foto >= 6 && vistoMini.texto >= 10, JSON.stringify(vistoMini));
 
 // ─── 6. Sem a marca, as páginas de sempre ─────────────────────────────────────
 console.log('\n6. Sem a marca, as páginas de sempre');

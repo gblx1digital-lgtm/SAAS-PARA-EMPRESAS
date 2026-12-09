@@ -672,7 +672,10 @@ function pagina(lead, opts = {}) {
     dobra: {
       capa: fotoDe(c, dobra === 'tipografica' ? null : capa), extras: (c.od.extrasTopo || []).map(f => fotoDe(c, f)),
       veu: veuDaFoto(c, capa), tom: tomDaDobra === 'foto' ? 'base' : tomDaDobra,
+      fotos2: Boolean(c.fotos2),
       mini: (onde) => (c.agenda ? I.miniAgenda(c, onde).replace('class="od-mini', 'class="c-mini od-mini') : ''),
+      // Com as fotos reais, o quadro dos horários sai de cima da foto do Google (vai para o bloco do texto)
+      miniNoTexto: CM.miniNoTexto(c, dobra, dobra === 'tipografica' ? null : capa, c.od.extrasTopo || []),
       nome: c.n, lugar, info: infoDobra,
       // Na tipográfica sem agendamento online, o lado mostra onde fica e como falar com o consultório
       cartao: c.agenda || !infoDobra.length ? '' : `<ul class="c-dobra-info c-dobra-info-cartao">${infoDobra.map(x => `<li>${x}</li>`).join('')}</ul>`,
@@ -713,7 +716,7 @@ function pagina(lead, opts = {}) {
   let capaPreload = '';
   const fotoCapa = m.dobra.capa ? capa : null;
   if (fotoCapa) {
-    const sizes = C.TAM_DOBRA[dobra] || '100vw';
+    const sizes = C.tamanhoDaDobra(dobra, c.fotos2);
     capaPreload = I.ehBanco(fotoCapa)
       ? il.preload(c.r, fotoCapa, sizes)
       : I.ehAut(fotoCapa)

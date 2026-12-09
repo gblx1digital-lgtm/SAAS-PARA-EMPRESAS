@@ -1921,6 +1921,7 @@ module.exports = {
   esperaNota, proximaNota, refazerComNota, melhorQue, RODADA_EXTRA,
   qualidade, versoes, esperaQualidade, proximaQualidade, qualidadePeloRobo, refazer, conferenciaGuardada,
   ESPERA_FOTOS_MS, fotosNovas, esperaFotos, proximaFotos, refazerComFotos, esperaSuaAprovacao, infoFotos,
+  opcoesDaConferencia,
   arquivoCapturaVersao: (lead, n, nome) => ciclo.arquivoCapturaVersao(lead, n, nome),
   pagina: (lead) => pagina.pagina(lead, { base: base() }),
   css: (lead) => pagina.css(lead),

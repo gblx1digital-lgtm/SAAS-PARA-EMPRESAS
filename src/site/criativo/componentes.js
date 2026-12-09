@@ -148,13 +148,28 @@ const TAM_DOBRA = {
   ponta: TAM.cheia, revista: TAM.cheia, cartao: TAM.cheia, dividida: TAM.dividida, editorial: TAM.larga, colagem: TAM.colagem,
   moldura: TAM.moldura, arco: TAM.arco, panoramica: '100vw', assimetrica: TAM.assimetrica, letreiro: TAM.letreiro
 };
+// Sites com as fotos reais (fotos: 2, sempre com a foto no alto no celular: src/site/criativo-movel.css): até 959 px, a
+// foto do arco tem no máximo 78% da largura e 340 px, num recorte 4:3. Mesmo uma foto bem deitada (16:9) cabe em 100vw
+// e, a partir de 480 px, em 460 px: com o tamanho certo, o celular não baixa um arquivo maior do que mostra (a foto do
+// Google vem do Google a cada visita). Os sites feitos antes ficam com o de sempre (as travas).
+const TAM_FOTOS2 = { arco: '(min-width: 960px) 62vw, (min-width: 480px) 460px, 100vw' };
+/** sizes da foto principal da primeira dobra: o mesmo na foto e no preload da página. */
+const tamanhoDaDobra = (dobra, fotos2 = false) => (fotos2 && TAM_FOTOS2[dobra]) || TAM_DOBRA[dobra] || '100vw';
 
 /** Marcas da direção que a dobra mostra como grafismo (só desenho: aria-hidden). */
 const deco = (cls, n = 3) => `<div class="hero-deco c-deco ${cls}" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<span class="c-deco-${i + 1}"></span>`).join('')}</div>`;
 
 /**
+ * O quadro do nicho por cima da foto da abertura, ou no bloco do texto, como na moldura, quando a foto que ele cobriria
+ * é do Google (sites com as fotos reais: d.miniNoTexto, src/site/criativo/comum.js). Sem a marca, como sempre.
+ */
+const miniNaFoto = (d, onde) => (d.miniNoTexto ? '' : d.mini(onde));
+const comMini = (d, o = {}) => (d.miniNoTexto ? { ...o, extra: `${o.extra || ''}${d.mini('moldura')}` } : o);
+
+/**
  * As 12 composições. m.dobra: { capa (foto ou null), extras [fotos], veu ('veu-1'...'veu-3'), mini(onde) (o bloco do
- * nicho sobre a foto: os próximos horários), nome, lugar, info [html], letreiro [palavras] }.
+ * nicho sobre a foto: os próximos horários), miniNoTexto (o bloco vai para o texto), fotos2 (o site com as fotos reais),
+ * nome, lugar, info [html], letreiro [palavras] }.
  */
 const DOBRAS = {
   // Foto de ponta a ponta, o texto embaixo sobre o véu
@@ -170,15 +185,15 @@ const DOBRAS = {
   dividida: (m, d) => `<section class="hero c-dobra c-dobra--dividida t-${d.tom}" id="inicio" aria-labelledby="hero-tit">
     <div class="c-dobra-grade">
       ${figura(d.capa, { cls: 'c-dobra-foto', sizes: TAM.dividida, eager: true })}
-      <div class="c-dobra-lado">${textoDaDobra(m)}</div>
-      ${d.mini('dividida')}
+      <div class="c-dobra-lado">${textoDaDobra(m, comMini(d))}</div>
+      ${miniNaFoto(d, 'dividida')}
     </div>
   </section>`,
   // Título grande na largura toda e a foto larga embaixo
   editorial: (m, d) => `<section class="hero c-dobra c-dobra--editorial t-${d.tom}" id="inicio" aria-labelledby="hero-tit">
     <div class="c-wrap">
-      ${textoDaDobra(m, { cls: 'c-dobra-txt-ed' })}
-      <div class="c-dobra-ed-foto">${figura(d.capa, { cls: 'c-dobra-foto', sizes: TAM.larga, eager: true })}${d.mini('editorial')}</div>
+      ${textoDaDobra(m, comMini(d, { cls: 'c-dobra-txt-ed' }))}
+      <div class="c-dobra-ed-foto">${figura(d.capa, { cls: 'c-dobra-foto', sizes: TAM.larga, eager: true })}${miniNaFoto(d, 'editorial')}</div>
     </div>
   </section>`,
   // Só tipografia, sem foto: o título enorme e o grafismo da direção. Nos sites com a marca das peças revistas, o
@@ -193,12 +208,12 @@ const DOBRAS = {
   // Colagem de três fotos ao lado do texto
   colagem: (m, d) => `<section class="hero c-dobra c-dobra--colagem t-${d.tom}" id="inicio" aria-labelledby="hero-tit">
     <div class="c-wrap c-dobra-col">
-      ${textoDaDobra(m)}
+      ${textoDaDobra(m, comMini(d))}
       <div class="c-colagem${d.capa.banco ? ' c-ilus' : ''}">
         <figure class="c-col-1">${d.capa.img({ cls: d.capa.foco, eager: true, sizes: TAM.colagem })}</figure>
         ${d.extras.slice(0, 2).map((f, i) => `<figure class="c-col-${i + 2}">${f.img({ cls: f.foco, sizes: TAM.colagemMini })}</figure>`).join('')}
         ${d.capa.banco ? d.capa.seloPlural() : ''}
-        ${d.mini('colagem')}
+        ${miniNaFoto(d, 'colagem')}
       </div>
     </div>
   </section>`,
@@ -213,8 +228,8 @@ const DOBRAS = {
   arco: (m, d) => `<section class="hero c-dobra c-dobra--arco t-${d.tom}" id="inicio" aria-labelledby="hero-tit">
     ${deco('c-deco-arco', 2)}
     <div class="c-wrap c-dobra-arco">
-      ${textoDaDobra(m)}
-      <div class="c-arco">${figura(d.capa, { cls: 'c-dobra-foto', sizes: TAM.arco, eager: true })}${d.mini('arco')}</div>
+      ${textoDaDobra(m, comMini(d))}
+      <div class="c-arco">${figura(d.capa, { cls: 'c-dobra-foto', sizes: tamanhoDaDobra('arco', d.fotos2), eager: true })}${miniNaFoto(d, 'arco')}</div>
     </div>
   </section>`,
   // Foto de ponta a ponta e o texto num cartão por cima (o texto nunca fica direto sobre a foto)
@@ -228,8 +243,8 @@ const DOBRAS = {
   </section>`,
   // O texto numa faixa e a foto panorâmica embaixo, de ponta a ponta
   panoramica: (m, d) => `<section class="hero c-dobra c-dobra--panoramica t-${d.tom}" id="inicio" aria-labelledby="hero-tit">
-    <div class="c-wrap">${textoDaDobra(m, { cls: 'c-dobra-txt-pan' })}</div>
-    <div class="c-dobra-pan">${figura(d.capa, { cls: 'c-dobra-foto', sizes: '100vw', eager: true })}${d.mini('panoramica')}</div>
+    <div class="c-wrap">${textoDaDobra(m, comMini(d, { cls: 'c-dobra-txt-pan' }))}</div>
+    <div class="c-dobra-pan">${figura(d.capa, { cls: 'c-dobra-foto', sizes: '100vw', eager: true })}${miniNaFoto(d, 'panoramica')}</div>
   </section>`,
   // Foto deslocada, o texto num bloco que avança sobre ela e as informações da empresa
   assimetrica: (m, d) => `<section class="hero c-dobra c-dobra--assimetrica t-${d.tom}" id="inicio" aria-labelledby="hero-tit">
@@ -639,7 +654,7 @@ function barra(m, desenho) {
 }
 
 module.exports = {
-  figura, botao, principal, cabeca, secao, topo, dobra, DOBRAS, TAM_DOBRA, textoDaDobra, tamanhoDoTitulo,
+  figura, botao, principal, cabeca, secao, topo, dobra, DOBRAS, TAM_DOBRA, tamanhoDaDobra, textoDaDobra, tamanhoDoTitulo,
   oferta, sobre, processo, equipe, galeria, convite, faixaConvite, duvidas, local, final, rodape, barra,
   OFERTAS, SOBRES, PROCESSOS, EQUIPES, GALERIAS, CONVITES, DUVIDAS, LOCAIS
 };

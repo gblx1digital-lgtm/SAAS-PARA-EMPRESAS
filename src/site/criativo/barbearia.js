@@ -528,7 +528,10 @@ function pagina(lead, opts = {}) {
     topo: { nome: c.n, marca: I.logoMono(mono), links: [], info: [lugar ? `${icone('local')}${esc(lugar)}` : '', c.telefone ? `${icone('telefone')}${esc(c.telefone)}` : '', c.agenda ? `${icone('calendario')}Agendamento online` : ''].filter(Boolean), contato: c.telefone ? `${icone('telefone')}<span>${esc(c.telefone)}</span>` : '' },
     dobra: {
       capa: fotoDe(c, capa), extras: fotos.extras.map(f => fotoDe(c, f)), veu: veuDaFoto(c, capa), tom: tomDaDobra === 'foto' ? 'base' : tomDaDobra,
+      fotos2: Boolean(c.fotos2),
       mini: (onde) => (c.agenda ? I.miniAgenda(c, onde).replace('class="od-mini', 'class="c-mini od-mini') : ''),
+      // Com as fotos reais, o quadro dos horários sai de cima da foto do Google (vai para o bloco do texto)
+      miniNoTexto: CM.miniNoTexto(c, dobra, capa, fotos.extras),
       nome: c.n, lugar, info: infoDobra,
       // Na tipográfica sem agendamento online, o lado mostra onde fica e como falar com a barbearia
       cartao: c.agenda || !infoDobra.length ? '' : `<ul class="c-dobra-info c-dobra-info-cartao">${infoDobra.map(i => `<li>${i}</li>`).join('')}</ul>`,
@@ -567,7 +570,7 @@ function pagina(lead, opts = {}) {
   // (chegando depois, o texto na fonte reserva, mais larga, quebrava a linha e a abertura pulava ao carregar)
   const preFontes = [...new Set([ft.preload, ft.arquivos[1], TK.comPecas(dna) ? ft.texto : ''].filter(Boolean))].slice(0, TK.comPecas(dna) ? 3 : 2);
   const capaPreload = capa
-    ? `<link rel="preload" as="image" href="${esc(c.r.foto(capa.k, 800))}" imagesrcset="${P.LARGURAS.map(w => `${esc(c.r.foto(capa.k, w))} ${w}w`).join(', ')}" imagesizes="${C.TAM_DOBRA[dobra] || '100vw'}" fetchpriority="high">`
+    ? `<link rel="preload" as="image" href="${esc(c.r.foto(capa.k, 800))}" imagesrcset="${P.LARGURAS.map(w => `${esc(c.r.foto(capa.k, w))} ${w}w`).join(', ')}" imagesizes="${C.tamanhoDaDobra(dobra, c.fotos2)}" fetchpriority="high">`
     : '';
   const url = c.base && !c.oficial ? `${c.base}/p/${c.pv.slug}` : '';
   const ogImg = c.fotos2 ? CM.ogReal(c, capa) : c.base && !c.oficial && capa ? `${c.base}/p/${c.pv.slug}/foto/${capa.k}/1200` : '';
