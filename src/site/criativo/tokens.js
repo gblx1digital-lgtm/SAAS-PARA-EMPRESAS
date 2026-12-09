@@ -13,7 +13,10 @@
  * 6. nos sites com dna.celular (só os que o corretor da metodologia nova ajustou: src/site/criativo/correcao.js), as
  *    alavancas do celular, até 599 px: o tamanho do título da abertura, a altura e o recorte da foto da abertura e o
  *    respiro entre as seções;
- * 7. o estilo exclusivo da IA, já conferido (src/site/criativo/css-ia.js), por último.
+ * 7. nos sites com as fotos reais (dna.fotos = 2: src/site/criativo/fotos.js), o estilo delas
+ *    (src/site/criativo-fotos.css: o texto do lado calmo da capa e a fachada no lugar do mapa) e o ponto de foco de
+ *    cada foto autorizada (o corte nunca tira o que importa);
+ * 8. o estilo exclusivo da IA, já conferido (src/site/criativo/css-ia.js), por último.
  * O desenho de cada peça está no CSS fixo do motor (src/site/criativo.css): aqui só os valores.
  */
 const fs = require('fs');
@@ -42,6 +45,21 @@ const MOVEL = fs.readFileSync(path.join(__dirname, '..', 'criativo-movel.css'), 
 // As peças revistas na metodologia nova (dna.pecas 2 ou mais), lidas uma vez
 const PECAS = fs.readFileSync(path.join(__dirname, '..', 'criativo-pecas.css'), 'utf8');
 const VERSAO_PECAS = 2;
+// As fotos reais (dna.fotos = 2), lidas uma vez
+const FOTOS = fs.readFileSync(path.join(__dirname, '..', 'criativo-fotos.css'), 'utf8');
+/** O site tem as fotos reais (a marca dna.fotos): o CSS delas e as regras que só valem para elas. */
+const comFotos = (dna) => Boolean(dna && dna.fotos === 2);
+/**
+ * O ponto de foco de cada foto autorizada (fx e fy em %, da análise da foto), uma regra por foto: o arquivo da foto
+ * tem o id dela no nome (na prévia /p/<código>/a/<id>-<largura>.webp e no .zip fotos/<id>-<largura>.webp). O centro
+ * não precisa de regra. O recorte que o corretor ajustou no celular (cssDoCelular) continua valendo: é mais específico.
+ */
+function focos(fotos) {
+  return (Array.isArray(fotos) ? fotos : [])
+    .filter(f => f && /^[a-f0-9]{12}$/.test(String(f.real || '')) && Number.isFinite(f.fx) && Number.isFinite(f.fy) && !(f.fx === 50 && f.fy === 50))
+    .map(f => `html.v3 img[src*="${f.real}-"]{object-position:${Math.max(0, Math.min(100, Math.round(f.fx)))}% ${Math.max(0, Math.min(100, Math.round(f.fy)))}%}`)
+    .join('\n');
+}
 /** O site tem as peças revistas (a marca dna.pecas): o CSS deste arquivo e as mudanças no HTML das peças que dependem dele. */
 const comPecas = (dna) => Boolean(dna && Number(dna.pecas) >= VERSAO_PECAS);
 
@@ -89,7 +107,7 @@ const varsDoTom = (t) => `--t-fundo:${t.fundo};--t-tinta:${t.tinta};--t-tinta2:$
 const rgbDe = (hex) => [1, 3, 5].map(i => parseInt(String(hex).slice(i, i + 2), 16)).join(', ');
 
 /** O CSS do site. dna: o DNA conferido; r: as rotas (onde ficam as fontes); nicho: o da empresa. Devolve o texto do CSS. */
-function css(dna, { r, nicho = '' } = {}) {
+function css(dna, { r, nicho = '', fotos = [] } = {}) {
   const f = fontes.fontesDe(dna.tipografia, dna.detalhe, '');
   const faces = f.faces.replace(/url\("([^"]+)"\)/g, (m, a) => `url("${r.fonteCss(a)}")`);
   const c = cores.coresDe(dna.paleta);
@@ -123,7 +141,7 @@ function css(dna, { r, nicho = '' } = {}) {
 :root{${temas.cssCores(c)};${legado}}
 ${inv}html.v3{${tokens}}
 ${tonsCss}
-${dna.movel === 'foto' ? MOVEL : ''}${comPecas(dna) ? PECAS : ''}${dna.celular ? cssDoCelular(dna.celular, v['tit-escala'], (dna.secoes || {}).respiro) : ''}${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
+${dna.movel === 'foto' ? MOVEL : ''}${comPecas(dna) ? PECAS : ''}${comFotos(dna) ? `${FOTOS}${focos(fotos)}\n` : ''}${dna.celular ? cssDoCelular(dna.celular, v['tit-escala'], (dna.secoes || {}).respiro) : ''}${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
 }
 
-module.exports = { css, cssDoCelular, RAIO, RAIO_BTN, RESPIRO, LARGURA, MOVIMENTO, FILTRO, MOVEL, PECAS, VERSAO_PECAS, comPecas, CELULAR_TITULO, CELULAR_FOTO, CELULAR_RECORTE, CELULAR_ESPACO, RESPIRO_CELULAR };
+module.exports = { css, cssDoCelular, focos, comFotos, FOTOS, RAIO, RAIO_BTN, RESPIRO, LARGURA, MOVIMENTO, FILTRO, MOVEL, PECAS, VERSAO_PECAS, comPecas, CELULAR_TITULO, CELULAR_FOTO, CELULAR_RECORTE, CELULAR_ESPACO, RESPIRO_CELULAR };

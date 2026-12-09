@@ -270,8 +270,8 @@ function resposta(m = {}) {
     r = await pedir(`/api/leads/${barbearia.id}/fotos-reais/${idA}/480.webp`, { login: true });
     const r2 = await pedir(`/api/leads/${barbearia.id}/fotos-reais/${idA}/link.jpg`, { login: true });
     const r3 = await pedir(`/api/leads/${barbearia.id}/fotos-reais/${idA}/1600.avif`, { login: true });
-    check('ficha: os arquivos da foto (WebP, AVIF e o JPEG da prévia do link), sem cache, só com login',
-      r.s === 200 && /webp/.test(r.tipo) && r2.s === 200 && /jpeg/.test(r2.tipo) && r3.s === 200 && /avif/.test(r3.tipo) && /no-store/.test(r.h.get('cache-control') || '') &&
+    check('ficha: os arquivos da foto (WebP e o JPEG da prévia do link; AVIF não existe mais), sem cache, só com login',
+      r.s === 200 && /webp/.test(r.tipo) && r2.s === 200 && /jpeg/.test(r2.tipo) && r3.s === 404 && /no-store/.test(r.h.get('cache-control') || '') &&
       (await pedir(`/api/leads/${barbearia.id}/fotos-reais/${idA}/480.webp`)).s === 401, `${r.s} ${r2.s} ${r3.s}`);
     const atalhos = await Promise.all([
       pedir(`/api/leads/${barbearia.id}/fotos-reais/${idA}/999.webp`, { login: true }),

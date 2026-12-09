@@ -46,6 +46,12 @@ const NICHOS = {
   pizzaria: 'Pizzaria: cardápio claro e sem preço inventado; o pedido pelo WhatsApp com o formulário; horários e entrega iguais aos da ficha.'
 };
 
+// Os sites com as fotos reais (a marca fotos: 2 no DNA) não têm imagem de banco: na odontologia, o critério do selo dá
+// lugar ao de só fotos da própria clínica
+const NICHOS_FOTOS2 = { ...NICHOS, odontologia: NICHOS.odontologia.replace('o selo "Imagem ilustrativa" em toda imagem do banco', 'só fotos da própria clínica, sem imagem de banco') };
+if (NICHOS_FOTOS2.odontologia === NICHOS.odontologia) throw new Error('avaliacao: o critério do selo da odontologia mudou (NICHOS_FOTOS2).');
+const comFotosReais = (lead) => Boolean(lead && lead.previa && lead.previa.projeto && lead.previa.projeto.criativo && lead.previa.projeto.criativo.fotos === 2);
+
 const SISTEMA = `Você é o avaliador de qualidade da GBL, uma agência que cria sites premium para negócios locais. Você não criou este site: avalie só o que foi montado e medido, como um diretor de criação exigente que decide se o site pode ser mostrado ao dono da empresa. A meta da agência é média 9,5 ou mais e nenhum critério abaixo de 9; a sua função é dizer a verdade sobre o site, não ajudar a chegar na meta.
 
 Você recebe:
@@ -177,6 +183,7 @@ function resumoAnterior(q) {
  */
 function pedido(lead, conf, pasta, { padrao = null, vizinhos = [], historico = null } = {}) {
   const blocos = [];
+  const fotos2 = comFotosReais(lead);
   const comPadrao = Boolean(lead && lead.segment === 'odontologia' && padrao && padrao.capturas && padrao.capturas.length);
   if (comPadrao) {
     blocos.push({ type: 'text', text: revisao.REGUA_ODONTO });
@@ -219,14 +226,25 @@ function pedido(lead, conf, pasta, { padrao = null, vizinhos = [], historico = n
     `<ficha>\n${regras.ficha(lead)}\n</ficha>`,
     `<medicoes>\n${medicoes.map(m => `${m.rotulo}: ${m.texto}`).join('\n')}\n</medicoes>`,
     textos.length ? `<textos_da_pagina>\n${textos.map(t => `${t.rotulo}${t.titulo ? ` (${t.titulo})` : ''}:\n${t.texto}`).join('\n\n')}\n</textos_da_pagina>` : 'Os textos da página não foram lidos nesta conferência: avalie os textos pelas capturas.',
-    lead && NICHOS[lead.segment] ? `Este site é do nicho: ${NICHOS[lead.segment]}` : ''
+    lead && NICHOS[lead.segment] ? `Este site é do nicho: ${(fotos2 ? NICHOS_FOTOS2 : NICHOS)[lead.segment]}` : ''
   ];
   // As fotos do Google aparecem ao vivo só para quem abre o site: a conferência recebe um bloco neutro no lugar de cada
   // uma (a regra do Google não permite mandar as fotos para a IA)
-  if (lead && lead.previa && Array.isArray(lead.previa.fotos) && lead.previa.fotos.length) {
+  const fotosDoSite = lead && lead.previa && Array.isArray(lead.previa.fotos) ? lead.previa.fotos : [];
+  if (fotosDoSite.some(f => f && !f.real)) {
     partes.push('Fotos do Google: os blocos cinza com o ícone de foto são as fotos do Google da empresa, que o site mostra ao vivo para quem abre (a regra do Google não permite mandar essas fotos para análise), e "Autor da foto" é o lugar do nome de quem publicou. Não desconte pelos blocos cinza nem pela cor deles: avalie o lugar, o tamanho e o recorte de cada foto na página, e não a foto em si.');
   }
-  if (lead && lead.segment === 'odontologia') {
+  // As fotos reais: as autorizadas aparecem de verdade nas capturas, e o que se vê em cada uma vem da análise da foto
+  // (para conferir se o texto combina e se nada foi inventado a partir dela)
+  if (fotos2) {
+    const veem = require('./criativo/fotos').oQueSeVe(lead);
+    partes.push(`Fotos reais: este site usa só fotos da própria empresa, sem nenhuma imagem de banco ou ilustrativa (onde falta foto, a seção fica com tipografia, ícones e cor, de propósito: não desconte por isso). ${veem.length
+      ? `As fotos autorizadas pela empresa aparecem de verdade nas capturas. O que se vê em cada uma, pela análise da foto:\n${require('./criativo/fotos').textoDoQueSeVe(veem)}\nConfira se o texto de cada seção com foto combina com o que se vê nela. O que a página afirma a partir de uma foto e que a foto e a ficha não sustentam vai em "inventado". Desconte texto por cima de foto que ficou difícil de ler e foto repetida em mais de uma seção.`
+      : 'Nenhuma foto autorizada pela empresa neste site.'}`);
+  }
+  if (lead && lead.segment === 'odontologia' && fotos2) {
+    partes.push('Odontologia: nenhuma foto aparece como resultado de tratamento. Sem retrato autorizado, o dentista aparece num bloco tipográfico e a equipe em placas numeradas, sem rosto: é de propósito.');
+  } else if (lead && lead.segment === 'odontologia') {
     partes.push('Odontologia: as imagens com o selo "Imagem ilustrativa" vêm de um banco de imagens licenciado e são de propósito (sem foto boa do consultório, o site usa uma imagem marcada). Não desconte por serem ilustrativas. Desconte em personalização e em textos se uma delas aparecer no lugar do dentista, da equipe ou da estrutura do consultório, como resultado de tratamento, ou sem o selo. Sem retrato autorizado, o dentista aparece num bloco tipográfico e a equipe em placas numeradas, sem rosto: também é de propósito.');
   }
   if (viz.length) {
@@ -390,6 +408,6 @@ function confirmar(primeira, segunda) {
 }
 
 module.exports = {
-  SISTEMA, SCHEMA, MEDIDOS, DA_IA, O_QUE, NICHOS, MAX_SECOES,
+  SISTEMA, SCHEMA, MEDIDOS, DA_IA, O_QUE, NICHOS, NICHOS_FOTOS2, MAX_SECOES,
   capturasDaConferencia, medicoesDaConferencia, textosDaConferencia, pedido, combinar, medida, temEvidencia, falta, notasPassam, regressoes, confirmar, resumoAnterior
 };

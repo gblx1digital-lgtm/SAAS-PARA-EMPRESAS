@@ -1539,7 +1539,8 @@ function fatosDaClinica(lead, opts = {}) {
   const deitadas = disp ? pedir({ ...base, sobreDeitada: true, finalDeitada: true }) : null;
   const quaisquer = disp ? pedir({ ...base, finalDeitada: false }) : null;
   const nome = semAcento(c.l.name);
-  const fotoFato = (f) => (f ? { deitada: deitada(f) } : null);
+  // Nos sites com as fotos reais, também se a foto aceita texto por cima (só a autorizada com o lado calmo)
+  const fotoFato = (f) => (f ? { deitada: deitada(f), ...(c.fotos2 ? { texto: Boolean(f.real && f.lc) } : {}) } : null);
   return {
     id, chave, pessoa: Boolean(pessoa),
     nTrat: c.vitrine.length,

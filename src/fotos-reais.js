@@ -11,7 +11,7 @@
  * Preparo e análise em filas (uma foto de cada vez em cada uma). Cada foto guarda o registro da autorização: quem
  * autorizou, quando, a versão do texto e se as pessoas das fotos autorizaram o uso da imagem.
  *
- * Arquivos: DATA_DIR/fotos-reais/<empresa>/<foto>-<largura>.avif|webp, <foto>-link.jpg (prévia do link) e <foto>-ia.jpg
+ * Arquivos: DATA_DIR/fotos-reais/<empresa>/<foto>-<largura>.webp, <foto>-link.jpg (prévia do link) e <foto>-ia.jpg
  * (pasta 700, arquivos 600). Dados: DATA_DIR/fotos-reais.json. Apagar a empresa apaga as fotos dela.
  */
 const fs = require('fs');
@@ -37,7 +37,7 @@ if (process.env.NODE_ENV === 'test' && process.env.FOTOS_REAIS_LIMITES) {
 const LINK_DIAS = 14;            // prazo do link do dono
 const ID = /^[a-f0-9]{12}$/;
 const EMPRESA = /^[A-Za-z0-9][A-Za-z0-9_-]{2,80}$/;
-const ARQUIVO = /^(\d{3,4})\.(avif|webp)$|^(link|ia)\.jpg$/;
+const ARQUIVO = /^(\d{3,4})\.webp$|^(link|ia)\.jpg$/;
 const STATUS = { analisando: 'Analisando', aprovada: 'Aprovada', revisar: 'Revisar', recusada: 'Recusada', duplicada: 'Duplicada' };
 /** Os textos da autorização (a versão fica gravada em cada foto; mudar o texto pede versão nova). */
 const AUTORIZACAO = {
@@ -103,7 +103,26 @@ function aprovadas(lead) {
   return e ? e.fotos.filter(f => f.status === 'aprovada').map(f => ({ ...paraTela(f, lead), medidas: f.medidas, analise: f.analise })) : [];
 }
 
-/** Caminho de um arquivo da foto (ou '' se não existir): '<largura>.avif', '<largura>.webp', 'link.jpg' ou 'ia.jpg'. */
+/** Os ids das fotos aprovadas da empresa (a página confere a cada visita: a foto desaprovada ou removida sai). */
+function idsAprovados(lead) {
+  const e = lead && empresa(lead.id);
+  return new Set(e ? e.fotos.filter(f => f.status === 'aprovada').map(f => f.id) : []);
+}
+
+/**
+ * O arquivo WebP da foto na largura mais próxima da pedida: a maior até ela; sem nenhuma, a menor. A foto com menos de
+ * 1200 px não tem o tamanho 1200 (o preparo não aumenta foto): o site pede 1200 e recebe a maior que existe.
+ */
+function arquivoMaisProximo(leadId, fotoId, largura) {
+  const e = empresa(leadId);
+  const f = e && ID.test(String(fotoId || '')) ? e.fotos.find(x => x.id === fotoId) : null;
+  const ls = ((f && f.larguras) || []).slice().sort((a, b) => a - b);
+  if (!ls.length) return '';
+  const w = ls.filter(x => x <= Number(largura)).pop() || ls[0];
+  return arquivo(leadId, fotoId, `${w}.webp`);
+}
+
+/** Caminho de um arquivo da foto (ou '' se não existir): '<largura>.webp', 'link.jpg' ou 'ia.jpg'. */
 function arquivo(leadId, fotoId, nome) {
   if (!EMPRESA.test(String(leadId || '')) || !ID.test(String(fotoId || '')) || !ARQUIVO.test(String(nome || ''))) return '';
   const e = empresa(leadId);
@@ -388,7 +407,7 @@ async function esperarAnalises() {
 
 module.exports = {
   LIMITES, LINK_DIAS, STATUS, AUTORIZACAO, ID,
-  listar, aprovadas, arquivo, adicionar, analisar, analisarDeNovo, atualizar, remover, apagarDaEmpresa,
+  listar, aprovadas, idsAprovados, arquivo, arquivoMaisProximo, adicionar, analisar, analisarDeNovo, atualizar, remover, apagarDaEmpresa,
   linkAtual, criarLink, cancelarLink, conferirToken, doDono, limiteDoDono, pastaDe, categoriaDe, altDe, funcaoDe,
   midiasImportadas, pendentes, esperarAnalises
 };

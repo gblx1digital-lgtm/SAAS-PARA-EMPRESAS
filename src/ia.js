@@ -374,22 +374,28 @@ async function projetarSite(lead, { fotos = [], imagens = [], recentes = [], ant
  * passarem, a IA refaz uma vez sabendo os problemas. A direção criativa volta crua (bruto): quem chama confere com os
  * fatos do nicho (src/site/criativo/motor.js), sem outra chamada. contexto: { nicho, curta, recentes } (motor.contexto).
  * Com anterior/problemas/revisao/parecido, é a rodada de melhoria. Devolve { projeto, bruto, trocas, custo, tentativas }.
+ * Fotos reais (contexto.fotos2, a marca fotos: 2): as instruções sem o banco de imagens, as imagens só das fotos
+ * autorizadas pela empresa (cada uma com real: true; a do Google nunca segue) e textoFotos (src/site/criativo/fotos.js
+ * textoParaIA) no lugar do texto das fotos.
  */
-async function projetarSiteV3(lead, { fotos = [], imagens = [], contexto = {}, anterior, problemas, revisao: rev, parecido, motivo = 'site', semImagens = false } = {}) {
+async function projetarSiteV3(lead, { fotos = [], imagens = [], contexto = {}, anterior, problemas, revisao: rev, parecido, motivo = 'site', semImagens = false, textoFotos = '' } = {}) {
   if (!configurada()) throw erro('config', SEM_CHAVE);
   const modelo = modeloSite();
+  const fotos2 = Boolean(contexto.fotos2);
+  // semImagens: as fotos do Google vão só como dados (a IA não vê essas fotos); nenhuma imagem segue no pedido. Com as
+  // fotos reais, só as imagens das autorizadas
+  const vistas = fotos2 ? imagens.filter(im => im && im.real === true) : (semImagens ? [] : imagens);
   const blocos = (extra) => {
     const b = [];
-    // semImagens: as fotos do Google vão só como dados (a IA não vê essas fotos); nenhuma imagem segue no pedido
-    for (const im of semImagens ? [] : imagens) {
+    for (const im of vistas) {
       b.push({ type: 'text', text: `Foto ${im.k + 1}` });
       b.push({ type: 'image', source: { type: 'base64', media_type: im.tipo || 'image/jpeg', data: im.base64 } });
     }
-    b.push({ type: 'text', text: pv3.pedidoV3(lead, { fotos, curta: contexto.curta, recentes: contexto.recentes || [], semImagens, ...extra }) });
+    b.push({ type: 'text', text: pv3.pedidoV3(lead, { fotos, curta: contexto.curta, recentes: contexto.recentes || [], semImagens: semImagens || fotos2, textoFotos: fotos2 ? textoFotos : '', ...extra }) });
     return b;
   };
   const pedir = (extra) => chamarIA({
-    modelo, system: pv3.sistemaV3(contexto.nicho), schema: pv3.SCHEMA_V3, user: blocos(extra),
+    modelo, system: pv3.sistemaV3(contexto.nicho, { fotos2 }), schema: pv3.SCHEMA_V3, user: blocos(extra),
     motivo, leadId: lead.id, maxTokens: 32000, stream: true
   });
   try {
@@ -459,7 +465,8 @@ async function avaliarSite(lead, { conf, pasta, vizinhos = [], historico = null,
 async function corrigirSite(lead, dados = {}) {
   if (!configurada()) throw erro('config', SEM_CHAVE);
   const modelo = modeloSite();
-  const guia = pv3.GUIAS_V3[lead.segment];
+  // Fotos reais (a marca fotos: 2): o guia do nicho sem o banco de imagens
+  const guia = pv3.guiaV3(lead.segment, { fotos2: Boolean(dados.projeto && dados.projeto.criativo && dados.projeto.criativo.fotos === 2) });
   try {
     const r = await chamarIA({
       modelo, system: guia ? [correcao.SISTEMA, guia] : correcao.SISTEMA, schema: correcao.SCHEMA,

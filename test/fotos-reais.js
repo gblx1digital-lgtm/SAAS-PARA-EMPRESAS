@@ -3,7 +3,7 @@
  * nada chama a IA, o Google ou o WhatsApp de verdade. As fotos do teste são geradas aqui (padrões, sem pessoas).
  * - a conferência: formatos (JPEG, PNG e WebP; HEIC com a dica do iPhone; o tipo informado precisa bater), tamanho,
  *   medidas mínimas e máximas;
- * - o preparo: AVIF e WebP nas larguras certas (sem aumentar), o JPEG da prévia do link e o da IA, a foto girada pela
+ * - o preparo: WebP nas larguras certas (sem aumentar), o JPEG da prévia do link e o da IA, a foto girada pela
  *   orientação da câmera, nenhum metadado (EXIF, GPS) nos arquivos, pasta 700 e arquivos 600, o fundo transparente;
  * - as medidas: nitidez (a foto desfocada é marcada), luz, cores principais, o lado calmo e a assinatura (quase iguais);
  * - a análise: o pedido à IA (esforço baixo, a foto e só o nicho, sem o nome da empresa) e as regras (aprovada, revisar,
@@ -140,14 +140,14 @@ const fotoDe = (lead, id) => fotosReais.listar(lead).fotos.find(f => f.id === id
     console.log('\n2. Preparo (sharp)');
     const r1 = await prep.preparar(j1, 'image/jpeg', pasta, 'cccccccccccc');
     const arqs = fs.readdirSync(pasta).filter(n => n.startsWith('cccccccccccc-')).sort();
-    check('larguras 480, 800, 1200 e 1600 em AVIF e WebP, mais o JPEG da prévia do link e o da IA',
-      r1.larguras.join() === '480,800,1200,1600' && arqs.join() === ['1200.avif', '1200.webp', '1600.avif', '1600.webp', '480.avif', '480.webp', '800.avif', '800.webp', 'ia.jpg', 'link.jpg'].map(n => `cccccccccccc-${n}`).sort().join(), arqs.join());
-    const m480 = await sharp(path.join(pasta, 'cccccccccccc-480.avif')).metadata();
+    check('larguras 480, 800, 1200 e 1600 em WebP (sem AVIF: os sites usam o WebP), mais o JPEG da prévia do link e o da IA',
+      r1.larguras.join() === '480,800,1200,1600' && arqs.join() === ['1200.webp', '1600.webp', '480.webp', '800.webp', 'ia.jpg', 'link.jpg'].map(n => `cccccccccccc-${n}`).sort().join(), arqs.join());
+    const m480 = await sharp(path.join(pasta, 'cccccccccccc-480.webp')).metadata();
     const m1600 = await sharp(path.join(pasta, 'cccccccccccc-1600.webp')).metadata();
     const mLink = await sharp(path.join(pasta, 'cccccccccccc-link.jpg')).metadata();
     const mIa = await sharp(path.join(pasta, 'cccccccccccc-ia.jpg')).metadata();
-    check('cada arquivo no formato e na largura certos (AVIF 480, WebP 1600, JPEG 1200 da prévia do link, JPEG 768 da IA)',
-      m480.format === 'heif' && m480.compression === 'av1' && m480.width === 480 && m1600.format === 'webp' && m1600.width === 1600 &&
+    check('cada arquivo no formato e na largura certos (WebP 480 e 1600, JPEG 1200 da prévia do link, JPEG 768 da IA)',
+      m480.format === 'webp' && m480.width === 480 && m1600.format === 'webp' && m1600.width === 1600 &&
       mLink.format === 'jpeg' && mLink.width === 1200 && mIa.format === 'jpeg' && Math.max(mIa.width, mIa.height) === 768, JSON.stringify([m480.width, m1600.width, mLink.width, mIa.width]));
     const estreita = await jpeg(foto(1000, 750, { semente: 11 }));
     const r2 = await prep.preparar(estreita, 'image/jpeg', pasta, 'dddddddddddd');
@@ -174,7 +174,7 @@ const fotoDe = (lead, id) => fotosReais.listar(lead).fotos.find(f => f.id === id
     const r4 = await prep.preparar(logo, 'image/png', pasta, 'ffffffffffff');
     const mLogoWebp = await sharp(path.join(pasta, 'ffffffffffff-480.webp')).metadata();
     const mLogoJpg = await sharp(path.join(pasta, 'ffffffffffff-link.jpg')).stats();
-    check('logotipo em PNG transparente: o fundo transparente fica no WebP/AVIF; no JPEG da prévia, branco',
+    check('logotipo em PNG transparente: o fundo transparente fica no WebP; no JPEG da prévia, branco',
       r4.alfa && mLogoWebp.hasAlpha && mLogoJpg.channels.slice(0, 3).every(c => c.max === 255), JSON.stringify({ alfa: r4.alfa, a: mLogoWebp.hasAlpha }));
     check('as cores principais do logotipo saem das medidas (vermelho e branco)',
       r4.medidas.cores.some(c => /^#(a|b)[0-9a-f]1/.test(c.hex)) && r4.medidas.cores.some(c => c.hex === '#ffffff'), JSON.stringify(r4.medidas.cores));

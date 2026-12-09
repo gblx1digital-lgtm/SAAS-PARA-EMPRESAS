@@ -107,7 +107,9 @@ function fotosPara(c, dobra, { comGaleria = true } = {}) {
   }
   return { capa, extras: dobra === 'colagem' ? f.hero : [], sobre: f.sobre, galeria, final };
 }
-const resumoDasFotos = (f) => ({ nGaleria: f.galeria.length, sobre: f.sobre ? { deitada: deitada(f.sobre) } : null, final: f.final ? { deitada: deitada(f.final) } : null });
+// fotos2 (os sites com as fotos reais): também se a foto do Sobre e a do final aceitam texto por cima (CM.aceitaTexto)
+const fotoResumo = (x, fotos2) => (x ? { deitada: deitada(x), ...(fotos2 ? { texto: CM.aceitaTexto(true, x) } : {}) } : null);
+const resumoDasFotos = (f, fotos2 = false) => ({ nGaleria: f.galeria.length, sobre: fotoResumo(f.sobre, fotos2), final: fotoResumo(f.final, fotos2) });
 
 // ─── Fatos da barbearia (o que o plano e a primeira dobra comportam) ─────────
 /** Os fatos de um contexto da página (P.contexto): serviços, categorias, agenda, equipe, dúvidas e fotos. */
@@ -126,15 +128,20 @@ function fatosDe(c) {
     extrasGoogle: capa ? bb.fotosDoSite(c, 'mosaico').hero.length : 0,
     // A distribuição das fotos depende da primeira dobra (a colagem leva duas; a tipográfica deixa a capa livre)
     fotos: {
-      padrao: resumoDasFotos(fotosPara(c, 'dividida')),
-      colagem: resumoDasFotos(fotosPara(c, 'colagem')),
-      tipografica: resumoDasFotos(fotosPara(c, 'tipografica'))
-    }
+      padrao: resumoDasFotos(fotosPara(c, 'dividida'), c.fotos2),
+      colagem: resumoDasFotos(fotosPara(c, 'colagem'), c.fotos2),
+      tipografica: resumoDasFotos(fotosPara(c, 'tipografica'), c.fotos2)
+    },
+    // Os sites com as fotos reais: o texto por cima da capa só numa autorizada com o lado calmo
+    ...(c.fotos2 ? { fotos2: true, capaTexto: CM.aceitaTexto(true, capa) } : {})
   };
   return { ...f, ...f.fotos.padrao };
 }
-/** Os fatos da barbearia na demonstração. lead: com a prévia e o projeto (o DNA, se houver, é ignorado). */
-const fatos = (lead) => fatosDe(P.contexto(lead, {}));
+/**
+ * Os fatos da barbearia na demonstração. lead: com a prévia e o projeto (o DNA, se houver, é ignorado); opts.fotos2:
+ * o site sai com as fotos reais (ao criar, antes do DNA com a marca).
+ */
+const fatos = (lead, opts = {}) => fatosDe(P.contexto(lead, opts.fotos2 ? { fotos2: true } : {}));
 /** Os fatos com a distribuição das fotos da primeira dobra escolhida. */
 function fatosDaDobra(f, dobra) {
   if (!f || !f.fotos) return f || {};
@@ -146,6 +153,8 @@ function dobraCabe(v, ctx = {}) {
   const f = ctx.fatos || {};
   if (v === 'tipografica') return true;
   if (!f.capaGoogle) return false;
+  // Com as fotos reais, o texto por cima da capa só numa autorizada com o lado calmo (nunca sobre foto do Google)
+  if (f.fotos2 && CM.TEXTO_NA_FOTO.dobra.includes(v) && !f.capaTexto) return false;
   if (v === 'colagem') return (f.extrasGoogle || 0) >= 2;
   if (DOBRA_DEITADA.includes(v)) return Boolean(f.capaDeitada);
   return true;
@@ -172,7 +181,7 @@ function motivoNaoCabe(secao, desenho, f) {
     return '';
   }
   if (secao === 'sobre') {
-    if (desenho === 'faixa') return f.sobre && f.sobre.deitada ? '' : 'sem foto deitada para o Sobre';
+    if (desenho === 'faixa') return !(f.sobre && f.sobre.deitada) ? 'sem foto deitada para o Sobre' : f.fotos2 && !f.sobre.texto ? 'a foto do Sobre não aceita texto por cima' : '';
     if (desenho === 'colagem') return f.sobre ? '' : 'sem foto para o Sobre';
     return '';
   }
@@ -180,7 +189,8 @@ function motivoNaoCabe(secao, desenho, f) {
   if (secao === 'final') {
     if (SEM_FOTO_FINAL.includes(desenho)) return '';
     if (desenho === 'dividido') return f.final ? '' : 'sem foto livre';
-    return f.final && f.final.deitada ? '' : 'sem foto livre deitada';
+    if (!(f.final && f.final.deitada)) return 'sem foto livre deitada';
+    return f.fotos2 && !f.final.texto ? 'a foto livre não aceita texto por cima' : '';
   }
   return '';
 }
@@ -441,7 +451,7 @@ const SECOES = {
       horas,
       acoes: `${c.agenda ? I.cta(c, c.t.abertura.cta, 'btn btn-cor') : ''}${P.botaoWhats(c, { cls: 'btn btn-linha', texto: c.agenda ? 'Dúvidas no WhatsApp' : 'Conversar no WhatsApp' })}${P.botaoLigar(c, { cls: 'btn btn-linha' })}`,
       rotas: `<div class="od-rotas c-rotas"><span class="od-rotas-tit">${icone('navegar')}Como chegar</span><a class="od-rota" href="${esc(google)}" target="_blank" rel="noopener">Google Maps</a><a class="od-rota" href="${esc(waze)}" target="_blank" rel="noopener">Waze</a></div>`,
-      mapa: `<div class="mapa c-mapa rv" id="mapa" data-src="${esc(embed)}" data-titulo="Mapa de ${esc(c.n)}">
+      mapa: c.fotos2 ? CM.mapaReal(c, { embed, lugar }) : `<div class="mapa c-mapa rv" id="mapa" data-src="${esc(embed)}" data-titulo="Mapa de ${esc(c.n)}">
           <div class="mapa-ph c-mapa-ph">
             ${I.mapaIlustrado(c)}
             <span class="od-pino c-pino" aria-hidden="true">${icone('local')}</span>
@@ -487,7 +497,7 @@ function pagina(lead, opts = {}) {
   const fotos = fotosPara(c, dobra, { comGaleria: plan.has('galeria') });
   const servicos = servicosDaPagina(c);
   // Os fatos desta página (no oficial, os serviços e a agenda de verdade): o desenho que não couber vira a reserva
-  const fp = { ...f0, ...resumoDasFotos(fotos) };
+  const fp = { ...f0, ...resumoDasFotos(fotos, c.fotos2) };
   const x = { fotos, servicos };
   // Só as seções com conteúdo nesta página (no oficial sem agendamento online, a equipe de exemplo e a faixa saem)
   const vai = {
@@ -560,14 +570,14 @@ function pagina(lead, opts = {}) {
     ? `<link rel="preload" as="image" href="${esc(c.r.foto(capa.k, 800))}" imagesrcset="${P.LARGURAS.map(w => `${esc(c.r.foto(capa.k, w))} ${w}w`).join(', ')}" imagesizes="${C.TAM_DOBRA[dobra] || '100vw'}" fetchpriority="high">`
     : '';
   const url = c.base && !c.oficial ? `${c.base}/p/${c.pv.slug}` : '';
-  const ogImg = c.base && !c.oficial && capa ? `${c.base}/p/${c.pv.slug}/foto/${capa.k}/1200` : '';
+  const ogImg = c.fotos2 ? CM.ogReal(c, capa) : c.base && !c.oficial && capa ? `${c.base}/p/${c.pv.slug}/foto/${capa.k}/1200` : '';
   const pacotes = require('../../agenda/paginas');
   const cssMotor = c.r.criativo || pacotes.rota('criativo.css');
   const cssNicho = c.r.criativoBb || pacotes.rota('criativo-barbearia.css');
   const jsMotor = c.r.criativoJs || pacotes.rota('criativo.js');
   const tons = require('./cores').tonsDe(dna.paleta);
   return `<!doctype html>
-<html lang="pt-BR" class="${CM.classesDoHtml(dna, { nicho: 'barbearia', dobra, cabecalho, barra: barraCel, c })}">
+<html lang="pt-BR" class="${CM.classesDoHtml(dna, { nicho: 'barbearia', dobra, cabecalho, barra: barraCel, c, capa })}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

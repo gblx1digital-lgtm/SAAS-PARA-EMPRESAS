@@ -1,0 +1,30 @@
+/* As fotos reais da empresa (só nos sites com a marca fotos: 2 no DNA: src/site/criativo/tokens.js). Os sites feitos
+   antes não recebem este arquivo e ficam como estavam. O ponto de foco de cada foto autorizada vem depois deste
+   arquivo, uma regra por foto (tokens.js focos). */
+
+/* O texto da primeira dobra do lado calmo da capa autorizada (a análise da foto: src/fotos-reais-ia.js). No celular, a
+   foto fica antes do texto (src/site/criativo-movel.css) e nada muda. Sem a classe, o texto fica à esquerda, como
+   sempre */
+@media (min-width: 960px) {
+  .v3.capa-lc-direita .c-dobra--ponta .c-dobra-in { flex-direction: row-reverse; }
+  .v3.capa-lc-direita .c-dobra--ponta .c-dobra-midia::after,
+  .v3.capa-lc-direita .c-dobra--revista .c-dobra-midia::after { background: var(--c-veu-topo), linear-gradient(270deg, rgba(var(--c-escuro-rgb), var(--c-veu-c, .8)) 0%, rgba(var(--c-escuro-rgb), var(--c-veu-b, .3)) 62%, rgba(var(--c-escuro-rgb), .08) 100%), linear-gradient(180deg, rgba(var(--c-escuro-rgb), var(--c-veu-a, .42)) 0%, transparent 32%, transparent 70%, rgba(var(--c-escuro-rgb), var(--c-veu-b, .3)) 100%); }
+  .v3.capa-lc-direita .c-dobra--revista .hero-txt { margin-left: auto; }
+  .v3.capa-lc-direita .c-dobra--revista .c-mini { right: auto; left: max(var(--g), calc((100vw - var(--c-largura)) / 2 + var(--g))); }
+  .v3.capa-lc-direita .c-dobra--cartao .c-dobra-in { grid-template-columns: minmax(0, 1fr) minmax(0, 660px); }
+  .v3.capa-lc-direita .c-dobra--cartao .c-dobra-cartao { grid-column: 2; grid-row: 1; }
+  .v3.capa-lc-direita .c-dobra--cartao .c-mini { grid-column: 1; grid-row: 1; justify-self: start; }
+  .v3.capa-lc-topo .c-dobra--ponta .c-dobra-in { align-items: flex-start; }
+  .v3.capa-lc-topo .c-dobra--ponta .c-dobra-midia::after { background: var(--c-veu-topo), linear-gradient(180deg, rgba(var(--c-escuro-rgb), var(--c-veu-c, .8)) 0%, rgba(var(--c-escuro-rgb), var(--c-veu-b, .3)) 58%, rgba(var(--c-escuro-rgb), .08) 100%); }
+}
+
+/* A localização com a foto da fachada autorizada no lugar do mapa desenhado (o botão carrega o mapa do Google) */
+.v3 .c-mapa-fachada .c-mapa-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: var(--c-foto-filtro); }
+.v3 .c-mapa-fachada .c-mapa-rotulo { top: 14px; }
+/* Sem a foto da fachada: o endereço em destaque e o botão, sem mapa desenhado */
+.v3 .c-mapa-sem { min-height: 280px; }
+.v3 .c-mapa-end { position: absolute; inset: 0 0 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px 24px 0; text-align: center; }
+.v3 .c-mapa-end-ico { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--c-marca); color: var(--c-sobre-marca); }
+.v3 .c-mapa-end-ico .ico { width: 26px; height: 26px; }
+.v3 .c-mapa-end p { max-width: 30ch; margin: 0; font: var(--c-tit-peso) clamp(1.05rem, .95rem + .6vw, 1.4rem)/1.3 var(--c-f-tit); color: var(--c-tinta); text-wrap: balance; overflow-wrap: anywhere; }
+@media (max-width: 599px) { .v3 .c-mapa-end { inset: 0 0 132px; } .v3 .c-mapa-sem { min-height: 320px; } }

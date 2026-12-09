@@ -7,10 +7,46 @@
  * O convite e a faixa de convite têm o nome de cada nicho (agende e faixa_agenda na odontologia e na barbearia; pedido e
  * faixa_pedido na pizzaria); o final, o mesmo em todos.
  */
+const P = require('../pagina');
+const { icone } = require('../icones');
+
 const PESADOS = new Set(['escuro', 'cor']);
 const CONVITES = new Set(['agende', 'pedido']);
 const FAIXAS = new Set(['faixa_agenda', 'faixa_pedido']);
 const DIRECOES_SOBRIAS = ['minimalista', 'luxo', 'editorial', 'institucional', 'classica'];
+// Os desenhos com o texto por cima da foto (na primeira dobra, no Sobre e no final). Nos sites com as fotos reais (a
+// marca fotos: 2), só sobre uma foto autorizada com o lado calmo (a análise: src/fotos-reais-ia.js) e nunca sobre uma
+// foto do Google (a regra de exibição do Google: a foto não pode ser coberta)
+const TEXTO_NA_FOTO = { dobra: ['ponta', 'revista', 'cartao', 'assimetrica'], sobre: ['faixa'], final: ['foto', 'cartao'] };
+/** A foto aceita texto por cima? Sem a marca das fotos reais, a regra de antes (sim); com ela, só a autorizada com o lado calmo. */
+const aceitaTexto = (fotos2, f) => !fotos2 || Boolean(f && f.real && f.lc);
+/**
+ * O mapa da localização nos sites com as fotos reais (o mesmo nos 3 nichos): a foto da fachada autorizada (a função
+ * localizacao) no lugar do mapa desenhado; sem ela, o endereço em destaque e o botão, sem mapa desenhado. O mapa do
+ * Google só carrega quando a pessoa pede (o mesmo botão de sempre: src/site/site.js).
+ */
+function mapaReal(c, { embed, lugar = '' }) {
+  const fachada = (c.fotos || []).find(f => f.real && f.papel === 'localizacao') || null;
+  const acao = `<div class="c-mapa-acao">
+              <button class="btn btn-cor" id="mapa-carregar" type="button">${icone('mapa')}<span>Ver mapa</span></button>
+              <p>O mapa do Google só carrega quando você pede.</p>
+            </div>`;
+  const miolo = fachada
+    ? `${P.img(c, fachada, { cls: 'c-mapa-foto', sizes: '(min-width: 960px) 50vw, 100vw' })}
+            ${lugar ? `<span class="c-mapa-rotulo">${P.esc(lugar)}</span>` : ''}`
+    : `<div class="c-mapa-end"><span class="c-mapa-end-ico" aria-hidden="true">${icone('local')}</span><p>${P.esc(c.endereco || lugar || c.n)}</p></div>`;
+  return `<div class="mapa c-mapa rv ${fachada ? 'c-mapa-fachada' : 'c-mapa-sem'}" id="mapa" data-src="${P.esc(embed)}" data-titulo="Mapa de ${P.esc(c.n)}">
+          <div class="mapa-ph c-mapa-ph">
+            ${miolo}
+            ${acao}
+          </div>
+        </div>`;
+}
+/**
+ * A imagem da prévia do link (og:image) nos sites com as fotos reais: só a da capa autorizada (a cópia link.jpg de
+ * src/fotos-reais.js); com a capa do Google, nenhuma (a regra do Google não deixa a foto sair da página).
+ */
+const ogReal = (c, capa) => (c.base && !c.oficial && capa && capa.real && c.r.realLink ? `${c.base}${c.r.realLink(capa.real)}` : '');
 
 /** O fundo de cada seção pelo ritmo da direção, o tom que o plano pediu e as regras: nunca dois fundos fortes seguidos. */
 function tonsDaPagina(itens, dna, plano, tomDaDobra) {
@@ -42,15 +78,17 @@ function tonsDaPagina(itens, dna, plano, tomDaDobra) {
 const tomDaDobra = (dobra, dna) => (['ponta', 'revista'].includes(dobra) ? 'foto' : dobra === 'tipografica' ? (DIRECOES_SOBRIAS.includes(dna.direcao) ? 'alt' : 'cor') : 'base');
 
 /** O que vai no <html>: as escolhas do DNA (o CSS fixo do motor desenha cada uma). */
-function classesDoHtml(dna, { nicho, dobra, cabecalho, barra, c }) {
+function classesDoHtml(dna, { nicho, dobra, cabecalho, barra, c, capa = null }) {
   return [
     'v3', `nicho-${nicho}`, `d-${dna.direcao}`, `dobra-${dobra}`, `cab-${cabecalho}`, `bc-${barra}`, `st-${dna.titulos}`,
     `bf-${dna.botoes.forma}`, `bp-${dna.botoes.preenchimento}`, `bx-${dna.botoes.caixa}`, `sep-${dna.secoes.separador}`,
     `ritmo-${dna.secoes.ritmo}`, `resp-${dna.secoes.respiro}`, `grade-${dna.secoes.grade}`, `cantos-${dna.secoes.cantos}`,
     `mov-${dna.movimento.estilo}`, `int-${dna.movimento.intensidade}`, `ft-${dna.foto.tratamento}`, `fe-${dna.foto.enquadramento}`,
     `modo-${dna.paleta.modo}`, ...dna.elementos.map(e => `el-${e}`), dna.detalhe ? `det-${dna.detalhe}` : '',
-    c.agenda ? 'com-agenda' : '', c.oficial ? 'oficial' : 'demo'
+    c.agenda ? 'com-agenda' : '', c.oficial ? 'oficial' : 'demo',
+    // As fotos reais: o lado calmo da capa autorizada (src/site/criativo-fotos.css põe o texto da abertura desse lado)
+    c.fotos2 && capa && capa.real && TEXTO_NA_FOTO.dobra.includes(dobra) && ['direita', 'topo'].includes(capa.lc) ? `capa-lc-${capa.lc}` : ''
   ].filter(Boolean).join(' ');
 }
 
-module.exports = { PESADOS, CONVITES, FAIXAS, DIRECOES_SOBRIAS, tonsDaPagina, tomDaDobra, classesDoHtml };
+module.exports = { PESADOS, CONVITES, FAIXAS, DIRECOES_SOBRIAS, TEXTO_NA_FOTO, aceitaTexto, ogReal, mapaReal, tonsDaPagina, tomDaDobra, classesDoHtml };

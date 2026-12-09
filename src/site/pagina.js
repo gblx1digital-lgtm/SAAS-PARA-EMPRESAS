@@ -16,6 +16,7 @@ const temas = require('./temas');
 const pj = require('./projeto');
 const { icone } = require('./icones');
 const exemplo = require('../agenda/exemplo');
+const fotosVivo = require('./fotos-vivo');
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LARGURAS = [480, 800, 1200];
@@ -44,7 +45,11 @@ function rotasPrevia(slug) {
     fonteHtml: (a) => `/p/arquivos/${a}`, fonteCss: (a) => `/p/arquivos/${a}`,
     foto: (k, w) => `/p/${slug}/foto/${k}/${w}`,
     // Odontologia: imagens ilustrativas do banco (src/site/ilustrativas.js)
-    odBanco: (a) => `/p/arquivos/od/${a}`
+    odBanco: (a) => `/p/arquivos/od/${a}`,
+    // As fotos autorizadas pela empresa (sites com as fotos reais: src/site/criativo/fotos.js): os tamanhos em WebP e a
+    // imagem da prévia do link (src/fotos-reais.js)
+    real: (id, w) => `/p/${slug}/a/${id}-${w}.webp`,
+    realLink: (id) => `/p/${slug}/a/${id}-link.jpg`
   };
 }
 const ROTAS_EXPORTACAO = {
@@ -55,11 +60,30 @@ const ROTAS_EXPORTACAO = {
   foto: (k, w) => `fotos/foto-${k + 1}-${w}.jpg`,
   odBanco: (a) => `assets/ilustrativas/${a}`,
   // Odontologia, só no site oficial: fotos autorizadas pelo consultório (src/agenda/fotos-consultorio.js)
-  odFoto: (id, w) => `fotos/consultorio-${id}-${w}.jpg`
+  odFoto: (id, w) => `fotos/consultorio-${id}-${w}.jpg`,
+  // As fotos autorizadas pela empresa (sites com as fotos reais): os mesmos nomes da prévia, na pasta fotos
+  real: (id, w) => `fotos/${id}-${w}.webp`,
+  realLink: (id) => `fotos/${id}-link.jpg`
 };
 
+/**
+ * As rotas de um site com as fotos reais (a marca fotos: 2): a foto k autorizada vai para a rota dela (rotas.real); as
+ * do Google seguem na rota de sempre; e nenhuma imagem de banco (sem rotas.odBanco: src/site/ilustrativas.js
+ * disponivel).
+ */
+function rotasComReais(r, lista) {
+  const { odBanco, ...resto } = r; // eslint-disable-line no-unused-vars
+  return {
+    ...resto,
+    foto: (k, w) => {
+      const f = lista[k];
+      return f && f.real && r.real ? r.real(f.real, w) : r.foto(k, w);
+    }
+  };
+}
+
 /** Tudo o que as seções precisam, calculado uma vez. */
-function contexto(lead, { base = '', agora = new Date(), modo = 'demo', rotas, agendaOficial = null } = {}) {
+function contexto(lead, { base = '', agora = new Date(), modo = 'demo', rotas, agendaOficial = null, fotos2: fotos2Pedido = false } = {}) {
   const l = lead;
   const pv = l.previa || {};
   const projeto = pv.projeto;
@@ -72,7 +96,10 @@ function contexto(lead, { base = '', agora = new Date(), modo = 'demo', rotas, a
   const seg = pj.segmentoDe(l);
   const n = regras.nomeCurto(l.name);
   const oficial = modo === 'oficial';
-  const r = rotas || rotasPrevia(pv.slug);
+  // As fotos reais (a marca fotos: 2 no DNA; ao criar o site, antes do DNA existir, a opção fotos2): as autorizadas
+  // pela rota delas e nenhuma imagem de banco
+  const fotos2 = projeto.criativo ? fotosVivo.comFotosReais(projeto) : fotos2Pedido === true;
+  const r = fotos2 ? rotasComReais(rotas || rotasPrevia(pv.slug), pv.fotos || []) : (rotas || rotasPrevia(pv.slug));
   // Fotos: previa.fotos[k] ↔ número n = k + 1 no projeto
   const fotos = (pv.fotos || []).map((f, k) => {
     const g = (l.photos || [])[f.i] || {};
@@ -81,7 +108,10 @@ function contexto(lead, { base = '', agora = new Date(), modo = 'demo', rotas, a
     const [rw, rh] = RESERVA_FOTO[f.o] || [1600, 1200];
     const w = Number(f.w || g.width) || rw;
     const h = Number(f.h || g.height) || rh;
-    return { k, n: k + 1, w, h, uso: proj.uso, alt: proj.alt || `Foto ${k + 1} de ${n}`, autor: f.autor || '' };
+    const item = { k, n: k + 1, w, h, uso: proj.uso, alt: proj.alt || `Foto ${k + 1} de ${n}`, autor: f.autor || '' };
+    // As autorizadas (só nos sites com as fotos reais): o id, o lado calmo para texto (lc), o ponto de foco e se serve
+    // de capa
+    return fotos2 && f.real ? { ...item, real: f.real, papel: f.papel || '', lc: f.lc || '', fx: f.fx, fy: f.fy, serveCapa: Boolean(f.serveCapa) } : item;
   });
   const usaveis = fotos.filter(f => f.uso !== 'nao_usar');
   const capa = d.capa ? fotos[d.capa - 1] || null : null;
@@ -102,7 +132,7 @@ function contexto(lead, { base = '', agora = new Date(), modo = 'demo', rotas, a
   const secoes = projeto.secoes.filter(s => s.tipo !== 'avaliacoes');
   let banco = null;
   return {
-    l, pv, projeto, t, d, acao, at: pj.ACAO_TXT[acao], seg, n, oficial, r, base, agora,
+    l, pv, projeto, t, d, acao, at: pj.ACAO_TXT[acao], seg, n, oficial, r, base, agora, fotos2,
     fotos, usaveis, capa, fotoSobre, galeria, wa, telefone: l.phone || '', tel: digitos ? `tel:+55${digitos}` : '',
     mapa: seguro(l.mapsUrl), endereco: l.address || [l.bairro, l.city, l.uf].filter(Boolean).join(', '),
     insta: seguro(intel.instagramOf(l)), horario, hoje, hojeLinha: hoje ? horario.find(h => h.dia.toLowerCase().startsWith(hoje)) : null,
@@ -734,7 +764,7 @@ function paginaNaoEncontrada() {
 }
 
 module.exports = {
-  veuDaAbertura, pagina, css, contexto, rotasPrevia, ROTAS_EXPORTACAO, iconeSvg, paginaExpirada, paginaDesativada, paginaNaoEncontrada, esc, LARGURAS, linhasHorario, dataCurta, faixaGbl,
+  veuDaAbertura, pagina, css, contexto, rotasPrevia, ROTAS_EXPORTACAO, rotasComReais, iconeSvg, paginaExpirada, paginaDesativada, paginaNaoEncontrada, esc, LARGURAS, linhasHorario, dataCurta, faixaGbl,
   // Peças que o site das barbearias (src/site/barbearia.js) reaproveita
   img, cabeca, comDestaque, maiuscula, botaoWhats, botaoLigar, botaoMapa, botaoInsta, perguntas, formulario, localizacao, janelas,
   // Os campos do formulário (pedido, reserva ou contato): a pizzaria do motor novo monta o formulário com eles
