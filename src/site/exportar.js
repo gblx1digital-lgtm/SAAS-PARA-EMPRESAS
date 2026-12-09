@@ -6,6 +6,9 @@
  * - CSS, script, as fontes do par escolhido, as fotos autorizadas pelo consultório e o ícone, tudo local;
  * - sem as fotos do Google: a regra do Google não permite copiar as fotos para outro site (a demonstração mostra as
  *   fotos ao vivo, com o crédito; o site oficial se ajusta sem elas, como numa empresa sem fotos);
+ * - sites com as fotos reais (a marca fotos: 2): as fotos autorizadas pela empresa que continuam aprovadas, nos
+ *   tamanhos que a página usa, com o registro da autorização de cada uma no LEIA-ME. Sem nenhuma, o .zip só sai com a
+ *   sua confirmação ("publicar sem fotos": erro 409 com o código sem_fotos);
  * - LEIA-ME com o que ainda precisa ser trocado antes de publicar (fotos oficiais, itens de exemplo...).
  * Consultório de odontologia: só com a versão oficial ativada, com o nome e o CRO do responsável técnico (o CFO exige
  * os dois na publicidade); o site sai com eles e sem nenhum tratamento de exemplo.
@@ -71,7 +74,35 @@ function linhasAutorizadas(autorizadas) {
   ];
 }
 
-function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem' }, agora = new Date(), consultorio = null, ilustrativas: banco = [], autorizadas = [], comGoogle = true, fotosDoGoogleFora = 0 } = {}) {
+/** Por onde veio cada foto autorizada pela empresa (src/fotos-reais.js), no LEIA-ME. */
+const ORIGEM_NO_ZIP = {
+  painel: 'enviada pela GBL com a autorização da empresa',
+  dono: 'enviada pelo dono na página de fotos da empresa',
+  gbp: 'importada do Perfil da Empresa no Google, com a permissão do dono'
+};
+
+/** Sites com as fotos reais: as linhas das fotos autorizadas pela empresa que o site usa (vazio se nenhuma). */
+function linhasReais(reais) {
+  if (!reais.length) return [];
+  const { FUNCOES } = require('../fotos-reais-ia');
+  const textos = [...new Set(reais.map(f => f.texto).filter(Boolean))];
+  const umaFoto = (f) => {
+    const quem = `${ORIGEM_NO_ZIP[f.origem] || ORIGEM_NO_ZIP.painel}${f.nome ? ` (autorizada por ${f.nome})` : ''}`;
+    const pessoas = f.pessoas ? `; as pessoas que aparecem autorizaram o uso da imagem${f.pessoasEm ? ` (registrado em ${dataBr(f.pessoasEm)})` : ''}` : '';
+    return `  · ${FUNCOES[f.funcao] || 'Foto'}${f.alt ? ` — "${f.alt}"` : ''}: ${quem}, autorização registrada em ${dataBr(f.em)}${pessoas}.`;
+  };
+  return [
+    '', 'FOTOS AUTORIZADAS PELA EMPRESA',
+    `- O site usa ${reais.length === 1 ? '1 foto autorizada' : `${reais.length} fotos autorizadas`} pela empresa. Nenhuma foto do Google vai no site oficial.`,
+    ...reais.map(umaFoto),
+    `- ${textos.length === 1 ? 'Texto da autorização aceita' : 'Textos das autorizações aceitas'}:`,
+    ...textos.map(t => `  "${t}"`),
+    `- Estão na pasta fotos/ (<código>-480.webp, -800.webp e -1200.webp), sem os dados da câmera e de localização (GPS).`,
+    '- Se a empresa pedir para tirar alguma, clique em "Remover" no quadro "Fotos da empresa" da ficha e exporte o .zip de novo.'
+  ];
+}
+
+function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem' }, agora = new Date(), consultorio = null, ilustrativas: banco = [], autorizadas = [], comGoogle = true, fotosDoGoogleFora = 0, reais = [] } = {}) {
   const n = regras.nomeCurto(lead.name);
   const odonto = lead.segment === 'odontologia';
   const digitos = String(lead.phone || '').replace(/\D/g, '');
@@ -91,7 +122,13 @@ function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem'
     'ANTES DE PUBLICAR, TROQUE OU CONFIRME COM A EMPRESA'
   ];
   // As fotos do Google ficaram fora do .zip (a regra do Google não permite copiar as fotos para outro site)
-  if (fotosDoGoogleFora) {
+  if (reais.length) {
+    // Sites com as fotos reais: o site oficial leva só as autorizadas pela empresa (a seção delas, abaixo)
+    linhas.push('- Fotos: o site leva só as fotos autorizadas pela empresa (veja "Fotos autorizadas pela empresa", abaixo).');
+    linhas.push(fotosDoGoogleFora
+      ? `  ${fotosDoGoogleFora === 1 ? 'A foto' : `As ${fotosDoGoogleFora} fotos`} do Google que a demonstração mostra ${fotosDoGoogleFora === 1 ? 'fica' : 'ficam'} de fora: a regra do Google não permite copiar essas fotos para outro site.`
+      : '  Confira com a empresa se ela quer trocar ou acrescentar alguma.');
+  } else if (fotosDoGoogleFora) {
     linhas.push(
       `- Fotos: o site sai sem ${fotosDoGoogleFora === 1 ? 'a foto' : `as ${fotosDoGoogleFora} fotos`} do Google que a demonstração mostra: a regra do Google`,
       '  não permite copiar essas fotos para outro site. Para o site oficial ter fotos, use fotos enviadas ou autorizadas pela empresa.'
@@ -149,6 +186,8 @@ function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem'
   }
   // Odontologia: fotos autorizadas pelo consultório (só no site oficial) e imagens ilustrativas do banco do sistema
   linhas.push(...linhasAutorizadas(autorizadas));
+  // Sites com as fotos reais: as fotos autorizadas pela empresa, com o registro da autorização de cada uma
+  linhas.push(...linhasReais(reais));
   if (banco.length) linhas.push('', 'IMAGENS ILUSTRATIVAS', ...ilustrativas.creditos(banco));
   // A pizzaria do motor novo (o nicho não tem montador próprio no site de sempre: o nome vem do DNA)
   const pizzariaV3 = v3 && require('./criativo/pagina').dnaDe(lead).nicho === 'pizzaria';
@@ -161,14 +200,33 @@ function leiaMe(lead, { semFotos = [], exemplos = [], agenda = { situacao: 'sem'
 }
 
 /**
+ * As fotos do site que não vão para o .zip: as do Google (a regra do Google não permite copiar as fotos) e as
+ * autorizadas que deixaram de estar aprovadas (saem como na página). Devolve { fora: 'todas' | [posições],
+ * fotosDoGoogleFora, reais: os ids das autorizadas que ficam }.
+ */
+function fotosDoZip(lead) {
+  const doSite = fotosVivo.doSite(lead);
+  const fotosDoGoogleFora = doSite.filter(f => !fotosVivo.ehReal(f)).length;
+  if (!doSite.some(fotosVivo.ehReal)) return { fora: doSite.length ? 'todas' : [], fotosDoGoogleFora, reais: [] };
+  const aprovadas = require('../fotos-reais').idsAprovados(lead);
+  const fica = (f) => fotosVivo.ehReal(f) && aprovadas.has(f.real);
+  return { fora: doSite.map((f, k) => (fica(f) ? -1 : k)).filter(k => k >= 0), fotosDoGoogleFora, reais: doSite.filter(fica).map(f => f.real) };
+}
+
+const TAMANHO_REAL = /^fotos\/([a-f0-9]{12})-(\d{3,4})\.webp$/;
+
+/**
  * Monta o .zip do site em modo oficial. Devolve { zip, nome, arquivos }.
+ * semFotos: a sua confirmação para exportar um site com as fotos reais sem nenhuma foto autorizada pela empresa (sem
+ * ela, erro 409 com o código sem_fotos).
  * baixar(name) → { file }: só para prévias antigas, sem as fotos preparadas (os testes trocam).
  */
-async function exportar(leadSalvo, { agora = new Date(), base = '' } = {}) {
+async function exportar(leadSalvo, { agora = new Date(), base = '', semFotos: publicarSemFotos = false } = {}) {
   // As fotos do Google não vão para o .zip (a regra do Google não permite copiar as fotos): o site oficial sai sem elas
-  // (a abertura e as seções se ajustam, como numa empresa sem fotos), e o LEIA-ME avisa
-  const fotosDoGoogleFora = fotosVivo.doSite(leadSalvo).length;
-  const lead = fotosDoGoogleFora ? fotosVivo.semFotos(leadSalvo, 'todas') : leadSalvo;
+  // (a abertura e as seções se ajustam, como numa empresa sem fotos), e o LEIA-ME avisa. Sites com as fotos reais: as
+  // autorizadas pela empresa que continuam aprovadas ficam
+  const { fora, fotosDoGoogleFora, reais: reaisDoSite } = fotosDoZip(leadSalvo);
+  const lead = fora === 'todas' || fora.length ? fotosVivo.semFotos(leadSalvo, fora) : leadSalvo;
   const pv = lead.previa;
   if (!pv || !pv.projeto) throw Object.assign(new Error('Esta empresa ainda não tem site.'), { status: 404 });
   const rotas = pagina.ROTAS_EXPORTACAO;
@@ -221,6 +279,19 @@ async function exportar(leadSalvo, { agora = new Date(), base = '' } = {}) {
   }
   const tema = pagina.css(lead, { rotas });
   add('assets/tema.css', tema);
+  // Sites com as fotos reais: cada foto autorizada que a página usa, nos tamanhos que ela pede (a foto menor que o
+  // tamanho pedido vai no maior que existe, como na prévia)
+  const reaisUsadas = new Set();
+  const semArquivo = [];
+  if (reaisDoSite.length) {
+    const fotosReais = require('../fotos-reais');
+    for (const nome of [...new Set((html + tema).match(/fotos\/[a-f0-9]{12}-\d{3,4}\.webp/g) || [])]) {
+      const [, id, w] = nome.match(TAMANHO_REAL);
+      const arq = reaisDoSite.includes(id) ? fotosReais.arquivoMaisProximo(lead.id, id, Number(w)) : '';
+      if (arq) { add(nome, fs.readFileSync(arq)); reaisUsadas.add(id); } else semArquivo.push(nome);
+    }
+  }
+  const reais = reaisUsadas.size ? require('../fotos-reais').registros(lead, reaisDoSite.filter(id => reaisUsadas.has(id))) : [];
   // Odontologia: só as imagens ilustrativas que a página usa
   const nomesBanco = site === 'odontologia' ? ilustrativas.usadas(html + tema) : [];
   for (const n of nomesBanco) add(rotas.odBanco(n), fs.readFileSync(ilustrativas.arquivo(n).caminho));
@@ -234,16 +305,21 @@ async function exportar(leadSalvo, { agora = new Date(), base = '' } = {}) {
     const mapa = temas.arquivosDeFontes();
     for (const a of temas.fontesDoPar(pv.projeto.direcao.fontes, '').arquivos) add(`assets/${a}`, fs.readFileSync(mapa[a]));
   }
-  // As fotos do Google ficaram de fora (acima): o .zip leva só as fotos autorizadas pelo consultório
+  // As fotos do Google ficaram de fora (acima): o .zip leva só as fotos autorizadas (pelo consultório ou pela empresa)
+  // Sites com as fotos reais sem nenhuma foto autorizada: só com a sua confirmação (o site oficial sai sem fotos)
+  if (fotosVivo.comFotosReais(pv.projeto) && !reais.length && !autUsadas.length && !publicarSemFotos) {
+    throw Object.assign(new Error('Este site não tem nenhuma foto autorizada pela empresa. O site oficial sai sem fotos, porque as do Google não podem ir para outro site. Publicar sem fotos?'), { status: 409, codigo: 'sem_fotos' });
+  }
   // Com a agenda de verdade, os serviços do site são os da barbearia (sem itens de exemplo); o consultório nunca tem
   const exemplos = agenda.situacao === 'ligada' || consultorio ? [] : pv.projeto.textos.catalogo.itens.filter(i => i.origem === 'exemplo').map(i => i.nome);
   const banco = ilustrativas.fotosDosArquivos(nomesBanco);
   add('LEIA-ME.txt', leiaMe(lead, {
     exemplos, agenda, agora, ...(consultorio ? { consultorio } : {}), ...(banco.length ? { ilustrativas: banco } : {}),
-    ...(autUsadas.length ? { autorizadas: autUsadas, comGoogle: false } : {}), ...(fotosDoGoogleFora ? { fotosDoGoogleFora } : {})
+    ...(autUsadas.length ? { autorizadas: autUsadas, comGoogle: false } : {}), ...(fotosDoGoogleFora ? { fotosDoGoogleFora } : {}),
+    ...(reais.length ? { reais } : {}), ...(semArquivo.length ? { semFotos: semArquivo } : {})
   }));
   const nome = `site-${kit.slug(regras.nomeCurto(lead.name))}.zip`;
   return { zip: kit.makeZip(arquivos, agora), nome, arquivos: arquivos.map(a => a.name) };
 }
 
-module.exports = { exportar, leiaMe, consultorioDe };
+module.exports = { exportar, leiaMe, consultorioDe, fotosDoZip };

@@ -211,6 +211,39 @@ const dataCurta = (iso) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : ''
 const etapaTexto = (p) => (p && p.etapa ? `${p.etapa.texto}${p.etapa.rodada > 1 ? ` (rodada ${p.etapa.rodada})` : ''}...` : 'Na fila para montar...');
 const exportarUrl = (id) => `/api/leads/${encodeURIComponent(id)}/previa/exportar.zip`;
 
+/**
+ * Exporta o .zip de um site com as fotos reais: sem nenhuma foto autorizada pela empresa, o sistema pergunta antes (as
+ * do Google não podem ir para outro site) e só exporta com o seu OK ("publicar sem fotos").
+ */
+async function exportarZip(id, botao, out) {
+  const url = exportarUrl(id);
+  botao.disabled = true;
+  out('Montando o .zip...');
+  try {
+    let res = await fetch(url);
+    if (res.status === 409) {
+      const j = await res.json().catch(() => ({}));
+      if (j.codigo !== 'sem_fotos') throw new Error(j.error || 'Erro 409');
+      if (!confirm(j.error)) { out(''); return; }
+      res = await fetch(`${url}?semFotos=1`);
+    }
+    if (res.status === 401) { window.location.href = '/login'; return; }
+    if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || `Erro ${res.status}`); }
+    const nome = (/filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '') || [])[1] || 'site.zip';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await res.blob());
+    a.download = nome;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    out('.zip pronto ✓');
+  } catch (err) {
+    out(err.message);
+  } finally {
+    botao.disabled = false;
+  }
+}
+
 // Os 7 status do site (o padrão de qualidade: média 9,5 ou mais, nenhum critério abaixo de 9 e as condições da liberação)
 function situacaoPill(p) {
   if (!p || !p.existe) return '';
@@ -543,10 +576,16 @@ function criativoHtml(p) {
 }
 
 /**
- * Motor novo: o aviso do site parecido demais com um anterior (ele não sai sozinho pelo envio automático), ou do site
- * feito antes da direção criativa, que o robô refaz.
+ * Motor novo: o aviso do site parecido demais com um anterior (ele não sai sozinho pelo envio automático), do site
+ * feito antes da direção criativa ou que espera as fotos reais, que o robô refaz, e do site refeito com as fotos novas
+ * (espera a sua aprovação).
  */
 function parecidoHtml(p) {
+  if (p.fotosAprovar) return '<p class="ap-aviso small"><strong>Refeito com as fotos novas da empresa.</strong> Confira e aprove: ele não sai sozinho pelo envio automático antes da sua aprovação.</p>';
+  if (p.esperaFotos) {
+    const porque = { novas: 'A empresa mandou fotos novas', banco: 'Este site usa imagens de banco', antes: 'Feito antes da regra das fotos reais' }[p.esperaFotos] || 'Espera as fotos reais';
+    return `<p class="muted small">${porque}: com o robô ligado, ele refaz este site só com as fotos da própria empresa antes de ele sair sozinho (o link continua o mesmo).</p>`;
+  }
   if (p.esperaMotor) return '<p class="muted small">Feito antes do motor novo: com o robô ligado, ele refaz este site com uma direção criativa própria antes de ele sair sozinho (o link continua o mesmo).</p>';
   const s = p.semelhanca;
   if (!s || !s.parecido) return '';
@@ -574,7 +613,9 @@ function acoesSiteHtml(l, p, { abrir = true, attr = 'data-site' } = {}) {
     !l.contactedAt ? botao('refazer', 'Refazer site') : '',
     p.valida && !p.desativadaEm && p.versao === 2 ? botao('validar', 'Validar link') : '',
     p.desativadaEm ? botao('reativar', 'Reativar') : botao('desativar', 'Desativar'),
-    zipLiberado(l)
+    // Site com as fotos reais: o botão pergunta antes de exportar sem nenhuma foto autorizada pela empresa
+    zipLiberado(l) && p.marcaFotos ? botao('exportar', 'Exportar (.zip)')
+    : zipLiberado(l)
       ? `<a class="btn btn-ghost btn-sm" href="${esc(exportarUrl(l.id))}" download>Exportar (.zip)</a>`
       : '<button class="btn btn-ghost btn-sm" type="button" disabled title="Consultório: ative a versão oficial com o nome e o CRO do responsável técnico para exportar o site">Exportar (.zip)</button>'
   ].join('');
@@ -1177,6 +1218,7 @@ async function acaoSite(t, acao) {
     catch (err) { out('Não deu para copiar: selecione o link e copie.'); }
     return;
   }
+  if (acao === 'exportar') return exportarZip(l.id, t, out);
   if (acao === 'refazer' && p.existe && !confirm(`Refazer o site da ${l.name}? A IA monta de novo (cerca de US$ 0,20 a 0,30), o link continua o mesmo e a mensagem precisa ser aprovada de novo.`)) return;
   if (acao === 'desativar' && !confirm('Desativar o site? O link passa a mostrar "demonstração indisponível" e a empresa sai do envio até você reativar.')) return;
   if (acao === 'aprovar' && confirmarAprovar(p) && !confirm(confirmarAprovar(p))) return;
@@ -1353,6 +1395,28 @@ async function carregarFotosReais() {
   }
 }
 
+/** As fotos no site e o robô que refaz o site com elas (as fotos reais: src/previa.js infoFotos). */
+function fotosNoSiteHtml(s) {
+  if (!s) return '';
+  const usa = s.marca
+    ? `O site usa ${plural(s.autorizadas, 'foto autorizada', 'fotos autorizadas')} e ${plural(s.google, 'foto do Google', 'fotos do Google')}.`
+    : 'O site foi feito antes das fotos reais.';
+  let robo = '';
+  if (s.refazendo) robo = '<strong>Refazendo o site com as fotos agora.</strong>';
+  else if (s.espera === 'novas') robo = '<strong>Na fila para refazer</strong> com as fotos novas: o robô refaz o site e ele volta para a sua aprovação (o link continua o mesmo).';
+  else if (s.espera === 'banco') robo = '<strong>Na fila para refazer</strong>: este site usa imagens de banco. O robô refaz com as fotos da própria clínica antes de ele sair sozinho.';
+  else if (s.espera === 'antes') robo = '<strong>Na fila para refazer</strong>: o robô refaz este site com as fotos reais antes de ele sair sozinho.';
+  else if (s.novas && s.esperandoNovidade) robo = `${plural(s.novas, 'foto nova', 'fotos novas')}: o robô refaz o site 30 minutos depois da última foto (no máximo 1 vez por dia).`;
+  else if (s.novas && s.amanha) robo = `${plural(s.novas, 'foto nova', 'fotos novas')}: o robô já refez este site hoje e refaz de novo amanhã (ou clique em Refazer site).`;
+  else if (s.novas) robo = `${plural(s.novas, 'foto nova ainda fora do site', 'fotos novas ainda fora do site')}: clique em Refazer site para usar.`;
+  if (s.robo && !s.refazendo) {
+    const quando = s.robo.em ? ` em ${esc(when(s.robo.em))}` : '';
+    if (s.robo.resultado === 'refeito') robo += ` Site refeito com as fotos${quando}.${s.robo.aprovar ? ' <strong>Espera a sua aprovação</strong> antes de sair.' : ''}`;
+    else if (s.robo.resultado === 'mantido') robo += ` Não deu para refazer com as fotos${quando} (${esc(s.robo.motivo)}); o site anterior continua.`;
+  }
+  return `<p class="small fr-site">${usa}${robo ? ` ${robo}` : ''}</p>`;
+}
+
 function fotosReaisHtml(id, r) {
   const opcoes = (lista, escolhida, automatica) => `<option value="">Automática${automatica && lista[automatica] ? ` (${esc(lista[automatica])})` : ''}</option>` +
     Object.entries(lista).map(([v, t]) => `<option value="${esc(v)}"${v === escolhida ? ' selected' : ''}>${esc(t)}</option>`).join('');
@@ -1407,8 +1471,9 @@ function fotosReaisHtml(id, r) {
         </div>`
       : `<div class="actions"><button class="btn btn-ghost btn-sm" type="button" data-fr="criar-link">Criar link para o dono</button><span class="muted small" id="d-fr-link-msg" aria-live="polite"></span></div>
          <p class="muted small">O dono abre a página do link no celular e manda as fotos${r.gbp ? ' ou importa do Perfil da Empresa no Google' : ''}. O link vale 14 dias, e você pode cancelar.</p>`;
-  return `<p class="muted small">Fotos reais que a empresa autorizou. Cada foto passa pela análise da IA (qualidade, o que aparece, pessoas e dados pessoais) e pela sua revisão. As fotos do Google não entram aqui. Por enquanto, as aprovadas ficam guardadas: os sites passam a usá-las na próxima etapa.</p>
+  return `<p class="muted small">Fotos reais que a empresa autorizou. Cada foto passa pela análise da IA (qualidade, o que aparece, pessoas e dados pessoais) e pela sua revisão. As aprovadas entram no site, cada uma no lugar da função dela e antes das do Google (que não entram aqui).</p>
     <p class="small fr-resumo">${resumo}</p>
+    ${fotosNoSiteHtml(r.site)}
     ${r.fotos.length ? `<ul class="fr-lista">${r.fotos.map(item).join('')}</ul>` : ''}
     <div class="fr-envio">
       <label class="small" for="d-fr-arq"><strong>Enviar fotos</strong> (JPEG, PNG ou WebP, até 20 MB cada)</label>
@@ -2401,6 +2466,7 @@ document.querySelector('.subpanel[data-sub="aprovar"]').addEventListener('click'
     catch (err) { out('Não deu para copiar: selecione o link e copie.'); }
     return;
   }
+  if (acao === 'exportar') return exportarZip(id, b, out);
   const confirmar = {
     refazer: `Refazer o site da ${n.name}? A IA monta de novo (cerca de US$ 0,20 a 0,30) e o link continua o mesmo.`,
     desativar: 'Desativar o site? O link passa a mostrar "demonstração indisponível" e a empresa não é enviada até você reativar.',

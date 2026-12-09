@@ -226,6 +226,9 @@ function podeEnviar(l) {
   if (previa.esperaPadraoNovo(l)) return false;
   // Motor novo: o site feito antes da direção criativa espera ser refeito (se não der, as regras de sempre)
   if (previa.esperaMotorNovo(l)) return false;
+  // Fotos reais: o site que espera ser refeito com as fotos da própria empresa (se não der, as regras de sempre) e o
+  // site refeito com as fotos novas, que espera a sua aprovação
+  if (previa.esperaFotos(l) || previa.esperaSuaAprovacao(l)) return false;
   // Metodologia nova ligada: o site ainda sem a avaliação nova espera o ciclo de qualidade do robô
   if (previa.esperaQualidade(l)) return false;
   // Motor novo: o site parecido demais com um anterior espera você (como o abaixo do padrão)
@@ -250,9 +253,10 @@ function motivoParaParar(l) {
 /**
  * Mantém até 5 empresas preparadas à frente, uma por vez (só com o robô ligado):
  * primeiro a mensagem que faltou num site pronto; depois, na odontologia, os sites antigos que esperam aprovação,
- * refeitos com o padrão novo (com o padrão de qualidade guardado); nos nichos com o motor novo ligado, os sites feitos
- * antes da direção criativa, refeitos com o motor novo, e os que ficaram com 8, refeitos com a correção nova (os dois
- * somam até 5 por dia); depois o site da próxima empresa da fila.
+ * refeitos com o padrão novo (com o padrão de qualidade guardado); nos nichos com o motor novo ligado, os sites que
+ * esperam as fotos reais (os que ganharam fotos novas, a odontologia com as imagens do banco e os outros feitos antes da
+ * regra), os feitos antes da direção criativa, refeitos com o motor novo, e os que ficaram com 8, refeitos com a
+ * correção nova (todos somam até 5 por dia); depois o site da próxima empresa da fila.
  */
 function prepararAFrente(cfg, now = Date.now()) {
   if (!cfg.enabled || now < prepararDepois || !volume.atual().persistente || !ia.configurada() || messages.missingSenderName(storage.read('settings', {})) || ia.limiteAtingido(now)) return;
@@ -268,6 +272,14 @@ function prepararAFrente(cfg, now = Date.now()) {
   if (antiga) {
     if (previa.limiteDoDia(now) || leads.all().some(l => previa.montando(l))) return;
     previa.refazerComPadrao(antiga).catch(e => falhaDaIA(antiga, e));
+    return;
+  }
+  // Fotos reais: um site por vez, refeito com as fotos da própria empresa (com cópia do anterior), na mesma cota do dia
+  // do motor novo: primeiro os que ganharam fotos novas, depois a odontologia com as imagens do banco e os outros
+  const comFotos = previa.ligada() ? previa.proximaFotos(fila, now) : null;
+  if (comFotos) {
+    if (previa.limiteDoDia(now) || leads.all().some(l => previa.montando(l))) return;
+    previa.refazerComFotos(comFotos).catch(e => falhaDaIA(comFotos, e));
     return;
   }
   // Motor novo: um site feito antes da direção criativa por vez (com cópia do anterior), até 5 por dia e dentro do limite
@@ -460,8 +472,10 @@ async function tick() {
     lead.contactedAt = reserva;
     storage.save('leads');
     storage.flush();
-    // A prévia do link vai pronta (título e descrição da página, sem miniatura): o WhatsApp não busca a foto do Google
-    const r = await whatsapp.sendText(lead.phone, text, { antesDeEnviar: () => !motivoParaParar(lead), linkPreview: previa.previaDoLink(lead, text) });
+    // A prévia do link vai pronta (título e descrição da página): o WhatsApp não busca a página nem a foto do Google. A
+    // miniatura só sai com foto autorizada pela empresa na abertura (a mesma da prévia do link da página)
+    const linkPreview = await previa.previaDoLinkComMiniatura(lead, text);
+    const r = await whatsapp.sendText(lead.phone, text, { antesDeEnviar: () => !motivoParaParar(lead), linkPreview });
     if (r.reason === 'cancelado') {
       // Não saiu: volta para a fila se continua "Nova" (quem respondeu fica de fora, como sempre)
       if (lead.status === 'novo' && lead.contactedAt === reserva) lead.contactedAt = null;

@@ -767,17 +767,18 @@ app.post('/api/leads/:id/padrao/tirar', (req, res) => {
   }
 });
 
-// O site em modo oficial (.zip) para publicar no domínio definitivo da empresa
+// O site em modo oficial (.zip) para publicar no domínio definitivo da empresa. Site com as fotos reais sem nenhuma
+// foto autorizada pela empresa: erro 409 com o código sem_fotos, até a sua confirmação (?semFotos=1)
 app.get('/api/leads/:id/previa/exportar.zip', async (req, res) => {
   const lead = leads.find(req.params.id);
   if (!lead) return res.status(404).json({ error: 'Empresa não encontrada.' });
   try {
-    const r = await previa.exportar(lead);
+    const r = await previa.exportar(lead, { semFotos: req.query.semFotos === '1' });
     res.set('Content-Type', 'application/zip');
     res.set('Content-Disposition', `attachment; filename="${r.nome}"`);
     res.send(r.zip);
   } catch (e) {
-    res.status(e.status || 500).json({ error: e.message });
+    res.status(e.status || 500).json({ error: e.message, ...(e.codigo ? { codigo: e.codigo } : {}) });
   }
 });
 
@@ -1048,7 +1049,9 @@ function fotosReaisDaFicha(lead) {
     autorizacao: { gbl: fotosReais.AUTORIZACAO.gbl, pessoas: fotosReais.AUTORIZACAO.pessoas },
     podeLink: Boolean(slug && previa.base()),
     link: link && slug && previa.base() ? { expira: link.expira, url: `${previa.base()}/p/${slug}/fotos?t=${link.token}` } : null,
-    gbp: gbp.configurado()
+    gbp: gbp.configurado(),
+    // As fotos no site: quantas ele usa, as novas que ainda não usa e o robô que refaz com elas
+    site: previa.infoFotos(lead)
   };
 }
 app.get('/api/leads/:id/fotos-reais', (req, res) => {
