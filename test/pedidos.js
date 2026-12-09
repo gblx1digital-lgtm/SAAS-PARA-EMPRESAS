@@ -371,6 +371,11 @@ const pz = (db, sabores, o = {}) => ({ tipo: 'pizza', tamanho: o.tamanho || 'gra
     const of = pagina.pagina(lead, { agora: AGORA, modo: 'oficial', rotas: pagina.rotasOficial ? pagina.rotasOficial() : undefined });
     check(`site (${caso.id}): o site oficial continua com o formulário, sem o cardápio do pedido`, /id="form-acao"/.test(of) && !/\/cardapio/.test(of) && !/com-pedidos/.test(of));
   }
+  // A pizzaria de salão que a IA montou para a reserva de mesa: continua com a reserva (sem os pedidos online)
+  const reserva = leadDe(CASOS[0], { agora: AGORA }).lead;
+  reserva.previa.projeto.analise.acao = 'reserva';
+  const hr = pagina.pagina(reserva, { agora: AGORA });
+  check('site: a pizzaria da reserva de mesa continua com a reserva (sem o cardápio do pedido nem o painel)', !ex.temPedidos(reserva) && /data-acao="reserva"/.test(hr) && !/\/cardapio/.test(hr) && !/com-pedidos/.test(hr));
   // A pizzaria feita antes (sem a marca): a página de sempre
   const antiga = leadDe(CASOS[0], { agora: AGORA }).lead;
   delete antiga.previa.projeto.criativo.pedidos;

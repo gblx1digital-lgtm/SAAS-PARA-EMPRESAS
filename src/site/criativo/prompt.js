@@ -216,6 +216,7 @@ const GUIA_PIZZARIA = `## Guia deste nicho (pizzaria, com pedido online)
 - Nos seus textos, fale em pedir pelo site ou pelo cardápio. Não escreva que o pedido é feito, enviado ou confirmado pelo WhatsApp: o WhatsApp fica só para dúvidas. Fale de entrega ou delivery só quando a ficha diz que a pizzaria entrega; sem delivery na ficha, fale de retirada ou do salão. Não prometa tempo de entrega, taxa, frete grátis, área de entrega, preço, promoção, combo nem desconto.
 - Não invente o que a ficha e as fotos não mostram: forno a lenha, massa de fermentação natural, ingrediente importado, receita de família, ano de fundação ou prêmio só entram quando aparecem nelas.
 - cta: "Fazer meu pedido", "Ver o cardápio e pedir" ou parecido (é o botão que abre o cardápio com o carrinho). Na pizzaria só de salão, com reservas na ficha (acao "reserva"): "Reservar mesa".
+- Na pizzaria da reserva (acao "reserva"), o site não tem o pedido online: tem o formulário da reserva de mesa, que monta a mensagem para o WhatsApp da pizzaria. Ali, passos e formulario falam da reserva (escolher o dia, o horário e quantas pessoas, mandar a mensagem pronta e aguardar a confirmação da pizzaria), sem cardápio online, carrinho, entrega nem pagamento.
 - O site usa só as fotos da pizzaria (não há imagens ilustrativas neste nicho), cada uma uma vez só: a capa na primeira dobra e as outras no Sobre, na galeria e no final. Nenhuma foto ilustra um sabor do cardápio. Sem foto boa, a primeira dobra é a "tipografica".
 ${confereNoNicho('pizzaria')}
 

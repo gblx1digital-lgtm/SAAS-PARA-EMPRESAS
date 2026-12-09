@@ -963,6 +963,8 @@ Muda o seguinte no site:
 
 **As pizzarias feitas antes:** continuam com o formulário do WhatsApp (a página é a mesma). Uma vez, ao iniciar, as do motor novo que ainda não foram enviadas, sem a sua aprovação e sem mensagem editada por você ganham os pedidos online e voltam para o robô de qualidade: ele avalia cada uma de novo, com o pedido testado no navegador, na cota do dia. Até lá, o site não sai sozinho, e a mensagem de 1 link dá lugar à de 2 links. A correção da metodologia nova também põe os pedidos online nas pizzarias que ela corrige.
 
+**A pizzaria só de salão** (quando a análise da IA escolhe a reserva de mesa como a ação principal) continua com a reserva pelo formulário do WhatsApp: sem o cardápio do pedido, sem o painel de pedidos e com a mensagem de 1 link. A mudança das pizzarias feitas antes também não mexe nela.
+
 **Site oficial (.zip):** por enquanto, a pizzaria exportada continua com o pedido pelo formulário do WhatsApp. A versão oficial dos pedidos (gravados no servidor, com o painel com senha) ainda não existe; o motor dos pedidos já roda no servidor e confere tudo de novo no envio, pronto para ela.
 
 ## Dicas de busca

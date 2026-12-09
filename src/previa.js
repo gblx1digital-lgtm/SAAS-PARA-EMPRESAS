@@ -1741,6 +1741,8 @@ function marcarPedidosOnline(todas = leads.all()) {
     const p = l.previa;
     const dna = p && p.projeto && p.projeto.criativo;
     if (l.segment !== 'pizzaria' || !p || p.versao !== 2 || !dna || Number(dna.pedidos) >= 1) continue;
+    // A pizzaria de salão montada para a reserva de mesa continua com a reserva (src/pedidos/exemplo.js temPedidos)
+    if (p.projeto.analise && p.projeto.analise.acao && p.projeto.analise.acao !== 'pedido') continue;
     if (l.contactedAt || l.status !== 'novo' || l.aprovacao || (l.ia && l.ia.editada) || !valida(l) || desativada(l)) continue;
     dna.pedidos = 1;
     p.reconferir = { em, motivo: 'pedidos' };

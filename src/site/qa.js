@@ -1063,11 +1063,13 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
       await tentar('janela de demonstração', () => testeDemo(page, demo));
       await tentar('perguntas', () => testePerguntas(page));
       await tentar('formulário', () => testeFormulario(page, demo));
-      await tentar('mapa', () => testeMapa(page));
       await page.evaluate(() => window.scrollTo(0, 0));
       await espera(600);
       await folha(page, 'celular-pagina.jpg', { escala: 1, coluna: 2000 });
       await capturasOdonto(page, paginaEmFolhas);
+      // O mapa depois das capturas (como em 390 e 1440): a conferência não deixa o mapa do Google carregar (só o próprio
+      // sistema), e o mapa aberto pelo teste aparecia em branco na página inteira que a avaliação da IA vê
+      await tentar('mapa', () => testeMapa(page));
       await page.close();
 
       // ── Agendamento online (até a confirmação) e painel, no celular ──

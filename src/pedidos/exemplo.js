@@ -356,10 +356,14 @@ function demonstracao(lead, { agora = new Date(), bairros = [] } = {}) {
   return db;
 }
 
-/** A pizzaria tem os pedidos online na demonstração? (site do motor novo com a marca dos pedidos no DNA) */
+/**
+ * A pizzaria tem os pedidos online na demonstração? (site do motor novo com a marca dos pedidos no DNA, cuja ação
+ * principal é o pedido: a pizzaria só de salão, que a IA monta para a reserva de mesa, continua com a reserva)
+ */
 function temPedidos(lead) {
   const projeto = lead && lead.previa && lead.previa.projeto;
-  return Boolean(projeto && projeto.criativo && Number(projeto.criativo.pedidos) >= 1 && pj.segmentoDe(lead).pedidos);
+  return Boolean(projeto && projeto.criativo && Number(projeto.criativo.pedidos) >= 1 && pj.segmentoDe(lead).pedidos &&
+    (!projeto.analise || !projeto.analise.acao || projeto.analise.acao === 'pedido'));
 }
 
 module.exports = { VERSAO, demonstracao, cardapioDoSite, ingredientesDe, removiveisDe, atendimento, bairrosDaEntrega, pagamentosDe, temPedidos, TAMANHOS, FAIXAS, slugDe };

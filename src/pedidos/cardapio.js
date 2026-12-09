@@ -124,6 +124,7 @@
     var combos = (db.combos || []);
     var secoes = [];
     var nav = [];
+    var notaDosTamanhos = false; // a regra dos tamanhos vai só na primeira seção de pizzas (repetir em cada uma vira ruído)
     if (combos.length) {
       nav.push('<a class="pd-cat" href="#cat-combos" data-cat="combos">Combos</a>');
       secoes.push('<section class="pd-sec" id="cat-combos" aria-labelledby="cat-combos-tit"><h2 class="pd-sec-tit" id="cat-combos-tit">' + ico('presente') + '<span>Combos</span></h2><ul class="pd-itens">' + combos.map(cartaoCombo).join('') + '</ul></section>');
@@ -133,9 +134,11 @@
       nav.push('<a class="pd-cat" href="#' + id + '" data-cat="' + esc(c.id) + '">' + esc(c.nome) + '</a>');
       var prods = produtosDe(c);
       var pizzas = c.tipo === 'pizza';
+      var comNota = pizzas && !notaDosTamanhos;
+      if (comNota) notaDosTamanhos = true;
       secoes.push('<section class="pd-sec" id="' + id + '" aria-labelledby="' + id + '-tit"><h2 class="pd-sec-tit" id="' + id + '-tit">' + ico(pizzas ? 'pizza' : (prods[0] && prods[0].icone) || 'bebida') + '<span>' + esc(c.nome) + '</span>' +
         '<small>' + esc(plural(prods.length, 'item', 'itens')) + '</small></h2>' +
-        (pizzas ? '<p class="pd-sec-nota">' + esc(textoTamanhos()) + '</p>' : '') +
+        (comNota ? '<p class="pd-sec-nota">' + esc(textoTamanhos()) + '</p>' : '') +
         '<ul class="pd-itens">' + prods.map(cartao).join('') + '</ul></section>');
     });
     var nota = DEMO ? '<p class="ag-nota ag-nota-demo pd-nota-demo">' + ico('info') + '<span>Cardápio de demonstração: os sabores citados pela pizzaria aparecem sem etiqueta; os marcados como <strong>exemplo</strong>, os preços, os tamanhos, as bordas e os adicionais são fictícios. No site oficial entram o cardápio e os preços da ' + esc(nomePizzaria()) + ', que ela atualiza no painel.</span></p>' : '';
