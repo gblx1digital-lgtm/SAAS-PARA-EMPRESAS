@@ -348,6 +348,9 @@ for (const nicho of Object.keys(BASE)) {
     if (/od-mapa-svg|Mapa ilustrativo/.test(html)) problemas.push('mapa desenhado');
     if (fachada && !(/c-mapa-fachada/.test(html) && html.includes(`/a/${fachada.real}-800.webp`))) problemas.push('a fachada não está no lugar do mapa');
     if (!fachada && !/c-mapa-sem/.test(html)) problemas.push('sem fachada e sem o endereço no lugar do mapa');
+    // Sem a fachada, o endereço num cartão ao lado das informações (c-local-sem); o pagamento sem os dois-pontos
+    if (!fachada && !/c-local-sem/.test(html)) problemas.push('sem fachada e sem o cartão do endereço ao lado das informações');
+    if (/:\s+e\s+Pix/i.test(html)) problemas.push('"Aceita cartão: e Pix" (com os dois-pontos)');
     // O CSS: o das fotos reais e o ponto de foco de cada autorizada (fora do centro)
     if (!css.includes(TK.FOTOS)) problemas.push('sem o CSS das fotos reais');
     for (const f of escolha.fotos.filter(x => x.real && !(x.fx === 50 && x.fy === 50))) if (!css.includes(`img[src*="${f.real}-"]{object-position:${f.fx}% ${f.fy}%}`)) problemas.push(`sem o foco de ${f.real}`);

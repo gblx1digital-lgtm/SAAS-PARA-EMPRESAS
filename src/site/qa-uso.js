@@ -189,6 +189,12 @@ function imagensGrandesNaPagina() {
  */
 function textosNaPagina() {
   const limpa = (t) => String(t || '').replace(/[ \t ]+/g, ' ').replace(/\s*\n\s*/g, '\n').replace(/\n{2,}/g, '\n').trim();
+  // Sem o crédito das fotos do Google (o selo por cima da foto e as legendas "Foto: … · Google Maps" e "Fotos do Google
+  // Maps, publicadas por: …"): é a regra do Google, não o texto do site (na conferência, todos dizem "Autor da foto")
+  const creditos = [...document.querySelectorAll('main gbl-selo, main .gbl-leg, main .creditos, main figcaption')]
+    .filter(el => el.tagName === 'GBL-SELO' || /Google Maps/.test(el.textContent || ''));
+  const antesCreditos = creditos.map(el => el.style.display);
+  creditos.forEach(el => { el.style.display = 'none'; });
   const secoes = [...document.querySelectorAll('main section, body > section')].filter(s => !s.parentElement.closest('section') && !s.closest('dialog') && s.getClientRects().length);
   const lidos = secoes.map(s => ({ id: s.id || '', c: s.getAttribute('data-c') || '', arte: s.getAttribute('data-arte') || '', titulo: limpa((s.querySelector('h1, h2') || {}).innerText || '').slice(0, 90), texto: limpa(s.innerText).slice(0, 2500) }));
   // Sem os itens de exemplo e sem o selo "Aberto agora" (escondidos por um instante e devolvidos como estavam)
@@ -197,6 +203,7 @@ function textosNaPagina() {
   itens.forEach(el => { el.style.display = 'none'; });
   secoes.forEach((s, i) => { lidos[i].semExemplos = limpa(s.innerText).slice(0, 2500); });
   itens.forEach((el, i) => { el.style.display = antes[i]; });
+  creditos.forEach((el, i) => { el.style.display = antesCreditos[i]; });
   const botoes = [...new Set([...document.querySelectorAll('.btn, button, [role="button"]')].map(b => limpa(b.innerText)).filter(Boolean))].slice(0, 60);
   const longos = [];
   for (const h of document.querySelectorAll('main h1, main h2, main h3')) {

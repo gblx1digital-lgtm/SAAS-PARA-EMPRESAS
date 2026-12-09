@@ -102,4 +102,13 @@ function miniNoTexto(c, dobra, capa, extras = []) {
   return dobra === 'colagem' ? [capa, ...extras.slice(0, 2)].some(doGoogle) : doGoogle(capa);
 }
 
-module.exports = { PESADOS, CONVITES, FAIXAS, DIRECOES_SOBRIAS, TEXTO_NA_FOTO, aceitaTexto, ogReal, mapaReal, tonsDaPagina, tomDaDobra, classesDoHtml, miniNoTexto };
+/**
+ * A linha de um fato do endereço (base: src/site/odontologia.js fatoLinha). Nos sites com as fotos reais, o detalhe que
+ * continua a frase vem sem os dois-pontos: "Aceita cartão e Pix", e não "Aceita cartão: e Pix". Nos outros sites, a
+ * linha de sempre (as travas).
+ */
+function fatoLinha(c, f, base) {
+  return c.fotos2 && f.detalhe && /^e\s/i.test(f.detalhe) ? `${f.texto} ${f.detalhe}` : base(f);
+}
+
+module.exports = { PESADOS, CONVITES, FAIXAS, DIRECOES_SOBRIAS, TEXTO_NA_FOTO, aceitaTexto, ogReal, mapaReal, tonsDaPagina, tomDaDobra, classesDoHtml, miniNoTexto, fatoLinha };

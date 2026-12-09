@@ -156,9 +156,10 @@
     regua.className = 'gbl-gm' + (classe ? ' ' + classe : '');
     regua.style.maxWidth = livre + 'px';
     if (regua.firstChild) regua.removeChild(regua.firstChild);
-    regua.appendChild(item.selo.querySelector('.gbl-txt').cloneNode(true));
+    var t = regua.appendChild(item.selo.querySelector('.gbl-txt').cloneNode(true));
     var r = regua.getBoundingClientRect();
-    return { cabe: regua.scrollWidth <= regua.clientWidth + 1, altura: r.height };
+    // O texto corta dentro dele mesmo (google-credito.css): é nele que se vê se o texto cabe
+    return { cabe: t.scrollWidth <= t.clientWidth + 1, altura: r.height };
   }
   /** Numa linha; se não cabe, em até duas linhas; se ainda assim cobre demais a foto, numa linha com o botão "+". */
   function escolherModo(item, livre, altura) {

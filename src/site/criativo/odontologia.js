@@ -595,7 +595,7 @@ const SECOES = {
       cab: { rotulo: t.rotulo || 'Localização', titulo: t.titulo || 'Como chegar' },
       linhas: `<div class="c-local-linha">${icone('local')}<address>${esc(c.endereco || 'Endereço não informado')}</address></div>
           ${c.telefone ? `<div class="c-local-linha">${icone('telefone')}<span>${esc(c.telefone)}</span></div>` : ''}
-          ${provas.map(f => `<div class="c-local-linha">${icone(f.icone)}<span>${esc(I.fatoLinha(f))}</span></div>`).join('')}`,
+          ${provas.map(f => `<div class="c-local-linha">${icone(f.icone)}<span>${esc(CM.fatoLinha(c, f, I.fatoLinha))}</span></div>`).join('')}`,
       horas,
       acoes: `${c.agenda ? I.cta(c, c.t.abertura.cta, 'btn btn-cor') : ''}${P.botaoWhats(c, { cls: 'btn btn-linha', texto: c.agenda ? 'Dúvidas no WhatsApp' : 'Conversar no WhatsApp' })}${P.botaoLigar(c, { cls: 'btn btn-linha' })}`,
       rotas: `<div class="od-rotas c-rotas"><span class="od-rotas-tit">${icone('navegar')}Como chegar</span><a class="od-rota" href="${esc(google)}" target="_blank" rel="noopener">Google Maps</a><a class="od-rota" href="${esc(waze)}" target="_blank" rel="noopener">Waze</a></div>`,
