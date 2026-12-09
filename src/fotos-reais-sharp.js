@@ -216,7 +216,15 @@ async function preparar(buf, tipo, pasta, id) {
   }
 }
 
+/** A largura da miniatura da prévia do link no WhatsApp (a mesma que a biblioteca do WhatsApp usa). */
+const LARGURA_MINIATURA = 192;
+
+/** A miniatura da prévia do link no WhatsApp, feita da cópia link.jpg de uma foto autorizada: um JPEG pequeno. */
+async function miniatura(arquivo) {
+  return sharp(arquivo).resize({ width: LARGURA_MINIATURA, withoutEnlargement: true }).jpeg({ quality: 72, mozjpeg: true }).toBuffer();
+}
+
 module.exports = {
-  LARGURAS, MAX_BYTES, LADO_MIN, MAX_PIXELS, LARGURA_LINK, LADO_IA, NITIDEZ_BAIXA, PEDEM_REVISAO, DICA_IPHONE,
-  formatoDe, conferir, largurasPara, medidasDe, problemasTecnicos, preparar
+  LARGURAS, MAX_BYTES, LADO_MIN, MAX_PIXELS, LARGURA_LINK, LADO_IA, NITIDEZ_BAIXA, PEDEM_REVISAO, DICA_IPHONE, LARGURA_MINIATURA,
+  formatoDe, conferir, largurasPara, medidasDe, problemasTecnicos, preparar, miniatura
 };

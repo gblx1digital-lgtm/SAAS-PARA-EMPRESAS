@@ -129,7 +129,7 @@ function urlPainelEnviavel(lead) { return pronta(lead) ? urlPainel(lead) : ''; }
  * A prévia do link na mensagem do WhatsApp, feita aqui: o título e a descrição da própria página (os mesmos do
  * og:title e do og:description), sem miniatura. Assim o WhatsApp não vai buscar a página nem a imagem dela (a foto da
  * abertura pode ser do Google, e a regra do Google não permite copiar a foto). null: sem prévia nenhuma (a mensagem não
- * tem o link do site).
+ * tem o link do site). A miniatura, só com foto autorizada pela empresa: previaDoLinkComMiniatura, abaixo.
  */
 function previaDoLink(lead, texto) {
   const pv = lead && lead.previa;
@@ -146,6 +146,34 @@ function previaDoLink(lead, texto) {
     title: `Demonstração do site — ${regras.nomeCurto(lead.name)}`.slice(0, 120),
     description: [titulo, sub].filter(Boolean).join('. ').slice(0, 300)
   };
+}
+
+/**
+ * A miniatura da prévia do link (sites com as fotos reais): a mesma foto da prévia do link da página (og:image), que
+ * só existe com uma foto autorizada pela empresa na abertura. A foto é achada na própria página, montada só com as
+ * autorizadas que continuam aprovadas e sem chamar o Google (foto do Google nunca vira miniatura); a miniatura sai da
+ * cópia link.jpg dela, com 192 px de largura. Devolve o JPEG (Buffer) ou null, e nunca dá erro: sem miniatura, a
+ * mensagem sai como antes.
+ */
+async function miniaturaDoLink(lead) {
+  try {
+    const pv = lead && lead.previa;
+    if (!pv || !pv.projeto || !fotosVivo.comFotosReais(pv.projeto) || !fotosVivo.doSite(lead).some(fotosVivo.ehReal)) return null;
+    const soReais = fotosVivo.hidratar(lead, null, { aprovadas: fotosReais.idsAprovados(lead) }).lead;
+    const og = pagina.pagina(soReais, { base: base() }).match(/<meta property="og:image" content="[^"]*\/p\/[a-z0-9-]+\/a\/([a-f0-9]{12})-link\.jpg"/);
+    const arq = og ? fotosReais.arquivo(lead.id, og[1], 'link.jpg') : '';
+    return arq ? await require('./fotos-reais-sharp').miniatura(arq) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/** A prévia do link pronta para o envio: com a miniatura da foto autorizada da abertura, se houver (acima). */
+async function previaDoLinkComMiniatura(lead, texto) {
+  const lp = previaDoLink(lead, texto);
+  if (!lp) return lp;
+  const jpeg = await miniaturaDoLink(lead);
+  return jpeg ? { ...lp, jpegThumbnail: jpeg } : lp;
 }
 const urlLocal = (slug) => `http://127.0.0.1:${process.env.PORT || 3000}/p/${slug}`;
 
@@ -202,7 +230,7 @@ const EVENTOS = {
   pulado: 'Empresa pulada', interrompido: 'Montagem interrompida', erro: 'Erro', falha: 'Não deu para montar',
   estrutura: 'Estrutura do site', padrao: 'Padrão de qualidade', padrao_novo: 'Padrão novo', semelhanca: 'Comparação com os anteriores',
   motor_novo: 'Motor novo', estilo_ia: 'Estilo exclusivo', rodada_extra: 'Mais uma rodada', nota_nova: 'Correção nova',
-  liberacao: 'Liberação', qualidade: 'Avaliação e correção', fotos: 'Fotos do site'
+  liberacao: 'Liberação', qualidade: 'Avaliação e correção', fotos: 'Fotos do site', fotos_reais: 'Fotos reais'
 };
 function evento(lead, tipo, detalhe = '') {
   if (!lead.previa) return;
@@ -672,7 +700,8 @@ async function montar(lead, { motivo }) {
   // Fotos reais (os sites novos do motor novo ganham a marca fotos: 2 no DNA: src/site/criativo/fotos.js): as fotos
   // autorizadas pela empresa primeiro (a IA vê cada uma e o que se vê nela) e as do Google depois, só pelos dados. Uma
   // lista só no site: as autorizadas { real: <id>, ... } e as do Google { i, o }
-  const escolha = motor.ligado(lead) ? CF.escolher(lead, { reais: fotosReais.aprovadas(lead), google: escolhidas }) : null;
+  const aprovadasAgora = motor.ligado(lead) ? fotosReais.aprovadas(lead) : [];
+  const escolha = motor.ligado(lead) ? CF.escolher(lead, { reais: aprovadasAgora, google: escolhidas }) : null;
   const prontas = escolha ? escolha.fotos : escolhidas.map(f => ({ i: f.j, o: f.o }));
   // Os dados das fotos para a IA e para o motor: o tamanho, a orientação e se a própria empresa publicou (nada além
   // disso); nas autorizadas, também a função, o que se vê e as medidas da foto
@@ -723,7 +752,10 @@ async function montar(lead, { motivo }) {
     ultimaAberturaEm: (antes && antes.ultimaAberturaEm) || null,
     aberturasPainel: (antes && antes.aberturasPainel) || 0,
     primeiraAberturaPainelEm: (antes && antes.primeiraAberturaPainelEm) || null,
-    ultimaAberturaPainelEm: (antes && antes.ultimaAberturaPainelEm) || null
+    ultimaAberturaPainelEm: (antes && antes.ultimaAberturaPainelEm) || null,
+    // Fotos reais: as autorizadas aprovadas que esta montagem considerou (as aprovadas depois são as "fotos novas" que
+    // o robô usa para refazer o site: esperaFotos)
+    ...(escolha ? { reaisVistas: aprovadasAgora.map(f => f.id) } : {})
   };
   delete lead.aprovacao; // site novo: precisa de aprovação de novo
   // Odontologia: a estrutura própria da clínica entra no projeto antes da primeira conferência. Motor novo: o DNA
@@ -732,11 +764,12 @@ async function montar(lead, { motivo }) {
   projeto = est.projeto;
   lead.previa.projeto = projeto;
   evento(lead, antes ? 'refeito' : 'criado', `${origem === 'ia' ? 'Projeto da IA' : 'Projeto padrão'}: ${pj.combinacao(projeto, lead)}`);
+  for (const ev of est.eventos || (est.evento ? [est.evento] : [])) evento(lead, ...ev);
+  // As fotos reais: quantas de cada tipo e a capa (depois da direção criativa e do plano, que vêm logo depois de "criado")
   if (escolha) {
     const capa = projeto.direcao && projeto.direcao.capa;
     evento(lead, 'fotos', `${escolha.reais} foto(s) autorizada(s) pela empresa e ${escolha.google} do Google; ${capa ? `capa: foto ${capa} (${capa <= escolha.reais ? 'autorizada' : 'do Google'})` : 'sem capa: abertura tipográfica'}. Nenhuma imagem de banco.`);
   }
-  for (const ev of est.eventos || (est.evento ? [est.evento] : [])) evento(lead, ...ev);
 
   // Metodologia nova (ligada em Mensagens e IA), nos sites do motor novo: o ciclo de qualidade no lugar da revisão de
   // antes (src/site/ciclo.js). Ele confere, avalia com evidências, corrige só o que está ruim, confirma, publica a melhor
@@ -1090,6 +1123,7 @@ function aprovar(lead, { mensagem } = {}) {
     ia.editar(lead, texto);
   } else if (!atual) throw erro('', 'A mensagem desta empresa ainda não foi escrita.', 409);
   lead.aprovacao = { em: new Date().toISOString(), versaoSite: ligada() ? lead.previa.versaoSite : null, mensagem: hash(lead.ia.mensagem) };
+  if (lead.refazerFotos) delete lead.refazerFotos.aprovar; // o site refeito com as fotos novas foi aprovado por você
   if (lead.previa) evento(lead, 'aprovado', `Site versão ${lead.previa.versaoSite || 1} e mensagem aprovados.`);
   storage.save('leads');
   return lead.aprovacao;
@@ -1116,9 +1150,11 @@ function reativar(lead) {
   return lead.previa;
 }
 
-async function exportar(lead) {
+async function exportar(lead, { semFotos = false } = {}) {
   if (!lead.previa || !lead.previa.projeto) throw erro('', 'Esta empresa ainda não tem site.', 404);
-  const r = await exportador.exportar(lead, { base: base() }); // base: o agendamento de verdade da barbearia (versão oficial)
+  // base: o agendamento de verdade da barbearia (versão oficial); semFotos: a sua confirmação para exportar um site com
+  // as fotos reais sem nenhuma foto autorizada pela empresa
+  const r = await exportador.exportar(lead, { base: base(), semFotos });
   evento(lead, 'exportado', `${r.nome} (${r.arquivos.length} arquivos).`);
   return r;
 }
@@ -1210,6 +1246,11 @@ function info(lead) {
     ...(ehOdonto(lead) ? { padrao: infoPadrao(lead) } : {}),
     ...infoCriativo(lead),
     esperaMotor: esperaMotorNovo(lead),
+    // Fotos reais: por que o robô vai refazer o site (novas, banco ou antes) e o site refeito com as fotos novas que
+    // espera a sua aprovação
+    esperaFotos: PORQUE_FOTOS[esperaFotos(lead)] || '', fotosAprovar: esperaSuaAprovacao(lead),
+    // Site com as fotos reais (a marca fotos: 2): o .zip pergunta antes de sair sem nenhuma foto autorizada
+    marcaFotos: fotosVivo.comFotosReais(p.projeto),
     historico: (p.historico || []).slice(-40).reverse().map(h => ({ ...h, titulo: EVENTOS[h.tipo] || h.tipo }))
   };
 }
@@ -1440,7 +1481,7 @@ function painelPadrao(now = Date.now()) {
 // ─── Refazer com o padrão novo (odontologia antiga que espera aprovação) ──────
 // e refazer com o motor novo (a direção criativa, nos nichos com o motor ligado). Os dois guardam uma cópia do site
 // antes (a prévia, a mensagem e os arquivos), cada um com a sua marca na empresa e a sua pasta de cópias.
-const PASTAS_COPIA = { refazerPadrao: 'copias-padrao', refazerCriativo: 'copias-motor', refazerNota: 'copias-nota', refazerQualidade: 'copias-qualidade' };
+const PASTAS_COPIA = { refazerPadrao: 'copias-padrao', refazerCriativo: 'copias-motor', refazerNota: 'copias-nota', refazerQualidade: 'copias-qualidade', refazerFotos: 'copias-fotos' };
 /** Algum "refazer" com a cópia do site guardada (em andamento ou interrompido)? */
 const comCopia = (l) => Object.keys(PASTAS_COPIA).some(m => l[m] && l[m].copia);
 const pastaCopia = (slug, marca = 'refazerPadrao') => path.join(storage.DATA_DIR, PASTAS_COPIA[marca], slug);
@@ -1492,9 +1533,9 @@ const REFAZER_POR_DIA = 5; // para não gastar o limite de sites do dia nem o li
 function refazerPorDia() {
   return Math.min(REFAZER_POR_DIA, Math.floor(sitesPorDia() / 2));
 }
-// Os "refazer" que dividem a cota do dia (refazerPorDia): o motor novo, a correção nova dos sites com 8 e o ciclo da
-// metodologia nova pelo robô
-const MARCAS_DA_COTA = ['refazerCriativo', 'refazerNota', 'qualidadeRobo'];
+// Os "refazer" que dividem a cota do dia (refazerPorDia): o motor novo, a correção nova dos sites com 8, o ciclo da
+// metodologia nova pelo robô e as fotos reais
+const MARCAS_DA_COTA = ['refazerCriativo', 'refazerNota', 'qualidadeRobo', 'refazerFotos'];
 /**
  * Os sites refeitos (ou tentados) hoje com o motor novo ou com a correção nova dos sites com 8 (a mesma cota). Os que
  * voltam para tentar depois (crédito, chave ou limite) não contam.
@@ -1598,6 +1639,134 @@ function proximaMotorNovo(fila = [], now = Date.now()) {
   return proximaDe(fila, (l) => esperaMotorNovo(l, now));
 }
 
+// ─── Refazer com as fotos reais (a marca fotos: 2: src/site/criativo/fotos.js) ─
+const ESPERA_FOTOS_MS = 30 * 60000; // fotos novas: o robô espera 30 minutos sem novidade para refazer uma vez só
+const DO_DONO = ['dono', 'gbp']; // as fotos que o próprio dono mandou (a página do dono ou o Perfil da Empresa no Google)
+// Por que o site espera as fotos reais (esperaFotos), para a tela
+const PORQUE_FOTOS = { 1: 'novas', 2: 'banco', 3: 'antes' };
+
+/** As fotos autorizadas que o site já considerou: a montagem dele e a última tentativa do robô. */
+const vistasDe = (l) => new Set([...((l.previa && l.previa.reaisVistas) || []), ...((l.refazerFotos && l.refazerFotos.vistas) || [])]);
+/** O robô já tentou refazer este site com as fotos reais hoje? (as fotos novas: no máximo 1 vez por dia por site) */
+const tentouHoje = (l, now = Date.now()) => Boolean(l.refazerFotos && Date.parse(l.refazerFotos.tentadoEm || l.refazerFotos.inicio || '') >= inicioDoDia(now));
+
+/**
+ * As fotos autorizadas aprovadas que o site ainda não considerou (nem a última tentativa do robô), passados 30 minutos
+ * sem novidade nas fotos da empresa (envio, análise ou revisão sua) e com nenhuma em análise. [{ id, origem }]
+ */
+function fotosNovas(l, now = Date.now()) {
+  if (!l || !l.previa) return [];
+  const n = fotosReais.novidades(l);
+  if (!n.aprovadas.length || n.analisando || now - n.ultima < ESPERA_FOTOS_MS) return [];
+  const vistas = vistasDe(l);
+  return n.aprovadas.filter(f => !vistas.has(f.id));
+}
+
+/**
+ * O site pode ser refeito pelo robô das fotos reais? Do modelo novo, nos nichos com o motor novo ligado, com a cota do dia
+ * maior que zero, dentro da validade e ativo, sem falha pendente, montagem ou outro "refazer" em andamento, e nunca o
+ * padrão de qualidade.
+ */
+function podeRefazerFotos(l, now = Date.now()) {
+  const p = l && l.previa;
+  if (!p || p.versao !== 2 || !p.projeto || !motor.ligado(l) || refazerPorDia() < 1) return false;
+  if (l.previaFalha || comCopia(l) || l.cicloQualidade || p.situacao === 'montando' || montando(l) || desativada(l) || !valida(l, now)) return false;
+  return !ehOuFoiPadrao(l);
+}
+
+/**
+ * As fotos novas ficam com o robô? No site ainda não enviado, sim, menos quando quem cuida do site é você (fora da fila
+ * do robô, aprovado por você ou com a mensagem editada por você: refazer fica com você). No site já enviado, só se alguma
+ * foi o próprio dono que mandou (a página do dono ou o Perfil da Empresa no Google: foi ele que pediu).
+ */
+function novasPeloRobo(l, novas) {
+  const enviada = Boolean(l.contactedAt) || l.status !== 'novo';
+  return enviada ? novas.some(f => DO_DONO.includes(f.origem)) : !l.autoSkip && !l.aprovacao && !(l.ia && l.ia.editada);
+}
+
+/**
+ * Por que o site espera ser refeito com as fotos reais pelo robô (refazerFotos), na ordem do robô (0: não espera):
+ * 1. fotos novas (fotosNovas), no máximo uma vez por dia por site, quando ficam com o robô (novasPeloRobo);
+ * 2. odontologia do motor novo feita antes da regra das fotos reais (com as imagens do banco);
+ * 3. os outros sites do motor novo feitos antes da regra.
+ * Só os que o robô pode refazer (podeRefazerFotos). Os de 2 e 3: só os que aparecem em Aprovar sem aprovação sua, não
+ * enviados, com a mensagem sem edição sua, e uma tentativa só. Os sites de antes do motor novo ficam com o "refazer com o
+ * motor novo" (esperaMotorNovo), que já sai com as fotos reais.
+ */
+function esperaFotos(l, now = Date.now()) {
+  if (!podeRefazerFotos(l, now)) return 0;
+  const p = l.previa;
+  const novas = fotosNovas(l, now);
+  if (novas.length && !tentouHoje(l, now) && novasPeloRobo(l, novas)) return 1;
+  const enviada = Boolean(l.contactedAt) || l.status !== 'novo';
+  const dna = DNA.criativoDe(p.projeto);
+  if (!dna || dna.fotos === 2 || l.refazerFotos || enviada || l.autoSkip || l.aprovacao || (l.ia && l.ia.editada)) return 0;
+  return ehOdonto(l) ? 2 : 3;
+}
+
+/**
+ * O próximo site a refazer com as fotos reais (o robô, um por vez), dentro da cota do dia (a mesma do motor novo): as
+ * fotos novas primeiro, depois a odontologia com as imagens do banco, depois os outros sites feitos antes da regra; em
+ * cada grupo, os da fila do robô primeiro, na ordem dela, e depois os outros, dos mais antigos para os novos.
+ */
+function proximaFotos(fila = [], now = Date.now()) {
+  if (refeitosHoje(now) >= refazerPorDia()) return null;
+  for (const n of [1, 2, 3]) {
+    const l = proximaDe(fila, (x) => esperaFotos(x, now) === n);
+    if (l) return l;
+  }
+  return null;
+}
+
+/**
+ * Refaz com as fotos reais (refazerComCopia: a cópia do site volta nos mesmos casos e quando o site novo não sai com a
+ * marca). As fotos aprovadas desta tentativa ficam guardadas: as mesmas fotos não fazem o robô tentar de novo. Com
+ * fotos novas, o site refeito (ainda não enviado) volta para a sua aprovação: nenhuma mensagem sai antes dela.
+ */
+async function refazerComFotos(lead, now = Date.now()) {
+  const porque = PORQUE_FOTOS[esperaFotos(lead, now)] || 'antes';
+  const vistas = fotosReais.novidades(lead).aprovadas.map(f => f.id);
+  const r = await refazerComCopia(lead, 'refazerFotos');
+  if (leads.find(lead.id) === lead && lead.refazerFotos) {
+    Object.assign(lead.refazerFotos, { porque, vistas });
+    if (porque === 'novas' && lead.refazerFotos.resultado === 'refeito' && !lead.contactedAt) lead.refazerFotos.aprovar = true;
+    storage.save('leads');
+  }
+  return r;
+}
+
+/** Refeito pelo robô com as fotos novas: o site espera a sua aprovação (nenhuma mensagem sai sozinha antes dela). */
+const esperaSuaAprovacao = (l) => Boolean(l && l.refazerFotos && l.refazerFotos.aprovar && !l.contactedAt && !aprovada(l));
+
+/**
+ * As fotos reais no site, para o bloco "Fotos da empresa" da ficha: quantas autorizadas e do Google o site usa, as
+ * aprovadas que ele ainda não considerou, se espera o robô (e por quê) e a última vez que o robô refez com as fotos.
+ * null sem site do modelo novo ou fora dos nichos do motor novo.
+ */
+function infoFotos(lead, now = Date.now()) {
+  const p = lead && lead.previa;
+  if (!p || p.versao !== 2 || !p.projeto || !motor.ligado(lead)) return null;
+  const n = fotosReais.novidades(lead);
+  const vistas = vistasDe(lead);
+  const pendentes = n.aprovadas.filter(f => !vistas.has(f.id));
+  const rf = lead.refazerFotos || null;
+  // As fotos novas que o robô vai usar (novasPeloRobo): ele espera 30 minutos sem novidade (e nenhuma em análise) e
+  // refaz no máximo 1 vez por dia. As outras ficam com você (Refazer site)
+  const doRobo = pendentes.length > 0 && podeRefazerFotos(lead, now) && novasPeloRobo(lead, pendentes);
+  const comEspera = Boolean(n.analisando || now - n.ultima < ESPERA_FOTOS_MS);
+  return {
+    marca: fotosVivo.comFotosReais(p.projeto),
+    autorizadas: (p.fotos || []).filter(f => f && f.real).length,
+    google: (p.fotos || []).filter(f => f && !f.real).length,
+    novas: pendentes.length,
+    esperandoNovidade: doRobo && comEspera,
+    amanha: doRobo && !comEspera && tentouHoje(lead, now),
+    espera: PORQUE_FOTOS[esperaFotos(lead, now)] || '',
+    robo: rf && !rf.copia ? { resultado: rf.resultado || '', em: rf.tentadoEm || null, motivo: rf.motivo || '', porque: rf.porque || '', aprovar: esperaSuaAprovacao(lead) } : null,
+    refazendo: Boolean(rf && rf.copia)
+  };
+}
+
 /** O motor novo na aba Aprovar: quantos sites esperam ser refeitos e a cota do dia (null sem nenhum nicho ligado). */
 function painelMotor(now = Date.now()) {
   if (!motor.LIGADOS.size) return null;
@@ -1605,6 +1774,7 @@ function painelMotor(now = Date.now()) {
     nichos: [...motor.LIGADOS], esperando: leads.all().filter(l => esperaMotorNovo(l, now)).length,
     nota: leads.all().filter(l => esperaNota(l, now)).length, // os sites com 8 esperando a correção nova
     qualidade: leads.all().filter(l => esperaQualidade(l, now)).length, // os sites esperando o ciclo de qualidade pelo robô
+    fotos: leads.all().filter(l => esperaFotos(l, now)).length, // os sites esperando ser refeitos com as fotos reais
     metodologiaNova: ciclo.metodologiaNova(),
     hoje: refeitosHoje(now), porDia: refazerPorDia()
   };
@@ -1625,6 +1795,11 @@ const REFAZER = {
   refazerQualidade: {
     motivo: 'manual', tipo: 'qualidade', nome: 'a metodologia nova', novo: (p) => Boolean(p.projeto), soMelhor: true,
     feito: 'Refeito com a metodologia nova (avaliação com evidências, correção do que ficou abaixo do padrão e confirmação). O link continua o mesmo.'
+  },
+  // As fotos reais (a marca fotos: 2): o site novo precisa sair com a marca (só fotos da própria empresa)
+  refazerFotos: {
+    motivo: 'fotos', tipo: 'fotos_reais', nome: 'as fotos reais', novo: (p) => fotosVivo.comFotosReais(p.projeto),
+    feito: 'Refeito com as fotos reais da empresa: só fotos da própria empresa, no lugar certo e com o crédito do Google, e nenhuma imagem de banco. O link continua o mesmo.'
   },
   refazerNota: {
     motivo: 'nota', tipo: 'nota_nova', nome: 'a correção nova', novo: (p) => Boolean(DNA.criativoDe(p.projeto)), soMelhor: true,
@@ -1737,7 +1912,7 @@ function voltarCopia(lead, motivo, marca = 'refazerPadrao') {
 }
 
 module.exports = {
-  base, configurada, ligada, aprovarAntes, sitesPorDia, sitesHoje, limiteDoDia, valida, pronta, desativada, urlPublica, urlDe, urlEnviavel, urlPainel, urlPainelEnviavel, previaDoLink, porSlug, escolherFotos,
+  base, configurada, ligada, aprovarAntes, sitesPorDia, sitesHoje, limiteDoDia, valida, pronta, desativada, urlPublica, urlDe, urlEnviavel, urlPainel, urlPainelEnviavel, previaDoLink, previaDoLinkComMiniatura, miniaturaDoLink, porSlug, escolherFotos,
   preparar, montando, criando: montando, prepararTudo, validarLink, revalidar, iniciar, limparVencidas,
   aprovada, aprovar, desaprovar, desativar, reativar, exportar, registrarAbertura, registrarAberturaPainel, registrarEnvio, arquivoCaptura, info, evento, estruturar, recentesArte,
   status, statusMontado, liberacao, textoLiberacao,
@@ -1745,6 +1920,7 @@ module.exports = {
   REFAZER_POR_DIA, refazerPorDia, refeitosHoje, esperaMotorNovo, proximaMotorNovo, painelMotor, refazerComMotor, limitesSemBanco,
   esperaNota, proximaNota, refazerComNota, melhorQue, RODADA_EXTRA,
   qualidade, versoes, esperaQualidade, proximaQualidade, qualidadePeloRobo, refazer, conferenciaGuardada,
+  ESPERA_FOTOS_MS, fotosNovas, esperaFotos, proximaFotos, refazerComFotos, esperaSuaAprovacao, infoFotos,
   arquivoCapturaVersao: (lead, n, nome) => ciclo.arquivoCapturaVersao(lead, n, nome),
   pagina: (lead) => pagina.pagina(lead, { base: base() }),
   css: (lead) => pagina.css(lead),

@@ -15,8 +15,11 @@
  *    fotos e o ponto de foco;
  * 6. Sem a marca, as páginas de sempre (as travas: test/regressao*.js);
  * 7. As instruções da IA sem o banco de imagens (as de sempre iguais, o mesmo cache), o avaliador com o que se vê em
- *    cada autorizada e o corretor (a capa só entre as autorizadas que servem de abertura; o foco da capa autorizada).
- * As fotos "autorizadas" aqui são só dados (nenhum arquivo e nenhuma empresa real).
+ *    cada autorizada e o corretor (a capa só entre as autorizadas que servem de abertura; o foco da capa autorizada);
+ * 8. O .zip do site oficial (só as autorizadas que a página usa, nada do Google, o registro da autorização no LEIA-ME,
+ *    a pergunta "publicar sem fotos" sem nenhuma autorizada; sem a marca, como antes) e a miniatura do WhatsApp (a
+ *    mesma foto da prévia do link, só autorizada; sem ela, nenhuma).
+ * As fotos "autorizadas" aqui são dados e imagens geradas (nenhuma empresa real).
  */
 const fs = require('fs');
 const os = require('os');
@@ -446,5 +449,147 @@ console.log('\n7. As instruções da IA, o avaliador e o corretor com as fotos r
     pc.includes('autorizada pela empresa') && pc.includes('do Google (você não vê; nunca com texto por cima)') && pc.includes('O que se vê nas autorizadas') && pc.includes('Sala de espera clara 1'));
 }
 
-console.log(`\n${ok} ok, ${falhas} falhas`);
-process.exit(falhas ? 1 : 0);
+// ─── 8. O .zip (site oficial) e a miniatura do WhatsApp ───────────────────────
+/** Lê os arquivos de um .zip sem compressão (como o kit.makeZip grava); com bin, os bytes de cada arquivo. */
+function lerZip(buf, { bin = false } = {}) {
+  const arquivos = {};
+  let i = 0;
+  while (i + 30 <= buf.length && buf.readUInt32LE(i) === 0x04034b50) {
+    const tam = buf.readUInt32LE(i + 18);
+    const nl = buf.readUInt16LE(i + 26);
+    const x = buf.readUInt16LE(i + 28);
+    const nome = buf.slice(i + 30, i + 30 + nl).toString('utf8');
+    const ini = i + 30 + nl + x;
+    arquivos[nome] = bin ? buf.slice(ini, ini + tam) : buf.slice(ini, ini + tam).toString('utf8');
+    i = ini + tam;
+  }
+  return arquivos;
+}
+
+async function secao8() {
+  console.log('\n8. O .zip (site oficial) e a miniatura do WhatsApp');
+  const sharp = require('sharp');
+  const storage = require('../src/storage');
+  const fotosReais = require('../src/fotos-reais');
+  const exportador = require('../src/site/exportar');
+  const previa = require('../src/previa');
+  const { consultorios } = require('../src/agenda/contas');
+  const dadosFR = storage.read('fotos-reais', { empresas: {}, chave: '' });
+  const imagem = (w, h, cor, tipo) => sharp({ create: { width: w, height: h, channels: 3, background: cor } })[tipo]().toBuffer();
+  // Por onde veio cada foto, só para o registro no LEIA-ME (a 1ª: o dono, com as pessoas autorizadas)
+  const ORIGENS = ['dono', 'gbp', 'painel'];
+  const corDe = (i) => 30 + i * 20;
+  /** Guarda as autorizadas do caso como fotos da empresa (aprovadas, salvo status), com os arquivos de cada uma (cada foto numa cor). */
+  async function guardar(lead, entrada, { status = {} } = {}) {
+    const pasta = fotosReais.pastaDe(lead.id);
+    fs.mkdirSync(pasta, { recursive: true });
+    const fotos = [];
+    for (const [i, r] of entrada.reais.entries()) {
+      const cor = { r: corDe(i), g: 90, b: 140 };
+      for (const w of [480, 800, 1200]) fs.writeFileSync(path.join(pasta, `${r.id}-${w}.webp`), await imagem(w, Math.round(w * r.h / r.w), cor, 'webp'));
+      fs.writeFileSync(path.join(pasta, `${r.id}-link.jpg`), await imagem(1200, 800, cor, 'jpeg'));
+      const origem = ORIGENS[i % 3];
+      const por = origem === 'painel' ? 'gbl' : origem;
+      fotos.push({
+        id: r.id, em: AGORA.toISOString(), origem, status: status[r.id] || 'aprovada', w: r.w, h: r.h, larguras: [480, 800, 1200],
+        autorizacao: {
+          versao: 1, por, em: AGORA.toISOString(), texto: fotosReais.AUTORIZACAO[por], pessoas: i === 0,
+          ...(i === 0 ? { pessoasEm: AGORA.toISOString() } : {}), ...(origem === 'dono' ? { nome: 'Responsável Fictício' } : {})
+        },
+        funcao: r.funcao, categoria: r.categoria, alt: r.alt, analise: r.analise, medidas: r.medidas
+      });
+    }
+    dadosFR.empresas[lead.id] = { fotos, link: null, dono: { dia: '', n: 0 } };
+    storage.save('fotos-reais');
+  }
+  async function oficial(lead) {
+    if (lead.segment !== 'odontologia') return;
+    const { conta } = await consultorios.ativar(lead, { consultorio: { responsavel: 'Helena Prado Costa', cro: 'MG 23456' } });
+    lead.oficial = { codigo: conta.codigo };
+  }
+  const texto = (lead) => `Oi! Fiz uma demonstração do site: ${previa.base()}/p/${lead.previa.slug}`;
+  const nichos = Object.keys(BASE);
+  let k = 80;
+  for (const nicho of nichos) {
+    // Fotos misturadas: o .zip leva só as autorizadas que a página usa, com o registro da autorização de cada uma
+    const { lead, entrada, escolha } = montar(nicho, 'misturadas', ++k);
+    await guardar(lead, entrada);
+    await oficial(lead);
+    const r = await exportador.exportar(lead, { agora: AGORA });
+    const z = lerZip(r.zip);
+    const html = z['index.html'];
+    const leia = z['LEIA-ME.txt'];
+    const pedidas = [...new Set((html + z['assets/tema.css']).match(/fotos\/[a-f0-9]{12}-\d{3,4}\.webp/g) || [])];
+    const usadas = [...new Set(pedidas.map(a => a.slice(6, 18)))];
+    const problemas = [];
+    if (!usadas.length) problemas.push('nenhuma foto autorizada na página');
+    for (const a of pedidas) if (!(a in z)) problemas.push(`${a} pedida e fora do .zip`);
+    if (Object.keys(z).some(a => /^fotos\/foto-/.test(a)) || /\/foto\/\d+\/|googleusercontent|gbl-google-fotos|og:image/.test(html)) problemas.push('algo do Google ou a prévia do link no site oficial');
+    if (usadas.some(id => !escolha.fotos.some(f => f.real === id))) problemas.push('uma foto que não é do site');
+    if (!leia.includes('FOTOS AUTORIZADAS PELA EMPRESA') || /vieram do Google Maps/.test(leia)) problemas.push('LEIA-ME sem a seção das autorizadas ou com "vieram do Google Maps"');
+    const reg = fotosReais.registros(lead, usadas);
+    for (const f of reg) if (!leia.includes(`"${f.alt}"`) || !leia.includes(f.texto)) problemas.push(`LEIA-ME sem o registro de ${f.id}`);
+    if (!reg.some(f => f.origem === 'dono') || !leia.includes('enviada pelo dono na página de fotos da empresa (autorizada por Responsável Fictício)')) problemas.push('LEIA-ME sem quem autorizou');
+    if (!reg.some(f => f.pessoas) || !leia.includes('as pessoas que aparecem autorizaram o uso da imagem (registrado em 09/12/2026)')) problemas.push('LEIA-ME sem a autorização das pessoas');
+    if (!leia.includes(fotosReais.AUTORIZACAO.dono)) problemas.push('LEIA-ME sem o texto da autorização do dono');
+    if (!/do Google que a demonstração mostra (fica|ficam) de fora/.test(leia)) problemas.push('LEIA-ME sem o aviso das fotos do Google de fora');
+    check(`${nicho}: o .zip leva só as ${usadas.length} autorizadas usadas (nos tamanhos pedidos), nada do Google, e o LEIA-ME com o registro de cada uma`, !problemas.length, lista(problemas));
+
+    // A miniatura do WhatsApp: a mesma foto da prévia do link da página (a capa autorizada), pequena
+    const capa = escolha.capa ? escolha.fotos[escolha.capa - 1] : null;
+    const og = (pagina.pagina(lead, { base: previa.base() }).match(/property="og:image" content="[^"]*\/a\/([a-f0-9]{12})-link\.jpg"/) || [])[1] || '';
+    const lp = await previa.previaDoLinkComMiniatura(lead, texto(lead));
+    const meta = lp && lp.jpegThumbnail ? await sharp(lp.jpegThumbnail).metadata() : null;
+    const cor = lp && lp.jpegThumbnail ? (await sharp(lp.jpegThumbnail).stats()).channels[0].mean : -99;
+    const iCapa = entrada.reais.findIndex(x => capa && x.id === capa.real);
+    check(`${nicho}: a miniatura do WhatsApp é a foto da prévia do link (a capa autorizada), em JPEG de 192 px, e o resto da prévia igual`,
+      capa && capa.real && og === capa.real && meta && meta.format === 'jpeg' && meta.width === 192 && Math.abs(cor - corDe(iCapa)) <= 4 &&
+      JSON.stringify({ ...lp, jpegThumbnail: undefined }) === JSON.stringify(previa.previaDoLink(lead, texto(lead))), JSON.stringify({ og, capa: capa && capa.real, meta: meta && [meta.format, meta.width], cor }));
+
+    // A capa desaprovada: sai do .zip, da página e da miniatura (nada quebrado)
+    dadosFR.empresas[lead.id].fotos.find(f => f.id === capa.real).status = 'revisar';
+    const r2 = await exportador.exportar(lead, { agora: AGORA });
+    const z2 = lerZip(r2.zip);
+    const soReais = fotosVivo.hidratar(lead, null, { aprovadas: fotosReais.idsAprovados(lead) }).lead;
+    const og2 = (pagina.pagina(soReais, { base: previa.base() }).match(/property="og:image" content="[^"]*\/a\/([a-f0-9]{12})-link\.jpg"/) || [])[1] || '';
+    const lp2 = await previa.previaDoLinkComMiniatura(lead, texto(lead));
+    const cor2 = lp2.jpegThumbnail ? (await sharp(lp2.jpegThumbnail).stats()).channels[0].mean : -99;
+    check(`${nicho}: a capa desaprovada sai do .zip e da página, e a miniatura passa a ser a da prévia do link nova (ou nenhuma), nunca a dela`,
+      !Object.keys(z2).some(a => a.includes(capa.real)) && !z2['index.html'].includes(capa.real) && !soReais.previa.fotos.some(f => f.real === capa.real) &&
+      og2 !== capa.real && Boolean(lp2.jpegThumbnail) === Boolean(og2) && (!og2 || Math.abs(cor2 - corDe(entrada.reais.findIndex(x => x.id === og2))) <= 4),
+      JSON.stringify({ og2, cor2, zip: Object.keys(z2).filter(a => a.startsWith('fotos/')) }));
+    dadosFR.empresas[lead.id].fotos.find(f => f.id === capa.real).status = 'aprovada';
+
+    // Sem nenhuma foto autorizada: o .zip só sai com a sua confirmação ("publicar sem fotos")
+    const semReais = montar(nicho, 'so_google', ++k).lead;
+    await oficial(semReais);
+    let erro = null;
+    try { await exportador.exportar(semReais, { agora: AGORA }); } catch (e) { erro = e; }
+    const r3 = await exportador.exportar(semReais, { agora: AGORA, semFotos: true });
+    const z3 = lerZip(r3.zip);
+    check(`${nicho}: sem foto autorizada, o .zip pede a confirmação (409 sem_fotos) e, com ela, sai sem fotos, com o aviso das do Google`,
+      erro && erro.status === 409 && erro.codigo === 'sem_fotos' && /Publicar sem fotos\?/.test(erro.message) &&
+      !Object.keys(z3).some(a => a.startsWith('fotos/')) && !z3['LEIA-ME.txt'].includes('FOTOS AUTORIZADAS PELA EMPRESA') && /fotos do Google que a demonstração mostra/.test(z3['LEIA-ME.txt']),
+      erro ? `${erro.status} ${erro.codigo}` : 'sem erro');
+    const lp3 = await previa.previaDoLinkComMiniatura(semReais, texto(semReais));
+    check(`${nicho}: sem foto autorizada, a mensagem sai sem miniatura (como antes)`, lp3 && !('jpegThumbnail' in lp3) && (await previa.miniaturaDoLink(semReais)) === null);
+  }
+
+  // Sem a marca: o .zip de sempre (sem a pergunta) e a prévia do link de sempre
+  const { lead } = montar('barbearia', 'misturadas', ++k);
+  const sem = copia(lead);
+  delete sem.previa.projeto.criativo.fotos;
+  sem.previa.fotos = sem.previa.fotos.filter(f => !f.real);
+  const r = await exportador.exportar(sem, { agora: AGORA });
+  const z = lerZip(r.zip);
+  const lp = await previa.previaDoLinkComMiniatura(sem, texto(sem));
+  check('sem a marca: o .zip sai sem a pergunta (as fotos do Google de fora, como antes) e a prévia do link sem miniatura',
+    !Object.keys(z).some(a => a.startsWith('fotos/')) && /fotos do Google que a demonstração mostra/.test(z['LEIA-ME.txt']) && !z['LEIA-ME.txt'].includes('FOTOS AUTORIZADAS') &&
+    JSON.stringify(lp) === JSON.stringify(previa.previaDoLink(sem, texto(sem))));
+  check('fotosDoZip: um site antigo sai com "todas" de fora (o mesmo caminho de antes)', exportador.fotosDoZip(sem).fora === 'todas' && exportador.fotosDoZip({ previa: { fotos: [] } }).fora.length === 0);
+}
+
+secao8().catch(e => { check('8. o .zip e a miniatura rodam', false, e.stack); }).then(() => {
+  console.log(`\n${ok} ok, ${falhas} falhas`);
+  process.exit(falhas ? 1 : 0);
+});

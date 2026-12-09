@@ -103,6 +103,39 @@ function aprovadas(lead) {
   return e ? e.fotos.filter(f => f.status === 'aprovada').map(f => ({ ...paraTela(f, lead), medidas: f.medidas, analise: f.analise })) : [];
 }
 
+/**
+ * Para o robô que refaz o site com as fotos novas (src/previa.js esperaFotos): as aprovadas (id e origem), o momento
+ * da última novidade nas fotos da empresa (envio, análise ou revisão sua, em ms) e se alguma ainda está em análise.
+ */
+function novidades(lead) {
+  const e = lead && empresa(lead.id);
+  const fotos = e ? e.fotos : [];
+  const t = (v) => { const n = Date.parse(v || ''); return Number.isFinite(n) ? n : 0; };
+  return {
+    aprovadas: fotos.filter(f => f.status === 'aprovada').map(f => ({ id: f.id, origem: f.origem })),
+    ultima: fotos.reduce((m, f) => Math.max(m, t(f.em), t(f.analisadaEm), t(f.revisada && f.revisada.em)), 0),
+    analisando: fotos.some(f => f.status === 'analisando')
+  };
+}
+
+/**
+ * O registro da autorização das fotos que o site oficial leva (o LEIA-ME do .zip: src/site/exportar.js), na ordem dos
+ * ids: a função no site, o texto alternativo, por onde veio, quem autorizou e quando, o texto aceito e a autorização
+ * das pessoas que aparecem.
+ */
+function registros(lead, ids = []) {
+  const e = lead && empresa(lead.id);
+  if (!e) return [];
+  return ids.map(id => e.fotos.find(f => f.id === id)).filter(Boolean).map(f => {
+    const a = f.autorizacao || {};
+    return {
+      id: f.id, origem: f.origem || 'painel', funcao: funcaoDe(f, lead.segment), alt: altDe(f),
+      por: a.por || '', nome: a.nome || '', em: a.em || f.em || '', versao: a.versao || 0, texto: a.texto || '',
+      pessoas: Boolean(a.pessoas), pessoasEm: a.pessoasEm || ''
+    };
+  });
+}
+
 /** Os ids das fotos aprovadas da empresa (a página confere a cada visita: a foto desaprovada ou removida sai). */
 function idsAprovados(lead) {
   const e = lead && empresa(lead.id);
@@ -407,7 +440,7 @@ async function esperarAnalises() {
 
 module.exports = {
   LIMITES, LINK_DIAS, STATUS, AUTORIZACAO, ID,
-  listar, aprovadas, idsAprovados, arquivo, arquivoMaisProximo, adicionar, analisar, analisarDeNovo, atualizar, remover, apagarDaEmpresa,
+  listar, aprovadas, novidades, registros, idsAprovados, arquivo, arquivoMaisProximo, adicionar, analisar, analisarDeNovo, atualizar, remover, apagarDaEmpresa,
   linkAtual, criarLink, cancelarLink, conferirToken, doDono, limiteDoDono, pastaDe, categoriaDe, altDe, funcaoDe,
   midiasImportadas, pendentes, esperarAnalises
 };

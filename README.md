@@ -260,9 +260,10 @@ O que a conferência não verificou conta como falha. Por isso, os sites feitos 
 - **Nada de avaliações:** o site não mostra nota, estrelas, quantidade de avaliações, elogios nem depoimentos. A IA lê as avaliações só para conhecer a empresa e escreve o que aprendeu como fato dela (ex.: "atendemos crianças desde bebê"). As prévias feitas antes desta regra também saem limpas, porque a página é montada na hora.
 - **Horário num lugar só:** o horário de funcionamento aparece uma vez, na tabela do cartão de localização (fora dele, nem nos benefícios, nem no Sobre, nem nas perguntas, nem no rodapé). Na abertura, pode aparecer só a linha "Hoje: …".
 - **Fotos:**
-  - sem foto boa, a abertura é tipográfica. Nos sites novos, o título ganha um painel com uma ilustração do ramo desenhada pelo sistema, que nunca é foto (veja [Qualidade dos sites](#qualidade-dos-sites)). Na odontologia, pode entrar uma imagem ilustrativa marcada (veja **Imagens ilustrativas**);
-  - nunca é usada foto de outra empresa, e foto de banco de imagens só na odontologia, sempre com o selo "Imagem ilustrativa";
-  - na odontologia, nenhuma foto do Google com paciente, boca, procedimento ou antes e depois.
+  - nos sites novos dos 3 nichos do motor novo, só fotos da própria empresa: primeiro as autorizadas por ela, depois as do Google ao vivo, e nenhuma foto de banco (veja [Fotos reais nos sites](#fotos-reais-nos-sites));
+  - sem foto boa, a abertura é tipográfica. Nos sites novos, o título ganha um painel com uma ilustração do ramo desenhada pelo sistema, que nunca é foto (veja [Qualidade dos sites](#qualidade-dos-sites)). Nos sites de odontologia feitos antes das fotos reais, pode entrar uma imagem ilustrativa marcada (veja **Imagens ilustrativas**);
+  - nunca é usada foto de outra empresa; foto de banco de imagens, só nos sites de odontologia feitos antes das fotos reais, sempre com o selo "Imagem ilustrativa";
+  - na odontologia, do Google entram só as fotos publicadas pela própria clínica, e foto de paciente ou de resultado de tratamento nunca é aprovada entre as autorizadas.
 
 **Aba Aprovar** (em WhatsApp automático, com contador):
 - **Preparar a próxima:** monta o site da próxima empresa da fila. Com o robô ligado, ele mesmo mantém até 5 empresas prontas à frente.
@@ -290,7 +291,7 @@ O que a conferência não verificou conta como falha. Por isso, os sites feitos 
 
 **Exportar (.zip):** para quando a empresa fechar. O arquivo traz:
 - a **versão oficial** do site: sem a faixa da GBL, com o WhatsApp e o telefone de verdade e liberada para o Google;
-- o estilo, o script e as fontes (e as fotos autorizadas pela empresa, quando houver). As fotos do Google não vão: a regra do Google não permite copiar as fotos para outro site, e o site oficial se ajusta sem elas;
+- o estilo, o script e as fontes, e as fotos autorizadas pela empresa que a página usa, com o registro da autorização de cada uma no `LEIA-ME` (veja [Fotos reais nos sites](#fotos-reais-nos-sites)). As fotos do Google não vão: a regra do Google não permite copiar as fotos para outro site, e o site oficial se ajusta sem elas. Num site novo sem nenhuma foto autorizada, o botão pergunta antes se pode publicar sem fotos;
 - um `LEIA-ME`, que explica como:
   - subir o site na Hostinger (`public_html`);
   - colocar as fotos oficiais da empresa;
@@ -766,6 +767,8 @@ O que é de estrutura o sistema corrige sozinho e confere de novo, sem gastar IA
 ### Imagens ilustrativas (banco do sistema)
 
 Sem foto boa da clínica, o site usa o **banco de imagens ilustrativas** que já vem no sistema: 37 fotos do Pexels (uso comercial liberado, sem custo), escolhidas e conferidas uma a uma, em `src/site/ilustrativas/odontologia/`. Nenhuma visita ao site chama o Pexels.
+
+**Nos sites novos, com as fotos reais** (veja [Fotos reais nos sites](#fotos-reais-nos-sites)), o banco não entra: sem foto boa da clínica, os momentos e os tratamentos ficam com ícones e tipografia. O robô refaz as demonstrações ainda não enviadas que usam o banco. As regras abaixo valem para os sites feitos antes:
 - **Sempre com o selo "Imagem ilustrativa"** no canto da foto. O rodapé avisa: "Imagens ilustrativas: banco Pexels. Elas não mostram o consultório, a equipe nem resultados de tratamento."
 - **Onde nunca aparecem:** no lugar do dentista ou da equipe, na galeria **Estrutura** e como resultado de tratamento. Os cartões de estética (clareamento, lentes, facetas) só mostram objetos, como a escala de cor. Quando a empresa tem o nome de um dentista, nenhuma ilustrativa mostra um profissional, para ninguém achar que é ele.
 - **Ficaram de fora na escolha:** antes e depois, boca aberta de perto, procedimento, marca e texto na foto.
@@ -854,7 +857,7 @@ As regras do Google Maps Platform só permitem guardar o **Place ID** de cada em
 - **Nos sites de demonstração**, as fotos do Google aparecem **ao vivo**: a cada visita, o sistema pede a lista de fotos ao Google (consulta sem custo) e o navegador de quem abre vai direto à foto no Google. Nada fica guardado no servidor, e a chave do Google nunca sai dele.
 - **Cada foto leva o crédito**: "Google Maps", quem publicou (com o link do perfil) e o link para denunciar a foto. O crédito fica num selo por cima da foto, num canto livre da parte que aparece (longe de textos, botões e outras fotos), sem mudar o desenho da página. Em foto estreita, o selo quebra em duas linhas; em foto pequena, mostra "Google Maps" e um botão **+** que abre o crédito inteiro, com os links (Esc ou um toque fora fecha). Na foto ampliada, ele aparece na legenda.
 - **A IA não vê as fotos do Google.** O lugar de cada foto no site vem só do tamanho e da orientação dela. O texto alternativo é neutro ("Foto 2 de <empresa>").
-- **Fora do site:** as fotos do Google não vão no .zip do site, nos dados da empresa nem na miniatura do link no WhatsApp (a mensagem leva uma prévia do link feita pelo sistema, com o título e a descrição da página).
+- **Fora do site:** as fotos do Google não vão no .zip do site, nos dados da empresa nem na miniatura do link no WhatsApp (a mensagem leva uma prévia do link feita pelo sistema, com o título e a descrição da página; a miniatura, só com a foto de abertura autorizada pela empresa).
 - **Se a foto sumir do Google** (ou o Google estiver fora do ar), o site sai sem ela, sem imagem quebrada.
 - **A conferência do sistema** (as capturas que vão para a IA avaliar) recebe blocos cinza no lugar das fotos do Google, sem pedir nada ao Google. Robôs (buscadores e leitores de link) não recebem as fotos.
 - **Na ficha**, o botão **Ver fotos do Google (ao vivo)** mostra as fotos na hora, com o crédito.
@@ -867,7 +870,7 @@ As regras do Google Maps Platform só permitem guardar o **Place ID** de cada em
 
 ## Fotos da empresa (autorizadas)
 
-Fotos reais que a própria empresa autorizou, em todos os nichos: enviadas por você, pelo dono (por um link) ou importadas do Perfil da Empresa no Google, com a permissão do dono. Cada foto passa por uma análise técnica e pela IA e fica com um status. **Nesta versão, as fotos aprovadas ficam guardadas: os sites passam a usá-las na próxima atualização.** As fotos do Google, que qualquer pessoa publica, não entram aqui (veja [Fotos do Google ao vivo](#fotos-do-google-ao-vivo)).
+Fotos reais que a própria empresa autorizou, em todos os nichos: enviadas por você, pelo dono (por um link) ou importadas do Perfil da Empresa no Google, com a permissão do dono. Cada foto passa por uma análise técnica e pela IA e fica com um status. Os sites novos usam as fotos aprovadas, e o robô refaz os sites que ganham fotos novas (veja [Fotos reais nos sites](#fotos-reais-nos-sites)). As fotos do Google, que qualquer pessoa publica, não entram aqui (veja [Fotos do Google ao vivo](#fotos-do-google-ao-vivo)).
 
 O bloco **Fotos autorizadas pelo consultório**, da odontologia, continua como está: ele vale para o site oficial do consultório (fotos e retratos).
 
@@ -937,6 +940,55 @@ Para ligar:
 
 Sem essas variáveis, o botão não aparece, e nada muda.
 
+## Fotos reais nos sites
+
+Os sites novos dos 3 nichos do motor novo (odontologia, barbearia e pizzaria) mostram **só fotos da própria empresa**, cada uma no lugar certo e com um texto que combina com ela. Nada de foto de banco, foto gerada ou foto de outra empresa. Os sites feitos antes desta regra continuam como estão; os que ainda não foram enviados, o robô refaz (veja abaixo).
+
+**De onde vêm as fotos, nesta ordem:**
+1. **As fotos autorizadas** pela empresa e aprovadas (até 12). Elas chegam por 3 caminhos: enviadas por você na ficha, mandadas pelo dono pelo link ou importadas do Perfil da Empresa no Google (veja [Fotos da empresa (autorizadas)](#fotos-da-empresa-autorizadas)).
+2. **As fotos do Google**, ao vivo e com o crédito (até 8), dentro das regras do Google (veja [Fotos do Google ao vivo](#fotos-do-google-ao-vivo)). Na odontologia, só as publicadas pela própria clínica. Se alguma autorizada veio do Perfil da Empresa, saem as do Google publicadas pela empresa, porque seriam as mesmas fotos.
+- No máximo 14 fotos por site, sem fotos quase iguais e sem repetir a mesma foto em duas seções.
+
+**Como o site usa as fotos:**
+- **A IA vê só as autorizadas** (uma cópia pequena, sem os dados da câmera), com o que a análise viu em cada uma. Ela escreve só o que dá para ver na foto e o que está na ficha. As fotos do Google vão só como dados (tamanho e orientação).
+- **A abertura** usa a melhor foto autorizada deitada (1000 px ou mais e nota 6 ou mais), com o texto por cima só no lado calmo da foto. Com foto do Google, a foto fica ao lado do texto, nunca por baixo dele. Sem foto boa, a abertura é tipográfica, com a ilustração do ramo.
+- **Cada foto no seu lugar**, pela função que a análise deu (você pode trocar na ficha): a equipe no "sobre", os serviços nos cortes da barbearia, a estrutura no ambiente e a fachada na localização. O logotipo não entra na galeria: ele dá até 3 cores para o site, com o contraste conferido.
+- **Odontologia:** sem imagens do banco. Os momentos e os tratamentos sem foto ficam com ícones e tipografia.
+- **Localização:** a foto da fachada autorizada. Sem ela, o endereço e o botão do mapa.
+- **Formato:** WebP em 480, 800 e 1200 px (`srcset`), com largura e altura. A foto da abertura carrega primeiro e as outras, quando aparecem na tela.
+- **Prévia do link** (WhatsApp e redes sociais): a foto da abertura autorizada. Sem ela, a prévia sai sem imagem. A mensagem do WhatsApp leva a mesma foto como miniatura (192 px). Foto do Google nunca vai na prévia nem na miniatura.
+- **Foto removida ou desaprovada** depois sai do site na hora, sem imagem quebrada.
+- **A conferência** confere o crédito em cada foto do Google, nenhum texto por cima delas, nenhuma foto de banco e nenhuma repetida. Ela também passa pelo site uma vez sem as fotos do Google, para provar que o desenho se sustenta sem elas. A avaliação confere se cada texto combina com o que se vê na foto.
+
+**O site oficial (.zip):**
+- leva só as fotos autorizadas que a página usa, nos tamanhos que ela pede (`fotos/<id>-<largura>.webp`), já sem os dados da câmera e da localização, e nenhuma foto do Google;
+- o `LEIA-ME` traz a seção **Fotos autorizadas pela empresa**, com cada foto: a função no site, o texto alternativo, por onde veio, quem autorizou e quando, a autorização das pessoas que aparecem e o texto da autorização;
+- para tirar uma foto: **Remover** no bloco **Fotos da empresa** da ficha e exporte o .zip de novo;
+- **publicar sem fotos:** um site novo sem nenhuma foto autorizada não exporta direto. O botão **Exportar (.zip)** pergunta antes: "Este site não tem nenhuma foto autorizada pela empresa. O site oficial sai sem fotos, porque as do Google não podem ir para outro site. Publicar sem fotos?". O .zip só sai com o seu OK.
+
+**O robô que refaz com as fotos reais** (com o envio automático ligado): um site por vez, na mesma cota do dia dos outros "refazer" (até 5 por dia e no máximo metade do limite de sites do dia). Antes, ele guarda uma cópia do site, que volta se algo der errado, e o link continua o mesmo. A ordem:
+1. **Fotos novas:** a empresa mandou fotos depois do site.
+   - O robô espera 30 minutos sem foto nova (e nenhuma em análise), para refazer uma vez só, e refaz no máximo 1 vez por dia por site.
+   - O site refeito volta para a sua aprovação: nenhuma mensagem sai antes dela.
+   - Ele não refaz sozinho o site que você aprovou, o de mensagem editada por você nem o que está fora do robô. A ficha mostra as fotos fora do site, e **Refazer site** fica com você.
+   - Site já enviado só é refeito com foto que o próprio dono mandou (pelo link ou pelo Perfil da Empresa), porque foi ele que pediu.
+2. **Odontologia com imagens do banco:** as demonstrações feitas antes desta regra, ainda não enviadas.
+3. **Os outros sites do motor novo** feitos antes desta regra, ainda não enviados.
+- Em cada grupo, os da fila do robô vêm primeiro, depois os mais antigos. Nos grupos 2 e 3, cada site tem uma tentativa só: se não der, o site anterior continua.
+- Os sites de antes do motor novo ficam com o "refazer com o motor novo", que já sai com as fotos reais.
+- No modo automático, o site que espera ser refeito não sai sozinho antes disso.
+- **Na ficha** (bloco **Fotos da empresa**): quantas fotos autorizadas e do Google o site usa, as fotos novas ainda fora do site, "na fila para refazer" (e por quê), a espera de 30 minutos, "site refeito com as fotos" (com "espera a sua aprovação") ou "não deu para refazer; o site anterior continua". **Na aba Aprovar:** quantos sites esperam.
+
+**Custos:**
+- **Fotos do Google:** cerca de US$ 7 por 1.000 fotos mostradas, e as primeiras 1.000 do mês são grátis. Com o limite de 300 por dia, no máximo cerca de US$ 56 por mês. Na prática, menos: só carregam as fotos que aparecem na tela. A lista de fotos, a conferência e os robôs não pagam.
+- **Análise de cada foto autorizada:** cerca de US$ 0,02.
+- **Montar ou refazer um site:** parecido com antes. A IA volta a ver fotos, agora só as autorizadas.
+
+**O que você precisa configurar:**
+- **A chave do Google** de sempre (`GOOGLE_PLACES_API_KEY`, na Railway), com a **Places API (New)** ativa: ela serve a busca de empresas e as fotos ao vivo (veja [Chave do Google](#chave-do-google-places-api)). Recomendado: um alerta de gasto na conta de cobrança do Google Cloud.
+- **Opcional:** o Perfil da Empresa no Google (veja [Importar do Perfil da Empresa no Google](#importar-do-perfil-da-empresa-no-google-opcional)).
+- Nada mais: as fotos autorizadas ficam na mesma pasta de dados (`DATA_DIR`) e usam a mesma IA.
+
 ## Rodar no computador (opcional)
 
 ```bash
@@ -999,6 +1051,8 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
   - o `test/fotos-google.js` confere as fotos do Google ao vivo, com um Google simulado: os campos pedidos, o redirecionamento, a conferência sem custo, os robôs, o nome de foto vencido, o limite do dia, nada guardado no disco, o crédito, a CSP, o WhatsApp sem miniatura e a limpeza feita uma vez só;
   - o `test/fotos-reais.js` confere as fotos autorizadas: formatos e recusas (inclusive HEIC), limites, a foto regravada sem EXIF nem GPS, os tamanhos, a nitidez, as repetidas, as regras da análise (com a IA simulada), as permissões dos arquivos e a fila;
   - o `test/fotos-dono.js` confere a página do dono com um servidor de verdade: link vencido, trocado e cancelado, envio de outra origem, os limites, o noindex e as rotas do painel;
+  - o `test/criativo-fotos.js` confere os sites com as fotos reais nos 3 nichos, em 6 casos (nenhuma foto, só do Google, só autorizadas, misturadas, muitas e poucas ou ruins): a escolha e a capa, nenhuma foto de banco, nenhum texto por cima de foto do Google, nenhuma foto repetida, o WebP com `srcset`, a prévia do link, as cores do logotipo com contraste, o .zip só com as autorizadas e o registro no LEIA-ME, o "publicar sem fotos", a miniatura do WhatsApp e, sem a marca, as páginas de sempre;
+  - o `test/fotos-refazer.js` confere o robô que refaz com as fotos reais: quem espera e em que ordem, a cota dividida com os outros "refazer", a espera de 30 minutos e o limite de 1 vez por dia das fotos novas, o site já enviado só com foto do dono, a cópia que volta (falha, projeto padrão, site com erro e reinício no meio), o envio automático esperando a sua aprovação e os dados da ficha;
   - o `test/gbp.js` confere a importação do Perfil da Empresa com um Google simulado: o PKCE, nenhum acesso guardado, o Place ID diferente recusado, o papel sem permissão recusado, nunca as fotos dos clientes e o acesso cancelado no fim.
 - O `test/consultorio-oficial.js` confere a versão oficial do consultório, também com um servidor de verdade:
   - ativação só com o responsável técnico e o CRO;

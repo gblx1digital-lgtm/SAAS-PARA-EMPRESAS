@@ -279,8 +279,9 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
  *   reason: not_connected | no_whatsapp | cancelado | error
  * antesDeEnviar: conferência feita logo antes de a mensagem sair, depois do "digitando..." (se
  * devolver falso, não envia: você pausou, a empresa respondeu ou saiu da fila nesse meio-tempo).
- * linkPreview: a prévia do link feita pelo sistema ({ 'canonical-url', 'matched-text', title, description }, sem
- * miniatura) ou null (sem prévia). Com ela, o WhatsApp não busca a página nem a imagem do link.
+ * linkPreview: a prévia do link feita pelo sistema ({ 'canonical-url', 'matched-text', title, description } e, só com
+ * foto autorizada pela empresa na abertura do site, a miniatura jpegThumbnail) ou null (sem prévia). Com ela, o
+ * WhatsApp não busca a página nem a imagem do link.
  */
 async function sendText(localDigits, text, { antesDeEnviar, linkPreview } = {}) {
   if (FAKE) return fake.send(localDigits, text, { antesDeEnviar, linkPreview });

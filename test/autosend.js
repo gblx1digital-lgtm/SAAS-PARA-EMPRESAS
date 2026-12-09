@@ -1467,7 +1467,11 @@ async function testesDaPrevia() {
     r = await c('POST', '/api/leads/emp-601/oficial/ativar', { consultorio: { responsavel: 'Helena Prado Costa', cro: 'SC 12345' } }); // dados fictícios
     check('exportar (consultório): ativa a versão oficial com o responsável técnico e o CRO', r.s === 200 && r.json.ficha.oficial.consultorio.cro === 'CRO-SC 12345' && r.json.senha,
       JSON.stringify(r.json).slice(0, 200));
-    const zr = await fetch(`${LOCAL}/api/leads/emp-601/previa/exportar.zip`, { headers: { Cookie: ck } });
+    // Site com as fotos reais (a marca) e nenhuma foto autorizada pela empresa: o .zip pergunta antes de sair sem fotos
+    r = await c('GET', '/api/leads/emp-601/previa/exportar.zip');
+    check('exportar: sem nenhuma foto autorizada pela empresa, o .zip pergunta antes ("Publicar sem fotos?", 409)',
+      r.s === 409 && (r.json || {}).codigo === 'sem_fotos' && /Publicar sem fotos\?/.test((r.json || {}).error || ''), JSON.stringify(r.json));
+    const zr = await fetch(`${LOCAL}/api/leads/emp-601/previa/exportar.zip?semFotos=1`, { headers: { Cookie: ck } });
     const zip = Buffer.from(await zr.arrayBuffer());
     const zs = zip.toString('latin1');
     check('exportar: .zip do site', zr.status === 200 && /application\/zip/.test(zr.headers.get('content-type') || '') && /site-clinica-sorriso-leve\.zip/.test(zr.headers.get('content-disposition') || '') &&
