@@ -91,4 +91,15 @@ function classesDoHtml(dna, { nicho, dobra, cabecalho, barra, c, capa = null }) 
   ].filter(Boolean).join(' ');
 }
 
-module.exports = { PESADOS, CONVITES, FAIXAS, DIRECOES_SOBRIAS, TEXTO_NA_FOTO, aceitaTexto, ogReal, mapaReal, tonsDaPagina, tomDaDobra, classesDoHtml };
+/**
+ * Sites com as fotos reais: o quadro do nicho na abertura (os próximos horários) vai para o bloco do texto quando
+ * ficaria por cima de uma foto do Google (a regra de exibição do Google: nada por cima da foto). Na colagem, ele cobre
+ * uma das fotos menores; nas outras composições, a capa. capa e extras: as fotos da abertura (as do contexto da página).
+ */
+function miniNoTexto(c, dobra, capa, extras = []) {
+  if (!c.fotos2) return false;
+  const doGoogle = (f) => Boolean(f) && !f.real;
+  return dobra === 'colagem' ? [capa, ...extras.slice(0, 2)].some(doGoogle) : doGoogle(capa);
+}
+
+module.exports = { PESADOS, CONVITES, FAIXAS, DIRECOES_SOBRIAS, TEXTO_NA_FOTO, aceitaTexto, ogReal, mapaReal, tonsDaPagina, tomDaDobra, classesDoHtml, miniNoTexto };

@@ -30,7 +30,6 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execFileSync } = require('child_process');
 
 const args = process.argv.slice(2);
 const arg = (nome, padrao = '') => { const i = args.indexOf(`--${nome}`); return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : padrao; };
@@ -62,6 +61,7 @@ fs.mkdirSync(SAIDA, { recursive: true });
 
 const fotosGoogle = require('../src/fotos-google');
 const qa = require('../src/site/qa');
+const { rodarLighthouse } = require('./rodar-lighthouse');
 const pj = require('../src/site/projeto');
 const fx = require('../test/fixtures/sites');
 const ANTIGA = require('../test/fixtures/odontologia-antiga.json');
@@ -240,12 +240,11 @@ async function capturas(leads) {
 
 async function lighthouse(lead) {
   const chromium = qa.caminhoChromium();
-  const proxy = process.env.HTTPS_PROXY ? ` --proxy-server=${process.env.HTTPS_PROXY}` : '';
+  const proxy = process.env.HTTPS_PROXY ? [`--proxy-server=${process.env.HTTPS_PROXY}`] : [];
   const arq = path.join(SAIDA, `lighthouse-${lead.id}.json`);
   try {
-    execFileSync(process.execPath, [LIGHTHOUSE, `${LOCAL}/p/${lead.previa.slug}`, '--quiet', '--form-factor=mobile', '--only-categories=performance,accessibility,best-practices,seo',
-      '--output=json', `--output-path=${arq}`, `--chrome-flags=--headless=new --no-sandbox --disable-dev-shm-usage${proxy}`], { env: { ...process.env, CHROME_PATH: chromium }, stdio: 'ignore', timeout: 240000 });
-    const j = JSON.parse(fs.readFileSync(arq, 'utf8'));
+    // Sem parar este processo, que serve as páginas (scripts/rodar-lighthouse.js)
+    const j = await rodarLighthouse({ cli: LIGHTHOUSE, url: `${LOCAL}/p/${lead.previa.slug}`, saida: arq, log: path.join(SAIDA, `lighthouse-${lead.id}.log`), chromium, flagsDoChromium: proxy });
     const n = (c) => Math.round(((j.categories[c] || {}).score || 0) * 100);
     const r = { site: lead.id, desempenho: n('performance'), acessibilidade: n('accessibility'), boasPraticas: n('best-practices'), seo: n('seo'),
       lcp: (j.audits['largest-contentful-paint'] || {}).displayValue, cls: (j.audits['cumulative-layout-shift'] || {}).displayValue };
