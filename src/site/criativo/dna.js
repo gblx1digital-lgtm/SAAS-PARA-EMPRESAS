@@ -209,6 +209,9 @@ function normalizar(bruto = {}, ctx = {}) {
     // e sem texto por cima de foto do Google; src/site/fotos-vivo.js comFotosReais). Só nos sites montados com a escolha
     // nova; os feitos antes não têm a marca e ficam como estavam
     ...(ctx.fotos2 ? { fotos: 2 } : {}),
+    // Pizzaria: os pedidos online (src/pedidos: o cardápio com o carrinho, a finalização, o acompanhamento e o painel de
+    // pedidos). Os sites feitos antes não têm a marca e ficam como estavam (a correção da metodologia nova põe a marca)
+    ...(ctx.nicho === 'pizzaria' ? { pedidos: 1 } : {}),
     botoes: { forma: escolha.botao_forma, preenchimento: escolha.botao_preenchimento, caixa: escolha.botao_caixa },
     secoes: { separador: escolha.separador, ritmo: escolha.ritmo, respiro: escolha.respiro, grade: escolha.grade, cantos: escolha.cantos },
     movimento: { estilo: escolha.movimento, intensidade: escolha.intensidade },

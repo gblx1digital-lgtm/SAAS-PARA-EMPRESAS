@@ -43,7 +43,7 @@ const O_QUE = {
 const NICHOS = {
   odontologia: 'Odontologia: confiança (o CRO quando a ficha tem; nenhuma promessa de resultado; o selo "Imagem ilustrativa" em toda imagem do banco), tratamentos claros e o agendamento à vista e funcionando.',
   barbearia: 'Barbearia: agendamento rápido (serviço, profissional e horário), a equipe, o estilo do lugar e o painel do dono.',
-  pizzaria: 'Pizzaria: cardápio claro e sem preço inventado; o pedido pelo WhatsApp com o formulário; horários e entrega iguais aos da ficha.'
+  pizzaria: 'Pizzaria: cardápio claro e sem preço inventado no site (no cardápio do pedido online, os preços de exemplo marcados); o pedido online funcionando de ponta a ponta nas capturas (montar a pizza com tamanho e meio a meio, o carrinho com o total, a finalização com entrega, retirada ou salão e o pagamento, a confirmação com o código e o painel da pizzaria); nos sites sem o pedido online, o pedido pelo WhatsApp com o formulário; horários e entrega iguais aos da ficha.'
 };
 
 // Os sites com as fotos reais (a marca fotos: 2 no DNA) não têm imagem de banco: na odontologia, o critério do selo dá
@@ -73,7 +73,7 @@ Como dar cada nota:
 - Abaixo de 9: "problema" (o que está errado, numa frase que um corretor entenda: diga o que está errado, não só que pode melhorar) e "onde" (o rótulo e a parte: a seção, o texto, a largura).
 - Seja exigente, justo e consistente: o mesmo site com os mesmos problemas recebe as mesmas notas. Só aponte o que aparece nas capturas, nas medições ou nos textos.
 - As medições são confiáveis: não as contradiga. Os tetos das medições já limitam celular, fluidez e animações: não desconte de novo pelo mesmo problema medido.
-- Não desconte: as etiquetas "exemplo" no cardápio ou nos serviços (o dono troca pelos dele), a faixa "Demonstração não oficial GBL", a falta de preços e de logo (o Google não traz), o modo demonstração dos botões (é proposital), fotos tiradas por clientes (são as que existem), a falta de avaliações, nota, estrelas e depoimentos (regra da GBL: o site não fala de avaliações) e o horário de funcionamento só no cartão de localização (proposital).
+- Não desconte: as etiquetas "exemplo" no cardápio ou nos serviços (o dono troca pelos dele), os preços de exemplo marcados no cardápio do pedido online da pizzaria (são da demonstração), a faixa "Demonstração não oficial GBL", a falta de preços e de logo (o Google não traz), o modo demonstração dos botões (é proposital), fotos tiradas por clientes (são as que existem), a falta de avaliações, nota, estrelas e depoimentos (regra da GBL: o site não fala de avaliações) e o horário de funcionamento só no cartão de localização (proposital).
 - Desconte: título genérico, textos que serviriam para qualquer empresa, foto ruim em destaque, contraste fraco, seções repetitivas, muito espaço vazio, visual de modelo pronto, botão principal escondido, o que aparece no computador e some no celular, informação inventada, qualquer menção a avaliações, nota ou elogios de clientes, e o horário repetido fora do cartão de localização.
 - "comparacao": da 2ª rodada em diante, comece com "melhorou", "piorou" ou "igual" em relação à avaliação anterior e diga a evidência; na primeira avaliação, deixe vazio. Avalie pelas capturas novas: não repita a nota anterior por costume.
 
@@ -115,7 +115,17 @@ const FLUXOS = [
   ['agendar-390-confirmado.jpg', 'Agendamento no celular (390 px): a confirmação'],
   ['agendar-1440-horario.jpg', 'Agendamento no computador: a escolha do horário'],
   ['painel-390-inicio.jpg', 'Painel do dono no celular (390 px): o início'],
-  ['painel-1440-agenda.jpg', 'Painel do dono no computador: a agenda']
+  ['painel-1440-agenda.jpg', 'Painel do dono no computador: a agenda'],
+  // Pizzaria com os pedidos online: o cardápio do pedido, a pizza montada, o carrinho, a revisão, o pedido feito e o
+  // painel de pedidos (as capturas só existem nos sites com os pedidos online)
+  ['pedido-390-cardapio.jpg', 'Pedido online no celular (390 px): o cardápio'],
+  ['pedido-390-item.jpg', 'Pedido online no celular (390 px): a pizza montada (tamanho, sabores, borda)'],
+  ['pedido-390-carrinho.jpg', 'Pedido online no celular (390 px): o carrinho'],
+  ['pedido-390-revisao.jpg', 'Pedido online no celular (390 px): a revisão antes de enviar'],
+  ['pedido-390-confirmado.jpg', 'Pedido online no celular (390 px): o pedido feito, com o código e as etapas'],
+  ['pedido-1440-cardapio.jpg', 'Pedido online no computador: o cardápio com o carrinho ao lado'],
+  ['painel-390-pedidos.jpg', 'Painel de pedidos no celular (390 px): os pedidos'],
+  ['painel-1440-pedidos.jpg', 'Painel de pedidos no computador: o quadro dos pedidos']
 ];
 
 /**

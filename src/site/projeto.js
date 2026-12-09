@@ -29,6 +29,9 @@ const SEGMENTOS = {
   pizzaria: {
     acao: 'pedido', icone: 'pizza', catalogo: 'Cardápio', categorias: ['Pizzas salgadas', 'Pizzas doces', 'Bebidas'],
     fontes: 'trattoria', paleta: 'brasa', abertura: 'imersiva',
+    // Pedidos online próprios (cardápio com carrinho, finalização, acompanhamento e painel de pedidos, src/pedidos): só
+    // nos sites do motor novo com a marca dos pedidos no DNA (src/pedidos/exemplo.js temPedidos)
+    pedidos: true,
     exemplos: [['Margherita', 'Molho de tomate, mussarela e manjericão.', 'Pizzas salgadas', 'pizza'], ['Calabresa', 'Calabresa fatiada, cebola e azeitonas.', 'Pizzas salgadas', 'pizza'],
       ['Portuguesa', 'Presunto, ovos, cebola, ervilha e mussarela.', 'Pizzas salgadas', 'pizza'], ['Frango com catupiry', 'Frango desfiado com catupiry.', 'Pizzas salgadas', 'pizza'],
       ['Chocolate', 'Chocolate ao leite cremoso.', 'Pizzas doces', 'doce'], ['Romeu e Julieta', 'Goiabada com queijo.', 'Pizzas doces', 'doce'],
@@ -1118,6 +1121,7 @@ function recursos(projeto, lead = {}) {
   const site = segmentoDe(lead).site;
   if (site === 'odontologia') partes.push('agendamento online de consultas (o paciente escolhe o atendimento, o dia e um horário livre; alguns atendimentos são confirmados na hora e outros pelo consultório) e um painel para o consultório acompanhar a agenda, em demonstração com dados fictícios');
   else if (segmentoDe(lead).agenda) partes.push('agendamento online (o cliente escolhe serviço, profissional, dia e horário livre) e um painel para o dono acompanhar a agenda, em demonstração com dados fictícios');
+  else if (segmentoDe(lead).pedidos && pj.criativo && Number(pj.criativo.pedidos) >= 1) partes.push('pedido online (o cliente monta a pizza no cardápio, com meio a meio, borda e adicionais, vê o carrinho, finaliza com entrega ou retirada e acompanha pelo código) e um painel para a pizzaria receber os pedidos e atualizar o cardápio, em demonstração com preços de exemplo');
   else partes.push({ pedido: 'pedido pelo WhatsApp com a mensagem pronta', agendamento: 'agendamento pelo WhatsApp com a mensagem pronta', orcamento: 'pedido de orçamento pelo WhatsApp', reserva: 'reserva pelo WhatsApp', contato: 'contato direto pelo WhatsApp' }[acao]);
   if (tem('galeria')) partes.push('galeria de fotos');
   partes.push('horário com mapa');

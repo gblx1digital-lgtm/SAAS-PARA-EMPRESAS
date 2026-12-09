@@ -124,6 +124,99 @@ async function percorrerAgendamento(pg, { naPrimeiraTela, naEtapa } = {}) {
   await marcar('confirmado');
 }
 
+/**
+ * Percorre o pedido online da pizzaria como um cliente, na página do cardápio já aberta (/cardapio): uma pizza de
+ * tamanho com mais de um sabor (meio a meio, com borda), uma bebida (ou outro item, se o cardápio tem), o carrinho (a
+ * quantidade muda o total), a finalização (entrega com o endereço e o bairro, ou retirada), os dados, o pagamento, a
+ * revisão e o envio, até o acompanhamento com o código. Lança um erro com o motivo quando uma etapa não funciona.
+ * naEtapa(id): roda no cardápio ('cardapio'), com a pizza montada ('item'), no carrinho ('carrinho'), na revisão
+ * ('revisao') e no pedido feito ('confirmado'). Devolve { codigo, recebimento }. Nada é enviado: é a demonstração.
+ */
+async function percorrerPedido(pg, { naEtapa } = {}) {
+  const confirmar = (cond, msg) => { if (!cond) throw new Error(msg); };
+  const marcar = async (id) => { if (naEtapa) await naEtapa(id); };
+  const etapa = (id) => pg.waitForFunction((x) => document.body.getAttribute('data-etapa') === x, { timeout: 8000 }, id).catch(() => { throw new Error(`a finalização não chegou na etapa "${id}"`); });
+  const janelaAberta = (sim) => pg.waitForFunction((x) => { const d = document.getElementById('pd-dialogo'); return Boolean(d && d.open) === x; }, { timeout: 6000 }, sim);
+  const continuar = () => pg.evaluate(() => { const bs = [...document.querySelectorAll('.ag-continuar')]; const b = bs.find(x => x.getClientRects().length) || bs[0]; if (b) b.click(); return Boolean(b); });
+  await pg.waitForFunction(() => document.querySelectorAll('.pd-item-btn[data-tipo="pizza"]:not([aria-disabled="true"])').length > 0, { timeout: 8000 }).catch(() => { throw new Error('o cardápio não mostrou nenhuma pizza'); });
+  await marcar('cardapio');
+  // A pizza: um tamanho de 2 sabores ou mais, um segundo sabor e a borda
+  await pg.evaluate(() => { const b = document.querySelector('.pd-item-btn[data-tipo="pizza"]:not([aria-disabled="true"])'); b.scrollIntoView({ block: 'center' }); b.click(); });
+  await janelaAberta(true).catch(() => { throw new Error('a pizza não abriu a personalização'); });
+  const montou = await pg.evaluate(async () => {
+    const pausa = (ms) => new Promise(r => setTimeout(r, ms));
+    const tam = [...document.querySelectorAll('input[name="tamanho"]:not(:disabled)')].find(i => /até [2-9]/.test(i.closest('label').textContent));
+    if (tam) { tam.click(); await pausa(150); }
+    const outro = document.querySelector('#pd-ops-sabores input[name="sabor"]:not(:checked):not(:disabled)');
+    if (tam && outro) { outro.click(); await pausa(150); }
+    const borda = document.querySelectorAll('input[name="borda"]')[1];
+    if (borda) { borda.click(); await pausa(150); }
+    return { sabores: document.querySelectorAll('#pd-ops-sabores input[name="sabor"]:checked').length, preco: (document.getElementById('pd-add-v') || {}).textContent || '' };
+  });
+  confirmar(montou.sabores >= 1 && /\d/.test(montou.preco), 'a personalização não mostrou os sabores e o preço da pizza');
+  await marcar('item');
+  await pg.evaluate(() => document.getElementById('pd-add').click());
+  await janelaAberta(false).catch(() => { throw new Error('a pizza montada não foi para o carrinho'); });
+  // Uma bebida (ou outro item), quando o cardápio tem
+  const temOutro = await pg.evaluate(() => { const b = document.querySelector('.pd-item-btn[data-tipo="outro"]:not([aria-disabled="true"])'); if (!b) return false; b.scrollIntoView({ block: 'center' }); b.click(); return true; });
+  if (temOutro) {
+    await janelaAberta(true).catch(() => { throw new Error('a bebida não abriu as opções'); });
+    await pg.evaluate(() => { const o = document.querySelector('input[name="opcao"]'); if (o) o.click(); });
+    await espera(150);
+    await pg.evaluate(() => document.getElementById('pd-add').click());
+    await janelaAberta(false).catch(() => { throw new Error('a bebida não foi para o carrinho'); });
+  }
+  const qtd = await pg.evaluate(() => Number((document.getElementById('pd-qtd') || {}).textContent || 0));
+  confirmar(qtd >= (temOutro ? 2 : 1), 'o carrinho não contou os itens');
+  // O carrinho: no celular, a barra de baixo abre a folha; no computador, ele fica ao lado do cardápio
+  await pg.evaluate(() => { const b = document.querySelector('[data-acao="ver-carrinho"]'); if (b && b.getClientRects().length) b.click(); else document.getElementById('carrinho').scrollIntoView({ block: 'start' }); });
+  await espera(500);
+  const onde = await pg.evaluate(() => (document.getElementById('pd-dialogo').open ? '#pd-dialogo' : '#pd-carrinho'));
+  const total = () => pg.evaluate((r) => ((document.querySelector(`${r} .pd-tot-total span:last-child`) || {}).textContent || '').trim(), onde);
+  const antes = await total();
+  await pg.evaluate((r) => document.querySelector(`${r} [data-acao="qtd"][data-d="1"]`).click(), onde);
+  await espera(250);
+  const depois = await total();
+  confirmar(/\d/.test(antes) && antes !== depois, 'a quantidade no carrinho não mudou o total');
+  await marcar('carrinho');
+  await Promise.all([
+    pg.waitForNavigation({ waitUntil: 'networkidle0', timeout: 20000 }),
+    pg.evaluate((r) => document.querySelector(`${r} .pd-finalizar-btn`).click(), onde)
+  ]).catch(() => { throw new Error('o botão "Finalizar pedido" não abriu a finalização'); });
+  // Como receber: a entrega (com o endereço e o bairro) quando a pizzaria entrega; senão, o que houver
+  await etapa('receber');
+  const rec = await pg.evaluate(() => { const l = [...document.querySelectorAll('input[name="recebimento"]')]; const i = l.find(x => x.value === 'entrega') || l[0]; if (i && !i.checked) i.click(); return i ? i.value : ''; });
+  confirmar(rec, 'a finalização não mostrou como receber o pedido');
+  await espera(200);
+  if (rec === 'entrega') {
+    await pg.type('#pd-rua', 'Rua da Conferência');
+    await pg.type('#pd-numero', '100');
+    const bairro = await pg.evaluate(() => { const o = [...document.querySelectorAll('#pd-bairro option')].find(x => x.value); return o ? o.value : ''; });
+    confirmar(bairro, 'a entrega não mostrou os bairros atendidos');
+    await pg.select('#pd-bairro', bairro);
+  }
+  confirmar(await continuar(), 'não há o botão "Continuar"');
+  await etapa('dados');
+  await pg.type('#pd-nome', 'Teste da Conferência');
+  await pg.type('#pd-whats', '11987654321');
+  confirmar(await continuar(), 'não há o botão "Continuar" nos dados');
+  await etapa('pagamento');
+  confirmar(await pg.evaluate(() => { const i = document.querySelector('input[name="forma"]'); if (i) i.click(); return Boolean(i); }), 'a finalização não mostrou as formas de pagamento');
+  await espera(150);
+  confirmar(await continuar(), 'não há o botão "Continuar" no pagamento');
+  await etapa('revisao');
+  await marcar('revisao');
+  await Promise.all([
+    pg.waitForNavigation({ waitUntil: 'networkidle0', timeout: 20000 }),
+    pg.evaluate(() => document.getElementById('pd-enviar').click())
+  ]).catch(() => { throw new Error('o pedido não foi enviado'); });
+  await pg.waitForFunction(() => document.body.getAttribute('data-etapa') === 'acompanhar', { timeout: 8000 }).catch(() => { throw new Error('o pedido enviado não abriu o acompanhamento'); });
+  const codigo = await pg.evaluate(() => ((document.querySelector('.pd-acomp-codigo strong') || {}).textContent || '').trim());
+  confirmar(/^[A-Z0-9]{3}-[A-Z0-9]{3}$/.test(codigo), 'o acompanhamento não mostrou o código do pedido');
+  await marcar('confirmado');
+  return { codigo, recebimento: rec };
+}
+
 // Nos testes do robô (QA_FALSO=1): só confere que a página abre, sem navegador (rápido). As evidências da conferência
 // nova vêm do HTML: as 5 larguras e os testes de uso passam quando a página abre, a demonstração pela faixa e pelo
 // rodapé e os textos pela análise de src/site/qa-uso.js (as afirmações que não estão na ficha)
@@ -155,7 +248,7 @@ function marcasQueFaltam() {
   const f = [];
   const exigir = (sel, dentro = document) => { if (!dentro.querySelector(sel)) f.push(sel); };
   ['#topo', '#topo .logo', '#menu-btn', '#nav[data-espiao]', '.hero#inicio', '#inicio .hero-tit', '#inicio .acoes .btn', '#final'].forEach(s => exigir(s));
-  if (document.documentElement.classList.contains('com-agenda')) exigir('.barra-agendar a.btn');
+  if (document.documentElement.classList.contains('com-agenda') || document.documentElement.classList.contains('com-pedidos')) exigir('.barra-agendar a.btn');
   for (const s of document.querySelectorAll('section[data-c]')) {
     const c = s.getAttribute('data-c');
     if (c === 'oferta:abas') exigir('[data-abas]', s);
@@ -218,12 +311,13 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
   const telas = new Set();
   const testes = [];
   const secoes = [];
-  const demonstracao = { site: [], agendamento: [], painel: [] };
+  const demonstracao = { site: [], agendamento: [], painel: [], pedido: [] };
   const importantes = { celular: null, computador: null };
   let textosBrutos = null;
   const uso = {};
   const medOdExtra = {};
   let comAgenda = false; // o site tem agendamento online (e o painel do dono)
+  let comPedidos = false; // a pizzaria tem os pedidos online (o cardápio com o carrinho e o painel de pedidos)
   let demo = true; // a prévia está no modo demonstração (nada sai do navegador)
   // O tempo de cada parte (ms): cada largura, o uso no celular lento e, somadas, as medições de estrutura e do estilo
   const tempos = {};
@@ -641,6 +735,7 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
       });
       confirmar(r.visivel, comAgenda ? 'a barra "Agendar horário" não apareceu depois da abertura' : 'a barra do celular não apareceu depois da abertura');
       if (comAgenda) confirmar(/\/agendar$/.test(r.href), 'o botão da barra não leva para o agendamento');
+      else if (comPedidos) confirmar(/\/cardapio$/.test(r.href), 'o botão da barra não leva para o cardápio do pedido online');
       else confirmar(r.alvo, 'o botão da barra não leva para o formulário da página');
     }
     // O botão principal da abertura leva à ação: o agendamento, uma seção da página ou a janela da demonstração
@@ -656,7 +751,7 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
       if (!r) return 'não se aplica';
       confirmar(r.visivel, 'o botão principal da abertura não aparece');
       if (demo) confirmar(!/^(tel:|https:\/\/wa\.me\/)/.test(r.href), 'o botão principal leva ao WhatsApp ou ao telefone de verdade na demonstração');
-      if (/\/agendar$/.test(r.href) || (!demo && /^(tel:|https:\/\/wa\.me\/)/.test(r.href))) return;
+      if (/\/(agendar|cardapio)$/.test(r.href) || (!demo && /^(tel:|https:\/\/wa\.me\/)/.test(r.href))) return;
       if (r.demo) {
         await page.evaluate(() => { const b = document.querySelector('#inicio .acoes .btn, .hero .acoes .btn'); b.scrollIntoView({ block: 'center' }); b.click(); });
         await espera(400);
@@ -857,6 +952,60 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
         }
       } finally { await pg.close(); }
     }
+    // Pedido online da pizzaria até o acompanhamento (dados de demonstração: nada é enviado). capturas: { cardapio, item,
+    // carrinho, revisao, confirmado }
+    async function testePedido(tela, { captura = '', capturas = null, medir = true } = {}) {
+      const { page: pg, log: lg } = await abrir(tela, { caminho: '/cardapio' });
+      try {
+        demonstracao.pedido.push(await pg.evaluate(() => { const a = document.querySelector('.ag-aviso'); return Boolean(a && a.getClientRects().length && getComputedStyle(a).visibility !== 'hidden'); }));
+        if (medir) await medirExtra(pg, lg, `no cardápio do pedido (${nomeDaTela(tela.largura)})`, { criterio: tela.largura < 700 ? 'mobile' : 'fluidez', pequenos: tela.largura === 360 });
+        const naEtapa = async (et) => { if (et === 'cardapio' && captura) await salvar(pg, captura); if (capturas && capturas[et]) await salvar(pg, capturas[et]); };
+        await percorrerPedido(pg, { naEtapa });
+        if (medir) await medirExtra(pg, [], `no acompanhamento do pedido (${nomeDaTela(tela.largura)})`, { criterio: tela.largura < 700 ? 'mobile' : 'fluidez', pequenos: tela.largura === 360 });
+        for (const e of lg) limitar('funcionalidades', 4, `${e} (no pedido online, ${nomeDaTela(tela.largura)})`, erros);
+      } finally { await pg.close(); }
+    }
+    // Painel de pedidos: o início com os números, o pedido do teste (confirmar), o quadro dos pedidos e as outras abas
+    async function testePainelPedidos(tela, { captura = '', capturas = null, medir = true, abas = false } = {}) {
+      const { page: pg, log: lg } = await abrir(tela, { caminho: '/painel' });
+      try {
+        demonstracao.painel.push(await pg.evaluate(() => [...document.querySelectorAll('.pn-aviso, .pn-selo')].some(a => a.getClientRects().length && getComputedStyle(a).visibility !== 'hidden')));
+        await pg.waitForFunction(() => document.body.getAttribute('data-aba') === 'inicio' && document.querySelectorAll('.pn-kpi').length > 0, { timeout: 8000 }).catch(() => { throw new Error('o início do painel de pedidos não mostrou os números'); });
+        // O pedido feito no teste do cardápio chega no painel: confirmar e iniciar o preparo
+        const avancou = await pg.evaluate(async () => {
+          const pausa = (ms) => new Promise(r => setTimeout(r, ms));
+          const achar = () => [...document.querySelectorAll('.pd-pedido')].find(li => /Teste da Conferência/.test(li.textContent));
+          const li = achar();
+          if (!li) return 'sem pedido';
+          const b = li.querySelector('[data-acao="avancar"]');
+          if (!b) return 'sem botão';
+          b.click();
+          await pausa(350);
+          const depois = achar();
+          return depois && /Confirmado|Em preparação/.test(depois.textContent) ? 'ok' : 'não mudou';
+        });
+        if (avancou === 'sem pedido') throw new Error('o pedido feito no cardápio não apareceu no painel');
+        if (avancou !== 'ok') throw new Error('o botão do pedido no painel não avançou a etapa');
+        if (captura) await salvar(pg, captura);
+        if (capturas && capturas.inicio) await salvar(pg, capturas.inicio);
+        const como = { criterio: tela.largura < 700 ? 'mobile' : 'fluidez', pequenos: tela.largura === 360 };
+        if (medir) await medirExtra(pg, lg, `no painel de pedidos (${nomeDaTela(tela.largura)})`, como);
+        else for (const e of lg) limitar('funcionalidades', 4, `${e} (no painel de pedidos, ${nomeDaTela(tela.largura)})`, erros);
+        await pg.evaluate(() => { window.scrollTo(0, 0); location.hash = 'pedidos'; });
+        await pg.waitForFunction(() => document.body.getAttribute('data-aba') === 'pedidos' && document.querySelectorAll('.pd-pedido').length > 0, { timeout: 8000 }).catch(() => { throw new Error('a lista de pedidos do painel não abriu'); });
+        await espera(300);
+        if (capturas && capturas.pedidos) await salvar(pg, capturas.pedidos);
+        if (medir) await medirExtra(pg, [], `nos pedidos do painel (${nomeDaTela(tela.largura)})`, como);
+        if (abas) {
+          const ids = await pg.evaluate(() => [...document.querySelectorAll('.pn-aba[data-aba]')].map(a => a.getAttribute('data-aba')).filter(a => a !== 'inicio' && a !== 'pedidos'));
+          for (const id of ids) {
+            await pg.evaluate((x) => { window.scrollTo(0, 0); location.hash = x; }, id);
+            await pg.waitForFunction((x) => document.body.getAttribute('data-aba') === x && (document.getElementById('pn-conteudo') || document.body).innerText.trim().length > 20, { timeout: 8000 }, id).catch(() => { throw new Error(`a aba "${id}" do painel de pedidos não abriu`); });
+            if (capturas && capturas[id]) { await espera(250); await salvar(pg, capturas[id]); }
+          }
+        }
+      } finally { await pg.close(); }
+    }
     // Cada seção da página, de cima para baixo (prefixo: secao-390 ou secao-1440), sem o que fica fixo na tela (o topo,
     // a barra de agendar), com o nome para a avaliação e o painel. Uma seção mais alta que 1,6 tela sai cortada.
     async function capturarSecoes(page, tela, prefixo) {
@@ -902,8 +1051,9 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
       await tentar('menu', () => testeMenu(page));
       await rolarAteOFim(page);
       comAgenda = await page.evaluate(() => document.documentElement.classList.contains('com-agenda'));
+      comPedidos = await page.evaluate(() => document.documentElement.classList.contains('com-pedidos'));
       await tentar('botão flutuante', () => testeFlutuante(page));
-      await tentar(comAgenda ? 'barra de agendar' : 'barra do celular', () => testeBarra(page, comAgenda));
+      await tentar(comAgenda ? 'barra de agendar' : comPedidos ? 'barra do pedido' : 'barra do celular', () => testeBarra(page, comAgenda));
       registrar(tela, await medirLayout(page), log);
       await medirOdonto(page, tela);
       await conferirEstilo(page, tela);
@@ -925,6 +1075,10 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
       if (comAgenda) {
         await tentar('agendamento online', () => testeAgendamento(tela, { captura: 'celular-agendar.jpg' }));
         await tentar('painel do dono', () => testePainel(tela, { captura: 'celular-painel.jpg' }));
+      }
+      if (comPedidos) {
+        await tentar('pedido online', () => testePedido(tela, { captura: 'celular-pedido.jpg' }));
+        await tentar('painel de pedidos', () => testePainelPedidos(tela, { captura: 'celular-painel.jpg' }));
       }
     }
 
@@ -952,7 +1106,7 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
       await espera(600);
       await folha(page, 'celular-390-pagina.jpg', { escala: 1, coluna: 2000 });
       await tentar('botão principal', () => testeBotaoPrincipal(page, demo), { largura: 390 });
-      await tentar(comAgenda ? 'barra de agendar' : 'barra do celular', () => testeBarra(page, comAgenda), { largura: 390 });
+      await tentar(comAgenda ? 'barra de agendar' : comPedidos ? 'barra do pedido' : 'barra do celular', () => testeBarra(page, comAgenda), { largura: 390 });
       await tentar('filtro do catálogo', () => testeFiltro(page), { largura: 390 });
       await tentar('fotos ampliadas', () => testeFotos(page, o), { largura: 390 });
       await tentar('janela de demonstração', () => testeDemo(page, demo, o), { largura: 390 });
@@ -965,6 +1119,10 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
       if (comAgenda) {
         await tentar('agendamento online', () => testeAgendamento(tela, { capturas: { servico: 'agendar-390-servico.jpg', horario: 'agendar-390-horario.jpg', confirmado: 'agendar-390-confirmado.jpg' } }), { largura: 390 });
         await tentar('painel do dono', () => testePainel(tela, { capturas: { inicio: 'painel-390-inicio.jpg', agenda: 'painel-390-agenda.jpg' }, abas: true }), { largura: 390 });
+      }
+      if (comPedidos) {
+        await tentar('pedido online', () => testePedido(tela, { capturas: { cardapio: 'pedido-390-cardapio.jpg', item: 'pedido-390-item.jpg', carrinho: 'pedido-390-carrinho.jpg', revisao: 'pedido-390-revisao.jpg', confirmado: 'pedido-390-confirmado.jpg' } }), { largura: 390 });
+        await tentar('painel de pedidos', () => testePainelPedidos(tela, { capturas: { inicio: 'painel-390-inicio.jpg', pedidos: 'painel-390-pedidos.jpg' }, abas: true }), { largura: 390 });
       }
     }
 
@@ -1048,6 +1206,10 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
       if (comAgenda) {
         await tentar('agendamento online', () => testeAgendamento(tela, { capturas: { servico: 'agendar-1440-servico.jpg', horario: 'agendar-1440-horario.jpg', confirmado: 'agendar-1440-confirmado.jpg' } }), { largura: 1440 });
         await tentar('painel do dono', () => testePainel(tela, { capturas: { inicio: 'painel-1440-inicio.jpg', agenda: 'painel-1440-agenda.jpg' }, abas: true }), { largura: 1440 });
+      }
+      if (comPedidos) {
+        await tentar('pedido online', () => testePedido(tela, { capturas: { cardapio: 'pedido-1440-cardapio.jpg', item: 'pedido-1440-item.jpg', revisao: 'pedido-1440-revisao.jpg', confirmado: 'pedido-1440-confirmado.jpg' } }), { largura: 1440 });
+        await tentar('painel de pedidos', () => testePainelPedidos(tela, { capturas: { inicio: 'painel-1440-inicio.jpg', pedidos: 'painel-1440-pedidos.jpg', cardapio: 'painel-1440-cardapio.jpg', vendas: 'painel-1440-vendas.jpg' }, abas: true }), { largura: 1440 });
       }
     }
 
@@ -1141,7 +1303,7 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
   const todos = (l) => (l.length ? l.every(Boolean) : false);
   const demoId = !demo ? { ok: true, falta: [], naoSeAplica: true }
     : !demonstracao.site.length ? { ok: false, falta: ['a conferência da demonstração (não rodou)'] }
-      : QU.avaliarDemonstracao({ site: demonstracao.site, agendamento: comAgenda ? todos(demonstracao.agendamento) : null, painel: comAgenda ? todos(demonstracao.painel) : null });
+      : QU.avaliarDemonstracao({ site: demonstracao.site, agendamento: comAgenda ? todos(demonstracao.agendamento) : null, painel: comAgenda || comPedidos ? todos(demonstracao.painel) : null, pedido: comPedidos ? todos(demonstracao.pedido) : null });
   if (!demoId.ok) avisos.add(`Demonstração sem identificação completa: falta ${demoId.falta.join('; ')}.`);
   // Odontologia: os problemas medidos viram tetos de nota e avisos (com a seção onde acontecem)
   let od = null;
@@ -1186,4 +1348,4 @@ function assinaturas(lista, opts = {}) {
   return r;
 }
 
-module.exports = { conferir, assinaturas, disponivel, ehConferencia, cabecalhos, caminhoChromium, percorrerAgendamento, marcasQueFaltam, CABECALHO };
+module.exports = { conferir, assinaturas, disponivel, ehConferencia, cabecalhos, caminhoChromium, percorrerAgendamento, percorrerPedido, marcasQueFaltam, CABECALHO };

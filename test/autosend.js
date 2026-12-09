@@ -1231,8 +1231,9 @@ async function testesDaPrevia() {
     check('melhoria: nota 7 → a IA refaz o projeto → nova conferência → nota 9 → publicado', ch2.map(x => x.tipo).join() === 'projeto,revisao,projeto,revisao,mensagem' &&
       f.previa.situacao === 'publicada' && f.previa.qualidade.rodadas === 2 && f.previa.qualidade.minima === 9, `${ch2.map(x => x.tipo).join()} ${f.previa.situacao}`);
     const pedMsg2 = ch2[4] ? String(ch2[4].body.messages[0].content) : '';
-    check('site: a mensagem (1 link) descreve o que o site tem e usa o argumento da análise', /JÁ ESTÁ PRONTA/.test(pedMsg2) && /pedido pelo WhatsApp/.test(pedMsg2) &&
-      /Argumento sugerido pela análise do site/.test(pedMsg2) && !pedMsg2.includes(regras.TOKEN_PAINEL), pedMsg2.slice(-700));
+    // A pizzaria do motor novo tem os pedidos online: a mensagem leva os 2 links (o site com o pedido e o painel de pedidos)
+    check('site: a mensagem da pizzaria com os pedidos online pede os 2 links (o site com o pedido online e o painel de pedidos)', /JÁ ESTÁ PRONTA/.test(pedMsg2) && /pedido online/.test(pedMsg2) &&
+      pedMsg2.includes(regras.ROTULO_SITE_PZ) && pedMsg2.includes(regras.ROTULO_PAINEL_PZ) && pedMsg2.includes(regras.TOKEN_PAINEL) && !/barbearia/i.test(pedMsg2), pedMsg2.slice(-700));
     const refazer = ch2[2] ? textoDo(ch2[2].body) : '';
     // A pizzaria é do motor de direção criativa: a melhoria leva o resumo da direção e os textos (não o projeto inteiro)
     check('melhoria: o pedido leva a direção e os textos anteriores, os problemas e a correção pedida', /<direcao_anterior>/.test(refazer) && /<textos_anteriores>/.test(refazer) &&
@@ -1266,8 +1267,9 @@ async function testesDaPrevia() {
       await publico(`/p/${slugP}/tema.css?pg=painel`);
       let fb = await fichaDe('emp-603');
       const fp = await fichaDe('emp-602');
-      check('painel: você abrindo (com login), o agendamento e quem não tem painel não contam', fb.previa.aberturasPainel === 0 && !fp.previa.aberturasPainel && !fp.previa.urlPainel,
-        JSON.stringify({ b: fb.previa.aberturasPainel, p: fp.previa.aberturasPainel }));
+      // A pizzaria com os pedidos online também tem painel (o de pedidos), e a abertura dele conta
+      check('painel: você abrindo (com login) e o agendamento não contam; o painel de pedidos da pizzaria conta', fb.previa.aberturasPainel === 0 && fp.previa.aberturasPainel === 1 && /\/painel$/.test(fp.previa.urlPainel || ''),
+        JSON.stringify({ b: fb.previa.aberturasPainel, p: fp.previa.aberturasPainel, u: fp.previa.urlPainel }));
       await publico(`/p/${slug1}/tema.css?pg=painel`);
       const fo = await fichaDe('emp-601');
       check('painel: o consultório também tem painel, e a abertura dele conta', fo.previa.urlPainel === `${pv1.url}/painel` && fo.previa.aberturasPainel === 1,
@@ -1342,7 +1344,7 @@ async function testesDaPrevia() {
     const semLink = f.mensagemIA.texto.split('\n').filter(l => l.trim() !== f.previa.url).join('\n');
     r = await c('POST', '/api/leads/emp-602/aprovar', { mensagem: semLink });
     check('aprovar: mensagem editada sem o link do site é recusada', r.s === 400 && /link do site/.test(r.json.error), JSON.stringify(r.json));
-    r = await c('POST', '/api/leads/emp-602/aprovar', { mensagem: f.mensagemIA.texto.replace('O que acharam?', 'O que vocês acharam do site?') });
+    r = await c('POST', '/api/leads/emp-602/aprovar', { mensagem: f.mensagemIA.texto.replace(/O que (?:acharam|você achou|vocês acharam)\?\s*$/, 'O que vocês acharam do site?') });
     check('aprovar: aprovado com a sua edição', r.s === 200 && r.json.aprovada === true && r.json.mensagemIA.editada === true, JSON.stringify(r.json.error || r.json.mensagemIA));
     await esperar(async () => (await enviados()).length >= 1, 5000);
     await sleep(300);

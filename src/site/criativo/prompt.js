@@ -209,12 +209,13 @@ Plano de navegação (campo criativo.plano):
 - Os textos continuam nos mesmos campos: catalogo (servicos), sobre e beneficios (sobre), galeria, perguntas (duvidas), localizacao e final. passos e formulario não aparecem neste site: deixe os textos deles vazios.`;
 
 // Pizzaria: o site de sempre não tem guia próprio (só as regras comuns de texto); este é o primeiro. Sem banco de
-// imagens: só as fotos do Google, cada uma uma vez só. O pedido é o formulário da própria página (vai pelo WhatsApp)
-const GUIA_PIZZARIA = `## Guia deste nicho (pizzaria, com pedido pelo WhatsApp)
-- O site tem o pedido na própria página: o cliente escreve o nome e o que quer pedir, escolhe entrega ou retirada (quando a pizzaria entrega) e o site monta a mensagem pronta para o WhatsApp da pizzaria. Na demonstração, nada é enviado. O sistema monta sozinho o formulário, os botões que levam a ele, a faixa com entrega, retirada e o "Aberto agora" e o mapa.
-- Nos seus textos, pedir pelo WhatsApp é um fato deste site e pode aparecer. Fale de entrega ou delivery só quando a ficha diz que a pizzaria entrega; sem delivery na ficha, fale de retirada ou do salão. Não prometa tempo de entrega, taxa, frete grátis, área de entrega, preço, promoção, combo nem desconto.
+// imagens: só as fotos do Google, cada uma uma vez só. Os sites novos têm os pedidos online (src/pedidos: o cardápio com
+// o carrinho, a finalização, o acompanhamento e o painel da pizzaria); o WhatsApp fica para dúvidas
+const GUIA_PIZZARIA = `## Guia deste nicho (pizzaria, com pedido online)
+- O site tem pedido online próprio, numa página de cardápio: o cliente busca e escolhe os sabores, monta a pizza (tamanho, meio a meio, massa, borda, adicionais e os ingredientes que quer tirar), vê o carrinho com o total, escolhe entrega, retirada ou salão (só o que a ficha diz) e a forma de pagamento, finaliza e acompanha cada etapa pelo código do pedido. A pizzaria recebe os pedidos num painel separado, onde confirma, avança as etapas e atualiza o cardápio, os preços, as taxas e os horários. Na demonstração, os preços são de exemplo (marcados) e nada é enviado nem cobrado. O sistema monta sozinho a página do cardápio, o carrinho, a finalização, o acompanhamento, o painel, os botões que levam a eles, os passos do pedido, a faixa com entrega, retirada e o "Aberto agora" e o mapa.
+- Nos seus textos, fale em pedir pelo site ou pelo cardápio. Não escreva que o pedido é feito, enviado ou confirmado pelo WhatsApp: o WhatsApp fica só para dúvidas. Fale de entrega ou delivery só quando a ficha diz que a pizzaria entrega; sem delivery na ficha, fale de retirada ou do salão. Não prometa tempo de entrega, taxa, frete grátis, área de entrega, preço, promoção, combo nem desconto.
 - Não invente o que a ficha e as fotos não mostram: forno a lenha, massa de fermentação natural, ingrediente importado, receita de família, ano de fundação ou prêmio só entram quando aparecem nelas.
-- cta: "Montar meu pedido" ou parecido (é o botão que leva ao formulário do pedido). Na pizzaria só de salão, com reservas na ficha (acao "reserva"): "Reservar mesa".
+- cta: "Fazer meu pedido", "Ver o cardápio e pedir" ou parecido (é o botão que abre o cardápio com o carrinho). Na pizzaria só de salão, com reservas na ficha (acao "reserva"): "Reservar mesa".
 - O site usa só as fotos da pizzaria (não há imagens ilustrativas neste nicho), cada uma uma vez só: a capa na primeira dobra e as outras no Sobre, na galeria e no final. Nenhuma foto ilustra um sabor do cardápio. Sem foto boa, a primeira dobra é a "tipografica".
 ${confereNoNicho('pizzaria')}
 
@@ -222,8 +223,8 @@ Tamanhos e conteúdo:
 - abertura.titulo: curto e específico, de 2 a 6 palavras, com algo desta pizzaria que a ficha ou as fotos mostram.
 - abertura.subtitulo: até 130 letras.
 - catalogo.itens: de 6 a 10 itens com nomes curtos (ex.: "Margherita", "Calabresa", "Quatro queijos", "Chocolate") e descrição de uma frase com os ingredientes comuns do sabor; categorias curtas, como "Salgadas", "Doces" e "Bebidas". Sem preço, sem tamanho (broto, média, grande) e sem número de fatias: o cardápio do site não mostra preço.
-- passos: os 3 passos do pedido por este site (escolher no cardápio, montar o pedido aqui e receber ou retirar), sem prazo de entrega. passos.rotulo e passos.titulo dão nome à seção (ex.: "Como pedir").
-- formulario: rotulo, titulo e texto da seção do pedido e o texto do botão de enviar (ex.: "Enviar pedido pelo WhatsApp").
+- passos: os 3 passos do pedido por este site (escolher no cardápio, montar a pizza do seu jeito e finalizar com entrega, retirada ou salão), sem prazo de entrega. passos.rotulo e passos.titulo dão nome à seção (ex.: "Como pedir").
+- formulario: rotulo, titulo e texto da seção do pedido online (o título aparece na seção; ex.: "Monte o seu pedido em poucos toques") e o texto do botão (ex.: "Fazer meu pedido"). Sem falar em WhatsApp.
 
 Fotos (campo fotos.itens):
 - O uso de cada foto é um destes: "galeria" (as pizzas, o forno, o salão, a fachada, os detalhes da casa), "sobre" (uma foto para a seção Sobre: o salão, o forno ou a equipe trabalhando, de longe) ou "nao_usar".
@@ -238,7 +239,7 @@ Plano de navegação (campo criativo.plano):
   - sobre (obrigatória; usa os textos de sobre e de beneficios): "lado" (texto e foto lado a lado), "faixa" (foto de ponta a ponta com o texto num cartão: pede uma boa foto deitada), "manifesto" (o texto em letra grande e os diferenciais numerados), "colagem" (fotos sobrepostas), "valores" (os diferenciais em destaque) ou "tipografico" (só texto, em letra grande).
   - como (como pedir; usa os textos de passos): "numerado", "linha_tempo", "cartoes" ou "faixa".
   - galeria (as fotos da pizzaria: só com 3 ou mais fotos boas além da capa): "mosaico", "carrossel", "tira" ou "grade".
-  - pedido (obrigatória; o formulário do pedido, com os textos de formulario): "destaque" (o texto e o formulário lado a lado), "cartao" (tudo num cartão), "dividido" (o texto de um lado; as vantagens e o formulário do outro) ou "tipografico" (o título grande e o formulário embaixo).
+  - pedido (obrigatória; o pedido online: os passos, as etapas que o cliente acompanha e o botão do cardápio, com o título de formulario): "destaque" (o texto e as etapas lado a lado), "cartao" (tudo num cartão), "dividido" (o texto de um lado; os passos e as etapas do outro) ou "tipografico" (o título grande e os passos embaixo).
   - faixa_pedido (faixa estreita no meio da página, com entrega, retirada, o "Aberto agora" e o botão): "convite".
   - duvidas: "acordeao", "colunas", "indice" (pede 3 perguntas ou mais) ou "cartoes".
   - localizacao (obrigatória): "cartao" (mapa com um cartão), "ponta" (mapa de ponta a ponta), "dividido" (com os horários ao lado) ou "compacta".

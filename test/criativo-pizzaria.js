@@ -140,8 +140,12 @@ function marcasQueFaltam(html) {
   if (cs.some(c => /:abas$/.test(c)) && !tem(e => comAttr(e, 'data-abas'))) falta.push('[data-abas]');
   if (cs.some(c => /:carrossel$/.test(c)) && !tem(e => comAttr(e, 'data-car'))) falta.push('[data-car]');
   if (arte.includes('galeria') && !tem(e => comCls(e, 'c-gal-foto') && comAttr(e, 'data-full'))) falta.push('.c-gal-foto[data-full] (a ampliação das fotos)');
-  // O pedido: o formulário da página (site.js) e a barra do celular, que a pizzaria sempre tem
-  if (!tem(e => e.id === 'form-acao' && e.tag === 'form' && comAttr(e, 'data-acao') && comAttr(e, 'novalidate'))) falta.push('form#form-acao[data-acao][novalidate]');
+  // O pedido: com os pedidos online (a classe com-pedidos), o cardápio do pedido (outra página) e a seção do pedido
+  // online; sem eles, o formulário da página (site.js). E a barra do celular, que a pizzaria sempre tem
+  if (/<html[^>]*\bcom-pedidos\b/.test(html)) {
+    if (!/href="\/p\/[^"]+\/cardapio"[^>]*\sdata-agendar/.test(html)) falta.push('a[href$="/cardapio"][data-agendar] (o convite do pedido online)');
+    if (!tem(e => comCls(e, 'c-pz-acomp'))) falta.push('.c-pz-acomp (o acompanhamento do pedido online)');
+  } else if (!tem(e => e.id === 'form-acao' && e.tag === 'form' && comAttr(e, 'data-acao') && comAttr(e, 'novalidate'))) falta.push('form#form-acao[data-acao][novalidate]');
   if (!tem(e => e.id === 'barra-agendar' && comCls(e, 'barra-agendar') && comCls(e, 'c-barra'))) falta.push('.barra-agendar.c-barra#barra-agendar');
   if (!tem(e => e.tag === 'footer' && comCls(e, 'rodape') && comCls(e, 'c-rodape'))) falta.push('footer.rodape.c-rodape');
   return falta;
@@ -354,8 +358,10 @@ function respostaDaIA(lead, criativo, titulos = []) {
     check('1. sem IA, a pizzaria só de salão (sem entrega e sem retirada) não promete entrega nem retirada (passos, vantagens e dúvidas)',
       !/receba|recebe em casa|retire|retirar|retirada no local|entrega ou retirada|endereco de entrega/.test(tSalao) && /nao fazemos entrega nem retirada/.test(tSalao),
       (tSalao.match(/.{0,40}(receb|retir|entrega).{0,40}/g) || []).slice(0, 4).join(' | '));
-    check('1. sem IA, a pizzaria com entrega e retirada continua com os dois (o passo "Receba ou retire" e a escolha no pedido)',
-      /receba ou retire/.test(textoDe(box)) && /entrega ou retirada\?/.test(textoDe(box)) && /id="f-endereco"/.test(box.html));
+    // Os sites novos têm os pedidos online (a marca no DNA): o passo final e a finalização do pedido oferecem os dois
+    const dbBox = require('../src/pedidos/exemplo').demonstracao(box.lead, { agora: AGORA });
+    check('1. sem IA, a pizzaria com entrega e retirada continua com os dois (o passo "Entrega ou retirada" e a finalização do pedido online)',
+      /entrega ou retirada/.test(textoDe(box)) && box.html.includes(`/p/${box.lead.previa.slug}/cardapio`) && dbBox.config.entrega.ativa && dbBox.config.retirada.ativa && !/id="f-endereco"/.test(box.html));
     // As páginas já feitas que completam as dúvidas com o projeto padrão (e as prévias antigas só de textos) ficam iguais
     const leg = pj.projetoPadrao(salao.lead, { legado: true }).textos;
     const novo = pj.projetoPadrao(salao.lead).textos;
@@ -392,9 +398,12 @@ function respostaDaIA(lead, criativo, titulos = []) {
     check('1. o plano da IA conferido: as seções que a pizzaria tem e o plano não citou entram (localização, dúvidas)', plano.some(s => s.startsWith('localizacao:')) && plano.some(s => s.startsWith('duvidas:')), plano.join(' > '));
   }
 
-  // As 8 pizzarias do acervo (criativo-casos-pizzaria.js): demonstração e oficial
+  // As 8 pizzarias do acervo (criativo-casos-pizzaria.js): demonstração e oficial. Aqui, como os sites feitos antes dos
+  // pedidos online (sem a marca no DNA): o pedido pelo formulário da própria página. Os pedidos online têm o teste deles
+  // (test/pedidos.js)
   const casos = CASOS.map((caso) => {
     const { lead, trocas, slug } = leadDe(caso, { agora: AGORA });
+    delete lead.previa.projeto.criativo.pedidos;
     return {
       caso, lead, trocas, slug, dna: D.criativoDe(lead.previa.projeto),
       demo: pagina.pagina(lead, { base: 'https://exemplo.com.br', agora: AGORA }),
@@ -804,8 +813,8 @@ function respostaDaIA(lead, criativo, titulos = []) {
     const formato = pedido.output_config && pedido.output_config.format;
     check('7. o formato da resposta é o SCHEMA_V3, em streaming', formato && formato.type === 'json_schema' && JSON.stringify(formato.schema) === JSON.stringify(pv3.SCHEMA_V3) && pedido.stream === true, JSON.stringify({ tipo: formato && formato.type, stream: pedido.stream }));
     const G = pv3.GUIAS_V3.pizzaria;
-    check('7. o guia da pizzaria fala do que ela tem (cardápio sem preço, pedido pelo WhatsApp, faixa de pedido, galeria) e não fala de avaliações, agendamento, seção de equipe nem tratamentos',
-      /cardapio/.test(G) && /Sem preço/.test(G) && /pedido/.test(G) && /WhatsApp/.test(G) && /faixa_pedido/.test(G) && /galeria/.test(G) && !/avalia|agend|faixa_agenda|tratamento|\bequipe:|"equipe"/i.test(G) && !/\bCRO\b|\bCFO\b/.test(G));
+    check('7. o guia da pizzaria fala do que ela tem (cardápio sem preço no site, o pedido online com o WhatsApp só para dúvidas, faixa de pedido, galeria) e não fala de avaliações, agendamento, seção de equipe nem tratamentos',
+      /cardapio/.test(G) && /Sem preço/.test(G) && /pedido online/.test(G) && /WhatsApp fica só para dúvidas/.test(G) && /faixa_pedido/.test(G) && /galeria/.test(G) && !/avalia|agend|faixa_agenda|tratamento|\bequipe:|"equipe"/i.test(G) && !/\bCRO\b|\bCFO\b/.test(G));
     check('7. o guia da pizzaria não promete o que a ficha não diz (entrega só com delivery na ficha; nada de prazo, taxa, preço ou promoção; nada de forno a lenha inventado)',
       /só quando a ficha diz que a pizzaria entrega/.test(G) && /Não prometa tempo de entrega, taxa, frete grátis/.test(G) && /forno a lenha[^.]*só entram quando aparecem nelas/.test(G));
     if (rOk) {
@@ -853,7 +862,7 @@ function respostaDaIA(lead, criativo, titulos = []) {
         `${e2 ? e2.message : ''} chamadas=${IA.pedidos.length - b} origem=${pv.origem} dna=${dna && dna.direcao}/${primeira} aviso=${pv.aviso}`);
       if (i === 0) {
         const html = dna ? pagina.pagina(l2, { base: '', agora: AGORA }) : '';
-        check('7. a pizzaria montada sem IA abre no motor novo, com o formulário do pedido e sem agenda', /<html lang="pt-BR" class="v3 [^"]*\bnicho-pizzaria\b/.test(html) && !/<html[^>]*\bcom-agenda\b/.test(html) && h1s(html) === 1 && !marcasQueFaltam(html).length && principalDe(html) === '#pedido', marcasQueFaltam(html).join(', '));
+        check('7. a pizzaria montada sem IA abre no motor novo, com os pedidos online (o botão principal leva ao cardápio do pedido) e sem agenda', /<html lang="pt-BR" class="v3 [^"]*\bnicho-pizzaria\b[^"]*\bcom-pedidos\b/.test(html) && !/<html[^>]*\bcom-agenda\b/.test(html) && h1s(html) === 1 && !marcasQueFaltam(html).length && principalDe(html) === `/p/${l2.previa.slug}/cardapio`, marcasQueFaltam(html).join(', '));
       }
     }
   } finally {

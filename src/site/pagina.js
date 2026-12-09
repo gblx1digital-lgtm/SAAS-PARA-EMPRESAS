@@ -128,6 +128,9 @@ function contexto(lead, { base = '', agora = new Date(), modo = 'demo', rotas, a
   // agendamento de verdade (/s/<código>/agendar), quando a versão oficial está ativa e com a agenda aberta
   const agendaReal = oficial && Boolean(seg.agenda) && Boolean(agendaOficial && agendaOficial.urlAgendar && agendaOficial.db);
   const agenda = agendaReal || (!oficial && Boolean(seg.agenda) && Boolean(pv.slug));
+  // Pedidos online (pizzaria do motor novo com a marca dos pedidos no DNA, src/pedidos): só na demonstração, o cardápio
+  // com o carrinho, a finalização, o acompanhamento e o painel. No site oficial (.zip), o formulário de sempre
+  const pedidos = !oficial && Boolean(pv.slug) && require('../pedidos/exemplo').temPedidos(l);
   // A seção de avaliações dos projetos antigos não aparece mais
   const secoes = projeto.secoes.filter(s => s.tipo !== 'avaliacoes');
   let banco = null;
@@ -142,7 +145,8 @@ function contexto(lead, { base = '', agora = new Date(), modo = 'demo', rotas, a
     secoes, tem: (tipo) => secoes.some(s => s.tipo === tipo),
     agenda, agendaReal,
     urlAgendar: agendaReal ? agendaOficial.urlAgendar : agenda ? `/p/${pv.slug}/agendar` : '',
-    urlPainel: agenda && !agendaReal ? `/p/${pv.slug}/painel` : '',
+    urlPainel: (agenda && !agendaReal) || pedidos ? `/p/${pv.slug}/painel` : '',
+    pedidos, urlCardapio: pedidos ? `/p/${pv.slug}/cardapio` : '', urlAcompanhar: pedidos ? `/p/${pv.slug}/acompanhar` : '',
     // Dados da agenda: na demonstração, os de exemplo (os mesmos que a página de agendamento e o painel carregam),
     // montados só se precisar; no site oficial, os da versão oficial (serviços revisados, equipe e horário reais)
     demo: () => (agendaReal ? agendaOficial.db : banco || (banco = exemplo.demonstracao(l, { agora })))

@@ -123,7 +123,9 @@ function urlDe(lead) { return valida(lead) ? urlPublica(lead) : ''; }
 /** Link para ir na mensagem (só com o site pronto). */
 function urlEnviavel(lead) { return pronta(lead) ? urlPublica(lead) : ''; }
 /** Barbearia: o painel do dono da demonstração (o segundo link da mensagem). Os outros nichos não têm painel. */
-const urlPainel = (lead) => (lead && lead.previa && pj.segmentoDe(lead).agenda && urlPublica(lead) ? `${urlPublica(lead)}/painel` : '');
+// O painel do dono na demonstração: o da agenda (barbearia e consultório) ou o de pedidos (pizzaria com os pedidos online)
+const temPainel = (lead) => Boolean(pj.segmentoDe(lead).agenda) || require('./pedidos/exemplo').temPedidos(lead);
+const urlPainel = (lead) => (lead && lead.previa && temPainel(lead) && urlPublica(lead) ? `${urlPublica(lead)}/painel` : '');
 function urlPainelEnviavel(lead) { return pronta(lead) ? urlPainel(lead) : ''; }
 
 /**
@@ -594,9 +596,11 @@ async function validarLink(lead) {
     const capa = arquivosDe(html).find(a => /\/foto\/\d+\/\d+$/.test(a));
     // Odontologia: uma das imagens ilustrativas da página (o banco do sistema)
     const ilustrativa = arquivosDe(html).find(a => a.startsWith('/p/arquivos/od/'));
-    // Barbearia: o agendamento online e o painel do dono (demonstração) também precisam abrir
-    if (agendaExemplo.temAgenda(lead)) {
-      for (const extra of ['agendar', 'painel']) {
+    // Barbearia e consultório: o agendamento online e o painel do dono (demonstração) também precisam abrir; pizzaria
+    // com os pedidos online: o cardápio, a finalização, o acompanhamento e o painel de pedidos
+    const extras = agendaExemplo.temAgenda(lead) ? ['agendar', 'painel'] : require('./pedidos/exemplo').temPedidos(lead) ? ['cardapio', 'finalizar', 'acompanhar', 'painel'] : [];
+    if (extras.length) {
+      for (const extra of extras) {
         const h = await pegar(`${url}/${extra}`, true);
         if (!h.includes(`data-previa="${lead.previa.slug}"`)) throw new Error(`a página /${extra} abriu, mas não é desta empresa`);
         for (const a of essenciaisDe(h)) essenciais.add(a);
@@ -1043,6 +1047,12 @@ function iniciar() {
   } catch (e) {
     console.error('[qualidade] a marca dos sites para avaliar de novo falhou:', e.message);
   }
+  // Uma vez só: as pizzarias feitas antes ganham os pedidos online e voltam para o robô de qualidade (marcarPedidosOnline)
+  try {
+    marcarPedidosOnline();
+  } catch (e) {
+    console.error('[pedidos] a marca dos pedidos online nas pizzarias feitas antes falhou:', e.message);
+  }
   let mudou = false;
   const agoraIso = new Date().toISOString();
   for (const l of leads.all()) {
@@ -1285,7 +1295,7 @@ function info(lead) {
       corrigir: ciclo.motivoParaNao(lead, 'ciclo'), reavaliar: ciclo.motivoParaNao(lead, 'reavaliar'),
       esperaRobo: esperaQualidade(lead),
       // A nota guardada veio da conferência errada (marcarReconferir): o site vai ser avaliado de novo
-      reconferir: Boolean(p.reconferir)
+      reconferir: Boolean(p.reconferir), reconferirMotivo: (p.reconferir && p.reconferir.motivo) || ''
     },
     capturas: (p.capturas || []).map(nome => ({ nome, url: capturaUrl(lead, nome) })), capturasApagadas: Boolean(p.capturasApagadas),
     validadaEm: p.validadaEm || null, linkErro: p.linkErro || '', desativadaEm: p.desativadaEm || null,
@@ -1715,6 +1725,35 @@ function marcarReconferir(todas = leads.all()) {
   return n;
 }
 
+// ─── Pedidos online nas pizzarias feitas antes (pedidosOnline) ───────────────
+// As pizzarias do motor novo feitas antes dos pedidos online (sem a marca no DNA), ainda não enviadas e sem a sua
+// aprovação nem mensagem editada por você, ganham os pedidos online (a marca no DNA) uma vez, ao iniciar, e a marca
+// reconferir: a avaliação guardada não vale mais (a página mudou) e o robô passa cada uma pelo ciclo de qualidade de novo,
+// com a conferência do pedido no navegador, na cota do dia. Até lá, o site não sai sozinho (esperaQualidade). A mensagem
+// de 1 link cai sozinha (src/ia.js faltaPainel): a nova leva os 2 links (o site e o painel de pedidos)
+const PEDIDOS_ONLINE = 'pedidosOnlineV1';
+function marcarPedidosOnline(todas = leads.all()) {
+  const s = storage.read('settings', {});
+  if (s.migracoes && s.migracoes[PEDIDOS_ONLINE]) return 0;
+  const em = new Date().toISOString();
+  let n = 0;
+  for (const l of todas) {
+    const p = l.previa;
+    const dna = p && p.projeto && p.projeto.criativo;
+    if (l.segment !== 'pizzaria' || !p || p.versao !== 2 || !dna || Number(dna.pedidos) >= 1) continue;
+    if (l.contactedAt || l.status !== 'novo' || l.aprovacao || (l.ia && l.ia.editada) || !valida(l) || desativada(l)) continue;
+    dna.pedidos = 1;
+    p.reconferir = { em, motivo: 'pedidos' };
+    evento(l, 'qualidade', 'O site ganhou os pedidos online (cardápio com carrinho, finalização, acompanhamento e painel de pedidos): o robô avalia de novo, com o pedido testado no navegador, antes de qualquer envio.');
+    n++;
+  }
+  s.migracoes = { ...(s.migracoes || {}), [PEDIDOS_ONLINE]: { em, empresas: n } };
+  storage.save('settings');
+  storage.save('leads');
+  if (n) console.log(`[pedidos] ${n} pizzaria(s) ganharam os pedidos online: o robô avalia cada uma de novo (até ${refazerPorDia()} por dia).`);
+  return n;
+}
+
 /** O próximo site com a marca reconferir para o ciclo de qualidade pelo robô (antes dos outros "refazer"), na cota do dia. */
 function proximaReconferir(fila = [], now = Date.now()) {
   if (refeitosHoje(now) >= refazerPorDia()) return null;
@@ -2072,6 +2111,9 @@ const separado = (l) => Boolean(l && l.separado);
  */
 function saiSozinho(l, now = Date.now()) {
   if (!pronta(l, now) || montando(l) || separado(l)) return false;
+  // A pizzaria que ganhou os pedidos online (marcarPedidosOnline) só sai sozinha depois de uma conferência nova (com o
+  // pedido testado no navegador): a marca sai quando ela é publicada
+  if (l.previa && l.previa.reconferir && l.previa.reconferir.motivo === 'pedidos') return false;
   if (esperaPadraoNovo(l, now) || esperaMotorNovo(l, now) || esperaFotos(l, now) || esperaSuaAprovacao(l) || esperaQualidade(l, now) || parecidaDemais(l)) return false;
   return noPadrao(l);
 }
@@ -2451,7 +2493,7 @@ module.exports = {
   REFAZER_POR_DIA, refazerPorDia, refeitosHoje, esperaMotorNovo, proximaMotorNovo, painelMotor, refazerComMotor, limitesSemBanco,
   esperaNota, proximaNota, refazerComNota, melhorQue, RODADA_EXTRA,
   qualidade, versoes, esperaQualidade, proximaQualidade, qualidadePeloRobo, refazer, conferenciaGuardada,
-  conferenciaErrada, reconferirPeloRobo, marcarReconferir, proximaReconferir, RECONFERIR, CONF_ERRADA,
+  conferenciaErrada, reconferirPeloRobo, marcarReconferir, proximaReconferir, RECONFERIR, CONF_ERRADA, marcarPedidosOnline, PEDIDOS_ONLINE,
   ESPERA_FOTOS_MS, fotosNovas, esperaFotos, proximaFotos, refazerComFotos, esperaSuaAprovacao, infoFotos,
   opcoesDaConferencia,
   // Envio automático só com site 100%

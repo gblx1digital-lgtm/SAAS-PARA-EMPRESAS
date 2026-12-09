@@ -33,7 +33,11 @@ function comPreviaDe(lead) {
 }
 /** Barbearia ou consultório com o site pronto: a mensagem leva dois links (o site com o agendamento e o painel). */
 function doisLinksDe(lead) {
-  return comPreviaDe(lead) && Boolean(pj.segmentoDe(lead).agenda);
+  return comPreviaDe(lead) && temPainel(lead);
+}
+/** A demonstração tem o painel do dono: o da agenda (barbearia e consultório) ou o de pedidos (pizzaria com os pedidos online). */
+function temPainel(lead) {
+  return Boolean(pj.segmentoDe(lead).agenda) || require('./pedidos/exemplo').temPedidos(lead);
 }
 /**
  * Barbearia ou consultório com o site pronto e a mensagem guardada sem o link do painel (escrita ou editada
@@ -301,7 +305,7 @@ async function chamar(lead, op, { motivo, anterior, problemas, comPrevia, doisLi
 
 /** Escreve e confere. Se a 1ª mensagem não passar, a IA reescreve uma vez, sabendo os problemas. */
 async function escrever(lead, op, motivo, comPrevia = false) {
-  const doisLinks = comPrevia && Boolean(pj.segmentoDe(lead).agenda);
+  const doisLinks = comPrevia && temPainel(lead);
   let r = await chamar(lead, op, { motivo, comPrevia, doisLinks });
   let custo = r.custo;
   const problemas = regras.conferir(r.json, lead, op.remetente, { comPrevia, doisLinks });

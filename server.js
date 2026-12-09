@@ -35,6 +35,8 @@ const gbp = require('./src/gbp');
 const paginaFotosDono = require('./src/site/pagina-fotos-dono');
 const agendaPaginas = require('./src/agenda/paginas');
 const agendaExemplo = require('./src/agenda/exemplo');
+const pedidosPaginas = require('./src/pedidos/paginas');
+const pedidosExemplo = require('./src/pedidos/exemplo');
 const agendaContas = require('./src/agenda/contas');
 const pj = require('./src/site/projeto');
 const ilustrativas = require('./src/site/ilustrativas');
@@ -217,7 +219,7 @@ app.get('/p/:slug/estilo.css', previaLimiter, async (req, res) => {
 app.get('/p/:slug/tema.css', previaLimiter, async (req, res) => {
   const lead = previa.porSlug(req.params.slug);
   if (!lead || !lead.previa.projeto) return res.status(404).type('text/css').send('');
-  if (req.query.pg === 'painel' && agendaExemplo.temAgenda(lead) && previa.valida(lead) && !previa.desativada(lead) && !auth.isLoggedIn(req) && !qa.ehConferencia(req)) {
+  if (req.query.pg === 'painel' && (agendaExemplo.temAgenda(lead) || pedidosExemplo.temPedidos(lead)) && previa.valida(lead) && !previa.desativada(lead) && !auth.isLoggedIn(req) && !qa.ehConferencia(req)) {
     previa.registrarAberturaPainel(lead);
   }
   res.set('Cache-Control', 'no-store');
@@ -241,9 +243,38 @@ app.get('/p/:slug/agendar', previaLimiter, (req, res) => {
   const lead = leadDaAgenda(req, res);
   if (lead) res.type('html').send(agendaPaginas.paginaAgendar(lead));
 });
+// O painel do dono: o da agenda (barbearia e consultório) ou o de pedidos (pizzaria com os pedidos online)
 app.get('/p/:slug/painel', previaLimiter, (req, res) => {
+  const pz = previa.porSlug(req.params.slug);
+  if (pz && pz.previa && pz.previa.projeto && pedidosExemplo.temPedidos(pz)) {
+    const lead = leadDosPedidos(req, res);
+    if (lead) res.type('html').send(pedidosPaginas.paginaPainel(lead));
+    return;
+  }
   const lead = leadDaAgenda(req, res);
   if (lead) res.type('html').send(agendaPaginas.paginaPainel(lead));
+});
+
+// Pedidos online das pizzarias (demonstração: os dados ficam no aparelho de quem abre; nada é enviado nem cobrado)
+function leadDosPedidos(req, res) {
+  const lead = previa.porSlug(req.params.slug);
+  res.set('Cache-Control', 'no-store');
+  if (!lead || !lead.previa.projeto || !pedidosExemplo.temPedidos(lead)) { res.status(404).type('html').send(previa.paginaNaoEncontrada()); return null; }
+  if (!previa.valida(lead)) { res.status(410).type('html').send(previa.paginaExpirada(lead)); return null; }
+  if (previa.desativada(lead)) { res.status(410).type('html').send(previa.paginaDesativada(lead)); return null; }
+  return lead;
+}
+app.get('/p/:slug/cardapio', previaLimiter, (req, res) => {
+  const lead = leadDosPedidos(req, res);
+  if (lead) res.type('html').send(pedidosPaginas.paginaCardapio(lead));
+});
+app.get('/p/:slug/finalizar', previaLimiter, (req, res) => {
+  const lead = leadDosPedidos(req, res);
+  if (lead) res.type('html').send(pedidosPaginas.paginaFinalizar(lead));
+});
+app.get('/p/:slug/acompanhar', previaLimiter, (req, res) => {
+  const lead = leadDosPedidos(req, res);
+  if (lead) res.type('html').send(pedidosPaginas.paginaAcompanhar(lead));
 });
 
 app.get('/p/:slug/icone.svg', previaLimiter, (req, res) => {
