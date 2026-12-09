@@ -195,6 +195,15 @@ const googleDe = (d) => [
   { w: 1400, h: 1050, autor: d.nome }, { w: 1600, h: 1067, autor: CLIENTE(4) }
 ];
 
+/**
+ * Só com as fotos do Google (nenhuma autorizada; 2 da empresa, uma em pé, e 4 de clientes): só a conferência completa do
+ * sistema. As miniaturas da galeria no celular têm o crédito por cima, e o endereço fica sem a foto da fachada.
+ */
+const SO_GOOGLE = [{
+  id: 'fsn-pz-g', nicho: 'pizzaria', nome: 'Pizzaria Vale Fictícia', caso: caso(PZ, 'artesanal-dividida'), capa: 'google', semAutorizadas: true,
+  google: [{ w: 1600, h: 1067, autor: 'Pizzaria Vale Fictícia' }, { w: 1200, h: 1600, autor: 'Pizzaria Vale Fictícia' }, ...[0, 1, 2, 4].map(j => ({ w: 1600, h: 1067, autor: CLIENTE(j) }))]
+}];
+
 const storage = require('../src/storage');
 let semente = 1;
 let fotosReais = null;
@@ -232,9 +241,9 @@ async function montarSite(d) {
   delete lead.photos;
   const placeId = `PlaceFsn${d.id.replace(/\W/g, '')}`;
   Object.assign(lead, { id: d.id, name: d.nome, placeId, status: 'novo', createdAt: iso(AGORA - 2 * DIA) });
-  G.fotos[placeId] = googleDe(d).map(f => ({ ...f, semente: semente++ }));
+  G.fotos[placeId] = (d.google || googleDe(d)).map(f => ({ ...f, semente: semente++ }));
   const fotos = [];
-  for (const o of autorizadasDe(d)) fotos.push(await darFoto(lead, o));
+  for (const o of (d.semAutorizadas ? [] : autorizadasDe(d))) fotos.push(await darFoto(lead, o));
   const slug = `${d.id}-teste`;
   lead.previa = { versao: 2, slug };
   const lista = await fotosGoogle.vivo(placeId);
@@ -572,6 +581,11 @@ async function conferenciaCompleta(s) {
   check(`qa.conferir (${s.nome}): as fotos medidas em ${Object.keys(medidas).length} passadas (com e sem as fotos do Google), sem nenhum problema de foto, em ${Math.round((Date.now() - inicio) / 1000)} s`,
     conf.disponivel && Object.keys(medidas).some(k => k.endsWith('-sem-google')) && Object.keys(medidas).length >= 4 && !problemas.length && !layout.length && !dasFotos.length,
     JSON.stringify({ disponivel: conf.disponivel, passadas: Object.keys(medidas), problemas: problemas.slice(0, 4), layout: layout.map(([k]) => k), erros: dasFotos.slice(0, 3) }));
+  // O crédito das fotos do Google e o endereço sem a foto da fachada não baixam a nota (src/previa.js CONF_ERRADA: o crédito
+  // saindo da tela no celular, a frase repetida do crédito e as laterais vazias no endereço)
+  const fixos = [...(conf.avisos || []), ...(conf.erros || [])].filter(t => previa.CONF_ERRADA.some(re => re.test(t)));
+  check(`qa.conferir (${s.nome}): o crédito das fotos do Google e o endereço não baixam a nota (nada saindo da tela, sem laterais vazias, sem frase repetida)`,
+    !fixos.length, JSON.stringify({ fixos: fixos.slice(0, 3), tetos: conf.tetos }));
   if ((conf.erros || []).length) console.log(`     (outros apontamentos da conferência: ${conf.erros.slice(0, 4).join(' | ')})`);
 }
 
@@ -657,6 +671,10 @@ async function lighthouse(sites) {
       for (const id of ['fsn-od-b', 'fsn-bb-a', 'fsn-pz-b']) {
         const s = sites.find(x => x.id === id);
         try { await conferenciaCompleta(s); } catch (e) { check(`qa.conferir (${s.nome}) chega ao fim`, false, e && e.stack ? e.stack : e); }
+      }
+      console.log('\nA conferência completa de um site só com as fotos do Google');
+      for (const d of SO_GOOGLE) {
+        try { await conferenciaCompleta(await montarSite(d)); } catch (e) { check(`qa.conferir (${d.nome}) chega ao fim`, false, e && e.stack ? e.stack : e); }
       }
     }
 

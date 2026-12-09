@@ -523,7 +523,8 @@ async function executar(lead, { acao = 'ciclo', origem = 'manual', naMontagem = 
 async function reaproveitar(lead, arq, hash, h) {
   const p = lead.previa;
   const q = p.qualidade;
-  if (!q || q.metodo !== 'avaliador' || !q.completa || !p.conferencia || !p.conferencia.disponivel) return null;
+  // reconferir: a avaliação guardada foi feita com a conferência errada (src/previa.js marcarReconferir)
+  if (!q || q.metodo !== 'avaliador' || !q.completa || !p.conferencia || !p.conferencia.disponivel || p.reconferir) return null;
   const reg = arq.versoes.find(v => v.publicada && v.hash === hash && v.qualidade);
   if (!reg) return null;
   const dir = pastaCapturas(p.slug);
@@ -568,6 +569,7 @@ async function publicar(lead, v, { naMontagem, mudou, ciclo, custo, todas }, h) 
   });
   if (!v.reaproveitada) {
     Object.assign(p, { conferencia: h.conferenciaGuardada(c), capturas: c.capturas || [] });
+    delete p.reconferir; // a conferência é nova
     if (c.assinatura) p.assinatura = c.assinatura;
     if (DNA.criativoDe(v.projeto) && v.sem) p.semelhanca = SEM.paraGuardar(v.sem);
     else delete p.semelhanca;

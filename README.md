@@ -515,6 +515,10 @@ A metodologia nova avalia o site montado com evidências e corrige só o que fic
   - Os sites novos passam pelo ciclo na montagem.
   - O robô aplica o ciclo nos sites que esperam em **Aprovar** (não aprovados, não enviados e sem mensagem editada), no lugar do refazer dos sites com 8. Ele usa a cota dos sites refeitos por dia: até 5, e no máximo metade dos sites do dia.
 - Desligada, os sites novos seguem o processo de antes (já com a conferência nova), e o ciclo roda só pelos botões.
+- **Conferência corrigida (dezembro de 2026):** a conferência apontava 2 problemas que não existiam, e a nota caía para 7:
+  - o crédito das fotos do Google "saindo da tela" no celular (e contado como frase repetida);
+  - nos sites com as fotos reais, o endereço sem a foto da fachada com as laterais vazias.
+  - Os sites avaliados com ela (abaixo do padrão, não enviados e sem a sua aprovação) ganham uma marca ao iniciar. O cartão avisa, e o robô avalia cada um de novo, uma vez, antes dos outros "refazer" e na mesma cota do dia. A avaliação antiga não é reaproveitada. Para não esperar, clique em **Avaliar e corrigir** no site.
 
 **Custo e tempo** (Opus 5.5, aproximado):
 

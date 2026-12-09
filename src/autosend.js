@@ -274,6 +274,14 @@ function prepararAFrente(cfg, now = Date.now()) {
     previa.refazerComPadrao(antiga).catch(e => falhaDaIA(antiga, e));
     return;
   }
+  // Os sites avaliados com a conferência errada (previa.marcarReconferir): passam pelo ciclo de qualidade de novo, um
+  // por vez, antes dos outros "refazer" e na mesma cota do dia
+  const reconf = previa.ligada() ? previa.proximaReconferir(fila, now) : null;
+  if (reconf) {
+    if (leads.all().some(l => previa.montando(l))) return;
+    previa.qualidadePeloRobo(reconf).catch(e => falhaDaIA(reconf, e));
+    return;
+  }
   // Fotos reais: um site por vez, refeito com as fotos da própria empresa (com cópia do anterior), na mesma cota do dia
   // do motor novo: primeiro os que ganharam fotos novas, depois a odontologia com as imagens do banco e os outros
   const comFotos = previa.ligada() ? previa.proximaFotos(fila, now) : null;

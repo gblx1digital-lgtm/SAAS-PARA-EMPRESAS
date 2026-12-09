@@ -580,11 +580,14 @@ const duvidas = (m, s, desenho) => secao({ familia: 'duvidas', desenho, tom: s.t
 // ─── Localização ──────────────────────────────────────────────────────────────
 /** s: { cab, linhas (html), horas (html), acoes (html), rotas (html), mapa (html: #mapa com o desenho e o "Ver mapa") }. */
 const infoLocal = (s) => `<div class="c-local-info rv">${s.linhas}${s.horas}<div class="acoes">${s.acoes}</div>${s.rotas || ''}</div>`;
+// Sites com as fotos reais sem a foto da fachada (src/site/criativo/comum.js mapaReal): o endereço num cartão próprio, ao
+// lado das informações (src/site/criativo-fotos.css). Nos outros sites, a classe não aparece e nada muda
+const semMapa = (s) => (/\bc-mapa-sem\b/.test(s.mapa || '') ? ' c-local-sem' : '');
 const LOCAIS = {
-  cartao: (s) => `<div class="c-local-cartao">${s.mapa}${infoLocal(s)}</div>`,
-  ponta: (s) => `<div class="c-local-ponta">${s.mapa}${infoLocal(s)}</div>`,
-  dividido: (s) => `<div class="c-local-div">${infoLocal(s)}${s.mapa}</div>`,
-  compacta: (s) => `<div class="c-local-comp">${infoLocal(s)}${s.mapa}</div>`
+  cartao: (s) => `<div class="c-local-cartao${semMapa(s)}">${s.mapa}${infoLocal(s)}</div>`,
+  ponta: (s) => `<div class="c-local-ponta${semMapa(s)}">${s.mapa}${infoLocal(s)}</div>`,
+  dividido: (s) => `<div class="c-local-div${semMapa(s)}">${infoLocal(s)}${s.mapa}</div>`,
+  compacta: (s) => `<div class="c-local-comp${semMapa(s)}">${infoLocal(s)}${s.mapa}</div>`
 };
 const local = (m, s, desenho) => secao({
   familia: 'local', desenho, tom: s.tom, id: s.id, arte: s.arte, titId: s.titId, larga: desenho === 'ponta',

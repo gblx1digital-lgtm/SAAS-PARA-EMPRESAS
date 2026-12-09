@@ -907,6 +907,7 @@ async function montar(lead, { motivo }) {
     ...(c.assinatura ? { assinatura: c.assinatura } : {}),
     ...(DNA.criativoDe(escolhida.projeto) && escolhida.sem ? { semelhanca: SEM.paraGuardar(escolhida.sem) } : {})
   });
+  delete lead.previa.reconferir; // a conferência é nova
   if (escolhida.sem && escolhida.sem.parecido && DNA.criativoDe(escolhida.projeto)) {
     evento(lead, 'semelhanca', `Ficou ${SEM.texto(escolhida.sem)}. O site aparece em Aprovar com o aviso e não sai sozinho pelo envio automático.`);
   }
@@ -1015,6 +1016,12 @@ function iniciar() {
     migracaoFotos.migrar({ pastasCopia: PASTAS_COPIA, padrao: padraoQ });
   } catch (e) {
     console.error('[fotos do Google] a migração falhou (tenta de novo no próximo início):', e.message);
+  }
+  // Uma vez só: os sites avaliados com a conferência errada voltam para o robô de qualidade (marcarReconferir)
+  try {
+    marcarReconferir();
+  } catch (e) {
+    console.error('[qualidade] a marca dos sites para avaliar de novo falhou:', e.message);
   }
   let mudou = false;
   for (const l of leads.all()) {
@@ -1236,7 +1243,9 @@ function info(lead) {
     metodologia: {
       nova: ciclo.metodologiaNova(), rodadas: ciclo.opcoes().rodadas, emCiclo: Boolean(lead.cicloQualidade),
       corrigir: ciclo.motivoParaNao(lead, 'ciclo'), reavaliar: ciclo.motivoParaNao(lead, 'reavaliar'),
-      esperaRobo: esperaQualidade(lead)
+      esperaRobo: esperaQualidade(lead),
+      // A nota guardada veio da conferência errada (marcarReconferir): o site vai ser avaliado de novo
+      reconferir: Boolean(p.reconferir)
     },
     capturas: (p.capturas || []).map(nome => ({ nome, url: capturaUrl(lead, nome) })), capturasApagadas: Boolean(p.capturasApagadas),
     validadaEm: p.validadaEm || null, linkErro: p.linkErro || '', desativadaEm: p.desativadaEm || null,
@@ -1594,9 +1603,11 @@ function proximaNota(fila = [], now = Date.now()) {
 function esperaQualidade(l, now = Date.now()) {
   const p = l && l.previa;
   if (!ciclo.metodologiaNova() || !p || p.versao !== 2 || !p.projeto || !DNA.criativoDe(p.projeto) || !motor.ligado(l)) return false;
-  if ((p.qualidade && p.qualidade.metodo === 'avaliador') || p.situacao === 'com_erro') return false;
+  // A avaliação feita com a conferência errada (reconferir) não conta: o robô passa o site pelo ciclo de novo, uma vez
+  const rec = reconferirPeloRobo(l);
+  if ((p.qualidade && p.qualidade.metodo === 'avaliador' && !rec) || p.situacao === 'com_erro') return false;
   if (l.contactedAt || l.autoSkip || l.status !== 'novo' || refazerPorDia() < 1) return false;
-  if (l.aprovacao || (l.ia && l.ia.editada) || l.qualidadeRobo || l.cicloQualidade || comCopia(l) || l.previaFalha) return false;
+  if (l.aprovacao || (l.ia && l.ia.editada) || (l.qualidadeRobo && !rec) || l.cicloQualidade || comCopia(l) || l.previaFalha) return false;
   if (!valida(l, now) || desativada(l) || montando(l) || p.situacao === 'montando') return false;
   return !ehOuFoiPadrao(l);
 }
@@ -1605,6 +1616,57 @@ function esperaQualidade(l, now = Date.now()) {
 function proximaQualidade(fila = [], now = Date.now()) {
   if (refeitosHoje(now) >= refazerPorDia()) return null;
   return proximaDe(fila, (l) => esperaQualidade(l, now));
+}
+
+// ─── Conferência errada (reconferir) ──────────────────────────────────────────
+// A conferência no navegador apontou problemas que não existiam: o crédito das fotos do Google "saindo da tela" no
+// celular (nota 7) e contado como frase repetida, e, nos sites com as fotos reais, o endereço sem a foto da fachada com
+// as laterais vazias (nota 7). Os sites avaliados com ela ficam com a marca previa.reconferir (uma vez, ao iniciar:
+// marcarReconferir): a avaliação guardada não é reaproveitada (src/site/ciclo.js) e o robô passa cada um pelo ciclo de
+// qualidade de novo, uma vez, na cota do dia. A marca sai quando uma conferência nova é publicada
+const RECONFERIR = 'reconferirV1';
+const CONF_ERRADA = [/saindo da tela.*\bgbl-/i, /Frases repetidas na página:.*(google maps|autor da foto)/i, /Laterais vazias.*\blocalizacao:/i];
+
+/** A avaliação guardada do site foi feita com a conferência errada? (o que ela achou está nos avisos guardados) */
+function conferenciaErrada(l) {
+  const p = l && l.previa;
+  if (!p || p.versao !== 2 || !p.projeto || !p.qualidade || p.qualidade.metodo !== 'avaliador' || !p.conferencia) return false;
+  return [...(p.conferencia.avisos || []), ...(p.conferencia.erros || [])].some(t => CONF_ERRADA.some(re => re.test(String(t))));
+}
+
+/** O site tem a marca reconferir e o robô ainda não tentou depois dela? */
+function reconferirPeloRobo(l) {
+  const r = l && l.previa && l.previa.reconferir;
+  if (!r) return false;
+  const t = l.qualidadeRobo ? Date.parse(l.qualidadeRobo.tentadoEm || l.qualidadeRobo.inicio || '') : NaN;
+  return !(t >= Date.parse(r.em));
+}
+
+/**
+ * Uma vez (settings.migracoes.reconferirV1): a marca reconferir nos sites abaixo do padrão, não enviados e sem a sua
+ * aprovação, avaliados com a conferência errada (conferenciaErrada). Devolve quantos ganharam a marca.
+ */
+function marcarReconferir(todas = leads.all()) {
+  const s = storage.read('settings', {});
+  if (s.migracoes && s.migracoes[RECONFERIR]) return 0;
+  const em = new Date().toISOString();
+  let n = 0;
+  for (const l of todas) {
+    if (l.contactedAt || l.status !== 'novo' || l.aprovacao || !l.previa || l.previa.situacao !== 'abaixo_do_padrao' || !conferenciaErrada(l)) continue;
+    l.previa.reconferir = { em };
+    n++;
+  }
+  s.migracoes = { ...(s.migracoes || {}), [RECONFERIR]: { em, empresas: n } };
+  storage.save('settings');
+  storage.save('leads');
+  if (n) console.log(`[qualidade] ${n} site(s) avaliado(s) com a conferência errada: o robô avalia de novo (até ${refazerPorDia()} por dia).`);
+  return n;
+}
+
+/** O próximo site com a marca reconferir para o ciclo de qualidade pelo robô (antes dos outros "refazer"), na cota do dia. */
+function proximaReconferir(fila = [], now = Date.now()) {
+  if (refeitosHoje(now) >= refazerPorDia()) return null;
+  return proximaDe(fila, (l) => reconferirPeloRobo(l) && esperaQualidade(l, now));
 }
 
 /**
@@ -1618,7 +1680,9 @@ async function qualidadePeloRobo(lead) {
     const r = await qualidade(lead, { acao: 'ciclo', origem: 'robo' });
     if (leads.find(lead.id) === lead) lead.qualidadeRobo = { tentadoEm: new Date().toISOString(), resultado: r ? r.status : 'erro' };
   } catch (e) {
-    if (FATAIS.includes(e.tipo) && !(lead.previa && lead.previa.qualidade && lead.previa.qualidade.metodo === 'avaliador')) {
+    // Sem a avaliação nova (nenhuma, ou só a da conferência errada): o robô tenta de novo depois
+    const semAvaliacao = !(lead.previa && lead.previa.qualidade && lead.previa.qualidade.metodo === 'avaliador') || Boolean(lead.previa && lead.previa.reconferir);
+    if (FATAIS.includes(e.tipo) && semAvaliacao) {
       delete lead.qualidadeRobo;
       storage.save('leads');
       throw e;
@@ -1920,6 +1984,7 @@ module.exports = {
   REFAZER_POR_DIA, refazerPorDia, refeitosHoje, esperaMotorNovo, proximaMotorNovo, painelMotor, refazerComMotor, limitesSemBanco,
   esperaNota, proximaNota, refazerComNota, melhorQue, RODADA_EXTRA,
   qualidade, versoes, esperaQualidade, proximaQualidade, qualidadePeloRobo, refazer, conferenciaGuardada,
+  conferenciaErrada, reconferirPeloRobo, marcarReconferir, proximaReconferir, RECONFERIR, CONF_ERRADA,
   ESPERA_FOTOS_MS, fotosNovas, esperaFotos, proximaFotos, refazerComFotos, esperaSuaAprovacao, infoFotos,
   opcoesDaConferencia,
   arquivoCapturaVersao: (lead, n, nome) => ciclo.arquivoCapturaVersao(lead, n, nome),

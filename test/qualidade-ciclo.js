@@ -410,6 +410,43 @@ function avaliacaoJson(spec = {}) {
   check('robô: passou o site pelo ciclo (aprovado), uma vez só, contando na cota do dia',
     m.qualidadeRobo && m.qualidadeRobo.resultado === 'aprovado' && m.previa.qualidade.metodo === 'avaliador' && previa.refeitosHoje() === hoje + 1 && !previa.esperaQualidade(m) && ultimoCiclo(m).origem === 'robo',
     JSON.stringify(m.qualidadeRobo));
+
+  // ─── 11. A conferência errada (reconferir): o robô avalia de novo, uma vez, sem reaproveitar a avaliação guardada ───
+  const ERRADA = 'Elementos saindo da tela no celular: gbl-txt.gbl-txt.';
+  const marcar = (l, avisos) => { l.previa.situacao = 'abaixo_do_padrao'; l.previa.conferencia.avisos = [...avisos]; };
+  marcar(m, [ERRADA]);
+  m.qualidadeRobo.tentadoEm = new Date(Date.now() - 86400000).toISOString(); // o robô tinha avaliado o site ontem
+  const enviado = await criar('qc-rec-env', 'Barbearia Reconferir Enviada');
+  marcar(enviado, ['Frases repetidas na página: google maps foto autor da foto (2 vezes).']);
+  enviado.contactedAt = new Date().toISOString();
+  const aprovado = await criar('qc-rec-apr', 'Barbearia Reconferir Aprovada');
+  marcar(aprovado, ['Laterais vazias no computador: 600 px de conteúdo em 37% da largura (localizacao:dividido, duvidas:acordeao).']);
+  aprovado.aprovacao = { em: new Date().toISOString() };
+  const certo = await criar('qc-rec-ok', 'Barbearia Reconferir Certa');
+  marcar(certo, ['Trecho sem foto de 3,2 telas no computador (sobre:tipografico).', 'Laterais vazias no computador: 600 px de conteúdo em 37% da largura (duvidas:acordeao).']);
+  for (const l of [enviado, aprovado, certo]) l.autoSkip = true;
+  check('reconferir: acha a avaliação feita com a conferência errada (o crédito saindo da tela, a frase repetida do crédito, as laterais do endereço) e só ela',
+    previa.conferenciaErrada(m) && previa.conferenciaErrada(enviado) && previa.conferenciaErrada(aprovado) && !previa.conferenciaErrada(certo));
+  delete storage.read('settings', {}).migracoes[previa.RECONFERIR]; // o início do teste 9 já marcou a migração (sem nenhum site)
+  const marcados = previa.marcarReconferir();
+  check('reconferir: ao iniciar, a marca vai só no site abaixo do padrão, não enviado e sem a sua aprovação; uma vez só',
+    marcados === 1 && Boolean(m.previa.reconferir) && !enviado.previa.reconferir && !aprovado.previa.reconferir && !certo.previa.reconferir &&
+    previa.marcarReconferir() === 0 && storage.read('settings', {}).migracoes[previa.RECONFERIR].empresas === 1, marcados);
+  const infoM = await pedir('GET', `/api/leads/${m.id}`);
+  const pm = infoM.dados && (infoM.dados.previa || (infoM.dados.lead && infoM.dados.lead.previa));
+  check('reconferir: o robô espera passar o site pelo ciclo de novo (mesmo já avaliado e tentado), e a tela avisa',
+    previa.esperaQualidade(m) && previa.reconferirPeloRobo(m) && (previa.proximaReconferir(autosend.queue(cfg())) || {}).id === m.id &&
+    pm && pm.metodologia && pm.metodologia.reconferir === true, JSON.stringify(pm && pm.metodologia));
+  const hoje2 = previa.refeitosHoje();
+  const ciclosAntes = arq(m).ciclos.length;
+  fila(m, [{}, {}]);
+  autosend.prepararAFrente(cfg());
+  for (let i = 0; i < 400 && (previa.montando(m) || m.previa.reconferir || !(Date.parse(m.qualidadeRobo.tentadoEm || '') >= Date.parse(storage.read('settings', {}).migracoes[previa.RECONFERIR].em))); i++) await pausa(25);
+  const novo = ultimoCiclo(m);
+  check('reconferir: o robô conferiu e avaliou de novo (sem reaproveitar a avaliação guardada), a marca saiu e contou na cota do dia',
+    arq(m).ciclos.length === ciclosAntes + 1 && novo.origem === 'robo' && !novo.reaproveitada && !m.previa.reconferir &&
+    m.qualidadeRobo.resultado === 'aprovado' && previa.refeitosHoje() === hoje2 + 1 && !previa.esperaQualidade(m) && !previa.reconferirPeloRobo(m),
+    `${JSON.stringify(m.qualidadeRobo)} ${arq(m).ciclos.length - ciclosAntes} ${previa.refeitosHoje() - hoje2} ${Boolean(m.previa.reconferir)} ${JSON.stringify(novo && { origem: novo.origem, reaproveitada: novo.reaproveitada })}`);
   ajustar({ metodologiaNova: false });
   check('metodologia nova desligada: ninguém espera o ciclo do robô', !leads.all().some(l => previa.esperaQualidade(l)));
 
