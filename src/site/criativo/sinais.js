@@ -230,7 +230,7 @@ function desempate(chave, id) {
  * opcoes.fotosDoBanco: o nicho tem banco de imagens ilustrativas (odontologia).
  * Devolve { lista: [{ id, nome, pontos, motivos }], permitidas, fotos, horarios }.
  */
-function listaCurta(lead, { fotos = [], nicho = lead.segment || '', recentes = [], fotosDoBanco = false } = {}) {
+function listaCurta(lead, { fotos = [], nicho = lead.segment || '', recentes = [], fotosDoBanco = false, coresMarca = [] } = {}) {
   const r = pontuar(lead, { fotos, nicho, recentes });
   const cabe = (id) => {
     if (id === 'fotografica') return r.fotos.total >= 4;
@@ -246,7 +246,8 @@ function listaCurta(lead, { fotos = [], nicho = lead.segment || '', recentes = [
     lista: lista.map(x => ({ id: x.id, nome: F.DIRECOES[x.id].nome, pontos: x.pontos, motivos: r.motivos[x.id].slice(0, 4), usadaRecentemente: r.usadas[x.id] })),
     // As direções que a empresa comporta (a IA pode escolher outra da lista curta, se os dados sustentarem)
     permitidas: IDS.filter(cabe),
-    fotos: r.fotos,
+    // As cores do logotipo (nos sites com as fotos reais) vão junto: a paleta parte delas (dna.paletaDaDirecao)
+    fotos: coresMarca.length ? { ...r.fotos, marca: coresMarca.slice(0, 3) } : r.fotos,
     horarios: r.horarios
   };
 }

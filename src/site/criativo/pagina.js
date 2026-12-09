@@ -29,7 +29,8 @@ function pagina(lead, opts = {}) {
  */
 function css(lead, { r } = {}) {
   const dna = dnaDe(lead);
-  return tokens.css(dna, { r, nicho: dna.nicho });
+  // As fotos do site: nos sites com as fotos reais, o ponto de foco de cada autorizada (tokens.focos)
+  return tokens.css(dna, { r, nicho: dna.nicho, fotos: (lead.previa && lead.previa.fotos) || [] });
 }
 
 module.exports = { ADAPTADORES, adaptadorDe, dnaDe, pagina, css };

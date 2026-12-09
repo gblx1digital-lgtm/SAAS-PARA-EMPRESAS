@@ -64,14 +64,16 @@ function bancoRecente(lead, n = BANCO_RECENTES) {
 }
 
 /**
- * O contexto do pedido: { nicho, curta (a lista curta), recentes (DNAs), banco (as fotos do banco dos últimos sites) }.
- * fotos: as fotos preparadas da prévia.
+ * O contexto do pedido: { nicho, curta (a lista curta), recentes (DNAs), banco (as fotos do banco dos últimos sites),
+ * fotos2 }. fotos: os dados das fotos da prévia. fotos2: o site sai com as fotos reais (src/site/criativo/fotos.js: a
+ * marca fotos: 2, sem imagem de banco); coresMarca: as cores do logotipo da empresa.
  */
-function contexto(lead, { fotos = [] } = {}) {
+function contexto(lead, { fotos = [], fotos2 = false, coresMarca = [] } = {}) {
   const nicho = lead.segment;
   const rec = recentes(lead);
-  const curta = sinais.listaCurta(lead, { fotos, nicho, recentes: rec, fotosDoBanco: COM_BANCO.includes(nicho) });
-  return { nicho, curta, recentes: rec, banco: COM_BANCO.includes(nicho) ? bancoRecente(lead) : [] };
+  const comBanco = COM_BANCO.includes(nicho) && !fotos2;
+  const curta = sinais.listaCurta(lead, { fotos, nicho, recentes: rec, fotosDoBanco: comBanco, coresMarca: fotos2 ? coresMarca : [] });
+  return { nicho, curta, recentes: rec, banco: comBanco ? bancoRecente(lead) : [], ...(fotos2 ? { fotos2: true } : {}) };
 }
 
 const comProjeto = (lead, projeto) => ({ ...lead, previa: { ...lead.previa, projeto } });
@@ -144,12 +146,14 @@ function criar(lead, projeto, { bruto = {}, ctx, origem = 'ia', restricoes = {} 
   let p = { ...projeto, direcao: { ...projeto.direcao, estilo: D.estiloLegado(provavel, nicho, lead) } };
   delete p.arte;
   delete p.criativo;
-  const fatos = A.fatos(comProjeto(lead, p));
+  // Com as fotos reais (ctx.fotos2), os fatos já seguem a regra nova (o DNA com a marca ainda não existe)
+  const fotos2 = Boolean(ctx.fotos2);
+  const fatos = A.fatos(comProjeto(lead, p), fotos2 ? { fotos2 } : {});
   const { dna, trocas } = D.normalizar(b, {
     nicho, adaptador: A, fatos, curta, permitidas: curta.permitidas, recentes: ctx.recentes, fotos: curta.fotos,
-    chave: lead.previa.slug || lead.id, origem
+    chave: lead.previa.slug || lead.id, origem, fotos2
   });
-  if (COM_BANCO.includes(nicho)) dna.banco_recentes = (ctx.banco || []).slice(0, 60);
+  if (COM_BANCO.includes(nicho) && !fotos2) dna.banco_recentes = (ctx.banco || []).slice(0, 60);
   const d = p.direcao;
   p = { ...p, criativo: dna, direcao: { ...d, ...D.paraDirecao(dna, nicho, { capa: d.capa, foco: d.foco, fotos: d.fotos, lead }) } };
   const est = estruturar(lead, p, { restricoes });

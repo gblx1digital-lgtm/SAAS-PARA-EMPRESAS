@@ -6,6 +6,10 @@
  *
  * Os dados ao vivo (tamanho, autores, link para denunciar) entram numa cópia da empresa só para montar a página:
  * nada volta para o disco.
+ *
+ * Sites novos (a marca fotos: 2 no DNA): a mesma lista leva também as fotos autorizadas pela empresa
+ * (src/site/criativo/fotos.js), guardadas como { real: <id>, ... }. Elas não dependem do Google: ficam como estão e só
+ * saem da página quando deixam de estar aprovadas (removidas ou recusadas depois).
  */
 const regras = require('../ia-regras');
 const { orientacao } = require('../fotos-google');
@@ -23,6 +27,11 @@ const altNeutro = (n, nome) => `Foto ${n} de ${nome}`;
 const AUTOR_NA_CONFERENCIA = 'Autor da foto';
 
 const oDe = (f) => (f && ['h', 'v', 'q'].includes(f.o) ? f.o : f && f.w > 0 && f.h > 0 ? orientacao(f.w, f.h) : '');
+// As fotos autorizadas na lista do site: no mapa da lista do Google, a posição delas é REAL (não vêm do Google)
+const REAL = -2;
+const ehReal = (f) => Boolean(f && f.real);
+/** Os DNAs dos sites com fotos reais (a marca fotos: 2): sem ela, as regras de sempre. */
+const comFotosReais = (projeto) => Boolean(projeto && projeto.criativo && projeto.criativo.fotos === 2);
 
 /** A foto foi publicada pela própria empresa? (o nome de um dos autores é o nome da empresa) */
 function daEmpresa(foto, lead) {
@@ -32,17 +41,20 @@ function daEmpresa(foto, lead) {
 
 /**
  * Para cada foto do site (na ordem de previa.fotos), a posição dela na lista ao vivo (ou -1, indisponível):
- * primeiro a mesma posição com a mesma orientação; depois, a primeira que sobrou com a mesma orientação.
+ * primeiro a mesma posição com a mesma orientação; depois, a primeira que sobrou com a mesma orientação. As fotos
+ * autorizadas não vêm do Google: ficam com REAL.
  */
 function resolver(doSite, vivas) {
   const usadas = new Set();
-  const mapa = (doSite || []).map(() => -1);
-  (doSite || []).forEach((f, k) => {
+  const lista = doSite || [];
+  const mapa = lista.map(f => (ehReal(f) ? REAL : -1));
+  lista.forEach((f, k) => {
+    if (ehReal(f)) return;
     const g = vivas[f && f.i];
     if (g && !usadas.has(f.i) && (!oDe(f) || oDe(f) === g.o)) { mapa[k] = f.i; usadas.add(f.i); }
   });
-  (doSite || []).forEach((f, k) => {
-    if (mapa[k] >= 0) return;
+  lista.forEach((f, k) => {
+    if (mapa[k] !== -1) return;
     const j = vivas.findIndex((g, x) => !usadas.has(x) && (!oDe(f) || oDe(f) === g.o));
     if (j >= 0) { mapa[k] = j; usadas.add(j); }
   });
@@ -50,14 +62,19 @@ function resolver(doSite, vivas) {
 }
 
 /**
- * Tira fotos do site (quais: 'todas' ou as posições em previa.fotos) e renumera: previa.fotos, direcao.fotos (n) e a
- * capa. Sem a capa, a próxima foto boa vira a capa; sem nenhuma, a abertura fica tipográfica. Devolve uma cópia.
+ * Tira fotos do site (quais: 'todas', 'google' (só as do Google; as autorizadas ficam) ou as posições em previa.fotos)
+ * e renumera: previa.fotos, direcao.fotos (n) e a capa. Sem a capa, a próxima foto boa vira a capa; sem nenhuma, a
+ * abertura fica tipográfica. Nos sites com fotos reais, a capa nova segue a regra deles: a próxima autorizada que
+ * serve de capa, senão a do Google pela regra fixa (capaPelaRegra), senão nenhuma. Devolve uma cópia.
  */
 function semFotos(lead, quais = 'todas') {
   const pv = lead && lead.previa;
   if (!pv || !Array.isArray(pv.fotos) || !pv.fotos.length) return lead;
   const total = pv.fotos.length;
-  const sair = new Set(quais === 'todas' ? pv.fotos.map((_, k) => k) : (quais || []).filter(k => Number.isInteger(k) && k >= 0 && k < total));
+  const indices = quais === 'todas' ? pv.fotos.map((_, k) => k)
+    : quais === 'google' ? pv.fotos.map((f, k) => (ehReal(f) ? -1 : k)).filter(k => k >= 0)
+      : (quais || []).filter(k => Number.isInteger(k) && k >= 0 && k < total);
+  const sair = new Set(indices);
   if (!sair.size) return lead;
   const novoN = new Map();
   for (let k = 0; k < total; k++) if (!sair.has(k)) novoN.set(k + 1, novoN.size + 1);
@@ -74,7 +91,10 @@ function semFotos(lead, quais = 'todas') {
     let capa = d.capa && novoN.has(d.capa) ? novoN.get(d.capa) : 0;
     if (!capa && d.capa) {
       const boas = dFotos.filter(f => f.uso !== 'nao_usar').map(f => f.n);
-      capa = boas.find(n => oDe(fotos[n - 1]) === 'h') || boas[0] || 0;
+      if (comFotosReais(pj)) {
+        const real = boas.find(n => ehReal(fotos[n - 1]) && fotos[n - 1].serveCapa);
+        capa = real || capaPelaRegra(fotos.map((f, i) => (ehReal(f) || !boas.includes(i + 1) ? null : f)));
+      } else capa = boas.find(n => oDe(fotos[n - 1]) === 'h') || boas[0] || 0;
     }
     const direcao = { ...d, fotos: dFotos, capa };
     if (!capa && d.abertura && d.abertura !== 'tipografica') direcao.abertura = 'tipografica';
@@ -87,26 +107,24 @@ function semFotos(lead, quais = 'todas') {
  * A cópia da empresa com as fotos do Google ao vivo (lista: o que src/fotos-google.js vivo() devolveu, ou null). Cada
  * foto do site ganha o tamanho, os autores, o link para denunciar e se é da própria empresa; as que não estão mais no
  * Google saem. conferencia: sem a lista do Google, as fotos ficam com o tamanho de reserva pela orientação (a
- * conferência vê o mesmo desenho; as fotos dela são blocos neutros).
- * Devolve { lead, mapa }: mapa[k] = a posição na lista do Google da foto k da página (depois de renumerar).
+ * conferência vê o mesmo desenho; as fotos dela são blocos neutros). aprovadas: os ids das fotos autorizadas que
+ * continuam aprovadas (um Set; sem ele, todas ficam): as outras saem da página.
+ * Devolve { lead, mapa }: mapa[k] = a posição na lista do Google da foto k da página (depois de renumerar), ou REAL.
  */
-function hidratar(lead, lista, { conferencia = false } = {}) {
+function hidratar(lead, lista, { conferencia = false, aprovadas = null } = {}) {
   const pv = lead && lead.previa;
   const doSite = pv && Array.isArray(pv.fotos) ? pv.fotos : [];
   if (!doSite.length) return { lead, mapa: [] };
   const vivas = lista && Array.isArray(lista.fotos) ? lista.fotos : null;
-  if (!vivas) {
-    if (!conferencia) return { lead: semFotos(lead, 'todas'), mapa: [] };
-    const fotos = doSite.map((f) => {
+  const mapa = vivas ? resolver(doSite, vivas) : doSite.map(f => (ehReal(f) ? REAL : -1));
+  const fotos = doSite.map((f, k) => {
+    if (ehReal(f)) return f;
+    const g = vivas ? vivas[mapa[k]] : null;
+    if (!g) {
+      if (vivas || !conferencia) return f;
       const [w, h] = f.w > 0 && f.h > 0 ? [f.w, f.h] : RESERVA[oDe(f) || 'h'];
       return { ...f, w, h, autor: AUTOR_NA_CONFERENCIA, ...(f.luz == null ? { luz: LUZ_DESCONHECIDA } : {}) };
-    });
-    return { lead: { ...lead, previa: { ...pv, fotos } }, mapa: fotos.map(() => -1) };
-  }
-  const mapa = resolver(doSite, vivas);
-  const fotos = doSite.map((f, k) => {
-    const g = vivas[mapa[k]];
-    if (!g) return f;
+    }
     // A conferência (as capturas vão para a IA avaliar) não recebe nada do Google: nem a foto (bloco neutro, na rota
     // da foto) nem o nome de quem publicou (um texto do mesmo tamanho no lugar)
     if (conferencia) return { ...f, w: g.w, h: g.h, o: g.o, autor: AUTOR_NA_CONFERENCIA, ...(f.luz == null ? { luz: LUZ_DESCONHECIDA } : {}) };
@@ -117,9 +135,16 @@ function hidratar(lead, lista, { conferencia = false } = {}) {
       ...(f.luz == null ? { luz: LUZ_DESCONHECIDA } : {})
     };
   });
-  const fora = mapa.map((j, k) => (j < 0 ? k : -1)).filter(k => k >= 0);
+  // Saem: as do Google que não estão mais lá (ou todas, sem a lista e fora da conferência) e as autorizadas que
+  // deixaram de estar aprovadas
+  const fora = doSite.map((f, k) => {
+    if (ehReal(f)) return aprovadas && !aprovadas.has(f.real) ? k : -1;
+    if (!vivas) return conferencia ? -1 : k;
+    return mapa[k] < 0 ? k : -1;
+  }).filter(k => k >= 0);
   const copia = { ...lead, previa: { ...pv, fotos } };
-  return { lead: fora.length ? semFotos(copia, fora) : copia, mapa: mapa.filter(j => j >= 0) };
+  const sair = new Set(fora);
+  return { lead: fora.length ? semFotos(copia, fora) : copia, mapa: mapa.filter((_, k) => !sair.has(k)) };
 }
 
 /**
@@ -175,10 +200,12 @@ function svgEspera(w, h) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#8b9099"/><g fill="none" stroke="#c9ccd1" stroke-width="${Math.max(2, Math.round(s / 14))}" stroke-linejoin="round"><rect x="${x}" y="${y}" width="${s}" height="${Math.round(s * 0.8)}" rx="${Math.round(s / 8)}"/><circle cx="${x + s / 2}" cy="${y + s * 0.42}" r="${Math.round(s * 0.2)}"/></g></svg>`;
 }
 
-/** As fotos do Google que um site usa (as guardadas, só posição e orientação). */
+/** As fotos que um site usa (as guardadas: as do Google só com a posição e a orientação; as autorizadas, { real }). */
 const doSite = (lead) => (lead && lead.previa && Array.isArray(lead.previa.fotos) ? lead.previa.fotos : []);
+/** O site tem fotos do Google? (sem nenhuma, a página não consulta o Google) */
+const temGoogle = (lead) => doSite(lead).some(f => !ehReal(f));
 
 module.exports = {
-  resolver, semFotos, hidratar, daLista, daEmpresa, svgEspera, doSite, orientacao, capaPelaRegra, fotosNaRegra, altNeutro,
-  LUZ_DESCONHECIDA, RESERVA, AUTOR_NA_CONFERENCIA
+  resolver, semFotos, hidratar, daLista, daEmpresa, svgEspera, doSite, temGoogle, orientacao, capaPelaRegra, fotosNaRegra, altNeutro,
+  ehReal, comFotosReais, REAL, LUZ_DESCONHECIDA, RESERVA, AUTOR_NA_CONFERENCIA
 };

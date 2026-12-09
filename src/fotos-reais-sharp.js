@@ -8,9 +8,10 @@
  *   ou mais, até 50 megapixels, sem animação).
  * - Gira a foto pela orientação da câmera e grava arquivos novos, sem os metadados da original (EXIF, GPS, aparelho, data;
  *   as cores vão para sRGB). O sharp só copia metadados quando pedido, e aqui nunca é pedido.
- * - Arquivos (na pasta da empresa, 600): AVIF e WebP em 480, 800, 1200 e 1600 px de largura, sem aumentar a foto (a foto
- *   mais estreita que 1600 px ganha também a própria largura); um JPEG de 1200 px para a prévia do link (WhatsApp) e um
- *   JPEG de até 768 px para a IA analisar. O fundo transparente (logotipo em PNG) fica nos AVIF e WebP; nos JPEG, branco.
+ * - Arquivos (na pasta da empresa, 600): WebP em 480, 800, 1200 e 1600 px de largura, sem aumentar a foto (a foto mais
+ *   estreita que 1600 px ganha também a própria largura; os sites usam o WebP com srcset no próprio <img>); um JPEG de
+ *   1200 px para a prévia do link (WhatsApp) e um JPEG de até 768 px para a IA analisar. O fundo transparente (logotipo
+ *   em PNG) fica no WebP; nos JPEG, branco.
  * - Medidas (numa cópia de até 1024 px): nitidez (variância do laplaciano), luz (média, pontos escuros e estourados), a
  *   assinatura de fotos quase iguais (dHash + cor média: o mesmo formato das outras fotos do sistema), as cores principais
  *   e, para cada lado (esquerda, direita, topo e base), a luz e a calma (pouca textura: onde um texto cabe sem cobrir nada).
@@ -199,7 +200,6 @@ async function preparar(buf, tipo, pasta, id) {
   try {
     const larguras = largurasPara(w);
     for (const l of larguras) {
-      await gravar(abrir().resize({ width: l, withoutEnlargement: true }).avif({ quality: 52, effort: 3 }), `${l}.avif`);
       await gravar(abrir().resize({ width: l, withoutEnlargement: true }).webp({ quality: 80, effort: 4 }), `${l}.webp`);
     }
     await gravar(abrir().resize({ width: LARGURA_LINK, withoutEnlargement: true }).flatten({ background: '#ffffff' }).jpeg({ quality: 82, mozjpeg: true }), 'link.jpg');

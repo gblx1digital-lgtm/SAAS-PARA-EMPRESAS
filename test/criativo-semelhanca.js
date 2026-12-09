@@ -262,7 +262,9 @@ const urb = caso('urbana-letreiro');
         plano: [['tratamentos', 'cartoes'], ['clinica', 'lado'], ['momentos', 'linha_tempo'], ['agende', 'destaque'], ['duvidas', 'acordeao'], ['localizacao', 'cartao'], ['final', 'dividido'], ['rodape', 'colunas']].map(([secao, desenho]) => ({ secao, desenho, tom: '' })),
         css: IA.css || ''
       },
-      fotos: { capa: 0, foco: 'centro', itens: [] },
+      // Com fotos, a IA pede a abertura com foto e classifica cada uma (a capa e o lugar de cada foto ficam pela regra
+      // das fotos reais)
+      fotos: { capa: (opts.fotos || []).length ? 1 : 0, foco: 'centro', itens: (opts.fotos || []).map((f, k) => ({ n: k + 1, uso: 'galeria', alt: `Foto ${k + 1} da clínica` })) },
       textos: base.textos,
       titulos_secoes: []
     };
@@ -325,9 +327,21 @@ const urb = caso('urbana-letreiro');
   fs.mkdirSync(capAnterior, { recursive: true });
   fs.writeFileSync(path.join(capAnterior, 'computador-topo.jpg'), await new Jimp({ width: 1440, height: 900, color: 0x336699ff }).getBuffer('image/jpeg'));
 
+  // Com as fotos reais (a marca fotos: 2), a clínica sem nenhuma foto fica com a primeira dobra tipográfica. Nos casos
+  // a) e b), a lista ao vivo do Google (simulada) traz fotos deitadas publicadas pela própria clínica: a capa é do Google
+  // e a correção sem IA pode trocar a primeira dobra entre os desenhos com a foto ao lado
+  const fotosGoogle = require('../src/fotos-google');
+  const vivoAntes = fotosGoogle.vivo;
+  fotosGoogle.vivo = async (placeId) => {
+    const l = leads.all().find(x => x.placeId && x.placeId === placeId);
+    if (!l) return null;
+    return { placeId, fotos: [1, 2, 3, 4].map(n => ({ name: `places/${placeId}/photos/f${n}`, w: 1600, h: 1067, o: 'h', autores: [{ nome: l.name, uri: '' }], denunciar: '', maps: '' })) };
+  };
+  const comFotosDoGoogle = (l) => { l.placeId = `teste-${l.id}`; return l; };
+
   // a) Parecido demais na primeira conferência; a correção sem IA deixa diferente: fica a correção, sem a IA
   reiniciar([sig('organica-colagem-v3teste'), sig('urbana-letreiro-v3teste')]);
-  const a = novo('sem-a', 'Clínica Teste A');
+  const a = comFotosDoGoogle(novo('sem-a', 'Clínica Teste A'));
   await previa.preparar(a, { motivo: 'manual' });
   const ha = historico(a, 'semelhanca');
   const dobras = QA.chamadas.map(c => c.dobra);
@@ -352,7 +366,7 @@ const urb = caso('urbana-letreiro');
   // b) Continua parecido depois da correção sem IA: volta a versão anterior; a melhoria da IA recebe o motivo (sem o
   // nome da outra empresa); continua parecido: o site guarda o aviso
   reiniciar([sig('organica-colagem-v3teste')]);
-  const b = novo('sem-b', 'Clínica Teste B');
+  const b = comFotosDoGoogle(novo('sem-b', 'Clínica Teste B'));
   await previa.preparar(b, { motivo: 'manual' });
   const hb = historico(b, 'semelhanca');
   const pedido = IA.opts.find(o => o.anterior) || {};
@@ -400,6 +414,7 @@ const urb = caso('urbana-letreiro');
   storage.save('settings');
   ia.pronta = prontaAntes;
   tirar(b);
+  fotosGoogle.vivo = vivoAntes;
 
   // c) Não parecido, mas com espaço vazio: a correção da estrutura que deixaria o site parecido com um anterior volta atrás
   reiniciar([sig('urbana-letreiro-v3teste'), sig('organica-colagem-v3teste'), sig('urbana-letreiro-v3teste')], (clin, n) => n === 1);
@@ -409,6 +424,10 @@ const urb = caso('urbana-letreiro');
     QA.chamadas.length >= 2 && QA.chamadas[1].clin !== QA.chamadas[0].clin && (c.previa.projeto.arte.secoes.find(s => s.tipo === 'clinica') || {}).modulo === QA.chamadas[0].clin.split(':')[1] &&
     historico(c, 'estrutura').some(h => /não mediu melhor; ficou a anterior/.test(h)) && c.previa.semelhanca && c.previa.semelhanca.parecido === false,
     `${JSON.stringify(QA.chamadas)}\n${historico(c).join('\n')}`);
+  const dnaC = D.criativoDe(c.previa.projeto) || {};
+  check('montagem: a clínica sem nenhuma foto (nem autorizada, nem do Google) tem a marca das fotos reais e a primeira dobra tipográfica, sem foto de banco',
+    dnaC.fotos === 2 && dnaC.primeira_dobra === 'tipografica' && (c.previa.fotos || []).length === 0 && QA.chamadas.every(x => x.dobra === 'tipografica'),
+    JSON.stringify({ fotos: dnaC.fotos, dobra: dnaC.primeira_dobra, n: (c.previa.fotos || []).length }));
   tirar(c);
 
   // d) Os sites anteriores sem assinatura ganham a deles, os mais novos primeiro, até 4 por site novo

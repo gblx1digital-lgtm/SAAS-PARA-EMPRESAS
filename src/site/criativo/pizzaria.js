@@ -121,15 +121,20 @@ function fatosDe(c) {
     extrasGoogle: capa ? bb.fotosDoSite(c, 'mosaico').hero.length : 0,
     // A distribuição das fotos depende da primeira dobra (a colagem leva duas; a tipográfica deixa a capa livre)
     fotos: {
-      padrao: BB.resumoDasFotos(BB.fotosPara(c, 'dividida')),
-      colagem: BB.resumoDasFotos(BB.fotosPara(c, 'colagem')),
-      tipografica: BB.resumoDasFotos(BB.fotosPara(c, 'tipografica'))
-    }
+      padrao: BB.resumoDasFotos(BB.fotosPara(c, 'dividida'), c.fotos2),
+      colagem: BB.resumoDasFotos(BB.fotosPara(c, 'colagem'), c.fotos2),
+      tipografica: BB.resumoDasFotos(BB.fotosPara(c, 'tipografica'), c.fotos2)
+    },
+    // Os sites com as fotos reais: o texto por cima da capa só numa autorizada com o lado calmo
+    ...(c.fotos2 ? { fotos2: true, capaTexto: CM.aceitaTexto(true, capa) } : {})
   };
   return { ...f, ...f.fotos.padrao };
 }
-/** Os fatos da pizzaria na demonstração. lead: com a prévia e o projeto (o DNA, se houver, é ignorado). */
-const fatos = (lead) => fatosDe(P.contexto(lead, {}));
+/**
+ * Os fatos da pizzaria na demonstração. lead: com a prévia e o projeto (o DNA, se houver, é ignorado); opts.fotos2: o
+ * site sai com as fotos reais (ao criar, antes do DNA com a marca).
+ */
+const fatos = (lead, opts = {}) => fatosDe(P.contexto(lead, opts.fotos2 ? { fotos2: true } : {}));
 const { fatosDaDobra, dobraCabe } = BB;
 
 /** As seções que a pizzaria tem (com conteúdo de verdade; a faixa de pedido é opcional). */
@@ -153,7 +158,7 @@ function motivoNaoCabe(secao, desenho, f) {
     return '';
   }
   if (secao === 'sobre') {
-    if (desenho === 'faixa') return f.sobre && f.sobre.deitada ? '' : 'sem foto deitada para o Sobre';
+    if (desenho === 'faixa') return !(f.sobre && f.sobre.deitada) ? 'sem foto deitada para o Sobre' : f.fotos2 && !f.sobre.texto ? 'a foto do Sobre não aceita texto por cima' : '';
     if (desenho === 'colagem') return f.sobre ? '' : 'sem foto para o Sobre';
     return '';
   }
@@ -161,7 +166,8 @@ function motivoNaoCabe(secao, desenho, f) {
   if (secao === 'final') {
     if (SEM_FOTO_FINAL.includes(desenho)) return '';
     if (desenho === 'dividido') return f.final ? '' : 'sem foto livre';
-    return f.final && f.final.deitada ? '' : 'sem foto livre deitada';
+    if (!(f.final && f.final.deitada)) return 'sem foto livre deitada';
+    return f.fotos2 && !f.final.texto ? 'a foto livre não aceita texto por cima' : '';
   }
   return '';
 }
@@ -394,7 +400,7 @@ const SECOES = {
       horas,
       acoes: `${convite(c, c.t.abertura.cta, 'btn btn-cor')}${P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Dúvidas no WhatsApp' })}${P.botaoLigar(c, { cls: 'btn btn-linha' })}`,
       rotas: `<div class="od-rotas c-rotas"><span class="od-rotas-tit">${icone('navegar')}Como chegar</span><a class="od-rota" href="${esc(google)}" target="_blank" rel="noopener">Google Maps</a><a class="od-rota" href="${esc(waze)}" target="_blank" rel="noopener">Waze</a></div>`,
-      mapa: `<div class="mapa c-mapa rv" id="mapa" data-src="${esc(embed)}" data-titulo="Mapa de ${esc(c.n)}">
+      mapa: c.fotos2 ? CM.mapaReal(c, { embed, lugar }) : `<div class="mapa c-mapa rv" id="mapa" data-src="${esc(embed)}" data-titulo="Mapa de ${esc(c.n)}">
           <div class="mapa-ph c-mapa-ph">
             ${I.mapaIlustrado(c)}
             <span class="od-pino c-pino" aria-hidden="true">${icone('local')}</span>
@@ -434,7 +440,7 @@ function pagina(lead, opts = {}) {
   const fotos = BB.fotosPara(c, dobra, { comGaleria: plan.has('galeria') });
   const cardapio = cardapioDe(c);
   // Os fatos desta página: o desenho que não couber vira a reserva
-  const fp = { ...f0, ...BB.resumoDasFotos(fotos) };
+  const fp = { ...f0, ...BB.resumoDasFotos(fotos, c.fotos2) };
   const x = { fotos, cardapio };
   // Só as seções com conteúdo nesta página
   const vai = {
@@ -511,14 +517,14 @@ function pagina(lead, opts = {}) {
     ? `<link rel="preload" as="image" href="${esc(c.r.foto(capa.k, 800))}" imagesrcset="${P.LARGURAS.map(w => `${esc(c.r.foto(capa.k, w))} ${w}w`).join(', ')}" imagesizes="${C.TAM_DOBRA[dobra] || '100vw'}" fetchpriority="high">`
     : '';
   const url = c.base && !c.oficial ? `${c.base}/p/${c.pv.slug}` : '';
-  const ogImg = c.base && !c.oficial && capa ? `${c.base}/p/${c.pv.slug}/foto/${capa.k}/1200` : '';
+  const ogImg = c.fotos2 ? CM.ogReal(c, capa) : c.base && !c.oficial && capa ? `${c.base}/p/${c.pv.slug}/foto/${capa.k}/1200` : '';
   const pacotes = require('../../agenda/paginas');
   const cssMotor = c.r.criativo || pacotes.rota('criativo.css');
   const cssNicho = c.r.criativoPz || pacotes.rota('criativo-pizzaria.css');
   const jsMotor = c.r.criativoJs || pacotes.rota('criativo.js');
   const tons = require('./cores').tonsDe(dna.paleta);
   return `<!doctype html>
-<html lang="pt-BR" class="${CM.classesDoHtml(dna, { nicho: 'pizzaria', dobra, cabecalho, barra: barraCel, c })}">
+<html lang="pt-BR" class="${CM.classesDoHtml(dna, { nicho: 'pizzaria', dobra, cabecalho, barra: barraCel, c, capa })}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

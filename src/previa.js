@@ -36,6 +36,8 @@ const fotos = require('./site/fotos');
 const migracaoFotos = require('./migracao-fotos-google');
 const fotosGoogle = require('./fotos-google');
 const fotosVivo = require('./site/fotos-vivo');
+const fotosReais = require('./fotos-reais');
+const CF = require('./site/criativo/fotos');
 const qa = require('./site/qa');
 const revisao = require('./site/revisao');
 const exportador = require('./site/exportar');
@@ -169,6 +171,21 @@ function escolherFotos(lead, lista) {
   return [...todas.filter(f => f.daEmpresa), ...deClientes].slice(0, MAX_FOTOS);
 }
 
+/**
+ * As imagens das fotos autorizadas para a IA (a cópia ia.jpg: até 768 px, sem metadados), na numeração do site. Só as
+ * autorizadas: nenhuma foto do Google segue para a IA. A que não tem a cópia vai só pelo texto.
+ */
+function imagensReais(lead, escolha) {
+  const out = [];
+  escolha.fotos.forEach((f, k) => {
+    if (!f.real) return;
+    const arq = fotosReais.arquivo(lead.id, f.real, 'ia.jpg');
+    if (!arq) return;
+    try { out.push({ k, real: true, tipo: 'image/jpeg', base64: fs.readFileSync(arq).toString('base64') }); } catch { /* vai só pelo texto */ }
+  });
+  return out;
+}
+
 /** Quem prospecta (para o botão "Gostou? Fale com..."): seu nome e o número do chip conectado. */
 function contato() {
   const s = storage.read('settings', {});
@@ -185,7 +202,7 @@ const EVENTOS = {
   pulado: 'Empresa pulada', interrompido: 'Montagem interrompida', erro: 'Erro', falha: 'Não deu para montar',
   estrutura: 'Estrutura do site', padrao: 'Padrão de qualidade', padrao_novo: 'Padrão novo', semelhanca: 'Comparação com os anteriores',
   motor_novo: 'Motor novo', estilo_ia: 'Estilo exclusivo', rodada_extra: 'Mais uma rodada', nota_nova: 'Correção nova',
-  liberacao: 'Liberação', qualidade: 'Avaliação e correção'
+  liberacao: 'Liberação', qualidade: 'Avaliação e correção', fotos: 'Fotos do site'
 };
 function evento(lead, tipo, detalhe = '') {
   if (!lead.previa) return;
@@ -416,23 +433,28 @@ function conferenciaGuardada(c) {
  */
 function opcoesDaConferencia(lead) {
   const v3 = !ehOdonto(lead) && Boolean(DNA.criativoDe(lead.previa && lead.previa.projeto));
+  // Odontologia com as fotos reais: sem o banco de imagens, o limite do trecho sem foto acompanha as fotos da clínica
+  const odLimites = fotosVivo.comFotosReais(lead.previa && lead.previa.projeto) ? limitesSemBanco(lead, padraoQ.limites()) : padraoQ.limites();
   // O nome do nicho: o do montador próprio (a barbearia) ou o do segmento (a pizzaria não tem montador próprio)
-  const medicoes = ehOdonto(lead) ? { odonto: true, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: padraoQ.limites() } : v3 ? { odonto: pj.segmentoDe(lead).site || lead.segment, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: limitesSemBanco(lead) } : {};
+  const medicoes = ehOdonto(lead) ? { odonto: true, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: odLimites } : v3 ? { odonto: pj.segmentoDe(lead).site || lead.segment, tempoMax: QA_TEMPO_ODONTO, limitesOdonto: limitesSemBanco(lead) } : {};
   // lead: os textos da página montada conferidos com a ficha (as afirmações que não estão nela)
   return { ...medicoes, assinatura: { nome: lead.name }, lead };
 }
 
 /**
- * Motor novo, nichos sem banco de imagens (a barbearia e a pizzaria): o limite do trecho sem foto acompanha as partes da página que
- * podem mostrar foto da empresa (adaptador.partesComFoto). Com 4 ou mais, o de sempre; com menos, ele cresce (com uma
- * só, não há trecho a encurtar). Os outros limites ficam os de sempre.
+ * Motor novo, nichos sem banco de imagens (a barbearia, a pizzaria e, com as fotos reais, a odontologia): o limite do
+ * trecho sem foto acompanha as partes da página que podem mostrar foto da empresa (adaptador.partesComFoto). Com 4 ou
+ * mais, o de sempre; com menos, ele cresce (com uma só, não há trecho a encurtar). Os outros limites ficam os de sempre
+ * (base: os do padrão de qualidade da odontologia, quando há).
  */
-function limitesSemBanco(lead) {
+function limitesSemBanco(lead, base = null) {
   const QO = require('./site/qa-odontologia');
+  // A odontologia só fica sem o banco de imagens com as fotos reais (a marca fotos: 2): sem ela, os limites de sempre
+  if (ehOdonto(lead) && !fotosVivo.comFotosReais(lead.previa && lead.previa.projeto)) return JSON.parse(JSON.stringify(base || QO.LIMITES));
   const A = adaptadorDe(lead.segment);
   const n = A && A.partesComFoto ? A.partesComFoto(lead) : 4;
   const k = n >= 4 ? 1 : n === 3 ? 1.4 : n === 2 ? 2 : 99;
-  const L = JSON.parse(JSON.stringify(QO.LIMITES));
+  const L = JSON.parse(JSON.stringify(base || QO.LIMITES));
   L.semFoto = { computador: Math.round(L.semFoto.computador * k * 100) / 100, celular: Math.round(L.semFoto.celular * k * 100) / 100 };
   return L;
 }
@@ -647,29 +669,41 @@ async function montar(lead, { motivo }) {
   const lista = await fotosGoogle.vivo(lead.placeId);
   const escolhidas = escolherFotos(lead, lista);
   if (!lista && fotosGoogle.configurado() && regras.contarFotos(lead).total) avisos.push('O Google não mandou a lista de fotos agora: o site saiu sem as fotos do Google.');
-  const prontas = escolhidas.map(f => ({ i: f.j, o: f.o }));
-  // Os dados das fotos para a IA e para o motor: o tamanho, a orientação e se a própria empresa publicou (nada além disso)
-  const dadosFotos = escolhidas.map(f => ({ o: f.o, w: f.w, h: f.h, daEmpresa: f.daEmpresa }));
+  // Fotos reais (os sites novos do motor novo ganham a marca fotos: 2 no DNA: src/site/criativo/fotos.js): as fotos
+  // autorizadas pela empresa primeiro (a IA vê cada uma e o que se vê nela) e as do Google depois, só pelos dados. Uma
+  // lista só no site: as autorizadas { real: <id>, ... } e as do Google { i, o }
+  const escolha = motor.ligado(lead) ? CF.escolher(lead, { reais: fotosReais.aprovadas(lead), google: escolhidas }) : null;
+  const prontas = escolha ? escolha.fotos : escolhidas.map(f => ({ i: f.j, o: f.o }));
+  // Os dados das fotos para a IA e para o motor: o tamanho, a orientação e se a própria empresa publicou (nada além
+  // disso); nas autorizadas, também a função, o que se vê e as medidas da foto
+  const dadosFotos = escolha ? escolha.dados : escolhidas.map(f => ({ o: f.o, w: f.w, h: f.h, daEmpresa: f.daEmpresa }));
+  // O que a IA recebe sobre as fotos reais: as imagens só das autorizadas e o texto da escolha
+  const paraIA = escolha
+    ? { imagens: imagensReais(lead, escolha), textoFotos: CF.textoParaIA(escolha, lead, { capa: 'fotos.capa', itens: 'fotos.itens', abertura: 'a primeira dobra "tipografica"' }) }
+    : {};
+  // A capa e o lugar das fotos: pela escolha (fotos reais) ou pela regra fixa (a IA não viu as fotos do Google)
+  const naRegra = (p) => (escolha ? CF.naRegra(p, escolha) : fotosVivo.fotosNaRegra(p, lead, dadosFotos));
+  const contextoV3 = () => motor.contexto(lead, escolha ? { fotos: dadosFotos, fotos2: true, coresMarca: escolha.coresMarca } : { fotos: dadosFotos });
 
   // 2. Projeto da IA (ou o padrão do nicho). Com o motor novo ligado no nicho, o pedido novo: a direção criativa
   // própria da empresa, a partir da lista curta de direções pelos dados dela e dos DNAs dos últimos sites
   etapa(lead, 'projeto');
   let projeto;
   let origem = 'ia';
-  const ctxV3 = motor.ligado(lead) ? motor.contexto(lead, { fotos: dadosFotos }) : null;
+  const ctxV3 = motor.ligado(lead) ? contextoV3() : null;
   let bruto = {}; // a direção criativa como a IA mandou (o motor confere e completa)
   try {
-    // As fotos vão só como dados (semImagens): nenhuma imagem do Google segue para a IA
+    // As fotos do Google vão só como dados (semImagens): nenhuma imagem do Google segue para a IA
     const r = ctxV3
-      ? await ia.projetarSiteV3(lead, { fotos: dadosFotos, semImagens: true, contexto: ctxV3, motivo })
+      ? await ia.projetarSiteV3(lead, { fotos: dadosFotos, semImagens: true, contexto: ctxV3, motivo, ...paraIA })
       : await ia.projetarSite(lead, { fotos: dadosFotos, semImagens: true, recentes: recentes(lead), motivo });
-    // A capa e o lugar das fotos pela regra fixa; o texto alternativo neutro (a IA não viu as fotos)
-    projeto = fotosVivo.fotosNaRegra(r.projeto, lead, dadosFotos);
+    // A capa e o lugar das fotos pela regra (o texto alternativo: o da foto autorizada; o das do Google, neutro)
+    projeto = naRegra(r.projeto);
     if (ctxV3) bruto = r.bruto || {};
     custo += r.custo;
   } catch (e) {
     if (FATAIS.includes(e.tipo)) { if (!antes) fotos.apagar(slug); throw e; }
-    projeto = fotosVivo.fotosNaRegra(pj.projetoPadrao(lead, { totalFotos: prontas.length }), lead, dadosFotos);
+    projeto = naRegra(pj.projetoPadrao(lead, { totalFotos: prontas.length }));
     origem = 'padrao';
     avisos.push(`A IA não montou o projeto (${String(e.message || e).slice(0, 160)}). Entrou o projeto padrão do nicho.`);
   }
@@ -698,6 +732,10 @@ async function montar(lead, { motivo }) {
   projeto = est.projeto;
   lead.previa.projeto = projeto;
   evento(lead, antes ? 'refeito' : 'criado', `${origem === 'ia' ? 'Projeto da IA' : 'Projeto padrão'}: ${pj.combinacao(projeto, lead)}`);
+  if (escolha) {
+    const capa = projeto.direcao && projeto.direcao.capa;
+    evento(lead, 'fotos', `${escolha.reais} foto(s) autorizada(s) pela empresa e ${escolha.google} do Google; ${capa ? `capa: foto ${capa} (${capa <= escolha.reais ? 'autorizada' : 'do Google'})` : 'sem capa: abertura tipográfica'}. Nenhuma imagem de banco.`);
+  }
   for (const ev of est.eventos || (est.evento ? [est.evento] : [])) evento(lead, ...ev);
 
   // Metodologia nova (ligada em Mensagens e IA), nos sites do motor novo: o ciclo de qualidade no lugar da revisão de
@@ -785,19 +823,19 @@ async function montar(lead, { motivo }) {
       // novo: a IA recebe o resumo da direção (sem o estilo exclusivo) e os textos, e pode mudar a direção visual
       let estM;
       if (DNA.criativoDe(atual)) {
-        const ctx = ctxV3 || motor.contexto(lead, { fotos: dadosFotos });
+        const ctx = ctxV3 || contextoV3();
         // Personalização abaixo de 9: a direção dos 2 sites anteriores mais parecidos, para a composição se afastar deles
         const pers = base.qualidade.notas.personalizacao;
         const vizinhos = pers && pers.nota !== null && pers.nota < revisao.META && base.qa.assinatura
           ? SEM.paraIAPersonalizacao(SEM.maisParecidos(base.qa.assinatura, DNA.criativoDe(atual), SEM.vizinhos(lead, leads.all()), 2)) : '';
         const avisoSem = [baseParecida ? SEM.paraIA(base.sem) : '', vizinhos].filter(Boolean).join('\n');
-        const r = await ia.projetarSiteV3(lead, { fotos: dadosFotos, semImagens: true, contexto: ctx, anterior: { criativo: atual.criativo, textos: atual.textos }, problemas, revisao: base.rev ? base.rev.resumo : '', parecido: avisoSem, motivo: 'melhoria' });
+        const r = await ia.projetarSiteV3(lead, { fotos: dadosFotos, semImagens: true, contexto: ctx, anterior: { criativo: atual.criativo, textos: atual.textos }, problemas, revisao: base.rev ? base.rev.resumo : '', parecido: avisoSem, motivo: 'melhoria', ...paraIA });
         custo += r.custo;
-        estM = motor.criar(lead, fotosVivo.fotosNaRegra(r.projeto, lead, dadosFotos), { bruto: r.bruto, ctx, origem: 'ia', restricoes });
+        estM = motor.criar(lead, naRegra(r.projeto), { bruto: r.bruto, ctx, origem: 'ia', restricoes });
       } else {
         const r = await ia.projetarSite(lead, { fotos: dadosFotos, semImagens: true, anterior: atual, problemas, revisao: base.rev ? base.rev.resumo : '', motivo: 'melhoria', ...(ehOdonto(lead) ? { recentes: recentes(lead) } : {}) });
         custo += r.custo;
-        estM = estruturar(lead, fotosVivo.fotosNaRegra(r.projeto, lead, dadosFotos), { restricoes });
+        estM = estruturar(lead, naRegra(r.projeto), { restricoes });
       }
       atual = estM.projeto;
       origem = 'ia';

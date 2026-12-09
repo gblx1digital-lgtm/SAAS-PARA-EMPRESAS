@@ -42,8 +42,9 @@ const ESTILO = ['tipografia', 'detalhe', 'titulos', 'botao_forma', 'botao_preenc
   'foto_tratamento', 'foto_enquadramento', 'elementos', 'cabecalho', 'barra_celular', 'secundario', 'modo', ...Object.keys(CORES)];
 const ABERTURA = ['primeira_dobra', 'capa', 'foco', 'cabecalho', 'barra_celular', 'titulo', 'subtitulo', 'cta', 'rotulo'];
 // Os textos que não são para reescrever (ícones, a origem dos itens e as categorias que ligam os itens às abas)
-// As fotos do site vindas do Google (as guardadas só com a posição na lista do Google e a orientação)
-const ehDoGoogle = (f) => Boolean(f) && (!f.origem || f.origem === 'google');
+// As fotos do site vindas do Google (as guardadas só com a posição na lista do Google e a orientação). As autorizadas
+// pela empresa (a marca fotos: 2) são { real: <id>, ... }
+const ehDoGoogle = (f) => Boolean(f) && !f.real && (!f.origem || f.origem === 'google');
 const NAO_TEXTO = new Set(['icone', 'origem', 'categoria', 'categorias', 'acao', 'uso', 'n']);
 const MAX_OPERACOES = 12;
 
@@ -158,7 +159,16 @@ function pedido(lead, { projeto, avaliacao, problemas = [], tentativas = [], niv
   const regras = require('../../ia-regras');
   const dna = D.criativoDe(projeto);
   const d = projeto.direcao || {};
-  const fotosTxt = (d.fotos || []).map(f => `Foto ${f.n}: ${f.uso}${f.alt ? ` (${f.alt})` : ''}`).join('; ') || 'nenhuma foto da empresa';
+  // Fotos reais (a marca fotos: 2): de onde vem cada foto e, nas autorizadas, o que se vê nela (a análise da foto)
+  const doSite = (lead.previa && Array.isArray(lead.previa.fotos)) ? lead.previa.fotos : [];
+  const origemTxt = (n) => {
+    if (!dna || dna.fotos !== 2) return '';
+    const f = doSite[n - 1];
+    return !f ? '' : f.real ? `, autorizada pela empresa${f.serveCapa ? ', serve de capa' : ''}${f.lc ? ', aceita texto por cima' : ''}` : ', do Google (você não vê; nunca com texto por cima)';
+  };
+  const fotosTxt = (d.fotos || []).map(f => `Foto ${f.n}: ${f.uso}${origemTxt(f.n)}${f.alt ? ` (${f.alt})` : ''}`).join('; ') || 'nenhuma foto da empresa';
+  const CF = dna && dna.fotos === 2 ? require('./fotos') : null;
+  const veem = CF ? CF.textoDoQueSeVe(CF.oQueSeVe(lead)) : '';
   const plano = ((dna && dna.plano) || []).map((s, i) => `${i + 1}. ${s.secao}: desenho ${s.desenho}${s.tom ? `, fundo ${s.tom}` : ''}`).join('\n');
   const textos = textosPlanos(projeto.textos || {}).filter(t => t.texto.trim()).map(t => `${t.caminho}: ${t.texto}`).join('\n');
   const q = avaliacao || { notas: {} };
@@ -170,7 +180,7 @@ function pedido(lead, { projeto, avaliacao, problemas = [], tentativas = [], niv
     `<ficha>\n${regras.ficha(lead)}\n</ficha>`,
     `<direcao>\n${JSON.stringify(direcaoSimples(dna))}\n</direcao>`,
     `<plano_das_secoes>\n${plano || '(sem plano)'}\n</plano_das_secoes>`,
-    `<fotos>\nCapa (primeira tela): ${d.capa || 0}; foco: ${d.foco || 'centro'}. ${fotosTxt}.\n</fotos>`,
+    `<fotos>\nCapa (primeira tela): ${d.capa || 0}; foco: ${d.foco || 'centro'}. ${fotosTxt}.${veem ? `\nO que se vê nas autorizadas (a análise de cada foto): os textos com foto falam só disso e da ficha.\n${veem}` : ''}\n</fotos>`,
     `<textos>\n${textos}\n</textos>`,
     `<css>\n${(dna && dna.css) || ''}\n</css>`,
     `<avaliacao>\nMédia ${q.media ?? '-'}; menor nota ${q.minima ?? '-'}.${q.resumo ? ` ${q.resumo}` : ''}\nO que corrigir:\n${prob || '- (nenhum critério abaixo de 9: suba a média para 9,5 nos critérios com 9)'}\n</avaliacao>`
@@ -343,8 +353,11 @@ function aplicar(lead, projeto, operacoes, ctx = {}) {
       if (!Number.isInteger(n) || n < 1 || n > totalFotos) return recusa(op, `a foto ${op.valor} não existe`);
       // As fotos do Google não são vistas pela IA (na conferência elas são blocos neutros): a capa segue a regra fixa
       // (src/site/fotos-vivo.js capaPelaRegra), e o corretor não a troca
-      if (ehDoGoogle(((lead.previa && lead.previa.fotos) || [])[n - 1])) return recusa(op, 'a capa com foto do Google segue a regra fixa (a IA não vê as fotos do Google)');
+      const doSite = ((lead.previa && lead.previa.fotos) || [])[n - 1];
+      if (ehDoGoogle(doSite)) return recusa(op, 'a capa com foto do Google segue a regra fixa (a IA não vê as fotos do Google)');
       if (foto && foto.uso === 'nao_usar') return recusa(op, `a foto ${n} foi marcada para não usar`);
+      // Fotos reais: a capa só entre as autorizadas que servem de abertura (grande, deitada ou quase quadrada e com nota)
+      if (dna.fotos === 2 && !(doSite && doSite.real && doSite.serveCapa)) return recusa(op, `a foto ${n} não serve de capa (pequena, em pé, com nota baixa, a fachada ou o logotipo)`);
       if (p.direcao.capa === n) return recusa(op, `a capa já é a foto ${n}`);
       const antes = p.direcao.capa;
       p.direcao.capa = n;
@@ -357,6 +370,9 @@ function aplicar(lead, projeto, operacoes, ctx = {}) {
     if (campo === 'foco') {
       const v = chave(op.valor);
       if (!FOCOS_FOTO.includes(v)) return recusa(op, `foco "${op.valor}" não existe (${FOCOS_FOTO.join(', ')})`);
+      // Fotos reais: o ponto de foco da capa autorizada vem da análise da foto (vale mais que o foco do projeto)
+      const capaDoSite = ((lead.previa && lead.previa.fotos) || [])[(p.direcao.capa || 0) - 1];
+      if (dna.fotos === 2 && capaDoSite && capaDoSite.real && !(capaDoSite.fx === 50 && capaDoSite.fy === 50)) return recusa(op, 'o foco da capa autorizada vem da análise da foto; para o celular, use o recorte (tipo "celular")');
       if ((p.direcao.foco || 'centro') === v) return recusa(op, `o foco já é ${v}`);
       const antes = p.direcao.foco || 'centro';
       p.direcao.foco = v;
@@ -614,6 +630,8 @@ function mudancasFora(antes, depois, declarados) {
   if ((a.css || '') !== (b.css || '') && !declarados.has('css')) fora.push('css');
   if ((a.movel || '') !== (b.movel || '') && !declarados.has('movel')) fora.push('foto do celular');
   if ((a.pecas || 0) !== (b.pecas || 0) && !declarados.has('pecas')) fora.push('peças revistas');
+  // A marca das fotos reais (dna.fotos) nunca muda na correção: nenhuma operação a declara
+  if ((a.fotos || 0) !== (b.fotos || 0)) fora.push('fotos reais');
   if (JSON.stringify(a.comercial) !== JSON.stringify(b.comercial) && !declarados.has('secundario')) fora.push('convite secundário');
   for (const k of Object.keys({ ...(a.celular || {}), ...(b.celular || {}) })) if ((a.celular || {})[k] !== (b.celular || {})[k] && !declarados.has(`celular.${k}`)) fora.push(`celular.${k}`);
   const pa = new Map((a.plano || []).map(s => [s.secao, s]));

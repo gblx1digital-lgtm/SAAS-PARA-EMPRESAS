@@ -90,7 +90,10 @@ function opcoesDaDirecao(direcao, campo) {
 /** A paleta da direção num modo; fora do colorido, a cor forte das fotos da empresa vira a cor da marca. */
 function paletaDaDirecao(d, modo, fotos = {}) {
   const p = { modo, ...d.padrao.paleta[modo] };
-  const forte = modo === 'colorido' ? null : (fotos.cores || []).map(hex => ({ hex, ...cores.hsl(hex) })).find(x => x.s >= 0.38 && x.l >= 0.2 && x.l <= 0.65);
+  // A cor da marca: a do logotipo da empresa (fotos.marca: as cores da análise da foto do logotipo, nos sites com as
+  // fotos reais) e, sem ela, a cor forte das fotos
+  const candidatas = [...(fotos.marca || []), ...(fotos.cores || [])];
+  const forte = modo === 'colorido' ? null : candidatas.map(hex => ({ hex, ...cores.hsl(hex) })).find(x => x.s >= 0.38 && x.l >= 0.2 && x.l <= 0.65);
   if (forte) p.marca = forte.hex;
   return p;
 }
@@ -128,7 +131,8 @@ const dobraCabeDe = (ctx = {}) => (ctx.adaptador && ctx.adaptador.dobraCabe ? (v
 /**
  * O DNA conferido. bruto: a resposta da IA (campos simples, como no pedido); ctx: { nicho, chave, curta (a lista curta
  * de sinais.js), permitidas (as direções que a empresa comporta), recentes, fotos, adaptador (o do nicho: o plano de
- * navegação), fatos (o que o adaptador precisa saber da empresa), origem }.
+ * navegação), fatos (o que o adaptador precisa saber da empresa), origem, fotos2 (o site foi montado com as fotos reais:
+ * src/site/criativo/fotos.js; ganha a marca fotos: 2) }.
  * Devolve { dna, trocas } (cada troca: o que veio, o que ficou e por quê).
  */
 function normalizar(bruto = {}, ctx = {}) {
@@ -201,6 +205,10 @@ function normalizar(bruto = {}, ctx = {}) {
     // As peças revistas na metodologia nova de qualidade (src/site/criativo-pecas.css e a ilustração da abertura
     // tipográfica: src/site/criativo/arte.js; tokens.VERSAO_PECAS). Os sites feitos antes não têm a marca e ficam como estavam
     pecas: 2,
+    // As fotos reais da empresa (src/site/criativo/fotos.js: as autorizadas e as do Google ao vivo, sem imagem de banco
+    // e sem texto por cima de foto do Google; src/site/fotos-vivo.js comFotosReais). Só nos sites montados com a escolha
+    // nova; os feitos antes não têm a marca e ficam como estavam
+    ...(ctx.fotos2 ? { fotos: 2 } : {}),
     botoes: { forma: escolha.botao_forma, preenchimento: escolha.botao_preenchimento, caixa: escolha.botao_caixa },
     secoes: { separador: escolha.separador, ritmo: escolha.ritmo, respiro: escolha.respiro, grade: escolha.grade, cantos: escolha.cantos },
     movimento: { estilo: escolha.movimento, intensidade: escolha.intensidade },

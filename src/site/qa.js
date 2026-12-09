@@ -208,6 +208,11 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
   const QE = require('./qa-estilo');
   const estiloIA = { medido: [], quebrou: [] };
   const QU = require('./qa-uso');
+  // Fotos reais (a marca fotos: 2 no DNA): as medições das fotos (src/site/qa-fotos.js) e a passada sem as fotos do Google
+  const projetoDoLead = lead && lead.previa && lead.previa.projeto;
+  const QF = projetoDoLead && projetoDoLead.criativo && projetoDoLead.criativo.fotos === 2 ? require('./qa-fotos') : null;
+  const comGoogle = Boolean(QF && (lead.previa.fotos || []).some(f => f && !f.real));
+  const fotosReais = {};
   // As evidências da conferência nova: as larguras vistas, os testes de uso, as seções capturadas, a demonstração, os
   // textos da página (390 px), o que aparece em cada largura e o uso no celular lento
   const telas = new Set();
@@ -508,6 +513,25 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
           cls: Math.round((window.__cls || 0) * 1000) / 1000, lcpMs: Math.round(window.__lcp || 0)
         };
       }, extra);
+    }
+    // Fotos reais: nenhuma imagem de banco, o crédito em cada foto do Google, nenhum texto por cima delas e nenhuma foto
+    // repetida. São as regras do Google e do site: o que falha é erro (o site não sai assim)
+    async function medirFotos(page, tela, { semGoogle = false } = {}) {
+      if (!QF) return;
+      const t0 = Date.now();
+      const onde = `${ondeDe(tela.largura)}${semGoogle ? ' sem as fotos do Google' : ''}`;
+      try {
+        const r = await QF.medir(page);
+        fotosReais[`${tela.largura}${semGoogle ? '-sem-google' : ''}`] = r;
+        if (r.banco.length) limitar('funcionalidades', 4, `Imagem de banco num site com as fotos reais ${onde}: ${r.banco[0]}.`, erros);
+        if (r.semCredito.length) limitar('funcionalidades', 4, `Foto do Google sem o crédito ${onde}: ${r.semCredito.slice(0, 3).join(', ')}.`, erros);
+        if (r.textoSobre.length) limitar('funcionalidades', 4, `Texto por cima de foto do Google ${onde}: ${r.textoSobre.slice(0, 3).join('; ')}.`, erros);
+        if (r.repetidas.length) limitar(tela.largura < 700 ? 'mobile' : 'fluidez', 6, `A mesma foto em mais de um lugar ${onde}: ${r.repetidas.slice(0, 3).join(', ')}.`, erros);
+        if (r.quebradas.length) limitar('desempenho', 6, `Foto autorizada não carregou ${onde}: ${r.quebradas[0]}`, erros);
+      } catch (e) {
+        avisos.add(`As medições das fotos ${onde} falharam: ${String(e && e.message || e).slice(0, 100)}`);
+      }
+      somar('fotos', t0);
     }
     // Celulares de 390 e 430 px: só o que o de 360 px não mostrou (o mesmo problema não conta três vezes)
     function registrar(tela, m, log) {
@@ -919,6 +943,7 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
       registrar(tela, await medirLayout(page), log);
       await medirOdontoExtra(page, tela);
       await conferirEstilo(page, tela);
+      await medirFotos(page, tela);
       textosBrutos = await page.evaluate(QU.textosNaPagina).catch(() => null);
       importantes.celular = await page.evaluate(QU.importantesNaPagina).catch(() => null);
       demonstracao.site.push(await page.evaluate(QU.demonstracaoNaPagina));
@@ -1002,6 +1027,7 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
       else if (m.pesoInicialKb > 1500) limitar('desempenho', 8, `Página um pouco pesada na abertura (${m.pesoInicialKb} KB).`);
       await medirOdonto(page, tela);
       await conferirEstilo(page, tela);
+      await medirFotos(page, tela);
       importantes.computador = await page.evaluate(QU.importantesNaPagina).catch(() => null);
       demonstracao.site.push(await page.evaluate(QU.demonstracaoNaPagina));
       await capturarSecoes(page, tela, 'secao-1440');
@@ -1026,6 +1052,31 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
     }
 
     fimDaParte('1440');
+    // ── Fotos reais: a página sem as fotos do Google (o Google fora do ar ou o limite do dia), no celular e no
+    // computador. O layout precisa se sustentar sem elas: sem rolagem lateral, nada saindo da tela ou sobreposto na
+    // abertura e nenhuma imagem quebrada ──
+    if (comGoogle) {
+      for (const tela of [TELA.c390, TELA.computador]) {
+        try {
+          const { page, log } = await abrir(tela, { caminho: '?semGoogle=1' });
+          await rolarAteOFim(page);
+          const m = await medirLayout(page);
+          const onde = `${ondeDe(tela.largura)} sem as fotos do Google`;
+          const criterio = tela.largura < 700 ? 'mobile' : 'fluidez';
+          for (const e of log) limitar('funcionalidades', 4, `${e} (${onde})`, erros);
+          if (m.quebradas.length) limitar('desempenho', 6, `Imagem quebrada ${onde}: ${m.quebradas[0]}`, erros);
+          if (m.rolagemLateral) limitar(criterio, 6, `Rolagem lateral ${onde}.`);
+          if (m.fora.length) limitar(criterio, 7, `Elementos saindo da tela ${onde}: ${m.fora.slice(0, 3).join(', ')}.`);
+          if (m.sobrepostos.length) limitar(criterio, 7, `Elementos sobrepostos na abertura ${onde}: ${m.sobrepostos.slice(0, 2).join('; ')}.`);
+          fotosReais[`${tela.largura}-sem-google-layout`] = { rolagemLateral: m.rolagemLateral, fora: m.fora, sobrepostos: m.sobrepostos, quebradas: m.quebradas, altura: m.altura };
+          await medirFotos(page, tela, { semGoogle: true });
+          await page.close();
+        } catch (e) {
+          limitar('funcionalidades', 5, `A página sem as fotos do Google ${ondeDe(tela.largura)} não abriu: ${String(e && e.message || e).slice(0, 100)}`, erros);
+        }
+      }
+      fimDaParte('sem-google');
+    }
     // ── Uso real no celular lento (390 px, tela 2x, processador 4x mais lento e rede 4G): desempenho e fluidez ──
     try {
       const { page } = await abrir(TELA.c390, { escala: 2, lento: true });
@@ -1119,7 +1170,8 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
   return {
     disponivel: true, ok: erros.size === 0, erros: [...erros], avisos: [...avisos], tetos, motivosTeto, medidas, interacoes, capturas,
     telas: LARGURAS.filter(w => telas.has(w)), testes, secoes, demonstracao: demoId, textos, uso, escondidos, tempos,
-    ...(od ? { odonto: od } : {}), ...(ass !== undefined ? { assinatura: ass } : {}), ...(estiloIA.medido.length ? { estiloIA } : {}), duracaoMs: Date.now() - inicio
+    ...(od ? { odonto: od } : {}), ...(ass !== undefined ? { assinatura: ass } : {}), ...(estiloIA.medido.length ? { estiloIA } : {}),
+    ...(QF ? { fotosReais } : {}), duracaoMs: Date.now() - inicio
   };
 }
 

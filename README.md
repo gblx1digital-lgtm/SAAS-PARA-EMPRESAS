@@ -903,7 +903,7 @@ Com o site de demonstração pronto, clique em **Criar link para o dono** e mand
 
 - **Confere** o formato pelo conteúdo do arquivo (JPEG, PNG ou WebP de verdade), o tamanho (até 20 MB) e as medidas (lado menor com 600 px ou mais, até 50 megapixels, sem animação).
 - **Regrava** a foto girada do jeito certo e **sem os dados da câmera** (EXIF, localização GPS, aparelho e data):
-  - AVIF e WebP em 480, 800, 1200 e 1600 px, sem aumentar a foto;
+  - WebP em 480, 800, 1200 e 1600 px, sem aumentar a foto (os sites usam o WebP com `srcset`);
   - um JPEG de 1200 px para a prévia do link e um de 768 px para a análise.
   - O arquivo original não fica guardado.
 - **Mede** a nitidez, a luz, as cores, os lados calmos (onde um texto cabe) e a assinatura de fotos quase iguais.

@@ -147,10 +147,15 @@ app.get(/^\/p\/arquivos\/(.+)$/, previaLimiter, (req, res) => {
  * Devolve { lead, mapa }: a cópia para montar a página e, para cada foto da página, a posição dela na lista do Google.
  */
 async function aoVivo(req, lead) {
-  if (!fotosVivo.doSite(lead).length) return { lead, mapa: [] };
+  const doSite = fotosVivo.doSite(lead);
+  if (!doSite.length) return { lead, mapa: [] };
   const conferencia = qa.ehConferencia(req);
-  const lista = conferencia || fotosGoogle.dentroDoLimite() ? await fotosGoogle.vivo(lead.placeId) : null;
-  return fotosVivo.hidratar(lead, lista, { conferencia });
+  // Sites com as fotos reais: as autorizadas ficam só enquanto continuam aprovadas; sem foto do Google no site, nada é
+  // pedido ao Google
+  const aprovadas = doSite.some(fotosVivo.ehReal) ? fotosReais.idsAprovados(lead) : null;
+  const pedir = fotosVivo.temGoogle(lead) && (conferencia || fotosGoogle.dentroDoLimite());
+  const lista = pedir ? await fotosGoogle.vivo(lead.placeId) : null;
+  return fotosVivo.hidratar(lead, lista, { conferencia, aprovadas });
 }
 
 /**
@@ -158,14 +163,17 @@ async function aoVivo(req, lead) {
  * perfil), "Google Maps" e o link para denunciar a foto, num bloco de dados da própria página (src/site/google-credito.js
  * põe o crédito por cima das fotos, sem mudar o desenho). Os dados vêm ao vivo: nada fica guardado.
  */
-function comCreditoDoGoogle(html, lead) {
+function comCreditoDoGoogle(html, lead, { conferencia = false } = {}) {
   const f = {};
   (lead.previa.fotos || []).forEach((x, k) => {
     if (Array.isArray(x.autores)) f[k] = { a: x.autores.map(a => [a.nome, a.uri || '']), d: x.denunciar || '', m: x.maps || '' };
+    // A conferência dos sites com as fotos reais confere o crédito no lugar: um texto do mesmo tamanho no lugar do nome
+    // de quem publicou e nenhum link (nada do Google)
+    else if (conferencia && !fotosVivo.ehReal(x) && x.autor === fotosVivo.AUTOR_NA_CONFERENCIA) f[k] = { a: [[x.autor, '']], d: '', m: '' };
   });
   if (!Object.keys(f).length) return html;
   const json = JSON.stringify({ v: 1, f }).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ');
-  const cabeca = `<link rel="preconnect" href="${fotosGoogle.PRECONECTAR}"><link rel="stylesheet" href="/p/arquivos/google-credito.css">`;
+  const cabeca = `${conferencia ? '' : `<link rel="preconnect" href="${fotosGoogle.PRECONECTAR}">`}<link rel="stylesheet" href="/p/arquivos/google-credito.css">`;
   const fim = `<script type="application/json" id="gbl-google-fotos">${json}</script><script src="/p/arquivos/google-credito.js" defer></script>`;
   return html.replace('</head>', () => `${cabeca}\n</head>`).replace(/<\/body>(?![\s\S]*<\/body>)/, () => `${fim}\n</body>`);
 }
@@ -177,9 +185,14 @@ app.get('/p/:slug', previaLimiter, async (req, res) => {
   if (!previa.valida(lead)) return res.status(410).type('html').send(previa.paginaExpirada(lead));
   if (previa.desativada(lead)) return res.status(410).type('html').send(previa.paginaDesativada(lead));
   try {
-    const vivo = (await aoVivo(req, lead)).lead;
+    const conferencia = qa.ehConferencia(req);
+    let vivo = (await aoVivo(req, lead)).lead;
+    // Sites com as fotos reais: a conferência também passa sem as fotos do Google (?semGoogle=1), para provar que o
+    // layout se sustenta sem elas, e confere o crédito de cada uma (sem nada do Google)
+    const fotos2 = fotosVivo.comFotosReais(vivo.previa.projeto);
+    if (conferencia && fotos2 && req.query.semGoogle === '1') vivo = fotosVivo.semFotos(vivo, 'google');
     const html = previa.pagina(vivo);
-    res.type('html').send(qa.ehConferencia(req) ? html : comCreditoDoGoogle(html, vivo));
+    res.type('html').send(conferencia ? (fotos2 ? comCreditoDoGoogle(html, vivo, { conferencia: true }) : html) : comCreditoDoGoogle(html, vivo));
   } catch (e) {
     console.error(`[site] ${req.params.slug}: ${e.message}`);
     res.status(500).type('html').send(previa.paginaNaoEncontrada());
@@ -255,6 +268,8 @@ async function enviarFoto(req, res, k, largura) {
   let vivo;
   try { vivo = await aoVivo(req, lead); } catch (e) { vivo = { lead, mapa: [] }; }
   const foto = vivo.lead.previa.fotos[k];
+  // As fotos autorizadas têm a rota delas (/p/<site>/a/...): por aqui, só as do Google
+  if (fotosVivo.ehReal(foto)) return res.status(404).end();
   const espera = () => {
     const [w, h] = foto && foto.w > 0 && foto.h > 0 ? [foto.w, foto.h] : fotosVivo.RESERVA[guardada.o] || fotosVivo.RESERVA.h;
     res.set('Cache-Control', 'no-store');
@@ -271,6 +286,25 @@ async function enviarFoto(req, res, k, largura) {
 }
 app.get('/p/:slug/foto/:k/:w', previaLimiter, (req, res) => enviarFoto(req, res, Number(req.params.k), Number(req.params.w)));
 app.get('/p/:slug/foto/:n', previaLimiter, (req, res) => enviarFoto(req, res, Number(req.params.n), 1200));
+
+/**
+ * As fotos autorizadas pela empresa nos sites com as fotos reais (src/site/criativo/fotos.js): só as aprovadas que estão
+ * no site, nos tamanhos preparados (<id>-<largura>.webp) e a prévia do link (<id>-link.jpg, a miniatura do WhatsApp).
+ * Removida ou desaprovada: 404 (a página já não mostra: fotos-vivo hidratar). Sem o tamanho pedido (a foto é menor), o
+ * maior que existe. Robôs também recebem: a foto é da empresa, e a prévia do link precisa dela.
+ */
+app.get('/p/:slug/a/:arq', previaLimiter, (req, res) => {
+  const lead = previa.porSlug(req.params.slug);
+  const m = /^([a-f0-9]{12})-(?:(\d{3,4})\.webp|link\.jpg)$/.exec(String(req.params.arq || ''));
+  if (!lead || !m || !lead.previa || !previa.valida(lead) || previa.desativada(lead)) return res.status(404).end();
+  const [, id, largura] = m;
+  if (!fotosVivo.doSite(lead).some(f => f && f.real === id) || !fotosReais.idsAprovados(lead).has(id)) return res.status(404).end();
+  const arq = largura ? fotosReais.arquivoMaisProximo(lead.id, id, Number(largura)) : fotosReais.arquivo(lead.id, id, 'link.jpg');
+  if (!arq) return res.status(404).end();
+  res.set('Cache-Control', 'public, max-age=86400');
+  res.type(largura ? 'image/webp' : 'image/jpeg');
+  res.sendFile(path.resolve(arq));
+});
 
 // ─── Fotos autorizadas pela empresa: a página do dono (/p/<site>/fotos?t=...) ─────────────────────────────────
 // O link vem da ficha da empresa ("Copiar link para o dono"): assinado, vale 14 dias e pode ser cancelado. A página

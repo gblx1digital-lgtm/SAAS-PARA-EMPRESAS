@@ -254,10 +254,49 @@ const GUIAS_V3 = { odontologia: GUIA_ODONTOLOGIA, barbearia: GUIA_BARBEARIA, piz
 // As seções em que a IA pode dar o título (as outras o sistema monta com os textos de sempre)
 const TITULOS_LIVRES = { odontologia: ['momentos', 'equipe', 'agende', 'faixa_agenda'], barbearia: ['equipe', 'agende', 'faixa_agenda'], pizzaria: ['faixa_pedido'] };
 
-/** As instruções do nicho: o bloco comum e o guia (cada um com o seu cache). */
-function sistemaV3(nicho) {
+// ─── Fotos reais (a marca fotos: 2 no DNA: src/site/criativo/fotos.js) ───────
+// Os sites novos usam só fotos da própria empresa: as instruções perdem o banco de imagens e ganham as regras das
+// fotos reais. Os sites de antes seguem com as instruções de sempre (o mesmo cache). Cada troca precisa achar o seu
+// trecho: se as instruções mudarem, o módulo falha ao carregar (os testes pegam), em vez de deixar o banco no pedido.
+function trocar(texto, trocas, onde) {
+  return trocas.reduce((t, [de, para]) => {
+    if (!t.includes(de)) throw new Error(`Fotos reais: o trecho "${de.slice(0, 70)}" não está nas instruções (${onde}).`);
+    return t.split(de).join(para);
+  }, texto);
+}
+const REGRAS_FOTOS2 = `## Fotos reais da empresa
+- O site usa só fotos da própria empresa, cada uma uma vez só: as autorizadas pela empresa (você vê cada uma, e o pedido diz o que se vê nela) e as do Google (você não vê: só o tamanho, a orientação e quem publicou). Nada de imagem ilustrativa, foto de banco ou foto gerada: onde faltar foto, a seção fica com tipografia, ícones e cor.
+- O sistema põe cada foto no lugar dela pela função que a empresa deu (o pedido diz qual): a capa na primeira dobra, a equipe no Sobre, a fachada na localização e o logotipo só nas cores, nunca como foto.
+- Texto por cima de foto só numa foto autorizada com um lado calmo: a primeira dobra "ponta", "cartao", "revista" ou "assimetrica", a seção com a foto de ponta a ponta e o texto num cartão ("faixa") e o final "foto" ou "cartao". Nunca sobre uma foto do Google: com a capa do Google, escolha uma primeira dobra com a foto ao lado do texto ("dividida", "moldura", "arco", "editorial", "panoramica", "letreiro" ou "colagem"). O sistema troca o desenho que não cabe.
+- Localização: no lugar do mapa desenhado, a foto da fachada autorizada; sem ela, o endereço em destaque e o botão que abre o mapa do Google.
+- O texto de uma seção com foto fala só do que se vê nas fotos autorizadas dela e dos fatos da ficha. Não invente serviços, características, equipamentos, prêmios ou benefícios a partir de uma foto, e não diga quem são as pessoas das fotos.
+- Com as cores do logotipo no pedido, a paleta parte delas: cor_marca é a cor mais forte do logotipo (o sistema confere o contraste e ajusta o tom quando precisa).`;
+const SISTEMA_V3_FOTOS2 = `${trocar(SISTEMA_V3, [
+  ['(a melhor foto da empresa, uma imagem ilustrativa onde o nicho tem, ou a composição tipográfica,', '(a melhor foto da empresa ou a composição tipográfica,'],
+  ['Nunca mexa nos selos "Imagem ilustrativa", nas etiquetas "exemplo",', 'Nunca mexa nos créditos das fotos do Google, nas etiquetas "exemplo",'],
+  ['(0 se nenhuma for boa: o sistema usa uma imagem ilustrativa ou a dobra tipográfica)', '(o pedido diz qual foto o sistema escolheu; 0 para a dobra tipográfica)']
+], 'bloco comum')}\n\n${REGRAS_FOTOS2}`;
+const GUIAS_V3_FOTOS2 = {
+  odontologia: trocar(GUIA_ODONTOLOGIA, [
+    ['o texto educativo de cada tratamento, as imagens ilustrativas e o mapa.', 'o texto educativo de cada tratamento e a localização.'],
+    ['- Sem foto boa do consultório, o sistema usa imagens ilustrativas de um banco licenciado, sempre com o selo "Imagem ilustrativa" e nunca no lugar do dentista, da equipe ou do consultório.',
+      '- O site usa só as fotos do próprio consultório: nenhuma imagem ilustrativa nem foto de banco. Sem foto, a seção fica com tipografia, ícones e cor (os momentos e os tratamentos ficam com ícones).'],
+    ['o selo "Imagem ilustrativa" em toda imagem do banco', 'só fotos da própria clínica, sem imagem de banco'],
+    ['Sem foto boa do consultório, o sistema abre com uma imagem ilustrativa na composição pedida, ou escolha "tipografica".', 'Sem foto boa do consultório, escolha "tipografica".']
+  ], 'guia da odontologia'),
+  barbearia: GUIA_BARBEARIA,
+  pizzaria: GUIA_PIZZARIA
+};
+
+/** O guia do nicho (com as fotos reais, o sem banco de imagens). */
+function guiaV3(nicho, { fotos2 = false } = {}) {
+  return (fotos2 ? GUIAS_V3_FOTOS2 : GUIAS_V3)[nicho];
+}
+
+/** As instruções do nicho: o bloco comum e o guia (cada um com o seu cache). fotos2: as dos sites com as fotos reais. */
+function sistemaV3(nicho, { fotos2 = false } = {}) {
   if (!GUIAS_V3[nicho]) throw new Error(`O motor novo não tem guia para o nicho ${nicho}.`);
-  return [SISTEMA_V3, GUIAS_V3[nicho]];
+  return fotos2 ? [SISTEMA_V3_FOTOS2, GUIAS_V3_FOTOS2[nicho]] : [SISTEMA_V3, GUIAS_V3[nicho]];
 }
 
 // ─── Schema (structured outputs) ─────────────────────────────────────────────
@@ -293,16 +332,18 @@ const SCHEMA_V3 = obj({
  * anterior), problemas, revisao (o resumo da revisão) e parecido (o aviso da comparação com os sites anteriores).
  * Na reescrita dos textos: resposta (a resposta anterior, crua) e problemas.
  */
-function pedidoV3(lead, { fotos = [], curta = null, recentes = [], anterior = null, resposta = null, problemas = [], revisao = '', parecido = '', semImagens = false } = {}) {
+function pedidoV3(lead, { fotos = [], curta = null, recentes = [], anterior = null, resposta = null, problemas = [], revisao = '', parecido = '', semImagens = false, textoFotos = '' } = {}) {
   const partes = [`<ficha>\n${regras.ficha(lead)}\n</ficha>`];
   const nome = regras.nomeCurto(lead && lead.name);
   if (pj.semPontoFinal(nome) !== nome) partes.push(`O nome da empresa termina com ponto ("${nome}"). Nos textos, escreva "${pj.semPontoFinal(nome)}", sem esse ponto, para não ficar um ponto no meio da frase.`);
-  // semImagens: as fotos do Google, sem as imagens (só os dados); sem a opção, o pedido de sempre (as imagens vão junto)
-  partes.push(fotos.length
+  // textoFotos (as fotos reais: src/site/criativo/fotos.js textoParaIA): as autorizadas, com as imagens e o que se vê
+  // nelas, e as do Google só pelos dados. semImagens: as fotos do Google, sem as imagens (só os dados); sem as opções,
+  // o pedido de sempre (as imagens vão junto)
+  partes.push(textoFotos || (fotos.length
     ? (semImagens
       ? pj.textoFotosDoGoogle(fotos, lead, { capa: 'fotos.capa', itens: 'fotos.itens', abertura: 'a primeira dobra "tipografica"' })
       : `Fotos recebidas (na ordem das imagens): ${fotos.map((f, i) => `Foto ${i + 1}${f.daEmpresa ? ' (publicada pela empresa)' : ' (publicada por cliente)'}`).join('; ')}. Use estes números em fotos.capa e em fotos.itens[].n.`)
-    : 'Nenhuma foto da empresa: fotos.capa 0 e fotos.itens vazia. O sistema usa imagens ilustrativas onde couber; a primeira dobra "tipografica" também é uma boa escolha.');
+    : 'Nenhuma foto da empresa: fotos.capa 0 e fotos.itens vazia. O sistema usa imagens ilustrativas onde couber; a primeira dobra "tipografica" também é uma boa escolha.'));
   const lf = curta && curta.fotos;
   // A leitura só existe com as fotos medidas (as do Google não são analisadas: a luz fica null)
   if (lf && lf.total && lf.luz !== null && lf.luz !== undefined) {
@@ -386,4 +427,4 @@ function conferirV3(json, lead = {}, { totalFotos = 0 } = {}) {
   return { projeto: c.projeto, bruto: k, problemas, trocas: t.trocas };
 }
 
-module.exports = { SISTEMA_V3, GUIAS_V3, TITULOS_LIVRES, SCHEMA_V3, sistemaV3, pedidoV3, conferirV3, titulosDasSecoes };
+module.exports = { SISTEMA_V3, GUIAS_V3, SISTEMA_V3_FOTOS2, GUIAS_V3_FOTOS2, REGRAS_FOTOS2, TITULOS_LIVRES, SCHEMA_V3, sistemaV3, guiaV3, pedidoV3, conferirV3, titulosDasSecoes };

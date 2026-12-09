@@ -149,12 +149,14 @@ function desenhosDe(secao) {
  * Google e do banco) mais o que a primeira dobra do motor precisa saber da foto de capa do Google (deitada, fotos para
  * a colagem). lead: com a prévia e o projeto (a estrutura que ele tiver é ignorada).
  */
-function fatos(lead) {
+function fatos(lead, opts = {}) {
   // A abertura do projeto ainda não está decidida: os fatos olham as fotos como se a abertura usasse a capa
   const projeto = lead.previa.projeto;
   const neutro = { ...lead, previa: { ...lead.previa, projeto: { ...projeto, direcao: { ...projeto.direcao, abertura: 'dividida' } } } };
-  const f = od.fatosDaClinica(neutro);
-  const { c } = od.contextoOd(neutro, { semArte: true });
+  // opts.fotos2: o site sai com as fotos reais (ao criar, antes do DNA com a marca): sem o banco de imagens
+  const o2 = opts.fotos2 ? { fotos2: true } : {};
+  const f = od.fatosDaClinica(neutro, o2);
+  const { c } = od.contextoOd(neutro, { ...o2, semArte: true });
   const capa = c.capa;
   const extras = capa ? bb.fotosDoSite(c, 'mosaico').hero.length : 0;
   const t = c.t;
@@ -163,8 +165,23 @@ function fatos(lead) {
     capaGoogle: Boolean(capa),
     capaDeitada: Boolean(capa && capa.w >= capa.h * 1.15),
     extrasGoogle: extras,
-    nPerguntas: (t.perguntas && (t.perguntas.itens || []).length) || 0
+    nPerguntas: (t.perguntas && (t.perguntas.itens || []).length) || 0,
+    // Os sites com as fotos reais: o texto por cima da capa só numa autorizada com o lado calmo
+    ...(c.fotos2 ? { fotos2: true, capaTexto: CM.aceitaTexto(true, capa) } : {})
   };
+}
+
+/**
+ * Fotos reais (a marca fotos: 2, sem o banco de imagens): quantas partes da página podem mostrar foto da própria
+ * clínica (a primeira dobra com a capa, a clínica, a estrutura e o final), como na barbearia e na pizzaria. Com poucas
+ * fotos não há como encurtar o trecho sem foto: a conferência solta o limite dele (src/previa.js limitesSemBanco).
+ */
+function partesComFoto(lead) {
+  const dna = D.criativoDe(lead && lead.previa && lead.previa.projeto);
+  if (!dna) return 0;
+  const f = fatos(lead);
+  const g = f.google || {};
+  return (dna.primeira_dobra !== 'tipografica' && f.capaGoogle ? 1 : 0) + (g.sobre ? 1 : 0) + (f.estrutura ? 1 : 0) + (g.final ? 1 : 0);
 }
 
 /** A primeira dobra cabe nas fotos da clínica? (a tipográfica sempre cabe) */
@@ -173,6 +190,8 @@ function dobraCabe(v, ctx = {}) {
   if (v === 'tipografica') return true;
   const fam = TOPO_LEGADO[v];
   if (!fam) return false;
+  // Com as fotos reais, o texto por cima da capa só numa autorizada com o lado calmo (e nada do banco)
+  if (f.fotos2 && (!f.capaGoogle || (CM.TEXTO_NA_FOTO.dobra.includes(v) && !f.capaTexto))) return false;
   if (f.capaGoogle) {
     if (fam === 'mosaico') return (f.extrasGoogle || 0) >= 2;
     if (fam === 'imersiva') return Boolean(f.capaDeitada);
@@ -202,13 +221,13 @@ function motivoNaoCabe(secao, desenho, f) {
     return '';
   }
   if (secao === 'clinica' && desenho === 'faixa') {
-    if (f.google && f.google.sobre) return f.google.sobre.deitada ? '' : 'a foto real do consultório é em pé';
+    if (f.google && f.google.sobre) return !f.google.sobre.deitada ? 'a foto real do consultório é em pé' : f.fotos2 && !f.google.sobre.texto ? 'a foto do consultório não aceita texto por cima' : '';
     return !f.pessoa && f.banco && f.banco.sobreDeitada ? '' : 'sem foto deitada do consultório';
   }
   if (secao === 'duvidas' && desenho === 'indice') return (f.nPerguntas || 0) >= 3 ? '' : 'pede 3 perguntas ou mais';
   if (secao === 'final') {
     if (SEM_FOTO_FINAL.includes(desenho)) return '';
-    if (f.google && f.google.final) return '';
+    if (f.google && f.google.final) return f.fotos2 && CM.TEXTO_NA_FOTO.final.includes(desenho) && !f.google.final.texto ? 'a foto livre não aceita texto por cima' : '';
     if (desenho === 'dividido') return f.banco && f.banco.finalQualquer ? '' : 'sem foto livre';
     return f.banco && f.banco.final ? '' : 'sem foto livre deitada';
   }
@@ -580,7 +599,7 @@ const SECOES = {
       horas,
       acoes: `${c.agenda ? I.cta(c, c.t.abertura.cta, 'btn btn-cor') : ''}${P.botaoWhats(c, { cls: 'btn btn-linha', texto: c.agenda ? 'Dúvidas no WhatsApp' : 'Conversar no WhatsApp' })}${P.botaoLigar(c, { cls: 'btn btn-linha' })}`,
       rotas: `<div class="od-rotas c-rotas"><span class="od-rotas-tit">${icone('navegar')}Como chegar</span><a class="od-rota" href="${esc(google)}" target="_blank" rel="noopener">Google Maps</a><a class="od-rota" href="${esc(waze)}" target="_blank" rel="noopener">Waze</a></div>`,
-      mapa: `<div class="mapa c-mapa rv" id="mapa" data-src="${esc(embed)}" data-titulo="Mapa de ${esc(c.n)}">
+      mapa: c.fotos2 ? CM.mapaReal(c, { embed, lugar }) : `<div class="mapa c-mapa rv" id="mapa" data-src="${esc(embed)}" data-titulo="Mapa de ${esc(c.n)}">
           <div class="mapa-ph c-mapa-ph">
             ${I.mapaIlustrado(c)}
             <span class="od-pino c-pino" aria-hidden="true">${icone('local')}</span>
@@ -703,13 +722,14 @@ function pagina(lead, opts = {}) {
   }
   const url = c.base && !c.oficial ? `${c.base}/p/${c.pv.slug}` : '';
   let ogImg = '';
-  if (c.base && !c.oficial && capa) ogImg = I.ehBanco(capa) ? (capa.arquivos.og ? `${c.base}${il.url(c.r, capa.arquivos.og)}` : '') : I.ehAut(capa) ? '' : `${c.base}/p/${c.pv.slug}/foto/${capa.k}/1200`;
+  if (c.fotos2) ogImg = CM.ogReal(c, capa);
+  else if (c.base && !c.oficial && capa) ogImg = I.ehBanco(capa) ? (capa.arquivos.og ? `${c.base}${il.url(c.r, capa.arquivos.og)}` : '') : I.ehAut(capa) ? '' : `${c.base}/p/${c.pv.slug}/foto/${capa.k}/1200`;
   const pacotes = require('../../agenda/paginas');
   const cssMotor = c.r.criativo || pacotes.rota('criativo.css');
   const jsOd = c.r.odJs || pacotes.rota('odontologia.js');
   const tons = require('./cores').tonsDe(dna.paleta);
   return `<!doctype html>
-<html lang="pt-BR" class="${classesDoHtml(dna, { dobra, cabecalho, barra: barraCel, c })}">
+<html lang="pt-BR" class="${classesDoHtml(dna, { dobra, cabecalho, barra: barraCel, c, capa })}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -747,6 +767,6 @@ ${janelas}
 }
 
 module.exports = {
-  FAMILIA, NOME, LEGADO, TOPO_LEGADO, CANONICA, SEM_FOTO_FINAL, PERTO, jornada, preferenciasDoPlano, desenhosDe, fatos, dobraCabe, presentes, motivoNaoCabe, cabeDesenho,
+  FAMILIA, NOME, LEGADO, TOPO_LEGADO, CANONICA, SEM_FOTO_FINAL, PERTO, jornada, preferenciasDoPlano, desenhosDe, fatos, partesComFoto, dobraCabe, presentes, motivoNaoCabe, cabeDesenho,
   reservaDesenho, normalizarPlano, variarPlano, pedidoDaEstrutura, desenhoPara, dobraPara, reconciliar, estrutura, tonsDaPagina, pagina
 };
