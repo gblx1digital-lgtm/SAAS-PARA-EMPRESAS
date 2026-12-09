@@ -8,7 +8,10 @@
  *   depois com as imagens carregadas e as evidências de cada teste); o site empacado ("Aguardando revisão manual", as
  *   correções recusadas com o motivo).
  * - Um botão de correção focada: confirma, acompanha as etapas do ciclo no cartão e mostra o resultado no fim.
- * - A ficha (o mesmo painel) e as configurações em Mensagens e IA (a metodologia nova e as rodadas).
+ * - A ficha (o mesmo painel) e as configurações em Mensagens e IA (a metodologia nova, as rodadas e os sites corrigidos
+ *   ou refeitos por dia).
+ * - Envio automático só com site 100%: o site que não chegou ao padrão fica em "Não chegaram ao padrão (o robô não
+ *   envia)", o bloco "Qualidade dos sites" com o resumo e o Copiar relatório, e o freio com o Continuar.
  * - Celular (390 px): sem rolagem lateral, com os quadros abertos. Nenhum erro no console.
  * PRINTS=<pasta>: guarda as telas do painel (2x) para conferir a olho.
  */
@@ -359,24 +362,70 @@ function avaliacaoJson(spec = {}) {
     await print('4-ficha', '#detail');
     await page.evaluate(() => document.querySelector('#detail').close());
 
+    // Envio automático só com site 100%: o robô separa o site que não chegou ao padrão (com a metodologia nova desligada não
+    // há segunda chance); os "Aprovado" ficam. 10 sites novos seguidos abaixo do padrão acionam o freio.
+    const separadosAgora = previa.marcarSeparados();
+    check('Separados: o robô separa só o site que não chegou ao padrão (os "Aprovado" ficam)', separadosAgora === 1 && Boolean(b.separado) && !a.separado && !c.separado,
+      JSON.stringify({ n: separadosAgora, a: Boolean(a.separado), b: Boolean(b.separado), c: Boolean(c.separado) }));
+    for (let i = 0; i < 10; i++) previa.registrarTentativa(b, 'novo');
+    await page.goto(`${BASE}/`, { waitUntil: 'load' });
+    await abrirAprovar();
+    await page.waitForSelector('#ap-separados .ap-card[data-id="qp-b"]', { timeout: 10000 });
+    const sep = await page.evaluate(() => ({
+      box: !document.querySelector('#ap-separados-box').hidden,
+      n: document.querySelector('#ap-separados-n').textContent,
+      titulo: document.querySelector('#ap-separados-box > summary').textContent.replace(/\s+/g, ' '),
+      robo: (document.querySelector('#ap-separados .ap-card[data-id="qp-b"] .ap-robo.separado') || {}).textContent || '',
+      naEspera: Boolean(document.querySelector('#ap-lista .ap-card[data-id="qp-b"]')),
+      noPadrao: (document.querySelector('#ap-lista .ap-card[data-id="qp-a"] .ap-robo.no-padrao') || {}).textContent || ''
+    }));
+    check('Aprovar: o separado fica em "Não chegaram ao padrão (o robô não envia)", com o motivo, fora da espera; o "Aprovado" diz quando sai',
+      sep.box && sep.n === '1' && /Não chegaram ao padrão \(o robô não envia\)/.test(sep.titulo) && /^Não chegou ao padrão: o robô não envia\./.test(sep.robo) &&
+      /segunda chance vale com a metodologia nova ligada/.test(sep.robo) && /Impacto visual \(8\)/.test(sep.robo) && !sep.naEspera && /^No padrão\. Sai quando você aprovar\./.test(sep.noPadrao),
+      JSON.stringify(sep));
+    const fr = await page.evaluate(() => ({ visivel: !document.querySelector('#ap-freio').hidden, texto: document.querySelector('#ap-freio-texto').textContent }));
+    check('Freio: dos últimos 10 sites novos nenhum chegou ao padrão: o aviso no alto da aba, com o relatório e o Continuar',
+      fr.visivel && /dos últimos 10 sites novos, nenhum chegou/.test(fr.texto) && /O robô parou de montar e corrigir \(o envio dos aprovados continua\)/.test(fr.texto), JSON.stringify(fr));
+    const resumoQ = await page.$eval('#ap-qualidade-resumo', el => el.textContent);
+    check('Qualidade dos sites: o resumo de agora e dos últimos 30 dias, com o gasto da IA', /^Agora: 3 sites em Aprovar \(2 no padrão, 0 aprovados por você, \d+ com o robô, 1 separado\)\./.test(resumoQ) &&
+      /Últimos 30 dias: 10 sites novos \(0 no padrão na 1ª\), 0 segundas chances/.test(resumoQ) && /gasto da IA US\$ /.test(resumoQ), resumoQ);
+    await print('7-aprovar-freio-e-qualidade', '.subpanel[data-sub="aprovar"]');
+    await page.click('#ap-qualidade button[data-copiar-relatorio]');
+    await page.waitForFunction(() => /Copiado|Selecione o texto/.test(document.querySelector('#ap-relatorio-msg').textContent), { timeout: 10000 });
+    const rel = await page.evaluate(() => ({ msg: document.querySelector('#ap-relatorio-msg').textContent, texto: document.querySelector('#ap-relatorio-texto').value }));
+    check('Qualidade dos sites: Copiar relatório leva o texto (agora, 30 dias, critérios abaixo de 9 e o que segura a liberação)',
+      /^Relatório da qualidade dos sites — /.test(rel.texto) && /Separados \(não chegaram ao padrão\): 1/.test(rel.texto) && /Sites novos: 10; no padrão na 1ª: 0/.test(rel.texto) &&
+      /- Impacto visual: 1 \/ 10/.test(rel.texto) && /O que segura a liberação \(agora \/ 30 dias\):/.test(rel.texto), JSON.stringify({ msg: rel.msg, texto: rel.texto.slice(0, 700) }));
+    await page.click('#btn-ap-continuar');
+    await page.waitForFunction(() => document.querySelector('#ap-freio').hidden, { timeout: 10000 });
+    const msgContinuar = await page.$eval('#ap-msg', el => el.textContent);
+    check('Freio: Continuar libera (o aviso some e a contagem recomeça)', previa.freio() === null && /O robô volta a montar e corrigir/.test(msgContinuar), msgContinuar);
+
     // As configurações: a metodologia nova e as rodadas (Mensagens e IA)
     await page.click('.subtab[data-sub="mensagens"]');
     await page.waitForSelector('#m-metodologia', { visible: true });
     const cfg1 = await page.evaluate(() => ({ marcada: document.querySelector('#m-metodologia').checked, rodadas: document.querySelector('#m-rodadas').value, max: document.querySelector('#m-rodadas').max, info: document.querySelector('#m-qualidade-info').textContent }));
     check('Mensagens e IA: a metodologia nova desligada, 5 rodadas (de 1 a 8) e o que cada opção faz', !cfg1.marcada && cfg1.rodadas === '5' && cfg1.max === '8' && /Desligada: os sites novos seguem o processo de hoje/.test(cfg1.info), JSON.stringify(cfg1));
+    const rz1 = await page.evaluate(() => ({ v: document.querySelector('#m-refazer-dia').value, max: document.querySelector('#m-refazer-dia').max, info: document.querySelector('#m-refazer-info').textContent }));
+    check('Mensagens e IA: sites corrigidos ou refeitos por dia pelo robô (padrão 5, de 1 a 50) e o que vale', rz1.v === '5' && rz1.max === '50' && /até 5 sites por dia, um por vez\./.test(rz1.info), JSON.stringify(rz1));
     await page.click('#m-metodologia');
     await page.$eval('#m-rodadas', el => { el.value = '3'; el.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.$eval('#m-refazer-dia', el => { el.value = '12'; el.dispatchEvent(new Event('change', { bubbles: true })); });
     await page.click('#btn-save-msgs');
     await page.waitForFunction(() => /Salvo/.test(document.querySelector('#m-save-msg').textContent), { timeout: 10000 });
     const cfg2 = await page.evaluate(() => document.querySelector('#m-qualidade-info').textContent);
     check('Mensagens e IA: salvar liga a metodologia nova e muda as rodadas', ciclo.opcoes().metodologiaNova === true && ciclo.opcoes().rodadas === 3 && /Ligada: cada site novo passa pelo ciclo/.test(cfg2) && /Até 3 rodadas/.test(cfg2),
       JSON.stringify([ciclo.opcoes(), cfg2]));
+    const rz2 = await page.$eval('#m-refazer-info', el => el.textContent);
+    check('Mensagens e IA: salvar muda os sites corrigidos ou refeitos por dia', previa.refazerPorDiaEscolhido() === 12 && previa.refazerPorDia() === 12 && /até 12 sites por dia/.test(rz2),
+      JSON.stringify([previa.refazerPorDiaEscolhido(), previa.refazerPorDia(), rz2]));
     await print('5-mensagens-e-ia', '#card-mensagens');
     await page.click('#m-metodologia');
     await page.$eval('#m-rodadas', el => { el.value = '5'; el.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.$eval('#m-refazer-dia', el => { el.value = '5'; el.dispatchEvent(new Event('change', { bubbles: true })); });
     await page.click('#btn-save-msgs');
     await page.waitForFunction(() => /Salvo/.test(document.querySelector('#m-save-msg').textContent), { timeout: 10000 });
-    check('Mensagens e IA: e desliga de novo', ciclo.opcoes().metodologiaNova === false && ciclo.opcoes().rodadas === 5, JSON.stringify(ciclo.opcoes()));
+    check('Mensagens e IA: e desliga de novo', ciclo.opcoes().metodologiaNova === false && ciclo.opcoes().rodadas === 5 && previa.refazerPorDiaEscolhido() === 5, JSON.stringify(ciclo.opcoes()));
 
     // Celular (390 px): sem rolagem lateral, com os quadros abertos
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: escala, isMobile: true, hasTouch: true });

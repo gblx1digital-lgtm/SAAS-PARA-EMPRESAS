@@ -332,7 +332,7 @@ const SCHEMA_V3 = obj({
  * anterior), problemas, revisao (o resumo da revisão) e parecido (o aviso da comparação com os sites anteriores).
  * Na reescrita dos textos: resposta (a resposta anterior, crua) e problemas.
  */
-function pedidoV3(lead, { fotos = [], curta = null, recentes = [], anterior = null, resposta = null, problemas = [], revisao = '', parecido = '', semImagens = false, textoFotos = '' } = {}) {
+function pedidoV3(lead, { fotos = [], curta = null, recentes = [], anterior = null, resposta = null, problemas = [], revisao = '', parecido = '', semImagens = false, textoFotos = '', licoes = null } = {}) {
   const partes = [`<ficha>\n${regras.ficha(lead)}\n</ficha>`];
   const nome = regras.nomeCurto(lead && lead.name);
   if (pj.semPontoFinal(nome) !== nome) partes.push(`O nome da empresa termina com ponto ("${nome}"). Nos textos, escreva "${pj.semPontoFinal(nome)}", sem esse ponto, para não ficar um ponto no meio da frase.`);
@@ -355,6 +355,11 @@ function pedidoV3(lead, { fotos = [], curta = null, recentes = [], anterior = nu
   }
   if (recentes.length) {
     partes.push(`Direções dos últimos sites da GBL. O seu precisa ficar visualmente diferente de todos (outra primeira dobra, outra paleta, outra tipografia e outros desenhos e outra ordem nas seções principais), sem deixar de combinar com esta empresa:\n${recentes.slice(0, 6).map(r => `- ${D.resumoCurto(r)}`).join('\n')}`);
+  }
+  // A segunda chance (src/previa.js licoesDe): a 1ª tentativa deste site não chegou ao padrão; o projeto novo sai do zero,
+  // com outra direção, sem repetir o que deu errado
+  if (licoes && (licoes.criativo || (licoes.problemas || []).length)) {
+    partes.push(`Este site já teve uma 1ª tentativa, que não chegou ao padrão de qualidade. Faça um projeto novo, do zero, com outra direção criativa (outra direção da lista curta, outra primeira dobra e outra composição) e sem repetir o que deu errado.${licoes.criativo ? `\n<direcao_da_1a_tentativa>\n${D.resumo(licoes.criativo)}\n</direcao_da_1a_tentativa>` : ''}${(licoes.problemas || []).length ? `\nO que ficou abaixo do padrão na 1ª tentativa:\n${licoes.problemas.map(p => `- ${p}`).join('\n')}` : ''}\nOs fatos da ficha continuam os mesmos: não invente nada para compensar.`);
   }
   if (resposta) {
     partes.push(`A sua resposta anterior tem problemas nos textos:\n<resposta_anterior>\n${JSON.stringify(resposta)}\n</resposta_anterior>\nProblemas encontrados:\n${problemas.map(p => `- ${p}`).join('\n')}\nRefaça a resposta corrigindo esses pontos. A direção criativa pode continuar a mesma.`);

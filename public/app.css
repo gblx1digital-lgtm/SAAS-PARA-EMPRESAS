@@ -340,6 +340,19 @@ table.log td { padding: 8px; border-bottom: 1px solid #f3f4f6; vertical-align: t
 /* ── Sites montados pela IA: situação, notas, capturas e aprovação ── */
 .as-status.st-aguardando_aprovacao .dot { background: #2563eb; box-shadow: 0 0 0 4px #dbeafe; }
 .as-status.st-limite_sites .dot { background: #f59e0b; }
+.as-status.st-limite_fotos .dot, .as-status.st-freio .dot { background: #f59e0b; }
+/* Envio automático só com site 100%: o freio, o aviso do robô no cartão, os separados e a qualidade dos sites */
+.ap-freio { margin: 12px 0; padding: 12px 14px; border-radius: 10px; background: #fffbeb; border: 1px solid #fcd34d; color: #78350f; }
+.ap-freio p { margin: 0 0 8px; }
+.ap-robo { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; }
+.ap-robo.separado { background: #fef2f2; border-color: #fecaca; color: #7f1d1d; }
+.ap-robo.no-padrao { background: #f0fdf4; border-color: #bbf7d0; color: #14532d; }
+.ap-separados { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
+.ap-separados > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.ap-separados > summary .tab-badge { margin-left: 6px; background: #e5e7eb; color: #374151; }
+.ap-qualidade { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
+.ap-qualidade h3 { margin: 0 0 6px; }
+.ap-qualidade textarea { width: 100%; margin-top: 8px; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .tag.t-ok { background: #dcfce7; color: #166534; }
 .tag.t-info { background: #e0f2fe; color: #075985; }
 .tag.t-aviso { background: #fef3c7; color: #92400e; }

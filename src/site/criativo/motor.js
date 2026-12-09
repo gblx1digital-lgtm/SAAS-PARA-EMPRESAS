@@ -68,11 +68,12 @@ function bancoRecente(lead, n = BANCO_RECENTES) {
  * fotos2 }. fotos: os dados das fotos da prévia. fotos2: o site sai com as fotos reais (src/site/criativo/fotos.js: a
  * marca fotos: 2, sem imagem de banco); coresMarca: as cores do logotipo da empresa.
  */
-function contexto(lead, { fotos = [], fotos2 = false, coresMarca = [] } = {}) {
+function contexto(lead, { fotos = [], fotos2 = false, coresMarca = [], evitar = [] } = {}) {
   const nicho = lead.segment;
   const rec = recentes(lead);
   const comBanco = COM_BANCO.includes(nicho) && !fotos2;
-  const curta = sinais.listaCurta(lead, { fotos, nicho, recentes: rec, fotosDoBanco: comBanco, coresMarca: fotos2 ? coresMarca : [] });
+  // evitar (a segunda chance): a direção da 1ª tentativa sai da lista curta e das permitidas
+  const curta = sinais.listaCurta(lead, { fotos, nicho, recentes: rec, fotosDoBanco: comBanco, coresMarca: fotos2 ? coresMarca : [], evitar });
   return { nicho, curta, recentes: rec, banco: comBanco ? bancoRecente(lead) : [], ...(fotos2 ? { fotos2: true } : {}) };
 }
 

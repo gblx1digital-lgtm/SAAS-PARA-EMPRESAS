@@ -378,7 +378,7 @@ async function projetarSite(lead, { fotos = [], imagens = [], recentes = [], ant
  * autorizadas pela empresa (cada uma com real: true; a do Google nunca segue) e textoFotos (src/site/criativo/fotos.js
  * textoParaIA) no lugar do texto das fotos.
  */
-async function projetarSiteV3(lead, { fotos = [], imagens = [], contexto = {}, anterior, problemas, revisao: rev, parecido, motivo = 'site', semImagens = false, textoFotos = '' } = {}) {
+async function projetarSiteV3(lead, { fotos = [], imagens = [], contexto = {}, anterior, problemas, revisao: rev, parecido, motivo = 'site', semImagens = false, textoFotos = '', licoes = null } = {}) {
   if (!configurada()) throw erro('config', SEM_CHAVE);
   const modelo = modeloSite();
   const fotos2 = Boolean(contexto.fotos2);
@@ -391,7 +391,8 @@ async function projetarSiteV3(lead, { fotos = [], imagens = [], contexto = {}, a
       b.push({ type: 'text', text: `Foto ${im.k + 1}` });
       b.push({ type: 'image', source: { type: 'base64', media_type: im.tipo || 'image/jpeg', data: im.base64 } });
     }
-    b.push({ type: 'text', text: pv3.pedidoV3(lead, { fotos, curta: contexto.curta, recentes: contexto.recentes || [], semImagens: semImagens || fotos2, textoFotos: fotos2 ? textoFotos : '', ...extra }) });
+    // licoes (a segunda chance): o que a 1ª tentativa ensinou vale também na reescrita dos textos
+    b.push({ type: 'text', text: pv3.pedidoV3(lead, { fotos, curta: contexto.curta, recentes: contexto.recentes || [], semImagens: semImagens || fotos2, textoFotos: fotos2 ? textoFotos : '', licoes, ...extra }) });
     return b;
   };
   const pedir = (extra) => chamarIA({

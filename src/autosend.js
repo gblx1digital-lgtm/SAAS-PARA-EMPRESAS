@@ -13,14 +13,18 @@
  * Quem responde sai da fila (você assume a conversa); quem pede para parar
  * vira "Não quer contato" e nunca mais recebe mensagem.
  *
- * Preparação (em segundo plano, com o robô ligado): até 5 empresas da fila ficam prontas à frente,
- * uma por vez: o site (src/previa.js: projeto da IA, conferência no navegador, nota, link validado)
- * e a mensagem com o link (src/ia.js). O envio em si nunca espera a IA.
+ * Preparação (em segundo plano, com o robô ligado), uma por vez: o site (src/previa.js: projeto da IA, conferência no
+ * navegador, nota, link validado) e a mensagem com o link (src/ia.js). O envio em si nunca espera a IA. A reserva à frente
+ * conta só os sites que vão sair (aprovados por você ou no padrão): 5 com "Aprovar antes" ligado; no automático, o máximo
+ * por dia do envio (de 5 a 30), para o robô deixar pronto de noite o envio do dia seguinte. O site abaixo do padrão não
+ * ocupa vaga: o robô corrige, dá a segunda chance (do zero, com outra direção) e separa o que não chegou ao padrão.
  *
  * Aprovação (padrão: ligada): só sai a empresa que você aprovou na aba Aprovar (o site e a mensagem
- * daquela versão), na ordem da fila. Sem a aprovação, só saem sites com status "Aprovado" (média 9,5 ou mais,
- * nenhum critério abaixo de 9 e as outras condições da liberação: src/site/revisao.js).
- * O link do site é aberto de novo logo antes de cada envio: se não abrir, a mensagem não sai.
+ * daquela versão), na ordem da fila. Sem a aprovação, só saem sites no padrão: status "Aprovado" (média 9,5 ou mais,
+ * nenhum critério abaixo de 9 e as outras condições da liberação: src/site/revisao.js) e, com a metodologia nova ligada,
+ * a avaliação nova confirmada por uma segunda avaliação. Os separados nunca saem sozinhos.
+ * O link do site é aberto de novo logo antes de cada envio: se não abrir, a mensagem não sai. Com as fotos do Google do
+ * dia no fim, o site com fotos do Google espera (quem abrisse depois do limite o veria sem as fotos).
  *
  * Travas: a última conferência é feita logo antes de a mensagem sair, depois do "digitando..."
  * (pausou, a empresa respondeu ou saiu da fila? não sai, e a empresa volta para a fila). WhatsApp
@@ -37,6 +41,7 @@ const { STATE_NAMES } = require('./cities');
 const intel = require('./intel');
 const ia = require('./ia');
 const previa = require('./previa');
+const fotosGoogle = require('./fotos-google');
 
 // Em testes (NODE_ENV=test + AUTOSEND_FAST=1) o tempo corre 600x mais rápido
 const SCALE = process.env.NODE_ENV === 'test' && process.env.AUTOSEND_FAST === '1' ? 600 : 1;
@@ -47,7 +52,8 @@ const MAX_PER_DAY_CEILING = 500;          // evita um zero a mais digitado sem q
 const RECOMMENDED = { hour: 10, day: 30 }; // chip novo, nas primeiras semanas
 const TICK_MS = Math.max(5000 / SCALE, 5);
 const ERROR_BACKOFF_MS = 5 * 60000 / SCALE;
-const PREPARAR_A_FRENTE = 5;              // empresas com site e mensagem prontos à frente do envio
+const PREPARAR_A_FRENTE = 5;              // sites que vão sair, prontos à frente do envio, com "Aprovar antes" ligado
+const A_FRENTE_MAX = 30;                  // no automático: o máximo por dia do envio, de 5 a 30
 const MAX_CONSECUTIVE_ERRORS = 3;
 
 const DEFAULTS = {
@@ -92,8 +98,11 @@ function saveConfig(changes = {}) {
   const prevHourly = cur.hourlyLimit;
   const hhmm = (v, fb) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v)) ? String(v) : fb);
   if (changes.enabled !== undefined) {
+    const antes = cur.enabled;
     cur.enabled = Boolean(changes.enabled);
     if (cur.enabled) { pausedReason = ''; consecutiveErrors = 0; prepararDepois = 0; }
+    // Quando você liga o robô (a montagem que falhou por créditos, chave ou pedido recusado ganha a nova tentativa depois)
+    if (cur.enabled && !antes) cur.ligadoEm = new Date().toISOString();
   }
   if (changes.hourlyLimit !== undefined) cur.hourlyLimit = limit(changes.hourlyLimit, DEFAULTS.hourlyLimit, MAX_PER_HOUR_CEILING);
   if (changes.dailyLimit !== undefined) cur.dailyLimit = limit(changes.dailyLimit, DEFAULTS.dailyLimit, MAX_PER_DAY_CEILING);
@@ -203,38 +212,62 @@ function preparada(l) {
 const emPreparo = (l) => previa.montando(l) || ia.escrevendo(l);
 
 /**
- * Não deu para montar o site e espera você (Tentar de novo, na aba Aprovar): o robô e o
- * "Preparar a próxima" passam para a seguinte. A montagem interrompida por um reinício volta sozinha.
+ * Não deu para montar o site e espera você (Tentar de novo, na aba Aprovar): o robô e o "Preparar a próxima" passam para
+ * a seguinte. A montagem que parou ganha uma nova tentativa sozinha (src/previa.js repeticaoDevida): a de créditos, chave
+ * ou pedido recusado depois que você liga o robô de novo, a do limite quando ele libera, as outras depois de 1 hora e a
+ * interrompida por um reinício na hora (até 2 seguidas). Enquanto ela espera essa hora, também não é pendente sua.
  */
-function falhaPendente(l) {
-  return previa.ligada() && Boolean(l.previaFalha) && l.previaFalha.tipo !== 'interrompida' && !preparada(l) && !previa.montando(l);
+function falhaPendente(l, now = Date.now()) {
+  if (!previa.ligada() || !l.previaFalha || preparada(l) || previa.montando(l)) return false;
+  return !previa.repeticaoPossivel(l, now);
 }
 
 /**
- * Pode sair agora: mensagem pronta, site pronto (montado, sem erro, link validado, ativo) e aprovado
- * por você. Sem a aprovação ligada, só o site com status "Aprovado" (src/site/revisao.js: média 9,5 ou mais, nenhum
- * critério abaixo de 9, testes, telas, link, sem erro crítico, sem informação inventada, demonstração identificada e
- * diferente dos sites anteriores).
+ * O robô pode montar o site desta empresa agora? Sem site pronto, ativa, fora dos separados e sem montagem parada (ou com
+ * a nova tentativa já devida: a hora certa de cada tipo de falha).
+ */
+function podeMontar(l, cfg, now = Date.now()) {
+  if (preparada(l) || previa.desativada(l) || previa.separado(l) || emPreparo(l)) return false;
+  if (!previa.ligada()) return true;
+  return !previa.montagemParada(l, now) || previa.repeticaoDevida(l, { ligadoEm: cfg.ligadoEm, now });
+}
+
+/**
+ * O ramo automático do envio: o site sai sem a sua aprovação? Só o site no padrão (src/previa.js saiSozinho: "Aprovado",
+ * com a metodologia nova ligada a avaliação nova confirmada, nada esperando o robô ou você e fora dos separados). Não
+ * olha a mensagem nem as fotos do Google do dia. Com o site desligado nas mensagens, sai a mensagem pronta.
+ */
+function podeSairSozinho(l, now = Date.now()) {
+  return !previa.ligada() || previa.saiSozinho(l, now);
+}
+
+/** Ocupa uma vaga à frente: pronto e vai sair (aprovado por você ou no padrão). Os separados e os abaixo do padrão, não. */
+function contaAFrente(l, now = Date.now()) {
+  return preparada(l) && (previa.aprovada(l) || podeSairSozinho(l, now));
+}
+
+/** Quantos sites que vão sair ficam prontos à frente: 5 com "Aprovar antes"; no automático, o máximo por dia (de 5 a 30). */
+function aFrente(cfg = config()) {
+  return previa.aprovarAntes() ? PREPARAR_A_FRENTE : Math.min(A_FRENTE_MAX, Math.max(PREPARAR_A_FRENTE, cfg.dailyLimit || PREPARAR_A_FRENTE));
+}
+
+/** As fotos do Google do dia estão no fim e o site mostra fotos do Google: espera (o site sem elas continua saindo). */
+function travaFotos(l, now = Date.now()) {
+  return previa.ligada() && previa.comFotosDoGoogle(l) && fotosGoogle.noFim(now);
+}
+
+/**
+ * Pode sair agora: mensagem pronta, site pronto (montado, sem erro, link validado, ativo) e aprovado por você. Sem a
+ * aprovação ligada, só o site no padrão (podeSairSozinho: status "Aprovado" pela src/site/revisao.js, com média 9,5 ou
+ * mais, nenhum critério abaixo de 9, testes, telas, link, sem erro crítico, sem informação inventada, demonstração
+ * identificada e diferente dos sites anteriores; com a metodologia nova ligada, a avaliação nova confirmada).
  */
 function podeEnviar(l) {
   if (!ia.pronta(l)) return false;
   if (previa.ligada() && (!previa.pronta(l) || previa.montando(l))) return false;
   if (previa.aprovada(l)) return true; // aprovada por você (vale também no modo automático)
   if (previa.aprovarAntes()) return false;
-  if (!previa.ligada()) return true;
-  // Odontologia: o site antigo espera ser refeito com o padrão novo antes de sair sozinho (se não der, as regras de sempre)
-  if (previa.esperaPadraoNovo(l)) return false;
-  // Motor novo: o site feito antes da direção criativa espera ser refeito (se não der, as regras de sempre)
-  if (previa.esperaMotorNovo(l)) return false;
-  // Fotos reais: o site que espera ser refeito com as fotos da própria empresa (se não der, as regras de sempre) e o
-  // site refeito com as fotos novas, que espera a sua aprovação
-  if (previa.esperaFotos(l) || previa.esperaSuaAprovacao(l)) return false;
-  // Metodologia nova ligada: o site ainda sem a avaliação nova espera o ciclo de qualidade do robô
-  if (previa.esperaQualidade(l)) return false;
-  // Motor novo: o site parecido demais com um anterior espera você (como o abaixo do padrão)
-  if (previa.parecidaDemais(l)) return false;
-  // Padrão de qualidade: sozinho, só o site "Aprovado" (o resto fica em "Aguardando revisão manual")
-  return Boolean(l.previa && l.previa.versao === 2 && previa.status(l) === 'aprovado');
+  return podeSairSozinho(l);
 }
 
 /**
@@ -251,77 +284,108 @@ function motivoParaParar(l) {
 }
 
 /**
- * Mantém até 5 empresas preparadas à frente, uma por vez (só com o robô ligado):
- * primeiro a mensagem que faltou num site pronto; depois, na odontologia, os sites antigos que esperam aprovação,
- * refeitos com o padrão novo (com o padrão de qualidade guardado); nos nichos com o motor novo ligado, os sites que
- * esperam as fotos reais (os que ganharam fotos novas, a odontologia com as imagens do banco e os outros feitos antes da
- * regra), os feitos antes da direção criativa, refeitos com o motor novo, e os que ficaram com 8, refeitos com a
- * correção nova (todos somam até 5 por dia); depois o site da próxima empresa da fila.
+ * Prepara à frente do envio, um passo por vez (só com o robô ligado). A ordem:
+ *  1. sem IA, mesmo com a IA em pausa: o link que falhou é conferido de novo (1 vez por hora) e os sites que não
+ *     chegaram ao padrão e que o robô não vai mais tentar vão para os separados;
+ *  2. a mensagem que faltou num site pronto;
+ *  3. o freio de qualidade (a maioria dos sites novos não chega ao padrão): para de montar e corrigir aqui;
+ *  4. os "refazer" de sempre, um site por vez e na cota do dia: a odontologia antiga com o padrão novo, os avaliados com a
+ *     conferência errada, as fotos reais, o motor novo, o ciclo de qualidade da metodologia nova e os sites com 8;
+ *  5. a segunda chance do site que não chegou ao padrão (do zero, com outra direção), na mesma cota;
+ *  6. a nova tentativa da montagem que parou (falha ou reinício) e o site "Reprovado" sem nota porque parou no meio;
+ *  7. a reserva: com os sites que vão sair já prontos à frente (aFrente), para; senão, o site da próxima empresa da fila
+ *     (pulando os separados e as falhas que esperam a hora delas).
  */
 function prepararAFrente(cfg, now = Date.now()) {
-  if (!cfg.enabled || now < prepararDepois || !volume.atual().persistente || !ia.configurada() || messages.missingSenderName(storage.read('settings', {})) || ia.limiteAtingido(now)) return;
+  if (!cfg.enabled || !volume.atual().persistente) return;
   const fila = queue(cfg);
+  if (previa.ligada()) {
+    const link = previa.proximaLink(fila, now);
+    if (link) previa.conferirLinkDeNovo(link).catch(e => console.error('[link]', link.id, e.message));
+    previa.marcarSeparados({ now });
+  }
+  if (now < prepararDepois || !ia.configurada() || messages.missingSenderName(storage.read('settings', {})) || ia.limiteAtingido(now)) return;
   if (fila.some(emPreparo)) return;
   const semMensagem = fila.find(l => preparada(l) && previa.pronta(l) && !ia.pronta(l) && !l.contactedAt);
   if (previa.ligada() && semMensagem) {
     ia.preparar(semMensagem, { motivo: 'envio' }).catch(e => falhaDaIA(semMensagem, e));
     return;
   }
+  if (!previa.ligada()) {
+    if (fila.filter(l => contaAFrente(l, now)).length >= aFrente(cfg)) return;
+    const proxima = fila.find(l => podeMontar(l, cfg, now));
+    if (proxima) ia.preparar(proxima, { motivo: 'envio' }).catch(e => falhaDaIA(proxima, e));
+    return;
+  }
+  // O freio de qualidade: o envio dos aprovados, a mensagem e a conferência do link continuam
+  if (previa.freio()) return;
+  const outraMontando = () => leads.all().some(l => previa.montando(l));
   // Odontologia: um site antigo por vez, refeito com o padrão novo (com cópia do anterior), dentro do limite do dia
-  const antiga = previa.ligada() ? previa.proximaPadraoNovo(fila, now) : null;
+  const antiga = previa.proximaPadraoNovo(fila, now);
   if (antiga) {
-    if (previa.limiteDoDia(now) || leads.all().some(l => previa.montando(l))) return;
+    if (previa.limiteDoDia(now) || outraMontando()) return;
     previa.refazerComPadrao(antiga).catch(e => falhaDaIA(antiga, e));
     return;
   }
   // Os sites avaliados com a conferência errada (previa.marcarReconferir): passam pelo ciclo de qualidade de novo, um
   // por vez, antes dos outros "refazer" e na mesma cota do dia
-  const reconf = previa.ligada() ? previa.proximaReconferir(fila, now) : null;
+  const reconf = previa.proximaReconferir(fila, now);
   if (reconf) {
-    if (leads.all().some(l => previa.montando(l))) return;
+    if (outraMontando()) return;
     previa.qualidadePeloRobo(reconf).catch(e => falhaDaIA(reconf, e));
     return;
   }
   // Fotos reais: um site por vez, refeito com as fotos da própria empresa (com cópia do anterior), na mesma cota do dia
   // do motor novo: primeiro os que ganharam fotos novas, depois a odontologia com as imagens do banco e os outros
-  const comFotos = previa.ligada() ? previa.proximaFotos(fila, now) : null;
+  const comFotos = previa.proximaFotos(fila, now);
   if (comFotos) {
-    if (previa.limiteDoDia(now) || leads.all().some(l => previa.montando(l))) return;
+    if (previa.limiteDoDia(now) || outraMontando()) return;
     previa.refazerComFotos(comFotos).catch(e => falhaDaIA(comFotos, e));
     return;
   }
-  // Motor novo: um site feito antes da direção criativa por vez (com cópia do anterior), até 5 por dia e dentro do limite
-  const refazer = previa.ligada() ? previa.proximaMotorNovo(fila, now) : null;
+  // Motor novo: um site feito antes da direção criativa por vez (com cópia do anterior), na cota do dia e dentro do limite
+  const refazer = previa.proximaMotorNovo(fila, now);
   if (refazer) {
-    if (previa.limiteDoDia(now) || leads.all().some(l => previa.montando(l))) return;
+    if (previa.limiteDoDia(now) || outraMontando()) return;
     previa.refazerComMotor(refazer).catch(e => falhaDaIA(refazer, e));
     return;
   }
   // Metodologia nova ligada (Mensagens e IA): os sites do motor novo ainda sem a avaliação nova passam pelo ciclo de
   // qualidade (avaliar e corrigir), um por vez, na mesma cota do dia do motor novo (no lugar do refazer dos sites com 8)
-  const ciclo = previa.ligada() ? previa.proximaQualidade(fila, now) : null;
+  const ciclo = previa.proximaQualidade(fila, now);
   if (ciclo) {
-    if (leads.all().some(l => previa.montando(l))) return;
+    if (outraMontando()) return;
     previa.qualidadePeloRobo(ciclo).catch(e => falhaDaIA(ciclo, e));
     return;
   }
   // Os sites do motor novo que ficaram com 8 na revisão de antes: um por vez, refeitos com a correção nova (com cópia do
   // anterior, que volta se o novo não ficar melhor), na mesma cota do dia do motor novo
-  const nota = previa.ligada() ? previa.proximaNota(fila, now) : null;
+  const nota = previa.proximaNota(fila, now);
   if (nota) {
-    if (previa.limiteDoDia(now) || leads.all().some(l => previa.montando(l))) return;
+    if (previa.limiteDoDia(now) || outraMontando()) return;
     previa.refazerComNota(nota).catch(e => falhaDaIA(nota, e));
     return;
   }
-  if (fila.filter(preparada).length >= PREPARAR_A_FRENTE) return;
-  const proxima = fila.find(l => !preparada(l) && !previa.desativada(l) && !falhaPendente(l));
-  if (!proxima) return;
-  if (previa.ligada()) {
-    if (previa.limiteDoDia(now)) return;
-    previa.preparar(proxima, { motivo: 'envio' }).catch(e => falhaDaIA(proxima, e));
-  } else {
-    ia.preparar(proxima, { motivo: 'envio' }).catch(e => falhaDaIA(proxima, e));
+  // A segunda chance: o site que não chegou ao padrão é montado de novo, do zero, com outra direção (com cópia do
+  // anterior: fica o melhor para enviar), na mesma cota do dia. Só sem limite do dia e sem outra montagem em andamento
+  const segunda = previa.proximaSegundaChance(fila, now);
+  if (segunda) {
+    if (previa.limiteDoDia(now) || outraMontando()) return;
+    previa.refazerSegundaChance(segunda).catch(e => falhaDaIA(segunda, e));
+    return;
   }
+  // A montagem que parou (falha ou reinício) e o site "Reprovado" sem nota porque parou no meio: a nova tentativa
+  const parada = previa.proximaReconstrucao(fila, { ligadoEm: cfg.ligadoEm, now });
+  if (parada) {
+    if (previa.limiteDoDia(now) || outraMontando()) return;
+    previa.prepararPeloRobo(parada, now).catch(e => falhaDaIA(parada, e));
+    return;
+  }
+  // A reserva: só contam os sites que vão sair (os abaixo do padrão e os separados não ocupam vaga)
+  if (fila.filter(l => contaAFrente(l, now)).length >= aFrente(cfg)) return;
+  const proxima = fila.find(l => podeMontar(l, cfg, now));
+  if (!proxima || previa.limiteDoDia(now)) return;
+  previa.prepararPeloRobo(proxima, now).catch(e => falhaDaIA(proxima, e));
 }
 
 /** Resumo de uma empresa para a fila e para a aba Aprovar (olhar a tela nunca chama a IA). */
@@ -334,7 +398,9 @@ function resumo(l, pos, now = Date.now()) {
     rating: l.rating, ratingCount: l.ratingCount, score: intel.score(l).score, naFila: pos.has(l.id), posicao: pos.get(l.id) || null,
     previa: p, previaUrl: previa.urlDe(l), message, editada: Boolean(message && l.ia.editada),
     argumento: message && !l.ia.editada ? l.ia.argumento || '' : '', mensagemErro: recente ? l.iaErro.motivo : '',
-    escrevendo: emPreparo(l), preparada: preparada(l), aprovada: previa.aprovada(l), podeEnviar: podeEnviar(l)
+    escrevendo: emPreparo(l), preparada: preparada(l), aprovada: previa.aprovada(l), podeEnviar: podeEnviar(l),
+    // O envio automático só com site 100%: sai sozinho (no padrão), espera as fotos do Google do dia, separado
+    saiSozinho: previa.ligada() ? previa.saiSozinho(l, now) : false, esperaFotosDoDia: podeEnviar(l) && travaFotos(l, now), separado: previa.separado(l)
   };
 }
 
@@ -346,8 +412,8 @@ function preview(n = 8, now = Date.now()) {
 }
 
 /**
- * Aba Aprovar: sites montando, esperando a sua aprovação e aprovados esperando o envio (na ordem
- * da fila). Empresas fora da fila atual (outro filtro) também aparecem, marcadas.
+ * Aba Aprovar: sites montando, esperando a sua aprovação, aprovados esperando o envio (na ordem da fila) e os separados
+ * ("Não chegaram ao padrão": o robô não envia). Empresas fora da fila atual (outro filtro) também aparecem, marcadas.
  */
 function painelAprovar(now = Date.now()) {
   const cfg = config();
@@ -360,13 +426,21 @@ function painelAprovar(now = Date.now()) {
     (previa.montando(l) || comSite(l) || falhou(l) || (!previa.ligada() && ia.pronta(l))));
   const ordem = (a, b) => (pos.get(a.id) || 1e9) - (pos.get(b.id) || 1e9) || String(a.previa && a.previa.criadaEm).localeCompare(String(b.previa && b.previa.criadaEm));
   const lista = (f) => candidatas.filter(f).sort(ordem).map(l => resumo(l, pos, now));
+  const separadoAqui = (l) => !previa.montando(l) && !falhou(l) && !previa.aprovada(l) && previa.separado(l);
   return {
-    aprovarAntes: previa.aprovarAntes(), ligada: previa.ligada(), aFrente: PREPARAR_A_FRENTE,
-    sitesHoje: previa.sitesHoje(now), sitesPorDia: previa.sitesPorDia(),
+    aprovarAntes: previa.aprovarAntes(), ligada: previa.ligada(), aFrente: aFrente(cfg),
+    prontosAFrente: fila.filter(l => contaAFrente(l, now)).length,
+    sitesHoje: previa.sitesHoje(now), sitesPorDia: previa.sitesPorDia(), dailyLimit: cfg.dailyLimit,
     montando: lista(l => previa.montando(l)),
     falhas: lista(falhou),
-    aguardando: lista(l => !previa.montando(l) && !falhou(l) && !previa.aprovada(l)),
+    aguardando: lista(l => !previa.montando(l) && !falhou(l) && !previa.aprovada(l) && !previa.separado(l)),
     aprovadas: lista(l => !previa.montando(l) && !falhou(l) && previa.aprovada(l)),
+    separados: lista(separadoAqui),
+    // O freio de qualidade (a maioria dos sites novos não chega ao padrão: o robô parou de montar e corrigir) e as fotos
+    // do Google do dia no fim (os sites com elas esperam)
+    freio: previa.ligada() ? previa.freio() : null,
+    fotosNoFim: previa.ligada() && fotosGoogle.noFim(now),
+    metodologiaNova: previa.ligada() && storage.read('settings', {}).metodologiaNova === true,
     padrao: previa.painelPadrao(), // odontologia: o padrão de qualidade da revisão (ou por que ainda não há)
     motor: previa.painelMotor(now) // motor novo: os sites feitos antes que o robô refaz (null sem nicho ligado)
   };
@@ -397,28 +471,45 @@ function describe(now = Date.now()) {
   }
   if (!q) return { ...base, state: 'sem_fila', message: 'Nenhuma empresa na fila com esses filtros. Busque mais empresas ou mude os filtros.' };
   if (now < nextAt) return { ...base, state: 'aguardando', message: 'Aguardando o intervalo entre mensagens.', nextAt: new Date(nextAt).toISOString() };
-  // Sai a primeira da fila que já pode sair (aprovada); as outras continuam sendo preparadas
-  if (fila.some(podeEnviar)) return { ...base, state: 'pronto', message: 'Enviando...' };
-  const esperando = fila.filter(l => preparada(l) && !podeEnviar(l)).length;
-  const aprovar = esperando ? ` ${esperando === 1 ? '1 empresa espera' : `${esperando} empresas esperam`} a sua aprovação na aba Aprovar.` : '';
+  // Sai a primeira da fila que já pode sair (aprovada por você ou, sem a aprovação, no padrão); as outras continuam sendo
+  // preparadas. O site com fotos do Google espera quando as fotos do Google do dia estão no fim (o sem elas continua saindo)
+  const podem = fila.filter(podeEnviar);
+  if (podem.some(l => !travaFotos(l, now))) return { ...base, state: 'pronto', message: 'Enviando...' };
+  const separados = previa.ligada() ? fila.filter(l => previa.separado(l) && !podeEnviar(l)).length : 0;
+  const separadosTxt = separados ? ` ${separados === 1 ? '1 site não chegou' : `${separados} sites não chegaram`} ao padrão e ${separados === 1 ? 'ficou separado' : 'ficaram separados'} na aba Aprovar (o robô não envia).` : '';
+  if (podem.length) {
+    return { ...base, state: 'limite_fotos', message: `${podem.length === 1 ? 'O site pronto para sair mostra' : `Os ${podem.length} sites prontos para sair mostram`} fotos do Google, e as fotos do Google de hoje estão no fim: ${podem.length === 1 ? 'ele espera' : 'eles esperam'} o limite de amanhã (quem abrisse agora veria o site sem as fotos). Para não esperar, aumente "Fotos do Google por dia" em Mensagens e IA. O robô continua preparando os próximos.` };
+  }
+  // Prontos e esperando: a sua aprovação ou, sem a aprovação ligada, o robô (correção, segunda chance, conferência do link
+  // ou a mensagem); os separados ficam de fora
+  const esperandoL = fila.filter(l => preparada(l) && !podeEnviar(l) && !previa.separado(l));
+  const comRobo = previa.aprovarAntes() || !previa.ligada() ? 0 : esperandoL.filter(l => previa.pendenteDoRobo(l, { now }) || (previa.pronta(l, now) && !ia.pronta(l))).length;
+  const esperando = esperandoL.length - comRobo;
+  const aprovar = (comRobo ? ` ${comRobo === 1 ? '1 site está' : `${comRobo} sites estão`} com o robô (correção, segunda chance, conferência do link ou a mensagem).` : '') +
+    (esperando ? ` ${esperando === 1 ? '1 empresa espera' : `${esperando} empresas esperam`} a sua aprovação na aba Aprovar.` : '');
   const agora = fila.find(emPreparo);
   if (agora) {
     const et = previa.info(agora).etapa;
-    return { ...base, state: 'preparando', message: `Preparando ${previa.ligada() ? 'o site' : 'a mensagem'} da ${agora.name}${et ? ` (${et.texto.charAt(0).toLowerCase()}${et.texto.slice(1)})` : ''}...${aprovar}` };
+    return { ...base, state: 'preparando', message: `Preparando ${previa.ligada() ? 'o site' : 'a mensagem'} da ${agora.name}${et ? ` (${et.texto.charAt(0).toLowerCase()}${et.texto.slice(1)})` : ''}...${aprovar}${separadosTxt}` };
   }
-  const falhas = fila.filter(falhaPendente).length;
+  const falhas = fila.filter(l => falhaPendente(l, now)).length;
   const semMontar = falhas ? ` ${falhas === 1 ? '1 empresa não deu' : `${falhas} empresas não deram`} para montar: veja o motivo na aba Aprovar e clique em Tentar de novo.` : '';
-  const aPreparar = fila.some(l => !preparada(l) && !previa.desativada(l) && !falhaPendente(l));
-  if (esperando && (esperando >= PREPARAR_A_FRENTE || !aPreparar)) {
-    return { ...base, state: 'aguardando_aprovacao', message: (previa.aprovarAntes() ? aprovar.trim() : `Nenhum site aprovado no padrão (média 9,5 ou mais, nenhum critério abaixo de 9 e todos os testes) para enviar sozinho.${aprovar}`) + semMontar };
+  const aPreparar = fila.some(l => podeMontar(l, cfg, now));
+  const cheia = fila.filter(l => contaAFrente(l, now)).length >= aFrente(cfg);
+  const nenhumNoPadrao = previa.aprovarAntes() ? '' : 'Nenhum site aprovado no padrão (média 9,5 ou mais, nenhum critério abaixo de 9 e todos os testes) para enviar sozinho.';
+  if ((esperandoL.length || separados) && (cheia || !aPreparar)) {
+    return { ...base, state: 'aguardando_aprovacao', message: `${nenhumNoPadrao}${aprovar}${separadosTxt}${semMontar}`.trim() };
   }
   if (!aPreparar && falhas) return { ...base, state: 'falha_montagem', message: semMontar.trim() };
+  // O freio de qualidade: o robô parou de montar e corrigir (o envio dos aprovados continua)
+  const fr = previa.ligada() ? previa.freio() : null;
+  if (fr) return { ...base, state: 'freio', message: `${fr.texto}${aprovar}${separadosTxt}` };
   // O limite de gasto só segura sites e mensagens novos: um já pronto (e pago) ainda sai
   const limiteIa = ia.limiteAtingido(now);
-  if (limiteIa) return { ...base, state: 'limite_ia', message: `${limiteIa}${aprovar}` };
+  if (limiteIa) return { ...base, state: 'limite_ia', message: `${limiteIa}${aprovar}${separadosTxt}` };
   const limiteSites = previa.ligada() ? previa.limiteDoDia(now) : '';
-  if (limiteSites) return { ...base, state: 'limite_sites', message: `${limiteSites}${aprovar}` };
-  return { ...base, state: 'preparando', message: `A IA vai preparar ${previa.ligada() ? 'o site e a mensagem' : 'a mensagem'} da próxima empresa...${aprovar}` };
+  if (limiteSites) return { ...base, state: 'limite_sites', message: `${limiteSites}${aprovar}${separadosTxt}` };
+  return { ...base, state: 'preparando', message: `A IA vai preparar ${previa.ligada() ? 'o site e a mensagem' : 'a mensagem'} da próxima empresa...${aprovar}${separadosTxt}` };
 }
 
 /**
@@ -455,7 +546,7 @@ async function tick() {
     prepararAFrente(cfg, now); // em segundo plano (o envio não espera)
     const st = describe(now);
     if (st.state !== 'pronto') return;
-    const lead = queue(cfg).find(podeEnviar);
+    const lead = queue(cfg).find(l => podeEnviar(l) && !travaFotos(l, now));
     if (!lead) return;
     // O link do site precisa abrir agora, pelo endereço público (a mensagem nunca sai com link quebrado)
     if (previa.ligada() && lead.previa) {
@@ -621,6 +712,6 @@ function start() {
 
 module.exports = {
   start, tick, describe, config, saveConfig, queue, available, preview, painelAprovar, preparada, podeEnviar, falhaPendente, log, replies, handleIncoming, handleOutgoing,
-  prepararAFrente,
-  phoneVariants, LIMITS: { MIN_GAP_MS, HOUR_MS, MAX_PER_HOUR_CEILING, MAX_PER_DAY_CEILING, RECOMMENDED, SCALE, PREPARAR_A_FRENTE }
+  prepararAFrente, podeMontar, podeSairSozinho, contaAFrente, aFrente, travaFotos,
+  phoneVariants, LIMITS: { MIN_GAP_MS, HOUR_MS, MAX_PER_HOUR_CEILING, MAX_PER_DAY_CEILING, RECOMMENDED, SCALE, PREPARAR_A_FRENTE, A_FRENTE_MAX }
 };

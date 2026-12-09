@@ -227,16 +227,21 @@ function desempate(chave, id) {
 /**
  * A lista curta: 3 ou 4 direções, da que mais combina para a que menos combina. Fica a 4ª só quando ela não está longe
  * das outras (até 5 pontos da primeira). imersiva precisa de foto (real ou do banco) e fotografica, de 4 fotos reais.
- * opcoes.fotosDoBanco: o nicho tem banco de imagens ilustrativas (odontologia).
+ * opcoes.fotosDoBanco: o nicho tem banco de imagens ilustrativas (odontologia). opcoes.evitar: as direções que ficam de
+ * fora (a segunda chance tira a direção da 1ª tentativa), só quando sobram 2 ou mais.
  * Devolve { lista: [{ id, nome, pontos, motivos }], permitidas, fotos, horarios }.
  */
-function listaCurta(lead, { fotos = [], nicho = lead.segment || '', recentes = [], fotosDoBanco = false, coresMarca = [] } = {}) {
+function listaCurta(lead, { fotos = [], nicho = lead.segment || '', recentes = [], fotosDoBanco = false, coresMarca = [], evitar = [] } = {}) {
   const r = pontuar(lead, { fotos, nicho, recentes });
-  const cabe = (id) => {
+  const comporta = (id) => {
     if (id === 'fotografica') return r.fotos.total >= 4;
     if (id === 'imersiva') return r.fotos.total >= 1 || fotosDoBanco;
     return true;
   };
+  // evitar (a segunda chance): as direções que saem da lista curta e das permitidas, quando sobram 2 ou mais
+  const fora = new Set(evitar || []);
+  const tirar = fora.size > 0 && IDS.filter(id => comporta(id) && !fora.has(id)).length >= 2;
+  const cabe = (id) => comporta(id) && !(tirar && fora.has(id));
   const ordem = IDS.filter(cabe)
     .map(id => ({ id, pontos: Math.round(r.pontos[id] * 100) / 100, d: desempate(lead.id || lead.name || '', id) }))
     .sort((a, b) => b.pontos - a.pontos || a.d - b.d);

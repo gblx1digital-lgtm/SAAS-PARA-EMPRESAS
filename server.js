@@ -450,6 +450,9 @@ function settings() {
     previaLigada: s.previaLigada !== false,
     aprovarAntes: previa.aprovarAntes(),
     sitesPorDia: previa.sitesPorDia(),
+    // Sites corrigidos ou refeitos por dia pelo robô (a escolha; vale no máximo metade dos sites por dia)
+    refazerPorDia: previa.refazerPorDiaEscolhido(),
+    refazerPorDiaValendo: previa.refazerPorDia(),
     // Fotos do Google mostradas nos sites por dia (cada foto mostrada custa; 0 desliga as fotos do Google nos sites)
     googleFotosPorDia: fotosGoogle.fotosPorDia(),
     // A metodologia nova de qualidade em todos os sites (desligada até você aprovar o teste) e as rodadas de correção
@@ -468,7 +471,7 @@ app.get('/api/config', (req, res) => {
     googleConfigured: google.isConfigured(),
     googleFotos: { porDiaMax: fotosGoogle.FOTOS_POR_DIA_MAX, padrao: fotosGoogle.FOTOS_POR_DIA_PADRAO, hoje: fotosGoogle.usoDoDia(), mes: fotosGoogle.usoDoMes() },
     ia: { configurada: ia.configurada(), modelos: iaRegras.MODELOS, instrucoesPadrao: iaRegras.INSTRUCOES_PADRAO, limiteDia: ia.LIMITE_DIA },
-    previa: { configurada: previa.configurada(), base: previa.base(), navegador: qa.disponivel(), sitesPorDiaMax: previa.SITES_POR_DIA_MAX, modeloSitePadrao: ia.MODELO_SITE_PADRAO, rodadasMax: ciclo.RODADAS_MAX, focos: Object.fromEntries(Object.entries(ciclo.NOMES_ACAO)) },
+    previa: { configurada: previa.configurada(), base: previa.base(), navegador: qa.disponivel(), sitesPorDiaMax: previa.SITES_POR_DIA_MAX, refazerPorDiaMax: previa.REFAZER_POR_DIA_MAX, modeloSitePadrao: ia.MODELO_SITE_PADRAO, rodadasMax: ciclo.RODADAS_MAX, focos: Object.fromEntries(Object.entries(ciclo.NOMES_ACAO)) },
     volume: { ...volume.atual(), aviso: volume.aviso(volume.atual()) }
   });
 });
@@ -488,6 +491,11 @@ app.put('/api/settings', (req, res) => {
   if (b.sitesPorDia !== undefined) {
     sitesPorDia = Math.round(Number(b.sitesPorDia));
     if (!(sitesPorDia >= 1 && sitesPorDia <= previa.SITES_POR_DIA_MAX)) return res.status(400).json({ error: `Sites por dia vai de 1 a ${previa.SITES_POR_DIA_MAX}.` });
+  }
+  let refazerPorDia;
+  if (b.refazerPorDia !== undefined) {
+    refazerPorDia = Math.round(Number(b.refazerPorDia));
+    if (!(refazerPorDia >= 1 && refazerPorDia <= previa.REFAZER_POR_DIA_MAX)) return res.status(400).json({ error: `Sites corrigidos ou refeitos por dia vai de 1 a ${previa.REFAZER_POR_DIA_MAX}.` });
   }
   let rodadasQualidade;
   if (b.rodadasQualidade !== undefined) {
@@ -515,6 +523,7 @@ app.put('/api/settings', (req, res) => {
   if (typeof b.previaLigada === 'boolean') cur.previaLigada = b.previaLigada;
   if (b.iaModeloSite !== undefined) cur.iaModeloSite = b.iaModeloSite;
   if (sitesPorDia !== undefined) cur.sitesPorDia = sitesPorDia;
+  if (refazerPorDia !== undefined) cur.refazerPorDia = refazerPorDia;
   if (typeof b.aprovarAntes === 'boolean') cur.aprovarAntes = b.aprovarAntes;
   if (typeof b.metodologiaNova === 'boolean') cur.metodologiaNova = b.metodologiaNova;
   if (rodadasQualidade !== undefined) cur.rodadasQualidade = rodadasQualidade;
@@ -645,12 +654,14 @@ app.post('/api/leads/:id/previa', iaLimiter, async (req, res) => {
 // Aba Aprovar: sites montando, esperando aprovação e aprovados esperando o envio
 app.get('/api/aprovar', (req, res) => res.json(autosend.painelAprovar()));
 
-// Prepara (monta) o site da próxima empresa da fila que ainda não tem, mesmo com o robô desligado
+// Prepara (monta) o site da próxima empresa da fila que ainda não tem, mesmo com o robô desligado. Passa as que não deram
+// para montar (cada uma tem o seu Tentar de novo) e os separados ("Não chegaram ao padrão": cada um tem o seu Refazer site)
 app.post('/api/aprovar/preparar', iaLimiter, async (req, res) => {
   const fila = autosend.queue();
-  const lead = fila.find(l => !autosend.preparada(l) && !previa.montando(l) && !previa.desativada(l) && !autosend.falhaPendente(l));
+  const falhou = (l) => previa.ligada() && Boolean(l.previaFalha) && !autosend.preparada(l);
+  const lead = fila.find(l => !autosend.preparada(l) && !previa.montando(l) && !previa.desativada(l) && !falhou(l) && !previa.separado(l));
   if (!lead) {
-    return res.status(409).json({ error: fila.some(autosend.falhaPendente)
+    return res.status(409).json({ error: fila.some(falhou)
       ? 'As empresas que faltam na fila não deram para montar: veja o motivo nos cartões abaixo e clique em Tentar de novo.'
       : 'Todas as empresas da fila já estão preparadas (ou a fila está vazia).' });
   }
@@ -662,6 +673,14 @@ app.post('/api/aprovar/preparar', iaLimiter, async (req, res) => {
   } catch (e) {
     res.status(STATUS_IA[e.tipo] || e.status || 500).json({ error: e.message, tipo: e.tipo || null });
   }
+});
+
+// Relatório da qualidade dos sites (o que ainda segura as notas): os dados e o texto para copiar
+app.get('/api/qualidade/relatorio', (req, res) => res.json(previa.relatorioQualidade()));
+// O freio de qualidade: Continuar (a contagem dos sites novos recomeça daqui)
+app.post('/api/qualidade/continuar', (req, res) => {
+  previa.liberarFreio();
+  res.json(autosend.painelAprovar());
 });
 
 // Capturas da conferência no navegador
@@ -1223,7 +1242,8 @@ function prontoParaEnviar() {
 }
 function contagemAprovar() {
   const p = autosend.painelAprovar();
-  return { aguardando: p.aguardando.length, aprovadas: p.aprovadas.length, montando: p.montando.length, falhas: p.falhas.length, aprovarAntes: p.aprovarAntes, sitesHoje: p.sitesHoje, sitesPorDia: p.sitesPorDia };
+  return { aguardando: p.aguardando.length, aprovadas: p.aprovadas.length, montando: p.montando.length, falhas: p.falhas.length, separados: p.separados.length, freio: Boolean(p.freio),
+    aprovarAntes: p.aprovarAntes, sitesHoje: p.sitesHoje, sitesPorDia: p.sitesPorDia };
 }
 
 app.get('/api/autosend', (req, res) => res.json(autosendPayload()));

@@ -1707,8 +1707,10 @@ function renderWhatsapp(wa) {
 function renderAutosendStatus(st) {
   $('#as-message').textContent = st.message;
   // Falta algo que se resolve em outra aba: atalho direto
-  const ir = st.state === 'aguardando_aprovacao' || st.state === 'falha_montagem' || ((st.state === 'preparando' || st.state === 'limite_sites' || st.state === 'limite_ia') && /aprovação/.test(st.message)) ? 'aprovar'
-    : ['sem_nome', 'sem_ia', 'limite_ia', 'limite_sites'].includes(st.state) ? 'mensagens' : '';
+  // (o freio mostra o relatório e o botão Continuar na aba Aprovar; o limite das fotos se aumenta em Mensagens e IA)
+  const ir = st.state === 'aguardando_aprovacao' || st.state === 'falha_montagem' || st.state === 'freio' ||
+    ((st.state === 'preparando' || st.state === 'limite_sites' || st.state === 'limite_ia') && /aprovação|separad/.test(st.message)) ? 'aprovar'
+    : ['sem_nome', 'sem_ia', 'limite_ia', 'limite_sites', 'limite_fotos'].includes(st.state) ? 'mensagens' : '';
   const goto = $('#as-goto');
   goto.hidden = !ir;
   goto.dataset.ir = ir;
@@ -2027,6 +2029,8 @@ function renderMessages() {
   $('#m-metodologia').checked = s.metodologiaNova === true;
   $('#m-rodadas').value = s.rodadasQualidade || 5;
   $('#m-rodadas').max = CONFIG.previa.rodadasMax || 8;
+  $('#m-refazer-dia').value = s.refazerPorDia || 5;
+  $('#m-refazer-dia').max = CONFIG.previa.refazerPorDiaMax || 50;
   renderSitesInfo();
   renderModeloInfo();
 }
@@ -2048,8 +2052,15 @@ function renderSitesInfo() {
   $('#m-qualidade-info').textContent = `${$('#m-metodologia').checked
     ? 'Ligada: cada site novo passa pelo ciclo (avaliação com evidências e correção em rodadas, com a confirmação), e o robô passa pelo ciclo os sites pendentes em Aprovar, até 5 por dia.'
     : 'Desligada: os sites novos seguem o processo de hoje (já com a conferência nova), e o ciclo roda só pelo botão Avaliar e corrigir, na ficha e na aba Aprovar.'} Até ${r} rodada${r > 1 ? 's' : ''} por site, cerca de US$ 0,50 cada (no máximo US$ 6 e 75 minutos por site).`;
+  // Sites corrigidos ou refeitos por dia pelo robô (vale no máximo metade dos sites novos por dia)
+  const escolhido = Number($('#m-refazer-dia').value) || 5;
+  const sitesDia = Number($('#m-sites-dia').value) || 0;
+  const valendo = Math.min(escolhido, Math.floor(sitesDia / 2));
+  const envioDia = AS && AS.config ? AS.config.dailyLimit : 0;
+  $('#m-refazer-info').textContent = `O robô corrige (avaliar e corrigir) ou refaz do zero (a segunda chance) até ${valendo} site${valendo === 1 ? '' : 's'} por dia, um por vez${valendo < escolhido ? ` (no máximo metade dos ${sitesDia} sites novos por dia)` : ''}. Aumentar faz a fila de Aprovar andar mais rápido; cada site refeito custa como um site novo.${envioDia && sitesDia < envioDia
+    ? ` Atenção: "Sites novos por dia" (${sitesDia}) é menor que o máximo de mensagens por dia do envio (${envioDia}): o robô não consegue deixar sites prontos para todas as mensagens do dia.` : ''}`;
 }
-['#m-previa', '#m-modelo-site', '#m-sites-dia', '#m-metodologia', '#m-rodadas', '#m-google-fotos'].forEach(sel => $(sel).addEventListener('change', renderSitesInfo));
+['#m-previa', '#m-modelo-site', '#m-sites-dia', '#m-metodologia', '#m-rodadas', '#m-google-fotos', '#m-refazer-dia'].forEach(sel => $(sel).addEventListener('change', renderSitesInfo));
 
 function renderModeloInfo() {
   const m = CONFIG.ia.modelos.find(x => x.id === $('#m-modelo').value);
@@ -2166,7 +2177,7 @@ $('#btn-save-msgs').addEventListener('click', async () => {
       senderName: $('#m-sender').value, iaModelo: $('#m-modelo').value, iaLimiteMes: $('#m-limite').value, iaInstrucoes: $('#m-instrucoes').value,
       previaLigada: $('#m-previa').checked, aprovarAntes: $('#m-aprovar').checked,
       iaModeloSite: $('#m-modelo-site').value, sitesPorDia: $('#m-sites-dia').value, googleFotosPorDia: $('#m-google-fotos').value,
-      metodologiaNova: $('#m-metodologia').checked, rodadasQualidade: $('#m-rodadas').value
+      metodologiaNova: $('#m-metodologia').checked, rodadasQualidade: $('#m-rodadas').value, refazerPorDia: $('#m-refazer-dia').value
     } });
     renderMessages();
     $('#m-save-msg').textContent = 'Salvo ✓';
@@ -2244,6 +2255,18 @@ function cardFalha(n) {
   </article>`;
 }
 
+/** O que o robô vai fazer com este site (envio automático só com site 100%). */
+function roboHtml(n, p) {
+  const r = p.robo;
+  if (!r || n.aprovada) return '';
+  if (r.separado) return `<p class="ap-robo separado small"><strong>Não chegou ao padrão: o robô não envia.</strong> ${esc(r.separado.motivo || '')}</p>`;
+  if (r.segunda === 'espera') return '<p class="ap-robo small">O robô vai refazer este site do zero (segunda chance), com outra direção criativa e com o que esta tentativa ensinou. Fica o melhor dos dois para enviar.</p>';
+  if (r.link) return '<p class="ap-robo small">O link não abriu na última conferência: o robô confere de novo sozinho, 1 vez por hora, sem refazer o site.</p>';
+  if (r.parou) return '<p class="ap-robo small">A montagem parou no meio: o robô monta este site de novo, uma vez.</p>';
+  if (r.noPadrao) return `<p class="ap-robo no-padrao small"><strong>No padrão.</strong> ${AP && !AP.aprovarAntes ? 'O robô envia sozinho.' : 'Sai quando você aprovar.'}${n.esperaFotosDoDia ? ' Espera as fotos do Google de amanhã (as de hoje estão no fim).' : ''}</p>`;
+  return '';
+}
+
 function cardAprovar(n) {
   const p = n.previa || {};
   const q = p.qualidade;
@@ -2260,6 +2283,7 @@ function cardAprovar(n) {
       </div>
       ${q && q.media != null ? `<div class="ap-nota ${notaCls}"><strong>${nota(q.media)}</strong><span>nota do site</span></div>` : ''}
     </header>
+    ${roboHtml(n, p)}
     ${p.ligada && p.existe ? `<div class="ap-grid">
       <div class="ap-site">
         ${capturasHtml(p)}
@@ -2300,7 +2324,7 @@ function cardAprovada(n) {
   return `<article class="ap-linha" data-id="${esc(n.id)}">
     <div>
       <strong>${esc(n.name)}</strong> ${q && q.media != null ? `<span class="muted small">site nota ${nota(q.media)}</span>` : ''}
-      <div class="muted small">${n.naFila ? `${n.posicao}ª da fila` : 'fora da fila atual'}${p.aprovadaEm ? ` · aprovada em ${esc(when(p.aprovadaEm))}` : ''}</div>
+      <div class="muted small">${n.naFila ? `${n.posicao}ª da fila` : 'fora da fila atual'}${p.aprovadaEm ? ` · aprovada em ${esc(when(p.aprovadaEm))}` : ''}${n.esperaFotosDoDia ? ' · espera as fotos do Google de amanhã (as de hoje estão no fim)' : ''}</div>
     </div>
     <span class="next-actions">
       ${p.valida && p.url && !p.desativadaEm ? `<a class="btn btn-ghost btn-sm" href="${esc(p.url)}" target="_blank" rel="noopener">Abrir site</a>` : ''}
@@ -2369,8 +2393,12 @@ function renderAprovar(d, forcar = '') {
   setAprovarBadge(d);
   $('#ap-resumo').innerHTML = [
     d.aprovarAntes ? 'Com <strong>Aprovar antes</strong> ligado, o robô só envia as empresas que você aprovar aqui.' : '<strong>Aprovar antes</strong> está desligado: o robô envia sozinho só os sites "Aprovados" no padrão, com média 9,5 ou mais e nada abaixo de 9 (e os que você aprovar aqui).',
-    d.ligada ? `Sites montados hoje: <strong>${d.sitesHoje} de ${d.sitesPorDia}</strong>. Com o robô ligado, ele deixa até ${d.aFrente} empresas preparadas à frente.` : 'O link do site está desligado (em Mensagens e IA): aqui aparecem só as mensagens.'
-  ].join(' ');
+    d.ligada ? `Sites montados hoje: <strong>${d.sitesHoje} de ${d.sitesPorDia}</strong>. Com o robô ligado, ele deixa até ${d.aFrente} sites que vão sair prontos à frente${d.prontosAFrente != null ? ` (agora: ${d.prontosAFrente})` : ''}: os que não chegaram ao padrão não ocupam vaga.` : 'O link do site está desligado (em Mensagens e IA): aqui aparecem só as mensagens.',
+    d.fotosNoFim ? 'As fotos do Google de hoje estão no fim: os sites com elas esperam o limite de amanhã (aumente "Fotos do Google por dia" em Mensagens e IA para não esperar).' : ''
+  ].filter(Boolean).join(' ');
+  // O freio de qualidade (a maioria dos sites novos não chega ao padrão: o robô parou de montar e corrigir)
+  $('#ap-freio').hidden = !d.freio;
+  $('#ap-freio-texto').textContent = d.freio ? d.freio.texto : '';
   // Odontologia: o padrão de qualidade que a revisão usa (ou por que ainda não há)
   const pd = d.padrao;
   const elP = $('#ap-padrao');
@@ -2404,16 +2432,79 @@ function renderAprovar(d, forcar = '') {
   $('#ap-vazio').hidden = !vazio;
   $('#ap-vazio').textContent = vazio ? (d.aprovadas.length
     ? 'Nada novo esperando a sua aprovação. As aprovadas estão abaixo, esperando a vez no envio.'
-    : 'Nada esperando a sua aprovação. Clique em "Preparar a próxima" para a IA montar o site da próxima empresa da fila (ou ligue o robô: ele prepara até 5 à frente).') : '';
+    : `Nada esperando a sua aprovação. Clique em "Preparar a próxima" para a IA montar o site da próxima empresa da fila (ou ligue o robô: ele prepara até ${d.aFrente || 5} à frente).`) : '';
   $('#ap-aprovadas-box').hidden = !d.aprovadas.length;
   reconciliar($('#ap-aprovadas'), d.aprovadas, cardAprovada, forcar);
+  // Não chegaram ao padrão (o robô não envia): a lista fica fechada até você abrir
+  const sep = d.separados || [];
+  $('#ap-separados-box').hidden = !sep.length;
+  $('#ap-separados-n').textContent = sep.length;
+  reconciliar($('#ap-separados'), sep, cardAprovar, forcar);
 }
+
+// ─── Qualidade dos sites: o resumo e o relatório para copiar ──────────────────
+let qualidadeEm = 0;
+async function loadQualidade(forcar = false) {
+  if (!forcar && Date.now() - qualidadeEm < 60000) return null;
+  qualidadeEm = Date.now();
+  try {
+    const r = await api('/api/qualidade/relatorio');
+    const a = r.agora;
+    const d = r.dias30;
+    const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+    $('#ap-qualidade-resumo').textContent = `Agora: ${pl(a.total, 'site', 'sites')} em Aprovar (${a.noPadrao} no padrão, ${pl(a.aprovadasPorVoce, 'aprovado', 'aprovados')} por você, ${a.noRobo} com o robô, ${pl(a.separados, 'separado', 'separados')}). `
+      + `Últimos 30 dias: ${pl(d.porTipo.novo.tentativas, 'site novo', 'sites novos')} (${d.porTipo.novo.noPadrao} no padrão na 1ª), ${pl(d.porTipo.segunda.tentativas, 'segunda chance', 'segundas chances')} (${d.porTipo.segunda.noPadrao} no padrão), `
+      + `gasto da IA US$ ${usd(d.gasto)}${d.custoPorSiteNoPadrao != null ? ` (US$ ${usd(d.custoPorSiteNoPadrao)} por site no padrão)` : ''}. O relatório mostra o que ainda segura as notas.`;
+    return r;
+  } catch (err) {
+    qualidadeEm = 0;
+    $('#ap-relatorio-msg').textContent = err.message;
+    return null;
+  }
+}
+
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-copiar-relatorio]');
+  if (!b) return;
+  b.disabled = true;
+  const msg = $('#ap-relatorio-msg');
+  msg.textContent = 'Montando o relatório...';
+  const r = await loadQualidade(true);
+  b.disabled = false;
+  if (!r) return;
+  const ta = $('#ap-relatorio-texto');
+  ta.value = r.texto;
+  try {
+    await navigator.clipboard.writeText(r.texto);
+    ta.hidden = true;
+    msg.textContent = 'Copiado ✓ Cole numa mensagem e me mande.';
+  } catch {
+    // Sem acesso à área de transferência: o texto aparece selecionado, para copiar com Ctrl+C
+    ta.hidden = false;
+    ta.focus();
+    ta.select();
+    msg.textContent = 'Selecione o texto abaixo e copie (Ctrl+C).';
+  }
+  $('#ap-qualidade').scrollIntoView({ block: 'nearest' });
+});
+
+$('#btn-ap-continuar').addEventListener('click', async (e) => {
+  const b = e.currentTarget;
+  b.disabled = true;
+  try {
+    renderAprovar(await api('/api/qualidade/continuar', { method: 'POST' }));
+    $('#ap-msg').textContent = 'O robô volta a montar e corrigir. A contagem do freio recomeça daqui.';
+    loadAutosend();
+  } catch (err) { $('#ap-msg').textContent = err.message; }
+  b.disabled = false;
+});
 
 async function loadAprovar(forcar = '') {
   clearTimeout(apTimer);
   try {
     renderAprovar(await api('/api/aprovar'), forcar);
   } catch (err) { $('#ap-msg').textContent = err.message; }
+  loadQualidade();
   if (activeTab() === 'whatsapp' && SUB === 'aprovar') {
     apTimer = setTimeout(loadAprovar, document.hidden ? 15000 : AP && AP.montando.length ? 2500 : 8000);
   }
@@ -2440,7 +2531,7 @@ document.querySelector('.subpanel[data-sub="aprovar"]').addEventListener('input'
 document.querySelector('.subpanel[data-sub="aprovar"]').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-qualidade]');
   const card = b && b.closest('[data-id]');
-  const n = card && AP && [...AP.aguardando, ...AP.aprovadas].find(x => x.id === card.dataset.id);
+  const n = card && AP && [...AP.aguardando, ...AP.aprovadas, ...(AP.separados || [])].find(x => x.id === card.dataset.id);
   if (!n) return;
   await acaoQualidade(b, n, b.dataset.qualidade, {
     out: (t) => { const o = card.querySelector('[data-ap-out]'); if (o) o.textContent = t; },
@@ -2458,7 +2549,7 @@ document.querySelector('.subpanel[data-sub="aprovar"]').addEventListener('click'
   if (!card) return;
   const acao = b.dataset.ap;
   const id = card.dataset.id;
-  const n = AP && [...AP.aguardando, ...AP.aprovadas, ...AP.montando, ...(AP.falhas || [])].find(x => x.id === id);
+  const n = AP && [...AP.aguardando, ...AP.aprovadas, ...AP.montando, ...(AP.falhas || []), ...(AP.separados || [])].find(x => x.id === id);
   if (!n) return;
   const p = n.previa || {};
   const out = (t) => { const o = card.querySelector('[data-ap-out]'); if (o) o.textContent = t; };

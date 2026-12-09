@@ -1314,24 +1314,30 @@ async function testesDaPrevia() {
     check('falha: Tentar de novo monta o site e a falha some', f.previa.existe && f.previa.situacao === 'publicada' && !f.previa.falha && !ap.falhas.some(x => x.id === 'emp-606') &&
       ap.aguardando.some(x => x.id === 'emp-606') && ap.sitesHoje === hojeAntes + 1, JSON.stringify({ s: f.previa.situacao, falha: f.previa.falha, hoje: ap.sitesHoje }));
 
-    // 4. Robô com a aprovação ligada: prepara até 5 à frente e não envia nada sozinho
+    // 4. Robô com a aprovação ligada: prepara até 5 sites no padrão à frente e não envia nada sozinho. Os que não chegaram
+    // ao padrão (emp-601 e emp-602, com 9: "Aguardando revisão manual") ficam separados, sem ocupar vaga, e as empresas
+    // seguintes ganham site (a fila acaba antes das 5: são 6 empresas, 2 separadas)
     await c('POST', '/api/whatsapp/connect', {});
     await c('POST', '/api/test/wa/pair');
     r = await c('PUT', '/api/autosend', { start: '00:00', end: '23:59', days: [0, 1, 2, 3, 4, 5, 6], hourlyLimit: 60, dailyLimit: 500, enabled: true });
     check('robô: liga', r.s === 200 && r.json.config.enabled === true, JSON.stringify(r.json.error || ''));
-    await esperar(async () => { const a = (await c('GET', '/api/aprovar')).json; return a.aguardando.length >= 5 && !a.montando.length; }, 30000);
+    await esperar(async () => { const a = (await c('GET', '/api/aprovar')).json; return a.aguardando.length >= 4 && a.separados.length >= 2 && !a.montando.length; }, 30000);
     await sleep(400);
     ap = (await c('GET', '/api/aprovar')).json;
     let st = (await c('GET', '/api/autosend')).json;
     const semSite = seedP.filter(l => /^emp-60[1-8]$/.test(l.id) && !['emp-604', 'emp-605'].includes(l.id)).map(l => l.id);
     const fichas = await Promise.all(semSite.map(fichaDe));
-    check('robô: prepara 5 empresas à frente (site, nota e mensagem) e para', ap.aguardando.length === 5 && ap.montando.length === 0 && fichas.filter(x => !x.previa.existe).length === 1,
-      JSON.stringify({ ag: ap.aguardando.map(x => x.id), sem: fichas.filter(x => !x.previa.existe).map(x => x.id) }));
-    check('robô: sem a sua aprovação, nada sai', (await enviados()).length === 0 && st.status.state === 'aguardando_aprovacao' && /5 empresas esperam a sua aprovação/.test(st.status.message), JSON.stringify(st.status));
-    check('robô: o contador da aba Aprovar', st.aprovar.aguardando === 5 && st.aprovar.aprovadas === 0, JSON.stringify(st.aprovar));
-    check('robô: a fila mostra o site e se pode sair', st.next.filter(x => x.preparada).length === 5 && st.next.every(x => x.podeEnviar === false), JSON.stringify(st.next.map(x => [x.id, x.preparada, x.podeEnviar])));
+    check('robô: prepara os sites no padrão à frente (site, nota e mensagem); os abaixo do padrão ficam separados e as empresas seguintes ganham site',
+      ap.aguardando.map(x => x.id).sort().join() === 'emp-603,emp-606,emp-607,emp-608' && ap.separados.map(x => x.id).sort().join() === 'emp-601,emp-602' &&
+      ap.montando.length === 0 && fichas.every(x => x.previa.existe),
+      JSON.stringify({ ag: ap.aguardando.map(x => x.id), sep: ap.separados.map(x => x.id), sem: fichas.filter(x => !x.previa.existe).map(x => x.id) }));
+    check('robô: sem a sua aprovação, nada sai', (await enviados()).length === 0 && st.status.state === 'aguardando_aprovacao' && /4 empresas esperam a sua aprovação/.test(st.status.message) &&
+      /2 sites não chegaram ao padrão e ficaram separados/.test(st.status.message), JSON.stringify(st.status));
+    check('robô: o contador da aba Aprovar', st.aprovar.aguardando === 4 && st.aprovar.separados === 2 && st.aprovar.aprovadas === 0, JSON.stringify(st.aprovar));
+    check('robô: a fila mostra o site, se pode sair e os separados', st.next.filter(x => x.preparada).length === 6 && st.next.every(x => x.podeEnviar === false) &&
+      st.next.filter(x => x.separado).map(x => x.id).sort().join() === 'emp-601,emp-602', JSON.stringify(st.next.map(x => [x.id, x.preparada, x.podeEnviar, x.separado])));
 
-    // Aprovar: a mensagem editada precisa do link; a aprovada sai
+    // Aprovar (vale também para um separado): a mensagem editada precisa do link; a aprovada sai
     f = await fichaDe('emp-602');
     const semLink = f.mensagemIA.texto.split('\n').filter(l => l.trim() !== f.previa.url).join('\n');
     r = await c('POST', '/api/leads/emp-602/aprovar', { mensagem: semLink });
@@ -1354,8 +1360,11 @@ async function testesDaPrevia() {
     st = (await c('GET', '/api/autosend')).json;
     const ultimoEnvio = st.log.find(e => e.result === 'enviada');
     check('robô: o envio fica marcado como aprovado e com o site', ultimoEnvio && ultimoEnvio.aprovada === true && ultimoEnvio.comPrevia === true, JSON.stringify(st.log.slice(0, 2)));
-    // Depois do envio, o robô completa de novo as 5 preparadas
-    await esperar(async () => { const a = (await c('GET', '/api/aprovar')).json; return a.aguardando.length >= 5 && !a.montando.length; }, 30000);
+    // Depois do envio, não há outra empresa sem site na fila: o robô não monta nada
+    await sleep(300);
+    ap = (await c('GET', '/api/aprovar')).json;
+    check('robô: sem empresa nova na fila, nada é montado; a aprovada sai dos separados', ap.montando.length === 0 && !ap.separados.some(x => x.id === 'emp-602') &&
+      ap.aguardando.length === 4, JSON.stringify({ m: ap.montando.map(x => x.id), sep: ap.separados.map(x => x.id), ag: ap.aguardando.map(x => x.id) }));
     await c('PUT', '/api/autosend', { enabled: false });
 
     // A aprovação vale para aquela mensagem e aquele site
@@ -1409,7 +1418,7 @@ async function testesDaPrevia() {
       JSON.stringify({ u: f.previa.url, v: f.previa.versaoSite, f: fotosPedidas.length - pedidasAntes }));
 
     // 7. Sem a aprovação (modo automático): só saem os sites "Aprovado" (média 9,5 ou mais, nenhum critério abaixo de 9 e
-    // as outras condições da liberação); os com 9 em tudo e o abaixo do padrão esperam você
+    // as outras condições da liberação); os com 9 em tudo e o abaixo do padrão ficam separados (o robô não envia)
     await c('PUT', '/api/settings', { aprovarAntes: false });
     await c('PUT', '/api/autosend', { enabled: true });
     await esperar(async () => (await enviados()).length >= 5, 20000);
@@ -1418,14 +1427,16 @@ async function testesDaPrevia() {
     st = (await c('GET', '/api/autosend')).json;
     check('modo automático: saem só os sites "Aprovado" (média 9,5 ou mais e nenhum critério abaixo de 9)', env.length === 5 && !env.some(m => m.phone === phone(603)) && ['emp-606', 'emp-607', 'emp-608'].every(id => env.some(m => m.phone === phone(Number(id.slice(4))))),
       JSON.stringify(env.map(m => m.phone)));
-    check('modo automático: o "abaixo do padrão" espera você na aba Aprovar', st.status.state === 'aguardando_aprovacao' && /média 9,5 ou mais, nenhum critério abaixo de 9/.test(st.status.message) &&
-      (await c('GET', '/api/aprovar')).json.aguardando.some(x => x.id === 'emp-603'), JSON.stringify(st.status));
+    ap = (await c('GET', '/api/aprovar')).json;
+    check('modo automático: o "abaixo do padrão" fica separado na aba Aprovar (o robô não envia)', st.status.state === 'aguardando_aprovacao' &&
+      /média 9,5 ou mais, nenhum critério abaixo de 9/.test(st.status.message) && /1 site não chegou ao padrão e ficou separado/.test(st.status.message) &&
+      ap.separados.some(x => x.id === 'emp-603') && !ap.aguardando.some(x => x.id === 'emp-603'), JSON.stringify({ st: st.status, sep: ap.separados.map(x => x.id) }));
     await c('PUT', '/api/autosend', { enabled: false });
     // No modo automático, aprovar um "abaixo do padrão" libera o envio dele (o robô está desligado: nada sai)
     r = await c('POST', '/api/leads/emp-603/aprovar', {});
     ap = (await c('GET', '/api/aprovar')).json;
     check('modo automático: aprovar um "abaixo do padrão" libera o envio dele', r.s === 200 && r.json.aprovada === true &&
-      ap.aprovadas.some(x => x.id === 'emp-603' && x.podeEnviar) && !ap.aguardando.some(x => x.id === 'emp-603'),
+      ap.aprovadas.some(x => x.id === 'emp-603' && x.podeEnviar) && !ap.aguardando.some(x => x.id === 'emp-603') && !ap.separados.some(x => x.id === 'emp-603'),
       JSON.stringify(r.json.error || ap.aprovadas.map(x => [x.id, x.podeEnviar])));
     r = await c('POST', '/api/leads/emp-603/desaprovar');
     ap = (await c('GET', '/api/aprovar')).json;
