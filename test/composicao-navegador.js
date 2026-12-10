@@ -208,6 +208,12 @@ function medir() {
       const ladoTab = s.lado || 'direita';
       const certo = (ladoTab === 'direita' ? tab.foto.l >= tab.tit.r - 1 : tab.foto.r <= tab.tit.l + 1) && tab.foto.h > tab.foto.w && tab.foto.w >= 260;
       check(`${nome} (tablet): o arco em pé ao lado do texto (do lado ${ladoTab}), o botão na primeira tela`, certo && tab.btn.b <= tab.vh && tab.rolagem <= 0, JSON.stringify(tab));
+    } else if (s.dobra === 'editorial' && (tab.cls || []).includes('dc-meio')) {
+      // A editorial "meio" no tablet: a ordem do celular e do computador, o texto e os botões antes da foto, e a foto
+      // inteira na primeira tela (a quinta rodada: "no tablet a foto fica no topo, acima do título, com ordem diferente
+      // do celular e do computador")
+      check(`${nome} (tablet): o texto e os botões antes da foto, como no celular e no computador, e a foto inteira na primeira tela`,
+        tab.tit.t < tab.foto.t && tab.btn.b <= tab.foto.t && tab.foto.b <= tab.vh && tab.rolagem <= 0, JSON.stringify(tab));
     } else {
       check(`${nome} (tablet): como era, a foto antes do título e o botão na primeira tela`, tab.foto.t < tab.tit.t && tab.btn.b <= tab.vh && tab.rolagem <= 0, JSON.stringify(tab));
     }
