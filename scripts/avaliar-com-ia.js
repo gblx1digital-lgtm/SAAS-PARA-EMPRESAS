@@ -12,7 +12,9 @@
  * falso), o envio automático fica desligado e o Google não é chamado (a lista das fotos do Google é simulada, e a
  * conferência mostra os blocos neutros no lugar delas, como no robô). As clínicas são fictícias.
  *
- *   node scripts/avaliar-com-ia.js --sim [--n 4] [--rodadas 3] [--limite 20] [--saida <pasta>]
+ *   node scripts/avaliar-com-ia.js --sim [--n 4] [--rodadas 3] [--limite 20] [--saida <pasta>] [--nicho odontologia]
+ *
+ * --nicho: odontologia (o padrão), barbearia, pizzaria ou misto (uma clínica, uma barbearia e uma pizzaria, em sequência).
  *
  * --n: quantas clínicas (1 a 8); --rodadas: as rodadas de correção do ciclo (1 a 8; o padrão do sistema é 5); --limite:
  * o gasto máximo em US$ (o sistema para de chamar a IA ao chegar nele). A saída: um resumo por clínica (o status, a
@@ -28,6 +30,8 @@ const arg = (nome, padrao) => { const i = process.argv.indexOf(nome); return i >
 const N = Math.max(1, Math.min(8, Math.round(Number(arg('--n', 4))) || 4));
 const RODADAS = Math.max(1, Math.min(8, Math.round(Number(arg('--rodadas', 3))) || 3));
 const LIMITE = Math.max(1, Number(arg('--limite', 20)) || 20);
+// O nicho das empresas fictícias: odontologia (o de sempre), barbearia, pizzaria ou misto (um de cada, em sequência)
+const NICHO = ['odontologia', 'barbearia', 'pizzaria', 'misto'].includes(arg('--nicho', 'odontologia')) ? arg('--nicho', 'odontologia') : 'odontologia';
 const SAIDA = path.resolve(arg('--saida', path.join(os.tmpdir(), `avaliar-com-ia-${Date.now()}`)));
 
 if (!process.argv.includes('--sim')) {
@@ -66,9 +70,30 @@ const CLINICAS = [
   { nome: 'Clínica Jabuticaba Fictícia', bairro: 'Centro', cidade: 'Joinville', uf: 'SC', ddd: '47', categoria: 'Clínica odontológica', sabado: 'Fechado' },
   { nome: 'Odonto Manacá Fictícia', bairro: 'Moinhos de Vento', cidade: 'Porto Alegre', uf: 'RS', ddd: '51', categoria: 'Implantodontista', sabado: '08:00 – 12:00' },
   { nome: 'Clínica Ingá Fictícia', bairro: 'Meireles', cidade: 'Fortaleza', uf: 'CE', ddd: '85', categoria: 'Clínica odontológica', sabado: 'Fechado' }
-].slice(0, N);
-const leadsDeTeste = CLINICAS.map((c, i) => {
-  const l = JSON.parse(JSON.stringify(fx.CLINICA).replace(/Clínica Sorriso Leve|Sorriso Leve/g, c.nome));
+];
+// As barbearias e as pizzarias fictícias (as fichas de teste delas com outros nomes, bairros e cidades)
+const BARBEARIAS = [
+  { nome: 'Barbearia Cedro Fictícia', bairro: 'Funcionários', cidade: 'Belo Horizonte', uf: 'MG', ddd: '31', categoria: 'Barbearia' },
+  { nome: 'Studio Navalha Fictício', bairro: 'Vila Madalena', cidade: 'São Paulo', uf: 'SP', ddd: '11', categoria: 'Barbearia' },
+  { nome: 'Barbearia Angico Fictícia', bairro: 'Água Verde', cidade: 'Curitiba', uf: 'PR', ddd: '41', categoria: 'Barbearia' },
+  { nome: 'Dom Ipê Barbearia Fictícia', bairro: 'Asa Norte', cidade: 'Brasília', uf: 'DF', ddd: '61', categoria: 'Barbearia' }
+];
+const PIZZARIAS = [
+  { nome: 'Pizzaria Jatobá Fictícia', bairro: 'Mooca', cidade: 'São Paulo', uf: 'SP', ddd: '11', categoria: 'Pizzaria' },
+  { nome: 'Forno Sucupira Fictício', bairro: 'Cidade Baixa', cidade: 'Porto Alegre', uf: 'RS', ddd: '51', categoria: 'Pizzaria' },
+  { nome: 'Pizzaria Baru Fictícia', bairro: 'Savassi', cidade: 'Belo Horizonte', uf: 'MG', ddd: '31', categoria: 'Pizzaria' },
+  { nome: 'Cantina Guatambu Fictícia', bairro: 'Batel', cidade: 'Curitiba', uf: 'PR', ddd: '41', categoria: 'Pizzaria' }
+];
+const FICHA = { odontologia: [fx.CLINICA, /Clínica Sorriso Leve|Sorriso Leve/g], barbearia: [fx.BARBEARIA, /Barbearia Seu Zeca|Seu Zeca/g], pizzaria: [fx.PIZZARIA, /Pizzaria Dom Bastião|Dom Bastião/g] };
+const DO_NICHO = { odontologia: CLINICAS, barbearia: BARBEARIAS, pizzaria: PIZZARIAS };
+const EMPRESAS = Array.from({ length: N }, (_, i) => {
+  const nicho = NICHO === 'misto' ? ['odontologia', 'barbearia', 'pizzaria'][i % 3] : NICHO;
+  const lista = DO_NICHO[nicho];
+  return { ...lista[(NICHO === 'misto' ? Math.floor(i / 3) : i) % lista.length], nicho };
+});
+const leadsDeTeste = EMPRESAS.map((c, i) => {
+  const [ficha, nomeDela] = FICHA[c.nicho];
+  const l = JSON.parse(JSON.stringify(ficha).replace(nomeDela, c.nome));
   l.id = `avaliar-${i + 1}`;
   l.name = c.nome;
   l.bairro = c.bairro;
@@ -77,7 +102,7 @@ const leadsDeTeste = CLINICAS.map((c, i) => {
   l.category = c.categoria;
   l.address = `Rua Fictícia, ${100 + i * 37} - ${c.bairro}, ${c.cidade} - ${c.uf}`;
   l.phone = `(${c.ddd}) 3${String(200 + i * 11).padStart(3, '0')}-${String(4000 + i * 123).slice(0, 4)}`;
-  l.hours = (l.hours || []).map(h => (/^sábado/.test(h) ? `sábado: ${c.sabado}` : h));
+  if (c.sabado) l.hours = (l.hours || []).map(h => (/^sábado/.test(h) ? `sábado: ${c.sabado}` : h));
   l.placeId = `ficticio-${i + 1}`;
   // A ficha com as mesmas 5 fotos da lista do Google simulada abaixo (a avaliação confere a ficha com a página)
   l.photos = [1, 2, 3, 4, 5].map(n => ({ name: `places/${l.placeId}/photos/f${n}`, width: 1600, height: n === 3 ? 2000 : 1067, authorAttributions: [{ displayName: c.nome }] }));
@@ -132,7 +157,7 @@ fs.writeFileSync(path.join(DATA, 'settings.json'), JSON.stringify({ metodologiaN
     // Os critérios com 9: o que falta para 10 (o avaliador), o caminho da média 9,5
     const para10 = Object.entries(notas).filter(([, v]) => v && Number(v.nota) === 9 && v.para10).map(([k, v]) => ({ criterio: k, para10: String(v.para10).slice(0, 300) }));
     const item = {
-      nome: lead.name, status: p.projeto ? previa.statusMontado(lead) : 'sem site', situacao: p.situacao || '', erro,
+      nome: lead.name, nicho: lead.segment, status: p.projeto ? previa.statusMontado(lead) : 'sem site', situacao: p.situacao || '', erro,
       media: q.media ?? null, minima: q.minima ?? null, confirmada: Boolean(q.confirmada), rodadas: q.rodadas ?? null,
       notas: Object.fromEntries(Object.entries(notas).map(([k, v]) => [k, v && v.nota])), abaixo, para10,
       dobra: dna ? dna.primeira_dobra : '', composicao: dna ? C.descricao(dna) : '', direcao: dna ? dna.direcao : '',
