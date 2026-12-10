@@ -398,9 +398,25 @@ function pecaDosServicos(itens, { onde = '', sub = '', todos = null } = {}) {
       </div>`;
 }
 
+/**
+ * Peças 3: a faixa de convite do meio (faixa) com outro fundo que o da faixa final de cor (final:faixa_cor) quando os
+ * dois são iguais: o claro que não repete o fundo das seções vizinhas (a quinta rodada: "as duas parecem o mesmo bloco
+ * repetido"). itens: as seções na ordem, com o tom de cada uma (tonsDaPagina); tomDaDobra: o da abertura.
+ */
+function faixaDiferenteDoFinal(itens, faixa, tomDaDobra = 'base') {
+  const i = itens.findIndex(x => x.secao === faixa);
+  const fin = itens.find(x => x.secao === 'final');
+  if (i < 0 || !fin || fin.desenho !== 'faixa_cor' || itens[i].tom !== fin.tom) return itens;
+  const antes = i === 0 ? tomDaDobra : itens[i - 1].tom;
+  const depois = itens[i + 1] ? itens[i + 1].tom : '';
+  const novo = ['alt', 'base', 'escuro'].find(t => t !== antes && t !== depois && t !== fin.tom);
+  if (novo) itens[i].tom = novo;
+  return itens;
+}
+
 module.exports = {
   PESADOS, CONVITES, FAIXAS, DIRECOES_SOBRIAS, TEXTO_NA_FOTO, aceitaTexto, ogReal, mapaReal, tonsDaPagina, tomDaDobra, classesDoHtml, miniNoTexto, fatoLinha,
   renumerar, semAberto, marcarTitulosLongos, secoesRevistas, TITULO_LONGO, OFERTA_COM_FOTO, OFERTA_SEM_FOTO, ofertaPedeFoto, desenhoDaOferta,
   PARAGRAFO_LONGO, marcarParagrafosLongos, revisarTextos, artigoDoNome, artigoDoTipo, nomeRevisto, separarVizinhas, selosDaAbertura, aberturaFalaDoLugar,
-  faixaLongeDoFinal, cabecalhosAlinhados, afastar, pecaDosServicos
+  faixaLongeDoFinal, cabecalhosAlinhados, afastar, pecaDosServicos, faixaDiferenteDoFinal
 };

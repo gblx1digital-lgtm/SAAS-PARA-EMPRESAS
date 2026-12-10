@@ -163,13 +163,15 @@ function classes(c, extra) {
 function marca(c, href, logo = '') {
   return `<a class="logo${c.n.length > 26 ? ' logo-longo' : ''}" href="${esc(href)}" aria-label="${esc(c.n)}, voltar ao site">${logo || `<span class="logo-marca">${icone(c.seg.icone)}</span>`}<span class="logo-nome">${esc(c.n)}</span></a>`;
 }
-function rodape(c, logo = '') {
+// semHorario (o agendamento dos sites com as peças 3): o horário de funcionamento fica só no cartão de localização do
+// site (a quinta rodada, para 10 no comercial: "tirar o horário do rodapé do agendamento")
+function rodape(c, logo = '', { semHorario = false } = {}) {
   const ano = new Date().getUTCFullYear();
   return `<footer class="rodape ag-rodape">
   <div class="wrap">
     <div class="rodape-in">
       <div class="rodape-marca">${marca(c, `/p/${c.pv.slug}`, logo)}<p>${esc(c.endereco)}</p></div>
-      <div><h2 class="rodape-tit">Horário</h2>${c.horario.length ? c.horario.map(h => `<p>${esc(h.dia.charAt(0).toUpperCase() + h.dia.slice(1))}: ${esc(h.horas)}</p>`).join('') : '<p>Horário de exemplo nesta demonstração.</p>'}</div>
+      ${semHorario ? '' : `<div><h2 class="rodape-tit">Horário</h2>${c.horario.length ? c.horario.map(h => `<p>${esc(h.dia.charAt(0).toUpperCase() + h.dia.slice(1))}: ${esc(h.horas)}</p>`).join('') : '<p>Horário de exemplo nesta demonstração.</p>'}</div>`}
     </div>
     <div class="rodape-base"><p>© ${ano} ${esc(pj.comPonto(c.n))} Demonstração não oficial criada pela GBL, ainda não publicada pela empresa.</p></div>
   </div>
@@ -219,7 +221,7 @@ ${pagina.faixaGbl(c)}
 </main>
 <div class="ag-barra" id="ag-barra" hidden></div>
 <p class="sr" id="ag-anuncio" aria-live="polite"></p>
-${rodape(c, ag.logo)}
+${rodape(c, ag.logo, { semHorario: pecas3De(lead) })}
 <dialog class="ag-dialogo" id="ag-dialogo" aria-labelledby="ag-dialogo-tit"></dialog>
 <script type="application/json" id="agenda-dados">${jsonSeguro(dados)}</script>
 </body>

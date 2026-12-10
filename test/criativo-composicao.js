@@ -887,10 +887,11 @@ console.log('\n16. A quarta clínica da terceira rodada');
   const lmc = montar16('r34-d', comDesenho('momentos', 'cartoes'));
   const lnkC = links(pagina.pagina(lmc, { base: '' }));
   const agenda = (h) => /\/agendar|#agendar/.test(h);
-  check('"Para cada momento" (peças 3): nenhum link sobe para uma seção que já passou (os tratamentos acima), as dúvidas abaixo ficam, e com o botão da seção nenhum cartão leva ao agendamento; sem o botão, um só; nos sites de antes, os 4 links',
-    ordem.indexOf('catalogo') < ordem.indexOf('experiencia') && ordem.indexOf('duvidas') > ordem.indexOf('experiencia') &&
-    !lnk.includes('#catalogo') && lnk.includes('#duvidas') && !lnk.some(agenda) &&
-    lnkC.filter(agenda).length === 1 && !lnkC.includes('#catalogo') && lnk0.length === 4 && lnk0.includes('#catalogo'), JSON.stringify({ ordem, lnk, lnkC, lnk0 }));
+  // (a quinta rodada pediu o link em todos os cartões; o botão da seção sai, para não serem cinco convites)
+  const botaoM = (h) => /c-btn|btn btn-cor/.test(secaoDe(h, 'experiencia').replace(/<a class="c-link"[^>]*>/g, ''));
+  check('"Para cada momento" (peças 3): cada cartão com o link dele (o agendamento, as dúvidas, os tratamentos e o agendar) e a seção sem o botão a mais; nos sites de antes, os 4 links e o botão',
+    lnk.length === 4 && lnk.includes('#catalogo') && lnk.includes('#duvidas') && lnk.filter(agenda).length === 2 && !botaoM(hm) &&
+    lnk0.length === 4 && botaoM(pagina.pagina(antes(lm), { base: '' })) && ordem.length > 3, JSON.stringify({ ordem, lnk, lnkC, lnk0 }));
 
   // Os títulos das seções do sistema: frase completa e curta; o do agendamento fala de marcar
   const tit = PR16.titulosDasSecoes([{ secao: 'momentos', titulo: 'Dente incomodando, receio ou agenda apertada: começar na Buriti' }, { secao: 'agende', titulo: 'Sua primeira consulta, do exame ao plano' }, { secao: 'equipe', titulo: 'Quem cuida do seu sorriso' }], { name: 'Clínica Buriti', segment: 'odontologia' }, 'odontologia');
@@ -1037,8 +1038,8 @@ console.log('\n20. A última clínica da quarta rodada');
   const l20v = copia(l20);
   l20v.previa.projeto.criativo.pecas = 2;
   const h20v = exp20(pagina.pagina(l20v, { base: '' }));
-  check('o cartão do receio (peças 3): conte o que preocupa ao agendar e tire as dúvidas pelo WhatsApp, sem prometer como a consulta acontece; nos sites de antes, o de sempre',
-    /Conte o que preocupa você ao agendar, e tire as dúvidas antes pelo WhatsApp/.test(h20) && !/entende cada etapa antes de qualquer procedimento/.test(h20) && /entende cada etapa antes de qualquer procedimento/.test(h20v), h20.slice(0, 200));
+  check('o cartão do receio (peças 3): contar o que preocupa ao agendar, sem prometer como a consulta acontece; nos sites de antes, o de sempre',
+    /Muita gente sente o mesmo\. Ao agendar, conte o que preocupa você\./.test(h20) && !/entende cada etapa antes de qualquer procedimento/.test(h20) && /entende cada etapa antes de qualquer procedimento/.test(h20v), h20.slice(0, 200));
   // As dúvidas com o agendar ao lado do WhatsApp (peças 3)
   const duv20 = (h) => { const i = h.indexOf('id="duvidas"'); return i < 0 ? '' : h.slice(i, h.indexOf('</section>', i)); };
   const hd = duv20(pagina.pagina(l20, { base: '' }));
@@ -1052,6 +1053,37 @@ console.log('\n20. A última clínica da quarta rodada');
   check('o pedido à IA: a descrição de cada item não começa repetindo o nome dele', /A descrição de cada item \(tratamento, serviço, sabor\) não começa repetindo o nome dele/.test(PR20.SISTEMA_V3));
   check('os créditos das fotos do Google na fonte do texto do site (peças 3; o selo, o tamanho e o fundo de sempre)',
     T.PECAS3.includes('html.v3 .gbl-gm { font-family: var(--c-f-txt), system-ui,'));
+}
+
+// ─── 21. A primeira empresa da quinta rodada: o que faltava para 10 (peças 3) ──
+console.log('\n21. O que faltava para 10 na primeira empresa da quinta rodada');
+{
+  const CM21 = require('../src/site/criativo/comum');
+  const PR21 = require('../src/site/criativo/prompt');
+  const AP21 = require('../src/agenda/paginas');
+  check('o CSS das peças 3: a peça dos serviços discreta (uma linha de links no tom da abertura), a faixa final sem o círculo solto e as fileiras que rolam de lado no celular com o degradê na borda',
+    ['html.v3 .c-mini.od-mini-servicos { width: 100%; max-width: none; padding: 0; border: 0;', 'html.v3 .c-dobra.t-cor .c-mini.od-mini-servicos { --t-fundo: inherit;',
+      'html.v3 .c-deco-final { display: none; }', 'html.v3 :is(.filtro, .c-abas-lista) { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent);'].every(x => T.PECAS3.includes(x)));
+  // A faixa do meio com outro fundo que o da faixa final de cor
+  const it21 = [{ secao: 'tratamentos', tom: 'base' }, { secao: 'faixa_agenda', tom: 'cor' }, { secao: 'duvidas', tom: 'alt' }, { secao: 'final', desenho: 'faixa_cor', tom: 'cor' }];
+  CM21.faixaDiferenteDoFinal(it21, 'faixa_agenda', 'base');
+  const it21b = [{ secao: 'faixa_agenda', tom: 'cor' }, { secao: 'final', desenho: 'foto', tom: 'cor' }];
+  CM21.faixaDiferenteDoFinal(it21b, 'faixa_agenda', 'base');
+  check('a faixa de convite do meio com outro fundo que o da faixa final de cor (um claro que não repete as vizinhas); com outro final, como era',
+    it21[1].tom === 'escuro' && it21b[0].tom === 'cor', JSON.stringify(it21.map(x => x.tom)));
+  // O agendamento: sem o texto que repetia o passo da confirmação; o rodapé da página de agendamento sem o horário
+  const l21 = montar('r51-a', 'dividida');
+  const l21v = copia(l21);
+  l21v.previa.projeto.criativo.pecas = 2;
+  const ag21 = (h) => { const i = h.indexOf('id="agendar"'); return i < 0 ? '' : h.slice(i, h.indexOf('</section>', i)); };
+  check('o agendamento do site (peças 3) sem o texto que repetia o passo da confirmação; nos sites de antes, com ele',
+    !/confirmad[oa]s? na hora|A confirmação aparece na hora|O consultório confirma/.test(ag21(pagina.pagina(l21, { base: '' }))) && /c-conv-txt/.test(ag21(pagina.pagina(l21v, { base: '' }))));
+  const pAg = AP21.paginaAgendar(l21);
+  const pAgV = AP21.paginaAgendar(l21v);
+  check('a página de agendamento (peças 3) sem o horário de funcionamento no rodapé (ele fica no cartão de localização do site); nos sites de antes, com ele',
+    !/<h2 class="rodape-tit">Horário<\/h2>/.test(pAg) && /<h2 class="rodape-tit">Horário<\/h2>/.test(pAgV));
+  check('o pedido à IA: o final com o ângulo desta empresa (nada de frase que serviria para qualquer uma) e cada resposta das dúvidas só sobre o assunto dela',
+    /O final \(titulo e texto\) traz o ângulo desta empresa/.test(PR21.SISTEMA_V3) && /Cada resposta das dúvidas fala só do assunto da pergunta/.test(PR21.SISTEMA_V3));
 }
 
 console.log(`\n${ok} ok, ${falhas} falhas`);

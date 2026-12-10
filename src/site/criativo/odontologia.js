@@ -467,30 +467,7 @@ function criancasNaFicha(c) {
     /odontopediatr|infantil|\bkids?\b|crianc/.test(sem(`${c.l.name} ${c.l.category || ''}`));
 }
 
-/**
- * Peças 3: os links dos cartões de "Para cada momento" só quando levam a um lugar novo (a quarta clínica da terceira
- * rodada: "os quatro cartões levam para destinos já oferecidos acima"). Nada de subir para uma seção que já passou (os
- * tratamentos e as dúvidas acima de "Para cada momento"), e o agendamento sem atendimento próprio uma vez só (com o
- * botão da seção, nenhuma vez). O agendamento da urgência ou da consulta infantil, quando a clínica tem esse
- * atendimento, fica. itens: [{ id (da situação), href, rotulo... }]; acima: as seções antes desta.
- */
-const RECEIO_P3 = 'Muita gente sente o mesmo. Conte o que preocupa você ao agendar, e tire as dúvidas antes pelo WhatsApp.';
-function linksQueAvancam(c, itens, { acima = [], comBotao = false } = {}) {
-  const SECAO_DO_LINK = { '#catalogo': 'tratamentos', '#duvidas': 'duvidas' };
-  const proprio = (id) => c.vitrine.some(v => v.info.id === id && v.agendavel);
-  const especifico = { dor: proprio('urgencia'), crianca: proprio('infantil') };
-  let jaAgenda = comBotao;
-  return itens.map((x) => {
-    if (!x.href) return x;
-    const secao = SECAO_DO_LINK[x.href];
-    if (secao) return acima.includes(secao) ? { ...x, href: '' } : x;
-    if (especifico[x.id]) return x;
-    if (jaAgenda) return { ...x, href: '' };
-    jaAgenda = true;
-    return x;
-  });
-}
-
+const RECEIO_P3 = 'Muita gente sente o mesmo. Ao agendar, conte o que preocupa você.';
 const SECOES = {
   tratamentos(c, m, it, dna) {
     const t = c.t.catalogo;
@@ -541,15 +518,17 @@ const SECOES = {
     const foto = LEGADO.momentos[it.desenho] === 'cartoes' && c.od.banco ? c.od.banco.experiencia : null;
     // O título na voz da marca (titulos_secoes da IA, já conferido), ou o do sistema
     const tt = c.t.titulos || {};
-    const cta = it.desenho === 'cartoes' ? '' : I.cta(c, c.t.abertura.cta, 'btn btn-cor');
+    // Peças 3: cada cartão com o link dele e a seção sem o botão a mais (a quinta rodada: "os cartões 'Quer entender um
+    // tratamento?' e 'Rotina corrida?' não têm link"; com o botão, eram cinco convites na mesma seção)
+    const cta = it.desenho === 'cartoes' || p3 ? '' : I.cta(c, c.t.abertura.cta, 'btn btn-cor');
     // Peças 3: o receio sem descrever a consulta por dentro (a avaliação de verdade: "'entende cada etapa antes de
-    // qualquer procedimento' promete o que a ficha não diz"): o que o site deixa fazer, contar o receio e tirar as dúvidas
+    // qualquer procedimento' promete o que a ficha não diz"): o que o site deixa fazer, contar o receio ao agendar
     const textoDe = (s) => (p3 && s.id === 'receio' ? RECEIO_P3 : s.texto);
-    const itens = situacoes.map(s => ({ id: s.id, ico: icone(s.icone), titulo: s.titulo, texto: textoDe(s), href: s.href, rotulo: s.rotulo }));
+    const itens = situacoes.map(s => ({ id: s.id, ico: icone(s.icone), titulo: s.titulo, texto: textoDe(s), href: s.href, rotulo: p3 && s.id === 'rotina' && c.agenda ? 'Agendar' : s.rotulo }));
     return C.processo(m, {
       id: 'experiencia', titId: 'exp-tit', arte: it.arte, tom: it.tom, n: it.n,
       cab: { rotulo: cab.rotulo, titulo: tt.momentos || cab.titulo, texto: cab.texto },
-      itens: p3 ? linksQueAvancam(c, itens, { acima: it.acima || [], comBotao: Boolean(cta) }) : itens,
+      itens,
       foto: fotoDe(c, foto), paralaxe: dna.movimento.estilo === 'nenhum' ? 0 : 0.06,
       cta,
       semNumero: p3
@@ -595,7 +574,8 @@ const SECOES = {
     const px = TK.comPecas3(dna) ? null : I.proximos(c, 8);
     const tipo = I.confirmacoes(c);
     const tt = c.t.titulos || {};
-    const texto = tipo === 'mista' ? 'Escolha o atendimento, o dia e um horário livre. Alguns atendimentos são confirmados na hora; outros, depois que o consultório confirma.'
+    // Peças 3: sem o texto, que repetia o passo da confirmação (a quinta rodada: "T3 repete o passo 02")
+    const texto = TK.comPecas3(dna) ? '' : tipo === 'mista' ? 'Escolha o atendimento, o dia e um horário livre. Alguns atendimentos são confirmados na hora; outros, depois que o consultório confirma.'
       : tipo === 'consultorio' ? 'Escolha o atendimento, o dia e um horário livre. O consultório confirma o seu horário.'
       : c.agenda ? 'Escolha o atendimento, o dia e um horário livre. A confirmação aparece na hora.'
       : 'Fale com o consultório para escolher o melhor dia e horário.';
@@ -718,8 +698,6 @@ function pagina(lead, opts = {}) {
   // Peças 3: momentos e dúvidas nunca seguidos (os mesmos assuntos), nem momentos e tratamentos (duas listas só de texto
   // em sequência, que a avaliação viu como o meio repetitivo), e a faixa de convite longe do fim
   const itens = TK.comPecas3(dna) ? CM.afastar(CM.faixaLongeDoFinal(montados), 'momentos', ['duvidas', 'tratamentos']) : montados;
-  // Peças 3: as seções acima de cada uma (os links de "Para cada momento" não sobem para uma seção que já passou)
-  if (TK.comPecas3(dna)) itens.forEach((it, i) => { it.acima = itens.slice(0, i).map(x => x.secao); });
   // A primeira dobra: a do DNA quando as fotos permitiram a abertura dela
   const dobra = dobraPara(dna.primeira_dobra, c.od.comp, dna);
   const tomDaDobra = CM.tomDaDobra(dobra, dna);
@@ -727,6 +705,9 @@ function pagina(lead, opts = {}) {
   const pecaServicos = TK.comPecas3(dna) && dna.dobra_peca === 'servicos';
   const servicosDaPeca = pecaServicos ? c.vitrine.filter(x => x.i.origem !== 'exemplo' && x.agendavel && x.servico).map(x => ({ nome: x.i.nome, href: I.agendarDe(c, `?servico=${x.servico}`) })) : [];
   tonsDaPagina(itens, dna, plano, tomDaDobra);
+  // Peças 3: a faixa de convite do meio com outro fundo que o da faixa final da mesma cor (a quinta rodada: "a faixa
+  // 'Agenda aberta' e a faixa final usam o mesmo verde e o mesmo desenho, e parecem o mesmo bloco repetido")
+  if (TK.comPecas3(dna)) CM.faixaDiferenteDoFinal(itens, 'faixa_agenda', tomDaDobra);
   const cabecalho = dna.cabecalho === 'transparente' && !SOBRE_FOTO.includes(dobra) ? 'barra' : dna.cabecalho;
   const barraCel = dna.barra_celular;
   const ctaHref = I.destino(c);

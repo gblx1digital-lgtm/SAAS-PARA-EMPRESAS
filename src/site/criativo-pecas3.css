@@ -334,3 +334,24 @@ html.v3 .c-eq-placas .c-membro-n, html.v3 .c-valores-n .c-valor-marca { display:
 /* Os créditos das fotos do Google na fonte do texto do site, com o selo, o tamanho e o fundo de sempre (a quarta rodada,
    para 10 na identidade: "as etiquetas de crédito usam outra fonte e parecem de outro sistema") */
 html.v3 .gbl-gm { font-family: var(--c-f-txt), system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+/* A peça dos serviços da casa discreta, uma linha de links embaixo dos botões: o quadro competia com o botão principal
+   (a quinta rodada, para 10 no impacto: "reduzir a uma linha de links discretos, para o 'Agendar avaliação' ser o único
+   convite em destaque"). No tom da abertura (sem o claro do quadro dos horários) */
+html.v3 .c-mini.od-mini-servicos { width: 100%; max-width: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html.v3 .c-dobra.t-cor .c-mini.od-mini-servicos { --t-fundo: inherit; --t-tinta: inherit; --t-tinta2: inherit; --t-suave: inherit; --t-linha: inherit; --t-btn: inherit; --t-sobre-btn: inherit; --t-destaque: inherit; --t-acento: inherit; --t-cartao: inherit; }
+html.v3 .od-mini-servicos .od-mini-sub, html.v3 .od-mini-servicos .od-mini-tit .ico { display: none; }
+html.v3 .od-mini-servicos .od-mini-tit { margin: 0 0 4px; font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--t-tinta2); }
+html.v3 .od-mini-servicos .od-ms-lista { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 0; }
+html.v3 .od-mini-servicos .od-ms-lista li + li { border-top: 0; }
+html.v3 .od-mini-servicos .od-ms-item { justify-content: flex-start; gap: 6px; min-height: 40px; padding: 0; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 4px; }
+html.v3 .od-mini-servicos .od-ms-acao { font-size: 0; }
+html.v3 .od-mini-servicos .od-ms-acao .ico { width: 16px; height: 16px; }
+/* A faixa final sem o círculo fino e o ponto soltos (a quinta rodada, para 10 na identidade: "um elemento solto") */
+html.v3 .c-deco-final { display: none; }
+/* As fileiras que rolam de lado no celular (os filtros e as abas dos tratamentos e do cardápio) se apagam num degradê
+   na borda direita: o último item cortado parece continuar (a quinta rodada: "'Restauração e canal' cortado como
+   'Restauraçã' na borda") */
+@media (max-width: 959px) {
+  html.v3 :is(.filtro, .c-abas-lista) { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
+  html.v3 :is(.filtro, .c-abas-lista)::after { content: ""; flex: 0 0 36px; }
+}
