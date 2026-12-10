@@ -506,7 +506,7 @@ const SECOES = {
       valores: b && b.itens.length ? { titulo: b.titulo, itens: b.itens.map(x => ({ ico: icone(x.icone), titulo: x.titulo, texto: x.texto })) } : null,
       cta: I.cta(c, c.t.abertura.cta, 'btn btn-cor'),
       paralaxe: dna.movimento.estilo === 'nenhum' ? 0 : 0.06,
-      pecas: TK.comPecas(dna)
+      pecas: TK.comPecas(dna), ctaNoFim: TK.comPecas3(dna)
     }, it.desenho);
   },
   momentos(c, m, it, dna) {
@@ -622,7 +622,8 @@ const SECOES = {
       id: 'duvidas', titId: 'faq-tit', arte: it.arte, tom: it.tom, n: it.n,
       cab: { rotulo: t.rotulo || 'Dúvidas', titulo: t.titulo || 'Perguntas frequentes', texto: t.texto || '' },
       itens: t.itens,
-      mais: `<div class="faq-mais c-faq-mais rv"><p>Ficou com outra dúvida?</p>${agendar ? `<div class="acoes">${agendar}${P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' })}</div>` : P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' })}</div>`
+      mais: `<div class="faq-mais c-faq-mais rv"><p>Ficou com outra dúvida?</p>${agendar ? `<div class="acoes">${agendar}${P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' })}</div>` : P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' })}</div>`,
+      maisDepois: TK.comPecas3(dna)
     }, it.desenho);
   },
   localizacao(c, m, it, dna) {
@@ -722,7 +723,7 @@ function pagina(lead, opts = {}) {
     abertura: { rotulo: t.abertura.rotulo, titulo: t.abertura.titulo, subtitulo: t.abertura.subtitulo },
     secundario: secundario(c, dna, { sobreFoto: ['ponta', 'revista'].includes(dobra) }),
     // Peças revistas pela avaliação de verdade: o horário de funcionamento só no cartão de localização
-    selos: TK.comPecas3(dna) ? CM.selosDaAbertura(c, { rotulo: t.abertura.rotulo, titulo: t.abertura.titulo, subtitulo: t.abertura.subtitulo, comQuadro: Boolean(c.agenda) }) : I.selos(c),
+    selos: TK.comPecas3(dna) ? CM.selosDaAbertura(c, { rotulo: t.abertura.rotulo, titulo: t.abertura.titulo, subtitulo: t.abertura.subtitulo, comQuadro: Boolean(c.agenda), noTopo: cabecalho === 'faixa_info' }) : I.selos(c),
     topo: {
       nome: c.n, marca: I.logoMono(c.od.mono),
       links: (() => { let l = itens.filter(x => x.nav).map(x => [`#${x.id}`, x.nav]); if (l.length > 5) l = l.filter(([h]) => h !== '#estrutura'); return l; })(),

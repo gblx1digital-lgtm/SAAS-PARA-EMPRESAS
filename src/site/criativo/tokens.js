@@ -83,7 +83,8 @@ const comPecas3 = (dna) => Boolean(dna && Number(dna.pecas) >= VERSAO_PECAS3);
  * de verdade: "a marca muda de forma entre o site, o agendamento e o painel", e um verde fora da paleta no painel).
  * src/agenda/paginas.js põe o monograma no painel dos sites com a marca. No celular, a faixa das abas do painel se
  * apaga num degradê na borda direita: a aba cortada parece continuar (a quarta rodada: "Profissionais" aparecia
- * cortado como "Pr...", sem sinal de que a faixa rola de lado). Os botões com a forma dos do site (eram cápsulas no
+ * cortado como "Pr...", sem sinal de que a faixa rola de lado), e uma seta na borda direita, que some quando a faixa
+ * chega ao fim (a quinta rodada: o degradê sozinho não mostrava que a faixa rola). Os botões com a forma dos do site (eram cápsulas no
  * agendamento e retos no site), e o resumo da barra do agendamento em até duas linhas ("Primeiro profissi...").
  */
 function agendaDaMarca(dna) {
@@ -100,7 +101,8 @@ function agendaDaMarca(dna) {
 .ag-av.cor-6{background:var(--escuro);color:var(--sobre-escuro)}
 html:is(.pg-agendar,.pg-painel,.pg-pedidos){--r-btn:${RAIO_BTN[(dna.botoes || {}).forma] || RAIO_BTN.suave}}
 .pg-agendar .ag-barra-txt span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-@media (max-width:1023px){.pg-painel .pn-abas ul{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent)}.pg-painel .pn-abas ul::after{content:"";flex:0 0 40px}}
+@media (max-width:1023px){.pg-painel .pn-abas ul{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent)}.pg-painel .pn-abas ul::after{content:"";flex:0 0 48px}.pg-painel .pn-abas{timeline-scope:--pn-abas}.pg-painel .pn-abas ul{scroll-timeline:--pn-abas inline}.pg-painel .pn-abas::after{content:"›";position:absolute;right:10px;top:50%;width:32px;height:32px;margin-top:-16px;display:grid;place-items:center;padding-bottom:3px;border:1px solid var(--linha);border-radius:50%;background:var(--fundo);box-shadow:0 2px 8px rgba(0,0,0,.12);color:var(--tinta);font:600 22px/1 system-ui,sans-serif;pointer-events:none}@supports (animation-timeline:scroll()){.pg-painel .pn-abas::after{animation:pn-seta linear both;animation-timeline:--pn-abas}}}
+@keyframes pn-seta{0%,80%{opacity:1}100%{opacity:0;visibility:hidden}}
 `;
 }
 // Só fotos reais (dna.reais): as seções sem foto redesenhadas só com tipografia, lidas uma vez

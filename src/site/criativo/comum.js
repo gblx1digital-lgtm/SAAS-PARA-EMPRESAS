@@ -167,11 +167,13 @@ function aberturaFalaDoLugar(c, { rotulo = '', titulo = '', subtitulo = '' } = {
  * site ("sobretítulo com bairro", "etiquetas de local"). O lugar sai quando o rótulo, o título ou o texto da abertura já
  * falam do bairro ou da cidade; o "Agendamento online", quando o quadro dos próximos horários está na abertura
  * (comQuadro). O CRO fica. Sem o horário de funcionamento (só no cartão de localização). Sem nada para mostrar: ''.
+ * noTopo: o cabeçalho com a faixa de informações (faixa_info) já mostra o bairro e a cidade em cima, em todo tamanho de
+ * tela; repetido embaixo dos botões, o lugar só empurrava a foto para baixo (a quinta rodada: "a foto começa em 590 px").
  */
-function selosDaAbertura(c, { rotulo = '', titulo = '', subtitulo = '', comQuadro = false } = {}) {
+function selosDaAbertura(c, { rotulo = '', titulo = '', subtitulo = '', comQuadro = false, noTopo = false } = {}) {
   const lugar = [c.l.bairro, c.l.city].filter(Boolean);
   const itens = [];
-  if (lugar.length && !aberturaFalaDoLugar(c, { rotulo, titulo, subtitulo })) itens.push(`<li>${icone('local')}<span>${P.esc(lugar.join(', '))}</span></li>`);
+  if (lugar.length && !noTopo && !aberturaFalaDoLugar(c, { rotulo, titulo, subtitulo })) itens.push(`<li>${icone('local')}<span>${P.esc(lugar.join(', '))}</span></li>`);
   if (c.agenda && !comQuadro) itens.push(`<li>${icone('calendario')}<span>Agendamento online</span></li>`);
   if (c.rt && c.rt.cro) itens.push(`<li>${icone('escudo')}<span>${P.esc(c.rt.cro)}</span></li>`);
   return itens.length ? `<ul class="od-selos">${itens.join('')}</ul>` : '';

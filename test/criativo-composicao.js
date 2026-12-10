@@ -417,9 +417,12 @@ console.log('\n9. A oferta sem foto nos itens');
     /não têm foto: na seção deles, escolha um desenho feito para texto/.test(PR.SISTEMA_V3_FOTOS2) && !/escolha um desenho feito para texto/.test(PR.SISTEMA_V3));
   check('o CSS das peças 3: o tratamento em destaque sem foto numa faixa larga no computador (só na odontologia)',
     /html\.v3\.nicho-odontologia \.c-ofd:has\(> \.c-ofd-principal:not\(\.com-foto\)\) \{ grid-template-columns: minmax\(0, 1fr\); \}/.test(T.PECAS3));
-  check('o CSS das peças 3: a revelação ao rolar com a opacidade em 0,18 s e os atrasos menores (o movimento no ritmo da direção), e o observador começando um pouco antes de o bloco entrar na tela',
-    /html\.js\.v3 \.rv \{ transition: opacity \.18s [^;]*, transform var\(--c-dur\) var\(--c-mov\); \}/.test(T.PECAS3) && /html\.js\.v3 \.rv-d5 \{ transition-delay: \.12s; \}/.test(T.PECAS3) &&
-    /rootMargin: '0px 0px 8% 0px', threshold: 0/.test(require('fs').readFileSync(require('path').join(__dirname, '../src/site/site.js'), 'utf8')));
+  // (a quinta rodada: 0,14 s, os atrasos até 0,08 s e a margem de 30% do CSS, que o site.js lê; sem ela, os 8% de antes)
+  const siteJs = require('fs').readFileSync(require('path').join(__dirname, '../src/site/site.js'), 'utf8');
+  check('o CSS das peças 3: a revelação ao rolar com a opacidade em 0,14 s e os atrasos menores (o movimento no ritmo da direção), e o observador começando 30% da tela antes de o bloco entrar nela (os sites sem a margem no CSS continuam com 8%)',
+    /html\.js\.v3 \.rv \{ transition: opacity \.14s [^;]*, transform var\(--c-dur\) var\(--c-mov\); \}/.test(T.PECAS3) && /html\.js\.v3 \.rv-d5 \{ transition-delay: \.08s; \}/.test(T.PECAS3) &&
+    /html\.v3 \{ --c-rv-margem: 30%; \}/.test(T.PECAS3) && /getPropertyValue\('--c-rv-margem'\)/.test(siteJs) &&
+    /rootMargin: '0px 0px ' \+ \(\/\^\\d\{1,2\}%\$\/\.test\(margem\) \? margem : '8%'\) \+ ' 0px', threshold: 0/.test(siteJs));
 }
 
 // ─── 10. O que a segunda rodada da avaliação de verdade apontou (peças 3) ────
@@ -1084,6 +1087,78 @@ console.log('\n21. O que faltava para 10 na primeira empresa da quinta rodada');
     !/<h2 class="rodape-tit">Horário<\/h2>/.test(pAg) && /<h2 class="rodape-tit">Horário<\/h2>/.test(pAgV));
   check('o pedido à IA: o final com o ângulo desta empresa (nada de frase que serviria para qualquer uma) e cada resposta das dúvidas só sobre o assunto dela',
     /O final \(titulo e texto\) traz o ângulo desta empresa/.test(PR21.SISTEMA_V3) && /Cada resposta das dúvidas fala só do assunto da pergunta/.test(PR21.SISTEMA_V3));
+}
+
+// ─── 22. A barbearia da quinta rodada (peças 3) ──────────────────────────────
+console.log('\n22. A barbearia da quinta rodada');
+{
+  const CM22 = require('../src/site/criativo/comum');
+  const PR22 = require('../src/site/criativo/prompt');
+  const K22 = require('../src/site/criativo/componentes');
+  // A abertura editorial: a foto mais alta no computador, inteira no celular e na mesma ordem no tablet
+  check('o CSS das peças 3: a editorial com o quadro e o título curto, o título na largura toda e o quadro ao lado do texto e dos botões (o título longo continua ao lado do quadro)',
+    T.PECAS3.includes('html.v3 .c-dobra-txt-ed:has(> .c-mini):has(> .hero-tit:is(.h-curto, .h-medio)) > .hero-tit { grid-column: 1 / -1; }')
+    && T.PECAS3.includes('html.v3 .c-dobra .c-dobra-txt-ed:has(> .c-mini):has(> .hero-tit:is(.h-curto, .h-medio)) > .c-mini { grid-row: 3 / span 3; margin-top: 4px; }'));
+  check('o CSS das peças 3: no celular, a foto deitada depois dos botões do arranjo "meio" mais baixa (2:1, até 24% da tela), sem mexer na moldura nem no arco; no tablet, a editorial "meio" com o texto e os botões antes da foto',
+    T.PECAS3.includes('html.v3.dc-meio :is(.c-dobra-grade, .c-dobra-ed-foto, .c-dobra-pan, .c-dobra-let) > .c-dobra-foto { aspect-ratio: 2 / 1; max-height: 24svh; }')
+    && T.PECAS3.includes('html.v3.dc-meio .c-dobra--editorial .c-dobra-txt { display: contents; }')
+    && T.PECAS3.includes('html.v3.dc-meio .c-dobra--editorial .c-dobra-ed-foto > .c-foto { order: 5; margin: 32px 0 0; }'));
+  check('a descrição da composição com as peças 3 diz o que o celular mostra no "meio" (a foto depois do texto e dos botões); nos sites de antes, como era',
+    C.descricao({ primeira_dobra: 'editorial', dobra_lado: '', dobra_celular: 'meio', pecas: 3 }).includes('no celular, foto depois do texto e dos botões')
+    && C.descricao({ primeira_dobra: 'editorial', dobra_lado: '', dobra_celular: 'meio' }).includes('no celular, foto entre o título e o texto'),
+    C.descricao({ primeira_dobra: 'editorial', dobra_lado: '', dobra_celular: 'meio', pecas: 3 }));
+  // As etiquetas da abertura: sem o lugar quando a faixa de cima do cabeçalho já o mostra
+  const c22 = { l: { bairro: 'Funcionários', city: 'Belo Horizonte' }, agenda: true, rt: null };
+  const ab22 = { rotulo: 'Barbearia', titulo: 'Corte e barba', subtitulo: 'Na avenida.', comQuadro: true };
+  const s22a = CM22.selosDaAbertura(c22, ab22);
+  const s22b = CM22.selosDaAbertura(c22, { ...ab22, noTopo: true });
+  check('as etiquetas da abertura (peças 3) sem o bairro e a cidade quando o cabeçalho com a faixa de informações já os mostra; sem essa faixa, com eles',
+    /Funcionários, Belo Horizonte/.test(s22a) && s22b === '', `${s22a} | ${s22b}`);
+  // As dúvidas: o "Ficou com outra dúvida?" depois das perguntas
+  const m22 = { ic: () => '' };
+  const duv = (desenho, maisDepois) => K22.duvidas(m22, {
+    id: 'duvidas', titId: 'faq-tit', tom: 'base', n: 1, cab: { rotulo: 'Dúvidas', titulo: 'Antes de agendar', texto: '' },
+    itens: [{ pergunta: 'Preciso agendar?', resposta: 'Sim.' }, { pergunta: 'Aceita Pix?', resposta: 'Sim.' }],
+    mais: '<div class="faq-mais c-faq-mais rv"><p>Ficou com outra dúvida?</p></div>', maisDepois
+  }, desenho);
+  const depois = (h) => h.indexOf('Ficou com outra dúvida?') > h.lastIndexOf('<details');
+  check('as dúvidas (peças 3): o "Ficou com outra dúvida?" depois das perguntas também no acordeão e no índice (vinha antes delas no celular); nos sites de antes, como era',
+    depois(duv('acordeao', true)) && depois(duv('indice', true)) && !depois(duv('acordeao', false)) && !depois(duv('indice', false))
+    && T.PECAS3.includes('html.v3 :is(.c-duv-grade, .c-duv-indice) > .c-faq-mais { grid-column: 2; }'));
+  // O Sobre: o convite depois da lista dos valores
+  const sob = (ctaNoFim) => K22.sobre(m22, {
+    id: 'sobre', titId: 'sobre-tit', tom: 'base', n: 2, cab: { rotulo: 'A casa', titulo: 'Uma casa de bairro' }, texto: 'Texto.', destaque: '', extras: '',
+    foto: null, lado: '', valores: { titulo: '', itens: [{ ico: '', titulo: 'Pix', texto: 'Aceita Pix.' }] },
+    cta: '<a class="btn btn-cor" href="/agendar">Agendar horário</a>', paralaxe: 0, pecas: true, ctaNoFim
+  }, 'lado');
+  const ctaNoFim = (h) => h.lastIndexOf('Agendar horário') > h.lastIndexOf('c-valores-lista');
+  check('o Sobre (peças 3): com a lista dos valores, o convite depois dela, fechando a seção; nos sites de antes, na coluna do texto',
+    ctaNoFim(sob(true)) && /class="acoes c-sobre-fim rv"/.test(sob(true)) && !ctaNoFim(sob(false)));
+  // A galeria: o convite embaixo das fotos
+  const gal = K22.galeria(m22, {
+    id: 'fotos', titId: 'fotos-tit', tom: 'base', n: 3, cab: { rotulo: 'Galeria', titulo: 'Por dentro' },
+    fotos: [1, 2, 3].map(() => ({ botao: () => '<button type="button"></button>' })), creditos: '', setas: '', acao: '<a class="btn btn-linha" href="/agendar">Agendar horário</a>'
+  }, 'grade');
+  check('a galeria (peças 3) com o convite logo embaixo das fotos, na linha dos créditos (eram 2,4 telas sem convite)', /<div class="c-gal-pe"><div class="acoes c-gal-acao rv"><a class="btn btn-linha" href="\/agendar">/.test(gal) && T.PECAS3.includes('html.v3 .c-gal-pe > .c-gal-acao { margin: 0 0 0 auto; }'));
+  const marca22 = T.agendaDaMarca({ secoes: {}, botoes: {} });
+  check('o painel no celular: a seta na borda direita da faixa das abas, que some quando a faixa chega ao fim',
+    /\.pg-painel \.pn-abas::after\{content:"›"/.test(marca22) && /animation-timeline:--pn-abas/.test(marca22) && /@keyframes pn-seta/.test(marca22));
+  // As repetições entre linhas vizinhas: avisos que pedem uma reescrita, sem barrar o site (src/ia.js)
+  const av = PR22.repeticoesNosTextos({
+    abertura: { titulo: 'Tesoura afiada e *toalha quente*', subtitulo: 'Corte na tesoura e barba com toalha quente, no Funcionários.' },
+    sobre: { texto: 'Uma casa pequena, com música boa e café passado na hora para quem chega.', destaque: 'Café passado na hora e toalha quente na barba.' },
+    beneficios: { itens: [{ titulo: 'Crédito, débito e Pix', texto: 'Aceitamos cartão de crédito, cartão de débito e Pix.' }, { titulo: 'Estacionamento fácil', texto: 'Vagas na rua e um estacionamento conveniado a 50 metros.' }] }
+  });
+  const limpo = PR22.repeticoesNosTextos({
+    abertura: { titulo: 'Corte e barba *na hora marcada*', subtitulo: 'Na Avenida Higienópolis, no Centro. Escolha o serviço e agende pelo site.' },
+    sobre: { texto: 'Atendemos o bairro há 12 anos.', destaque: 'Cadeiras de 1960 restauradas.' },
+    beneficios: { itens: [{ titulo: 'Barba na navalha', texto: 'Feita com navalha descartável e toalha quente, sem pressa.' }] }
+  });
+  check('as repetições entre linhas vizinhas viram avisos: o subtítulo com as palavras do título, o destaque com um trecho do parágrafo e o benefício que só repete o título; o texto sem repetição passa',
+    av.length === 3 && /subtítulo da abertura repete/.test(av[0]) && /destaque da seção sobre repete o parágrafo dela \("cafe passado na hora"\)/.test(av[1]) && /benefício "Crédito, débito e Pix"/.test(av[2]) && limpo.length === 0,
+    JSON.stringify([av, limpo]));
+  check('o pedido à IA: linhas vizinhas não dizem a mesma coisa (o subtítulo e o título, o benefício e o título dele, a abertura e os benefícios)',
+    /Linhas vizinhas não dizem a mesma coisa/.test(PR22.SISTEMA_V3));
 }
 
 console.log(`\n${ok} ok, ${falhas} falhas`);

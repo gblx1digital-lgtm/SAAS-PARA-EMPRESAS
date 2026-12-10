@@ -27,11 +27,14 @@
  */
 /* (html.js.v3: um pouco mais forte que a regra do motor; o movimento nenhum, a foto que se revela e o movimento
    reduzido continuam com as regras deles, mais fortes) */
-html.js.v3 .rv { transition: opacity .18s cubic-bezier(.2, .6, .3, 1), transform var(--c-dur) var(--c-mov); }
-html.js.v3 .rv-d2 { transition-delay: .03s; }
-html.js.v3 .rv-d3 { transition-delay: .06s; }
-html.js.v3 .rv-d4 { transition-delay: .09s; }
-html.js.v3 .rv-d5 { transition-delay: .12s; }
+html.js.v3 .rv { transition: opacity .14s cubic-bezier(.2, .6, .3, 1), transform var(--c-dur) var(--c-mov); }
+html.js.v3 .rv-d2 { transition-delay: .02s; }
+html.js.v3 .rv-d3 { transition-delay: .04s; }
+html.js.v3 .rv-d4 { transition-delay: .06s; }
+html.js.v3 .rv-d5 { transition-delay: .08s; }
+/* (a quinta rodada, animações: "os blocos aparecem em média 138 ms depois de entrar na tela") a revelação começa quando
+   o bloco ainda está 30% da altura da tela abaixo dela (src/site/site.js lê a margem): ao entrar, ele já está inteiro */
+html.v3 { --c-rv-margem: 30%; }
 @media (min-width: 960px) {
   /* a linha dos botões fica com a sobra da altura do quadro dos horários: o texto e os botões ficam juntos */
   html.v3 .c-dobra-txt-ed { grid-template-rows: auto auto auto 1fr auto; }
@@ -58,6 +61,12 @@ html.js.v3 .rv-d5 { transition-delay: .12s; }
   html.v3 .c-dobra-txt-ed:has(> .c-mini) > .hero-tit:is(.h-longo, .h-extra) { font-size: calc(clamp(2.1rem, 1.2rem + 3vw, 4rem) * var(--c-tit-escala)); }
   html.v3 .c-dobra--editorial:has(.c-dobra-txt-ed > .c-mini) { padding-top: clamp(28px, 2.8vw, 44px); }
   html.v3 .c-dobra-txt-ed:has(> .c-mini) + .c-dobra-ed-foto { margin-top: 24px; }
+  /* (a quinta rodada, impacto 8: "a foto começa em 590 px") com o título curto (até 32 letras), o título na largura
+     toda, numa linha só, e o quadro ao lado do texto e dos botões, embaixo dele: o título não quebra só porque o quadro
+     ocupa a segunda coluna. O título longo continua na primeira coluna, ao lado do quadro (com ele na largura toda, o
+     quadro descia para baixo do título e a foto também) */
+  html.v3 .c-dobra-txt-ed:has(> .c-mini):has(> .hero-tit:is(.h-curto, .h-medio)) > .hero-tit { grid-column: 1 / -1; }
+  html.v3 .c-dobra .c-dobra-txt-ed:has(> .c-mini):has(> .hero-tit:is(.h-curto, .h-medio)) > .c-mini { grid-row: 3 / span 3; margin-top: 4px; }
 }
 @media (max-width: 599px) {
   /* Os botões empilhados da localização na largura toda (cada um do tamanho do texto parecia desalinhado) */
@@ -98,6 +107,22 @@ html.v3 .c-conv-div-a > .acoes, html.v3 .c-conv-txt + .acoes { margin-top: 28px;
   html.v3.dc-meio .c-dobra .c-dobra-sub { order: 3; }
   html.v3.dc-meio .c-dobra .c-dobra-acoes { order: 4; }
   html.v3.dc-meio :is(.c-dobra-grade > .c-dobra-foto, .c-dobra-mold > .c-moldura, .c-arco > .c-foto, .c-dobra-ed-foto > .c-foto, .c-dobra-pan > .c-foto, .c-dobra-let > .c-dobra-foto) { order: 5; margin: 24px 0 0; }
+  /* (a quinta rodada, impacto 8: "em 360 px a foto vem depois dos botões e entra cortada no fim da dobra") a foto
+     deitada depois dos botões mais baixa, para caber inteira na primeira tela (a moldura e o arco têm a forma deles) */
+  html.v3.dc-meio :is(.c-dobra-grade, .c-dobra-ed-foto, .c-dobra-pan, .c-dobra-let) > .c-dobra-foto { aspect-ratio: 2 / 1; max-height: 24svh; }
+}
+/* (a quinta rodada, impacto: "no tablet a foto fica no topo, acima do título, com ordem diferente do celular e do
+   computador") a editorial com o arranjo "meio" no tablet: a ordem do celular e do computador, o texto e os botões, e
+   depois a foto e os horários */
+@media (min-width: 600px) and (max-width: 959px) {
+  html.v3.dc-meio .c-dobra--editorial .c-dobra-txt { display: contents; }
+  html.v3.dc-meio .c-dobra--editorial .c-dobra-rot { order: 1; }
+  html.v3.dc-meio .c-dobra--editorial .c-dobra-tit { order: 2; }
+  html.v3.dc-meio .c-dobra--editorial .c-dobra-sub { order: 3; }
+  html.v3.dc-meio .c-dobra--editorial .c-dobra-acoes { order: 4; }
+  html.v3.dc-meio .c-dobra--editorial .c-dobra-ed-foto > .c-foto { order: 5; margin: 32px 0 0; }
+  html.v3.dc-meio .c-dobra--editorial :is(.c-dobra-txt, .c-dobra-ed-foto) > .c-mini { order: 6; margin: 24px 0 0; }
+  html.v3.dc-meio .c-dobra--editorial .c-dobra-txt > :not(.c-dobra-rot, .c-dobra-tit, .c-dobra-sub, .c-dobra-acoes, .c-mini) { order: 7; }
 }
 /* No tablet, a foto da abertura mais baixa: o título começa na metade de cima da tela */
 @media (min-width: 600px) and (max-width: 959px) {
@@ -355,3 +380,20 @@ html.v3 .c-deco-final { display: none; }
   html.v3 :is(.filtro, .c-abas-lista) { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
   html.v3 :is(.filtro, .c-abas-lista)::after { content: ""; flex: 0 0 36px; }
 }
+/* (a quinta rodada, textos: "'Ficou com outra dúvida?' vem antes das perguntas") nas dúvidas em acordeão e em índice, o
+   convite depois das perguntas (src/site/criativo/componentes.js, maisDepois): no computador, embaixo delas, na coluna
+   delas; a coluna do título continua presa no alto ao rolar, ao lado das perguntas e do convite */
+@media (min-width: 960px) {
+  html.v3 :is(.c-duv-grade, .c-duv-indice):has(> .c-faq-mais) { row-gap: 0; }
+  html.v3 :is(.c-duv-grade, .c-duv-indice) > .c-faq-mais { grid-column: 2; }
+  html.v3 :is(.c-duv-grade > .c-duv-lado, .c-duv-indice > .c-duv-nav):has(~ .c-faq-mais) { grid-row: 1 / span 2; }
+}
+/* O convite do Sobre depois da lista dos valores (src/site/criativo/componentes.js, ctaNoFim): a seção termina nele */
+html.v3 .c-sobre-fim { margin-top: clamp(28px, 3.5vw, 44px); }
+html.v3 .c-sobre--faixa .c-sobre-fim { max-width: var(--c-largura); margin-inline: auto; padding-inline: var(--g); }
+/* O convite embaixo da galeria (src/site/criativo/componentes.js, s.acao): na linha dos créditos, do outro lado; no
+   celular, embaixo deles */
+html.v3 .c-gal-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin-top: 20px; }
+html.v3 .c-gal-pe > .c-creditos { flex: 1 1 280px; margin: 0; }
+html.v3 .c-gal-pe > .c-gal-acao { margin: 0 0 0 auto; }
+@media (max-width: 599px) { html.v3 .c-gal-pe > .c-gal-acao { margin-left: 0; } }

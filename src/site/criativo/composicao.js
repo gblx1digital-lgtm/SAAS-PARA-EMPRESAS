@@ -49,6 +49,9 @@ const MEIA = 0.25;
 
 const NOMES_LADO = { direita: 'foto à direita', esquerda: 'foto à esquerda' };
 const NOMES_ARRANJO = { faixa: 'foto no alto', meio: 'foto entre o título e o texto', lado: 'foto ao lado do título' };
+// Com as peças 3, o "meio" põe o texto e os botões antes da foto (src/site/criativo-pecas3.css): a descrição que a
+// avaliação lê diz o que a página mostra
+const nomeDoArranjo = (arr, dna) => (arr === 'meio' && dna && Number(dna.pecas) >= 3 ? 'foto depois do texto e dos botões' : NOMES_ARRANJO[arr]);
 
 const temLado = (dobra) => Boolean(LADO_PADRAO[dobra]);
 const temArranjo = (dobra) => COM_ARRANJO.includes(dobra);
@@ -233,7 +236,7 @@ function troca(antes, depois, dobra) {
   const d = valores(dobra, depois);
   const partes = [];
   if (a.lado !== d.lado) partes.push(`no computador, ${NOMES_LADO[a.lado]} → ${NOMES_LADO[d.lado]}`);
-  if (a.celular !== d.celular) partes.push(`no celular, ${NOMES_ARRANJO[a.celular]} → ${NOMES_ARRANJO[d.celular]}`);
+  if (a.celular !== d.celular) partes.push(`no celular, ${nomeDoArranjo(a.celular, depois)} → ${nomeDoArranjo(d.celular, depois)}`);
   // O tom (só nos DNAs com o campo: os sites feitos antes ficam com o texto de sempre)
   if (depois && TONS_DOBRA.includes(depois.dobra_tom) && temTom(dobra) && tomDe({ ...antes, primeira_dobra: dobra }) !== depois.dobra_tom) {
     partes.push(`${NOMES_TOM[tomDe({ ...antes, primeira_dobra: dobra })]} → ${NOMES_TOM[depois.dobra_tom]}`);
@@ -249,7 +252,7 @@ function descricao(dna) {
   const v = valores(dna.primeira_dobra, dna);
   const tom = TONS_DOBRA.includes(dna.dobra_tom) && temTom(dna.primeira_dobra) ? NOMES_TOM[dna.dobra_tom] : '';
   const peca = PECAS_DOBRA.includes(dna.dobra_peca) ? NOMES_PECA[dna.dobra_peca] : '';
-  return [v.lado ? `${NOMES_LADO[v.lado]} no computador` : '', v.celular ? `no celular, ${NOMES_ARRANJO[v.celular]}` : '', tom, peca].filter(Boolean).join('; ');
+  return [v.lado ? `${NOMES_LADO[v.lado]} no computador` : '', v.celular ? `no celular, ${nomeDoArranjo(v.celular, dna)}` : '', tom, peca].filter(Boolean).join('; ');
 }
 
 /**

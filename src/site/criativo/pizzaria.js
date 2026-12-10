@@ -429,7 +429,7 @@ const SECOES = {
       valores: b.itens.length ? { titulo: b.titulo, itens: b.itens.map(v => ({ ico: icone(v.icone), titulo: v.titulo, texto: v.texto })) } : null,
       cta: convite(c, c.t.abertura.cta, 'btn btn-cor'),
       paralaxe: dna.movimento.estilo === 'nenhum' ? 0 : 0.06,
-      pecas: TK.comPecas(dna)
+      pecas: TK.comPecas(dna), ctaNoFim: TK.comPecas3(dna)
     }, it.desenho);
   },
   galeria(c, m, it, dna, x) {
@@ -443,7 +443,8 @@ const SECOES = {
       cab: { rotulo: c.t.galeria.rotulo || 'Galeria', titulo: c.t.galeria.titulo || 'Fotos da pizzaria' },
       fotos: fotos.map((f, i) => ({ botao: botao(f, i) })),
       creditos: autores.length ? `<p class="creditos c-creditos">Fotos do Google Maps, publicadas por: ${esc(autores.join(', '))}.</p>` : '',
-      setas: setasDoCarrossel('fotos')
+      setas: setasDoCarrossel('fotos'),
+      acao: TK.comPecas3(dna) ? convite(c, c.t.abertura.cta, 'btn btn-linha') : ''
     }, it.desenho);
   },
   pedido(c, m, it, dna, x) {
@@ -479,14 +480,15 @@ const SECOES = {
       acao: convite(c, c.t.abertura.cta, 'btn btn-cor btn-lg')
     });
   },
-  duvidas(c, m, it) {
+  duvidas(c, m, it, dna) {
     const t = c.t.perguntas;
     if (!t || !(t.itens || []).length) return '';
     return C.duvidas(m, {
       id: 'duvidas', titId: 'faq-tit', arte: it.arte, tom: it.tom, n: it.n,
       cab: { rotulo: t.rotulo || 'Dúvidas', titulo: t.titulo || 'Perguntas frequentes', texto: t.texto || '' },
       itens: t.itens,
-      mais: `<div class="faq-mais c-faq-mais rv"><p>Ficou com outra dúvida?</p>${P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' })}</div>`
+      mais: `<div class="faq-mais c-faq-mais rv"><p>Ficou com outra dúvida?</p>${P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' })}</div>`,
+      maisDepois: TK.comPecas3(dna)
     }, it.desenho);
   },
   localizacao(c, m, it, dna) {
@@ -583,7 +585,8 @@ function pagina(lead, opts = {}) {
   const infoDobra = [lugar ? `${icone('local')}<span>${esc(lugar)}</span>` : '', c.telefone ? `${icone('telefone')}<span>${esc(c.telefone)}</span>` : '', comoAtende ? `${icone(a.ico)}<span>${esc(comoAtende)}</span>` : ''].filter(Boolean);
   // Peças revistas pela avaliação de verdade: o horário de funcionamento só no cartão de localização (sem o "Aberto agora")
   // Peças 3: sem a etiqueta do lugar quando a abertura já fala do bairro ou da cidade (src/site/criativo/comum.js)
-  const lugarNoSelo = lugar && !(TK.comPecas3(dna) && CM.aberturaFalaDoLugar(c, t.abertura));
+  // (peças 3: sem o lugar quando a abertura já fala dele ou quando a faixa de cima do cabeçalho já o mostra)
+  const lugarNoSelo = lugar && !(TK.comPecas3(dna) && (cabecalho === 'faixa_info' || CM.aberturaFalaDoLugar(c, t.abertura)));
   const selos = [lugarNoSelo ? `<li>${icone('local')}<span>${esc(lugar)}</span></li>` : '', ...atende.slice(0, 2).map(f => `<li>${icone(f.icone)}<span>${esc(f.texto)}</span></li>`), TK.comPecas3(dna) ? '' : aberto(c)].filter(Boolean);
   const m = {
     ic: icone,

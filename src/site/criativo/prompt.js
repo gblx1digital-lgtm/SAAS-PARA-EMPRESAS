@@ -65,6 +65,7 @@ O site montado é avaliado no navegador, com capturas, testes e medições no ce
 - Um diferencial, uma vez: o mesmo adjetivo, diferencial ou expressão (por exemplo, "organizado", "pontual", "acolhedor", "dia a dia") aparece no máximo uma vez no site, e frases que serviriam para qualquer empresa do ramo ("da recepção à cadeira, tudo em ordem") não entram.
 - Numa seção, a lista (as facilidades, os itens, os destaques) não repete o que o parágrafo dela já disse (por exemplo, o estacionamento no parágrafo e de novo como a primeira facilidade): cada item traz uma informação nova da ficha.
 - Cada seção diz uma coisa nova: a mesma ideia ou o mesmo convite (por exemplo, "comece pela avaliação") aparece no máximo 2 vezes no site inteiro; o destaque de uma seção não repete o parágrafo dela; o texto do final não copia a frase da abertura.
+- Linhas vizinhas não dizem a mesma coisa: o subtítulo da abertura completa o título com outra informação da ficha, sem as palavras dele ("Navalha e toalha quente" e logo depois "Barba na navalha com toalha quente" diz duas vezes o mesmo); o texto de cada benefício e de cada passo traz o que o título não diz ("Crédito, débito e Pix" com "Aceitamos crédito, débito e Pix" não acrescenta nada); e nenhum benefício repete o que a abertura já disse (agendar, escolher quem atende).
 - O sistema já explica como agendar ou pedir (os passos e a confirmação): nos seus textos, não repita "escolha o atendimento, o dia e o horário"; convide com palavras próprias, e cada convite diferente do outro.
 - Quem atende: a ficha não diz quem atende nem o gênero dessa pessoa. Não escreva "o dentista", "a dentista" ou "o barbeiro" como a pessoa da casa: escreva "a equipe", "quem atende" ou "na avaliação" ("ir ao dentista", no geral, pode). Com o nome de uma pessoa no nome da empresa, use o gênero dela em todo o site.
 - Releia cada frase: quem faz cada ação, a concordância e a regência (a consulta cabe na rotina; quem atende não "cabe" nela), e a mesma palavra (ou da mesma família) não se repete em frases vizinhas ("hora marcada" e logo depois "o horário escolhido na hora").
@@ -431,6 +432,54 @@ function titulosDasSecoes(bruto, lead, nicho) {
   return { titulos, trocas };
 }
 
+// ─── Repetições entre linhas vizinhas (avisos) ────────────────────────────────
+// A avaliação de verdade desconta o texto que diz duas vezes a mesma coisa em linhas seguidas (a quinta rodada, textos
+// 8: o título e o subtítulo da abertura, o parágrafo e o destaque do Sobre, o título e o texto de um benefício). São
+// avisos: pedem uma reescrita, mas o site não deixa de sair por causa deles (src/ia.js).
+const PALAVRAS_VAZIAS = new Set(('a o as os e de da do das dos em no na nos nas num numa um uma uns umas com para pra por pelo pela pelos pelas que '
+  + 'se seu sua seus suas ao aos ou mais muito muita sem como ja so sao esta voce voces te lhe nosso nossa nossos nossas este esta '
+  + 'isso aqui bem tudo todo toda todos todas cada quem qual onde quando').split(' '));
+const palavrasDe = (s) => String(s || '').replace(/\*/g, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const deConteudo = (w) => w.length > 2 && !PALAVRAS_VAZIAS.has(w);
+// A mesma palavra ou da mesma família (as 5 primeiras letras: "afiada" e "afiado", "hora" e "horário")
+const mesmaFamilia = (a, b) => { const ra = a.slice(0, 5), rb = b.slice(0, 5); return ra === rb || (ra.length >= 4 && rb.startsWith(ra)) || (rb.length >= 4 && ra.startsWith(rb)); };
+/** As palavras do título: quantas (n), quantas o texto tem (achadas) e quantas palavras novas o texto traz (novas). */
+function sobreposicao(titulo, texto) {
+  const t = [...new Set(palavrasDe(titulo).filter(deConteudo))];
+  const x = palavrasDe(texto).filter(deConteudo);
+  return { n: t.length, achadas: t.filter(w => x.some(y => mesmaFamilia(w, y))).length, novas: new Set(x.filter(y => !t.some(w => mesmaFamilia(w, y)))).size };
+}
+/** O primeiro trecho de n palavras seguidas (2 delas de conteúdo) que está nos dois textos, ou ''. */
+function trechoEmComum(a, b, n = 4) {
+  const pa = palavrasDe(a);
+  const pb = ` ${palavrasDe(b).join(' ')} `;
+  for (let i = 0; i + n <= pa.length; i++) {
+    const g = pa.slice(i, i + n);
+    if (g.filter(deConteudo).length >= 2 && pb.includes(` ${g.join(' ')} `)) return g.join(' ');
+  }
+  return '';
+}
+/** Os avisos de repetição dos textos (o subtítulo e o título, o destaque e o parágrafo, o item e o título dele). */
+function repeticoesNosTextos(textos) {
+  const t = textos || {};
+  const avisos = [];
+  const ab = t.abertura || {};
+  const s = sobreposicao(ab.titulo, ab.subtitulo);
+  if (s.n >= 2 && s.achadas >= 2 && s.achadas / s.n >= 0.75) {
+    avisos.push(`O subtítulo da abertura repete as palavras do título ("${String(ab.titulo).replace(/\*/g, '')}"): escreva um subtítulo que complete o título com outra informação da ficha (o que a casa oferece, para quem, onde), sem as palavras dele.`);
+  }
+  const so = t.sobre || {};
+  const trecho = so.destaque && so.texto ? trechoEmComum(so.destaque, so.texto) : '';
+  if (trecho) avisos.push(`O destaque da seção sobre repete o parágrafo dela ("${trecho}"): o destaque traz uma informação da ficha que o parágrafo não diz.`);
+  for (const [k, nome] of [['beneficios', 'benefício'], ['passos', 'passo']]) {
+    for (const it of ((t[k] || {}).itens || [])) {
+      const x = sobreposicao(it && it.titulo, it && it.texto);
+      if (x.n >= 2 && x.achadas / x.n >= 0.75 && x.novas < 3) avisos.push(`O texto do ${nome} "${String(it.titulo).slice(0, 40)}" só repete o título dele: escreva o que o título não diz (como funciona, para quem, onde), com um fato da ficha.`);
+    }
+  }
+  return avisos;
+}
+
 /**
  * Os textos com o formulário de reserva: o site do motor novo não mostra o formulário (a IA deixa vazio), mas a
  * conferência de sempre o exige fora da odontologia. Só os campos vazios recebem os textos do projeto padrão.
@@ -446,7 +495,8 @@ function comFormulario(textos, lead, totalFotos) {
 /**
  * Confere a resposta: os textos, as fotos e a análise pela conferência de sempre (src/site/projeto.js: conferir, com
  * a direção de hoje preenchida depois pelo DNA) e os títulos das seções. Devolve { projeto, bruto (a direção criativa
- * crua, conferida depois com os fatos do nicho), problemas (os que pedem a reescrita dos textos), trocas }.
+ * crua, conferida depois com os fatos do nicho), problemas (os que pedem a reescrita dos textos), avisos (as
+ * repetições: pedem a reescrita, mas não barram o site), trocas }.
  */
 function conferirV3(json, lead = {}, { totalFotos = 0 } = {}) {
   const j = json || {};
@@ -464,7 +514,7 @@ function conferirV3(json, lead = {}, { totalFotos = 0 } = {}) {
   c.projeto.textos.titulos = t.titulos;
   // Os problemas falam dos campos deste pedido (as fotos ficam em fotos.itens)
   const problemas = c.problemas.map(p => p.replace(/direcao\.fotos/g, 'fotos.itens'));
-  return { projeto: c.projeto, bruto: k, problemas, trocas: t.trocas };
+  return { projeto: c.projeto, bruto: k, problemas, avisos: repeticoesNosTextos(c.projeto.textos), trocas: t.trocas };
 }
 
-module.exports = { SISTEMA_V3, GUIAS_V3, SISTEMA_V3_FOTOS2, GUIAS_V3_FOTOS2, REGRAS_FOTOS2, TITULOS_LIVRES, SCHEMA_V3, sistemaV3, guiaV3, pedidoV3, conferirV3, titulosDasSecoes };
+module.exports = { SISTEMA_V3, GUIAS_V3, SISTEMA_V3_FOTOS2, GUIAS_V3_FOTOS2, REGRAS_FOTOS2, TITULOS_LIVRES, SCHEMA_V3, sistemaV3, guiaV3, pedidoV3, conferirV3, titulosDasSecoes, repeticoesNosTextos };
