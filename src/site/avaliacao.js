@@ -30,7 +30,7 @@ const MAX_ANTES = 6;       // capturas de antes (as partes mudadas)
 
 // O que olhar em cada critério (as evidências novas: 3 celulares, tablet, seções, testes, uso medido e textos)
 const O_QUE = {
-  impacto: 'A primeira tela (360, 390 e 430 px, tablet e computador) prende a atenção? Foto ou composição forte, hierarquia clara (título, apoio e botão), cara de agência e não de modelo pronto. Abertura só com texto e cartõezinhos, sem força visual, não passa de 8.',
+  impacto: 'A primeira tela (360, 390 e 430 px, tablet e computador) prende a atenção? Foto ou composição forte, hierarquia clara (título, apoio e botão), cara de agência e não de modelo pronto. Abertura só com texto e cartõezinhos, sem força visual, não passa de 8. Sem foto boa da empresa, a abertura só tipográfica é a certa (a regra das fotos reais): avalie a força da tipografia, do contraste e das informações, sem descontar a falta de imagem. Desenho, ícone grande ou moldura vazia no lugar de foto é erro.',
   personalizacao: 'O site foi pensado para ESTE negócio: textos, seções, fotos, serviços e diferenciais reais da ficha. A composição (a primeira tela e as seções principais) é diferente da dos sites anteriores mostrados, e não um modelo com o nome trocado.',
   identidade: 'Paleta, fontes, fotos e elementos gráficos combinam entre si e com o negócio (cor da marca, clima da casa) e se mantêm coerentes do topo ao rodapé, no agendamento ou pedido e no painel.',
   mobile: 'No celular (360, 390 e 430 px): leitura fácil, títulos que cabem sem ocupar a tela inteira, botões grandes, nada cortado, sobreposto ou escondido, o botão principal na primeira tela, a barra do celular sem cobrir o conteúdo, e o agendamento ou pedido e o painel fáceis de usar.',
@@ -248,7 +248,7 @@ function pedido(lead, conf, pasta, { padrao = null, vizinhos = [], historico = n
   // (para conferir se o texto combina e se nada foi inventado a partir dela)
   if (fotos2) {
     const veem = require('./criativo/fotos').oQueSeVe(lead);
-    partes.push(`Fotos reais: este site usa só fotos da própria empresa, sem nenhuma imagem de banco ou ilustrativa (onde falta foto, a seção fica com tipografia, ícones e cor, de propósito: não desconte por isso). ${veem.length
+    partes.push(`Fotos reais: este site usa só fotos da própria empresa, sem nenhuma imagem de banco ou ilustrativa (onde falta foto, a seção fica só com tipografia e cor, de propósito: nada desenhado no lugar da foto, nem ícone grande, nem quadro reservado; não desconte por isso). ${veem.length
       ? `As fotos autorizadas pela empresa aparecem de verdade nas capturas. O que se vê em cada uma, pela análise da foto:\n${require('./criativo/fotos').textoDoQueSeVe(veem)}\nConfira se o texto de cada seção com foto combina com o que se vê nela. O que a página afirma a partir de uma foto e que a foto e a ficha não sustentam vai em "inventado". Desconte texto por cima de foto que ficou difícil de ler e foto repetida em mais de uma seção.`
       : 'Nenhuma foto autorizada pela empresa neste site.'}`);
   }

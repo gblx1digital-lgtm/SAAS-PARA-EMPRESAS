@@ -267,22 +267,26 @@ function trocar(texto, trocas, onde) {
   }, texto);
 }
 const REGRAS_FOTOS2 = `## Fotos reais da empresa
-- O site usa só fotos da própria empresa, cada uma uma vez só: as autorizadas pela empresa (você vê cada uma, e o pedido diz o que se vê nela) e as do Google (você não vê: só o tamanho, a orientação e quem publicou). Nada de imagem ilustrativa, foto de banco ou foto gerada: onde faltar foto, a seção fica com tipografia, ícones e cor.
+- O site usa só fotos da própria empresa, cada uma uma vez só: as autorizadas pela empresa (você vê cada uma, e o pedido diz o que se vê nela) e as do Google (você não vê: só o tamanho, a orientação e quem publicou). Nada de imagem ilustrativa, foto de banco, foto gerada, desenho (de dente, tesoura, pizza ou outro) ou foto de pessoa que não é da empresa.
+- Onde faltar foto, nada fica no lugar dela: nem ilustração, nem ícone grande, nem quadro reservado. A seção é desenhada só com tipografia, cor, filetes e espaço; ícones só pequenos, em botões e contatos. Não é preciso uma foto para cada serviço ou produto: com 3 fotos boas, use as 3 onde elas mais valem (a melhor na primeira dobra), e o resto da página vive da tipografia.
 - O sistema põe cada foto no lugar dela pela função que a empresa deu (o pedido diz qual): a capa na primeira dobra, a equipe no Sobre, a fachada na localização e o logotipo só nas cores, nunca como foto.
 - Texto por cima de foto só numa foto autorizada com um lado calmo: a primeira dobra "ponta", "cartao", "revista" ou "assimetrica", a seção com a foto de ponta a ponta e o texto num cartão ("faixa") e o final "foto" ou "cartao". Nunca sobre uma foto do Google: com a capa do Google, escolha uma primeira dobra com a foto ao lado do texto ("dividida", "moldura", "arco", "editorial", "panoramica", "letreiro" ou "colagem"). O sistema troca o desenho que não cabe.
 - Localização: no lugar do mapa desenhado, a foto da fachada autorizada; sem ela, o endereço em destaque e o botão que abre o mapa do Google.
 - O texto de uma seção com foto fala só do que se vê nas fotos autorizadas dela e dos fatos da ficha. Não invente serviços, características, equipamentos, prêmios ou benefícios a partir de uma foto, e não diga quem são as pessoas das fotos.
 - Com as cores do logotipo no pedido, a paleta parte delas: cor_marca é a cor mais forte do logotipo (o sistema confere o contraste e ajusta o tom quando precisa).`;
 const SISTEMA_V3_FOTOS2 = `${trocar(SISTEMA_V3, [
-  ['(a melhor foto da empresa, uma imagem ilustrativa onde o nicho tem, ou a composição tipográfica,', '(a melhor foto da empresa ou a composição tipográfica,'],
+  ['(a melhor foto da empresa, uma imagem ilustrativa onde o nicho tem, ou a composição tipográfica, que ganha uma ilustração do ramo e os grafismos da direção) e de um título com algo desta empresa. Nunca uma abertura só com texto e cartõezinhos.',
+    '(a melhor foto da empresa ou, sem foto boa, a composição só tipográfica: o título grande, as informações da empresa e os grafismos da direção, sem nada desenhado no lugar da foto) e de um título com algo desta empresa. Sem foto, a força vem da tipografia, do contraste e das informações.'],
   ['Nunca mexa nos selos "Imagem ilustrativa", nas etiquetas "exemplo",', 'Nunca mexa nos créditos das fotos do Google, nas etiquetas "exemplo",'],
-  ['(0 se nenhuma for boa: o sistema usa uma imagem ilustrativa ou a dobra tipográfica)', '(o pedido diz qual foto o sistema escolheu; 0 para a dobra tipográfica)']
+  ['(0 se nenhuma for boa: o sistema usa uma imagem ilustrativa ou a dobra tipográfica)', '(o pedido diz qual foto o sistema escolheu; 0 para a dobra tipográfica)'],
+  ['- "tipografica": sem foto da empresa: o título grande ao lado de um painel com uma ilustração do ramo desenhada pelo sistema (nas cores da direção, com os grafismos dos elementos), nunca uma foto. Boa quando não há foto forte.',
+    '- "tipografica": sem foto da empresa: só tipografia, com o título grande, as informações da empresa ao lado e os grafismos da direção ao fundo; nada desenhado no lugar da foto. Boa quando não há foto forte.']
 ], 'bloco comum')}\n\n${REGRAS_FOTOS2}`;
 const GUIAS_V3_FOTOS2 = {
   odontologia: trocar(GUIA_ODONTOLOGIA, [
     ['o texto educativo de cada tratamento, as imagens ilustrativas e o mapa.', 'o texto educativo de cada tratamento e a localização.'],
     ['- Sem foto boa do consultório, o sistema usa imagens ilustrativas de um banco licenciado, sempre com o selo "Imagem ilustrativa" e nunca no lugar do dentista, da equipe ou do consultório.',
-      '- O site usa só as fotos do próprio consultório: nenhuma imagem ilustrativa nem foto de banco. Sem foto, a seção fica com tipografia, ícones e cor (os momentos e os tratamentos ficam com ícones).'],
+      '- O site usa só as fotos do próprio consultório: nenhuma imagem ilustrativa nem foto de banco. Sem foto, a seção fica só com tipografia e cor: nada desenhado no lugar da foto (os momentos e os tratamentos ficam com o texto, numerados quando são passos).'],
     ['o selo "Imagem ilustrativa" em toda imagem do banco', 'só fotos da própria clínica, sem imagem de banco'],
     ['Sem foto boa do consultório, o sistema abre com uma imagem ilustrativa na composição pedida, ou escolha "tipografica".', 'Sem foto boa do consultório, escolha "tipografica".']
   ], 'guia da odontologia'),

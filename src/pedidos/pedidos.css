@@ -69,8 +69,6 @@
 .pd-item-btn:hover { border-color: var(--linha-forte); box-shadow: 0 18px 36px -26px rgba(0, 0, 0, .55); transform: translateY(-2px); }
 .pd-item-btn:active { transform: scale(.99); }
 .pd-item-btn:focus-visible { outline: 3px solid var(--cor-texto); outline-offset: 2px; }
-.pd-item-ico { display: grid; place-items: center; width: 52px; height: 52px; flex-shrink: 0; border-radius: 50%; background: var(--cor-suave); color: var(--cor-texto); }
-.pd-item-ico .ico { width: 26px; height: 26px; }
 .pd-item-txt { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
 /* A foto do sabor (só a autorizada pela pizzaria, quando a análise viu o sabor com clareza) */
 .pd-item-foto { width: 92px; height: 92px; flex-shrink: 0; overflow: hidden; border-radius: var(--r-sm); background: var(--alt); }
@@ -85,7 +83,6 @@
 .pd-item-btn:hover .pd-item-mais { background: var(--cor-hover); }
 .is-destaque .pd-item-btn { border-color: var(--cor-texto); box-shadow: inset 4px 0 0 var(--cor); }
 .pd-etq-destaque { background: var(--cor); color: var(--sobre-cor); }
-.pd-item-combo .pd-item-ico { background: var(--tinta); color: var(--fundo); }
 .is-off .pd-item-btn { cursor: not-allowed; opacity: .58; box-shadow: none; }
 .is-off .pd-item-btn:hover { transform: none; box-shadow: none; border-color: var(--linha); }
 .is-off .pd-item-preco { color: var(--suave); font-weight: 600; }
@@ -168,8 +165,6 @@
 /* ── Janela do produto (personalização) ───────────────────────────────────── */
 .pd-dlg-produto .ag-dlg-caixa { max-width: 640px; padding-bottom: 0; }
 .pd-dlg-cab { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 6px; }
-.pd-dlg-ico { display: grid; place-items: center; width: 52px; height: 52px; flex-shrink: 0; border-radius: 50%; background: var(--cor-suave); color: var(--cor-texto); }
-.pd-dlg-ico .ico { width: 26px; height: 26px; }
 .pd-dlg-cab .ag-dlg-tit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; }
 .pd-dlg-cab .ag-dlg-txt { margin: 0; }
 .pd-grupo { margin: 22px 0 0; padding: 0; border: 0; min-width: 0; }

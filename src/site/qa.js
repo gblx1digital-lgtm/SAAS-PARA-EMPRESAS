@@ -622,6 +622,9 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
         if (r.textoSobre.length) limitar('funcionalidades', 4, `Texto por cima de foto do Google ${onde}: ${r.textoSobre.slice(0, 3).join('; ')}.`, erros);
         if (r.repetidas.length) limitar(tela.largura < 700 ? 'mobile' : 'fluidez', 6, `A mesma foto em mais de um lugar ${onde}: ${r.repetidas.slice(0, 3).join(', ')}.`, erros);
         if (r.quebradas.length) limitar('desempenho', 6, `Foto autorizada não carregou ${onde}: ${r.quebradas[0]}`, erros);
+        // A regra das fotos reais: nada desenhado no lugar de foto e nenhum espaço guardado para foto que não existe
+        if (r.desenhos && r.desenhos.length) limitar('identidade', 6, `Desenho no lugar de foto ${onde}: ${r.desenhos.slice(0, 2).join('; ')}.`, erros);
+        if (r.reservados && r.reservados.length) limitar('impacto', 6, `Espaço guardado para foto que não existe ${onde}: ${r.reservados.slice(0, 2).join('; ')}.`, erros);
       } catch (e) {
         avisos.add(`As medições das fotos ${onde} falharam: ${String(e && e.message || e).slice(0, 100)}`);
       }

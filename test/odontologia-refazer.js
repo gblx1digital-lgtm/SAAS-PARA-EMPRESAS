@@ -7,7 +7,8 @@
  * - refeito: mesmo link, estrutura própria, mensagem reescrita e o histórico registra;
  * - a cópia volta quando a montagem falha, quando a IA não monta o projeto, quando o site novo sai com erro e depois de
  *   um reinício no meio; depois de uma dessas, não tenta de novo; falta de crédito ou limite: volta e tenta depois;
- * - no modo automático, o site antigo espera ser refeito antes de sair sozinho.
+ * - no modo automático, o site antigo espera ser refeito antes de sair sozinho (e, pela regra das fotos reais, nenhum
+ *   site do modelo de antes sai sozinho).
  */
 const fs = require('fs');
 const os = require('os');
@@ -131,8 +132,10 @@ const pausa = (ms) => new Promise(r => setTimeout(r, ms));
   check('sem o padrão: a aba Aprovar mostra quantos esperam (os 3 antigos, contando o que vai ser o padrão)', painel0.atual === null && painel0.esperando === 3, JSON.stringify(painel0));
   st.aprovarAntes = false;
   storage.save('settings');
-  check('modo automático: o site antigo espera ser refeito antes de sair sozinho (o do padrão novo sai)', !autosend.podeEnviar(a) && previa.pronta(a) && autosend.podeEnviar(nova),
-    `${autosend.podeEnviar(a)} ${previa.pronta(a)} ${autosend.podeEnviar(nova)}`);
+  // A regra das fotos reais (absoluta): nenhum site do modelo de antes sai sozinho, nem o do padrão novo da
+  // estrutura própria (ele não tem as fotos reais da empresa nem a marca de nada desenhado no lugar de foto)
+  check('modo automático: o site antigo espera ser refeito antes de sair sozinho; o do padrão novo, sem as fotos reais, também não sai', !autosend.podeEnviar(a) && previa.pronta(a) && previa.pronta(nova) && !previa.soFotosReais(nova) && !autosend.podeEnviar(nova),
+    `${autosend.podeEnviar(a)} ${previa.pronta(a)} ${previa.pronta(nova)} ${autosend.podeEnviar(nova)}`);
   st.aprovarAntes = true;
   storage.save('settings');
 

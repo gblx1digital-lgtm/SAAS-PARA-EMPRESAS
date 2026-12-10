@@ -1,0 +1,67 @@
+/* Só fotos reais (a marca dna.reais: src/site/criativo/tokens.js comReais). A regra absoluta da GBL: nada desenhado no
+   lugar de foto. Sem a foto, o item não guarda espaço para ela: o ícone grande, o quadro com as iniciais e a
+   ilustração da abertura saem (src/site/criativo/componentes.js e arte.js), e cada peça abaixo é redesenhada só com
+   tipografia, cor, filetes e espaço. Os passos, a linha do tempo e os diferenciais levam o número no lugar do ícone. */
+
+/* Lista editorial: sem foto, o texto ocupa a linha toda (a coluna da foto some) */
+html.v3 .c-ofl-item:not(:has(> .c-ofl-foto)) { grid-template-columns: 44px minmax(0, 1fr); }
+@media (min-width: 960px) { html.v3 .c-ofl-item:not(:has(> .c-ofl-foto)) { grid-template-columns: 96px minmax(0, 1fr); } }
+
+/* Cartões sem foto: o filete da cor no alto e o título maior, no lugar do quadro do ícone */
+html.v3 .c-ofc-item.sem-foto { border-top: 3px solid var(--t-acento); }
+html.v3 .c-ofc-item.sem-foto .c-ofc-corpo { padding-top: 24px; }
+html.v3 .c-ofc-item.sem-foto .c-item-tit { font-family: var(--c-f-tit); font-weight: var(--c-tit-peso); font-size: calc(clamp(1.2rem, 1.1rem + .4vw, 1.45rem) * var(--c-tit-escala)); letter-spacing: var(--c-tit-espaco); line-height: 1.2; }
+
+/* Destaque: a lista ao lado sem a coluna do ícone */
+html.v3 .c-ofd-item:not(:has(> .c-ofd-mini)) { grid-template-columns: minmax(0, 1fr); }
+
+/* Abas: a área sem foto fica numa coluna só, sem quadro reservado; os itens sem a coluna do ícone */
+html.v3 .c-aba-painel.sem-foto { grid-template-columns: minmax(0, 1fr); max-width: 880px; }
+html.v3 .c-aba-item:not(:has(> .c-aba-ico)) { grid-template-columns: minmax(0, 1fr); }
+
+/* Carrossel: o cartão sem foto é só texto, com o filete da cor no alto */
+html.v3 .c-car-item.sem-foto { border-top: 3px solid var(--t-acento); }
+html.v3 .c-car-item.sem-foto .c-car-corpo { padding-top: 26px; }
+html.v3 .c-car-item.sem-foto .c-item-tit { font-family: var(--c-f-tit); font-weight: var(--c-tit-peso); font-size: calc(clamp(1.25rem, 1.15rem + .5vw, 1.6rem) * var(--c-tit-escala)); letter-spacing: var(--c-tit-espaco); line-height: 1.18; }
+
+/* Mosaico: o bloco sem foto é um campo de cor na altura do texto (nada de área vazia no lugar da foto) */
+html.v3 .c-ofm-item.sem-foto { background: color-mix(in srgb, var(--t-acento) 9%, var(--t-cartao)); }
+@media (min-width: 960px) {
+  /* Sem nenhuma foto, as linhas do mosaico na altura do conteúdo (as alturas fixas eram para as fotos) */
+  html.v3 .c-ofm:not(:has(.c-ofm-foto)) { grid-auto-rows: auto; }
+  html.v3 .c-ofm:not(:has(.c-ofm-foto)) .c-ofm-1 { grid-row: span 1; }
+}
+html.v3 .c-ofm-item.sem-foto .c-ofm-corpo { padding: 26px 24px 24px; }
+html.v3 .c-ofm-item.sem-foto .c-item-tit { font-family: var(--c-f-tit); font-weight: var(--c-tit-peso); font-size: calc(clamp(1.25rem, 1.1rem + .6vw, 1.7rem) * var(--c-tit-escala)); letter-spacing: var(--c-tit-espaco); line-height: 1.15; }
+@media (min-width: 960px) { html.v3 .c-ofm-1.sem-foto .c-item-tit { font-size: calc(clamp(1.9rem, 1.5rem + 1.2vw, 2.6rem) * var(--c-tit-escala)); } }
+
+/* Tabela: sem a coluna do ícone (no celular, uma coluna; no computador, nome, descrição e ações) */
+html.v3 .c-oft:not(:has(.c-oft-ico)) > .c-oft-linha { grid-template-columns: minmax(0, 1fr); }
+html.v3 .c-oft:not(:has(.c-oft-ico)) > .c-oft-linha > :not(.c-oft-ico) { grid-column: 1; }
+@media (min-width: 768px) {
+  html.v3 .c-oft:not(:has(.c-oft-ico)) > .c-oft-linha { grid-template-columns: minmax(160px, 1fr) minmax(0, 1.6fr) auto; }
+  html.v3 .c-oft:not(:has(.c-oft-ico)) > .c-oft-linha > :not(.c-oft-ico) { grid-column: auto; }
+  html.v3 .c-oft:not(:has(.c-oft-ico)):not(:has(.od-trat-acoes)) > .c-oft-linha { grid-template-columns: minmax(160px, 1fr) minmax(0, 1.6fr); }
+}
+
+/* Linha do tempo: o número do passo no círculo (o número repetido no texto sai) */
+html.v3 .c-tempo-marca .c-marca-n { font: var(--c-tit-peso) .95rem/1 var(--c-f-tit); color: var(--t-destaque); font-variant-numeric: tabular-nums; }
+html.v3 .c-tempo-corpo > .c-tempo-n { display: none; }
+
+/* Passos e cartões do processo: o número em letra grande, sem o quadro do ícone */
+html.v3 .c-proc-ico.c-proc-num { display: block; width: auto; height: auto; margin-bottom: 12px; background: none; border-radius: 0; font: var(--c-tit-peso) calc(clamp(1.8rem, 1.5rem + 1vw, 2.4rem) * var(--c-tit-escala))/1 var(--c-f-tit); letter-spacing: var(--c-tit-espaco); color: var(--t-acento); font-variant-numeric: tabular-nums; }
+
+/* Os passos do convite: o número no círculo */
+html.v3 .c-conv-ico.c-conv-num { font: var(--c-tit-peso) .95rem/1 var(--c-f-tit); font-variant-numeric: tabular-nums; }
+
+/* Equipe sem retrato autorizado: nenhum quadro reservado; o nome em destaque e um filete da cor */
+html.v3 .c-eq-retratos .c-membro.sem-foto { padding: 22px 22px 24px; border: 1px solid var(--t-linha); border-top: 3px solid var(--t-acento); border-radius: var(--c-raio); background: var(--t-cartao); }
+html.v3 .c-eq-retratos .c-membro.sem-foto .c-membro-corpo { padding-top: 0; }
+html.v3 .c-eq-horiz .c-membro.sem-foto { grid-template-columns: minmax(0, 1fr); border-top: 3px solid var(--t-acento); }
+html.v3 :is(.c-eq-retratos, .c-eq-horiz) .c-membro.sem-foto .c-membro-nome { font-family: var(--c-f-tit); font-weight: var(--c-tit-peso); font-size: calc(clamp(1.3rem, 1.15rem + .6vw, 1.7rem) * var(--c-tit-escala)); letter-spacing: var(--c-tit-espaco); line-height: 1.15; }
+
+/* Sobre em colagem sem foto: o texto numa coluna só (sem a coluna da foto nem o bloco de cor atrás dela) */
+html.v3 .c-sobre-col.so-texto { grid-template-columns: minmax(0, 1fr); max-width: 880px; }
+
+/* A abertura só tipográfica: o quadradinho solto do grafismo sai (no celular, ele caía em cima do cartão de informações) */
+html.v3 .c-deco-tipo .c-deco-2 { display: none; }

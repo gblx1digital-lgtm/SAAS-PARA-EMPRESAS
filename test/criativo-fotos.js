@@ -18,7 +18,10 @@
  *    cada autorizada e o corretor (a capa só entre as autorizadas que servem de abertura; o foco da capa autorizada);
  * 8. O .zip do site oficial (só as autorizadas que a página usa, nada do Google, o registro da autorização no LEIA-ME,
  *    a pergunta "publicar sem fotos" sem nenhuma autorizada; sem a marca, como antes) e a miniatura do WhatsApp (a
- *    mesma foto da prévia do link, só autorizada; sem ela, nenhuma).
+ *    mesma foto da prévia do link, só autorizada; sem ela, nenhuma);
+ * 9. A regra das fotos reais (nada desenhado no lugar de foto: a marca reais) nos sites feitos antes dela: a marca em
+ *    todos com as fotos reais, a conferência de novo só no que o robô ainda pode mandar, uma vez só, e a trava do envio
+ *    automático. Nas páginas da parte 5, nenhum desenho no lugar de foto e o CSS da regra.
  * As fotos "autorizadas" aqui são dados e imagens geradas (nenhuma empresa real).
  */
 const fs = require('fs');
@@ -309,6 +312,13 @@ for (const nicho of Object.keys(BASE)) {
     const capa = escolha.capa ? escolha.fotos[escolha.capa - 1] : null;
     const problemas = [];
     if (dna.fotos !== 2) problemas.push('sem a marca fotos: 2');
+    // A regra das fotos reais: a marca reais, nada desenhado no lugar de foto (a ilustração da abertura, o quadro com as
+    // iniciais, o ícone no lugar da foto de um item, o ícone grande da janela do tratamento e as iniciais do dentista) e
+    // o CSS que redesenha as seções sem foto
+    if (Number(dna.reais) !== 1) problemas.push('sem a marca reais');
+    const desenho = html.match(/class="[^"]*\b(c-dobra-arte|c-com-arte|c-membro-tipo|c-ofl-ico|c-ofc-ico|c-ofc-mini|c-ofd-ico|c-ofd-mini|c-aba-sem|c-aba-ico|c-car-sem|c-ofm-ico|c-oft-ico|c-ico-tile|od-janela-ico|od-prof-fundo)\b/);
+    if (desenho) problemas.push(`desenho no lugar de foto (${desenho[1]})`);
+    if (!css.includes('Só fotos reais (a marca dna.reais')) problemas.push('sem o CSS da regra das fotos reais');
     if (/data-ilustrativa=|\/p\/arquivos\/od\/|assets\/ilustrativas\//.test(html)) problemas.push('imagem de banco');
     if (/Imagens? ilustrativas?/.test(html)) problemas.push('selo de imagem ilustrativa');
     // Nenhum texto sobre foto do Google: as seções com texto por cima só com foto autorizada com o lado calmo
@@ -658,6 +668,41 @@ async function secao8() {
   check('fotosDoZip: um site antigo sai com "todas" de fora (o mesmo caminho de antes)', exportador.fotosDoZip(sem).fora === 'todas' && exportador.fotosDoZip({ previa: { fotos: [] } }).fora.length === 0);
 }
 
+function secao9() {
+  console.log('\n9. A regra das fotos reais nos sites feitos antes dela');
+  const storage = require('../src/storage');
+  const previa = require('../src/previa');
+  const motorN = require('../src/site/criativo/motor');
+  const comM = motorN.LIGADOS;
+  const feito = (id, extra = {}) => {
+    const { lead } = montar('pizzaria', 'misturadas', id);
+    lead.id = `cf-regra-${id}`;
+    lead.status = 'novo';
+    delete lead.previa.projeto.criativo.reais; // como os sites feitos antes da regra
+    return Object.assign(lead, extra);
+  };
+  const naoEnviado = feito(901);
+  const enviado = feito(902, { contactedAt: AGORA.toISOString(), status: 'contatado' });
+  const aprovado = feito(903, { aprovacao: { em: AGORA.toISOString() } });
+  const comPedidos = feito(904);
+  comPedidos.previa.reconferir = { em: AGORA.toISOString(), motivo: 'pedidos' };
+  const semFotos2 = feito(905);
+  delete semFotos2.previa.projeto.criativo.fotos; // a odontologia com o banco de imagens, por exemplo
+  const todas = [naoEnviado, enviado, aprovado, comPedidos, semFotos2];
+  check('o site novo (montado com as fotos reais) já sai com a regra; os feitos antes, não',
+    previa.soFotosReais(montar('pizzaria', 'misturadas', 906).lead) && !todas.some(l => previa.soFotosReais(l)));
+  const n = previa.marcarSoFotosReais(todas);
+  const m = (l) => Number(l.previa.projeto.criativo.reais) === 1;
+  check('a mudança dos sites feitos antes: a marca em todos com as fotos reais (os enviados e os aprovados também: os desenhos saem da página)',
+    n === 4 && [naoEnviado, enviado, aprovado, comPedidos].every(m) && !m(semFotos2) && !previa.soFotosReais(semFotos2) && previa.soFotosReais(enviado), String(n));
+  check('a mudança: o robô confere de novo só o que ele ainda pode mandar (a marca reconferir), sem trocar a dos pedidos online',
+    naoEnviado.previa.reconferir && naoEnviado.previa.reconferir.motivo === 'fotos' && !enviado.previa.reconferir && !aprovado.previa.reconferir &&
+    comPedidos.previa.reconferir.motivo === 'pedidos' && (naoEnviado.previa.historico || []).some(h => /regra das fotos reais/.test(JSON.stringify(h))));
+  check('a mudança roda uma vez só', previa.marcarSoFotosReais([feito(907)]) === 0 && (storage.read('settings', {}).migracoes || {})[previa.SO_FOTOS_REAIS].empresas === 4);
+  check('a trava do envio automático: o site com a marca reconferir das fotos não sai sozinho', !previa.saiSozinho(naoEnviado) && comM.has('pizzaria'));
+}
+
+try { secao9(); } catch (e) { check('9. a regra das fotos reais nos sites feitos antes roda', false, e.stack); }
 secao8().catch(e => { check('8. o .zip e a miniatura rodam', false, e.stack); }).then(() => {
   console.log(`\n${ok} ok, ${falhas} falhas`);
   process.exit(falhas ? 1 : 0);

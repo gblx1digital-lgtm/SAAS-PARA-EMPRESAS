@@ -574,6 +574,8 @@ function pagina(lead, opts = {}) {
   const selos = [lugar ? `<li>${icone('local')}<span>${esc(lugar)}</span></li>` : '', ...atende.slice(0, 2).map(f => `<li>${icone(f.icone)}<span>${esc(f.texto)}</span></li>`), aberto(c)].filter(Boolean);
   const m = {
     ic: icone,
+    // A regra das fotos reais (dna.reais): nada desenhado no lugar de foto nas peças (src/site/criativo/componentes.js)
+    reais: TK.comReais(dna),
     cta: { href: destinoDoPedido(c), texto: textoDoConvite(c, t.abertura.cta), marca: MARCA, ico: a.ico },
     abertura: { rotulo: t.abertura.rotulo, titulo: t.abertura.titulo, subtitulo: t.abertura.subtitulo },
     secundario: secundario(c, dna, { sobreFoto: ['ponta', 'revista'].includes(dobra), itens: cardapio.length }),

@@ -780,9 +780,19 @@ async function montar(lead, { motivo }) {
     ...(escolha ? { reaisVistas: aprovadasAgora.map(f => f.id) } : {})
   };
   delete lead.aprovacao; // site novo: precisa de aprovação de novo
+  // Site novo: a marca de separado era da versão de antes (a regra das fotos reais separa o site antigo que o robô ainda
+  // não pode refazer; refeito, ele é avaliado de novo e volta a ser separado se não chegar ao padrão)
+  delete lead.separado;
   // Odontologia: a estrutura própria da clínica entra no projeto antes da primeira conferência. Motor novo: o DNA
   // conferido (sem IA, a primeira direção da lista curta), a direção de hoje que o acompanha e a estrutura pelo plano
   const est = ctxV3 ? motor.criar(lead, projeto, { bruto, ctx: ctxV3, origem }) : estruturar(lead, projeto);
+  // A regra das fotos reais: o site novo sai sempre do motor novo (só as fotos da empresa e nada desenhado no lugar de
+  // foto). Se a estrutura dele não montar, a montagem para aqui (o site fica com erro, e o robô monta de novo uma vez) em
+  // vez de sair a página de antes, com as imagens de banco e os desenhos
+  if (ctxV3 && !DNA.criativoDe(est.projeto)) {
+    const falhou = (est.eventos || []).find(ev => ev[0] === 'erro');
+    throw erro('estrutura', `${falhou ? falhou[1].replace(/ O site saiu com a página de sempre\.$/, '') : 'A estrutura do motor novo não foi montada.'} O site não sai com a página de antes (a regra das fotos reais).`);
+  }
   projeto = est.projeto;
   lead.previa.projeto = projeto;
   evento(lead, antes ? 'refeito' : 'criado', `${origem === 'ia' ? 'Projeto da IA' : 'Projeto padrão'}: ${pj.combinacao(projeto, lead)}`);
@@ -1052,6 +1062,12 @@ function iniciar() {
     marcarPedidosOnline();
   } catch (e) {
     console.error('[pedidos] a marca dos pedidos online nas pizzarias feitas antes falhou:', e.message);
+  }
+  // Uma vez só: os sites com as fotos reais feitos antes da regra perdem os desenhos no lugar de foto (marcarSoFotosReais)
+  try {
+    marcarSoFotosReais();
+  } catch (e) {
+    console.error('[fotos] a marca da regra das fotos reais nos sites feitos antes falhou:', e.message);
   }
   let mudou = false;
   const agoraIso = new Date().toISOString();
@@ -1756,6 +1772,47 @@ function marcarPedidosOnline(todas = leads.all()) {
   return n;
 }
 
+/**
+ * A regra das fotos reais (absoluta): o site do motor novo montado com as fotos reais da empresa (a marca fotos: 2, sem
+ * imagem de banco) e com a marca reais (nada desenhado no lugar de foto: src/site/criativo/tokens.js comReais).
+ */
+function soFotosReais(l) {
+  const dna = l && l.previa && l.previa.versao === 2 && l.previa.projeto ? DNA.criativoDe(l.previa.projeto) : null;
+  return Boolean(dna && dna.fotos === 2 && Number(dna.reais) >= 1);
+}
+
+/**
+ * Uma vez, ao iniciar (settings.migracoes.soFotosReaisV1): os sites com as fotos reais feitos antes da regra ganham a
+ * marca reais (a ilustração da abertura, os quadros com as iniciais e os ícones grandes no lugar de foto saem da página).
+ * Os que o robô ainda pode mandar (não enviados, sem a sua aprovação, sem mensagem editada por você, no ar e dentro da
+ * validade) ganham também a marca reconferir: a avaliação guardada é da página com os desenhos, e o robô confere de
+ * novo antes de qualquer envio. A marca reconferir que já existe (os pedidos online) fica.
+ */
+const SO_FOTOS_REAIS = 'soFotosReaisV1';
+function marcarSoFotosReais(todas = leads.all()) {
+  const s = storage.read('settings', {});
+  if (s.migracoes && s.migracoes[SO_FOTOS_REAIS]) return 0;
+  const em = new Date().toISOString();
+  let n = 0;
+  let conferir = 0;
+  for (const l of todas) {
+    const p = l.previa;
+    const dna = p && p.versao === 2 && p.projeto ? DNA.criativoDe(p.projeto) : null;
+    if (!dna || dna.fotos !== 2 || Number(dna.reais) >= 1) continue;
+    dna.reais = 1;
+    n++;
+    if (l.contactedAt || l.status !== 'novo' || l.aprovacao || (l.ia && l.ia.editada) || !valida(l) || desativada(l)) continue;
+    if (!p.reconferir) p.reconferir = { em, motivo: 'fotos' };
+    evento(l, 'qualidade', 'A regra das fotos reais: nada desenhado no lugar de foto (sem a ilustração da abertura, sem quadro com as iniciais e sem ícone grande no lugar da foto de um item). O robô confere o site de novo antes de qualquer envio.');
+    conferir++;
+  }
+  s.migracoes = { ...(s.migracoes || {}), [SO_FOTOS_REAIS]: { em, empresas: n, conferir } };
+  storage.save('settings');
+  storage.save('leads');
+  if (n) console.log(`[fotos] ${n} site(s) seguem a regra das fotos reais (nada desenhado no lugar de foto); ${conferir} voltam para o robô conferir de novo.`);
+  return n;
+}
+
 /** O próximo site com a marca reconferir para o ciclo de qualidade pelo robô (antes dos outros "refazer"), na cota do dia. */
 function proximaReconferir(fila = [], now = Date.now()) {
   if (refeitosHoje(now) >= refazerPorDia()) return null;
@@ -2113,9 +2170,12 @@ const separado = (l) => Boolean(l && l.separado);
  */
 function saiSozinho(l, now = Date.now()) {
   if (!pronta(l, now) || montando(l) || separado(l)) return false;
-  // A pizzaria que ganhou os pedidos online (marcarPedidosOnline) só sai sozinha depois de uma conferência nova (com o
-  // pedido testado no navegador): a marca sai quando ela é publicada
-  if (l.previa && l.previa.reconferir && l.previa.reconferir.motivo === 'pedidos') return false;
+  // A regra das fotos reais (absoluta): só sai sozinho o site com as fotos reais da empresa e nada desenhado no lugar de
+  // foto. O motor de antes, as imagens de banco e as peças com desenho ficam para o robô refazer ou para você
+  if (!soFotosReais(l)) return false;
+  // A pizzaria que ganhou os pedidos online (marcarPedidosOnline) e o site que perdeu os desenhos no lugar de foto
+  // (marcarSoFotosReais) só saem sozinhos depois de uma conferência nova: a marca sai quando ela é publicada
+  if (l.previa && l.previa.reconferir && ['pedidos', 'fotos'].includes(l.previa.reconferir.motivo)) return false;
   if (esperaPadraoNovo(l, now) || esperaMotorNovo(l, now) || esperaFotos(l, now) || esperaSuaAprovacao(l) || esperaQualidade(l, now) || parecidaDemais(l)) return false;
   return noPadrao(l);
 }
@@ -2495,7 +2555,7 @@ module.exports = {
   REFAZER_POR_DIA, refazerPorDia, refeitosHoje, esperaMotorNovo, proximaMotorNovo, painelMotor, refazerComMotor, limitesSemBanco,
   esperaNota, proximaNota, refazerComNota, melhorQue, RODADA_EXTRA,
   qualidade, versoes, esperaQualidade, proximaQualidade, qualidadePeloRobo, refazer, conferenciaGuardada,
-  conferenciaErrada, reconferirPeloRobo, marcarReconferir, proximaReconferir, RECONFERIR, CONF_ERRADA, marcarPedidosOnline, PEDIDOS_ONLINE,
+  conferenciaErrada, reconferirPeloRobo, marcarReconferir, proximaReconferir, RECONFERIR, CONF_ERRADA, marcarPedidosOnline, PEDIDOS_ONLINE, marcarSoFotosReais, SO_FOTOS_REAIS, soFotosReais,
   ESPERA_FOTOS_MS, fotosNovas, esperaFotos, proximaFotos, refazerComFotos, esperaSuaAprovacao, infoFotos,
   opcoesDaConferencia,
   // Envio automático só com site 100%

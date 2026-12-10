@@ -133,9 +133,10 @@ const ANGULOS = [-10, -5, 0, 5, 10];
 
 /**
  * Tem ilustração: a dobra tipográfica de um site com a marca das peças revistas, num nicho com desenho. dobra: a que
- * o adaptador monta (ele troca pela tipográfica a dobra que pede foto quando não há foto boa).
+ * o adaptador monta (ele troca pela tipográfica a dobra que pede foto quando não há foto boa). Nunca nos sites com a
+ * regra das fotos reais (dna.reais): ali nada é desenhado no lugar de foto, e a abertura sem foto é só tipografia.
  */
-const temArte = (dna, dobra) => Boolean(TK.comPecas(dna) && (dobra || dna.primeira_dobra) === 'tipografica' && DESENHOS[dna.nicho]);
+const temArte = (dna, dobra) => Boolean(TK.comPecas(dna) && !TK.comReais(dna) && (dobra || dna.primeira_dobra) === 'tipografica' && DESENHOS[dna.nicho]);
 
 /**
  * O painel da ilustração (HTML), ou '' quando o site não tem (sem a marca, outra primeira dobra ou nicho sem desenho).

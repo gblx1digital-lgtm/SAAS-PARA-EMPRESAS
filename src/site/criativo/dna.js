@@ -209,6 +209,11 @@ function normalizar(bruto = {}, ctx = {}) {
     // e sem texto por cima de foto do Google; src/site/fotos-vivo.js comFotosReais). Só nos sites montados com a escolha
     // nova; os feitos antes não têm a marca e ficam como estavam
     ...(ctx.fotos2 ? { fotos: 2 } : {}),
+    // Só fotos reais (a regra absoluta da GBL): nada desenhado no lugar de foto. Sem a ilustração da abertura
+    // tipográfica, sem quadro com iniciais no lugar do retrato e sem ícone grande no lugar da foto de um item; a seção
+    // sem foto é redesenhada só com tipografia (src/site/criativo-reais.css; tokens.comReais). Vem com as fotos reais;
+    // os sites feitos antes ganham a marca na mudança de previa.marcarSoFotosReais
+    ...(ctx.fotos2 ? { reais: 1 } : {}),
     // Pizzaria: os pedidos online (src/pedidos: o cardápio com o carrinho, a finalização, o acompanhamento e o painel de
     // pedidos). Os sites feitos antes não têm a marca e ficam como estavam (a correção da metodologia nova põe a marca)
     ...(ctx.nicho === 'pizzaria' ? { pedidos: 1 } : {}),

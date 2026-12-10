@@ -136,6 +136,8 @@ function contexto(lead, { base = '', agora = new Date(), modo = 'demo', rotas, a
   let banco = null;
   return {
     l, pv, projeto, t, d, acao, at: pj.ACAO_TXT[acao], seg, n, oficial, r, base, agora, fotos2,
+    // A regra das fotos reais (dna.reais): nada desenhado no lugar de foto nas peças da odontologia que o motor novo usa
+    reais: Boolean(projeto.criativo && Number(projeto.criativo.reais) >= 1),
     fotos, usaveis, capa, fotoSobre, galeria, wa, telefone: l.phone || '', tel: digitos ? `tel:+55${digitos}` : '',
     mapa: seguro(l.mapsUrl), endereco: l.address || [l.bairro, l.city, l.uf].filter(Boolean).join(', '),
     insta: seguro(intel.instagramOf(l)), horario, hoje, hojeLinha: hoje ? horario.find(h => h.dia.toLowerCase().startsWith(hoje)) : null,

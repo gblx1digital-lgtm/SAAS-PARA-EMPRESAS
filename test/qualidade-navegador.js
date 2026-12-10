@@ -51,6 +51,9 @@ const TEMPO = 420000; // o máximo da conferência do motor novo no sistema (src
 
 const BOA = { nicho: 'barbearia', ...BB.leadDe(BB.CASOS.find(c => c.id === 'classica-dividida')) };
 const RUIM = { nicho: 'pizzaria', ...PZ.leadDe(PZ.CASOS.find(c => c.id === 'artesanal-dividida')) };
+// Os defeitos de propósito vão no formulário do pedido pelo WhatsApp: a pizzaria sem os pedidos online (como as feitas
+// antes deles, que continuam com o formulário)
+delete RUIM.lead.previa.projeto.criativo.pedidos;
 
 async function subir() {
   const { Jimp } = require('jimp');

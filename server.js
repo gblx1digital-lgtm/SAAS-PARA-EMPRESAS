@@ -239,9 +239,14 @@ function leadDaAgenda(req, res) {
   if (previa.desativada(lead)) { res.status(410).type('html').send(previa.paginaDesativada(lead)); return null; }
   return lead;
 }
-app.get('/p/:slug/agendar', previaLimiter, (req, res) => {
+app.get('/p/:slug/agendar', previaLimiter, async (req, res) => {
   const lead = leadDaAgenda(req, res);
-  if (lead) res.type('html').send(agendaPaginas.paginaAgendar(lead));
+  if (!lead) return;
+  // As fotos do Google ao vivo, como na página do site: a que não está disponível agora (o limite do dia, o Google sem
+  // resposta) sai da página em vez de virar um bloco cinza no lado da agenda (a regra das fotos reais)
+  let vivo = lead;
+  try { vivo = (await aoVivo(req, lead)).lead; } catch (e) { vivo = fotosVivo.semFotos(lead, 'google'); }
+  res.type('html').send(agendaPaginas.paginaAgendar(vivo));
 });
 // O painel do dono: o da agenda (barbearia e consultório) ou o de pedidos (pizzaria com os pedidos online)
 app.get('/p/:slug/painel', previaLimiter, (req, res) => {

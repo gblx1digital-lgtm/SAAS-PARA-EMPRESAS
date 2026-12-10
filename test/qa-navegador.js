@@ -28,6 +28,7 @@ process.env.DATA_DIR = DATA_DIR;
 const qa = require('../src/site/qa');
 const QO = require('../src/site/qa-odontologia');
 const revisao = require('../src/site/revisao');
+const QF = require('../src/site/qa-fotos');
 
 const CHROMIUM = qa.caminhoChromium();
 if (!CHROMIUM) {
@@ -133,6 +134,42 @@ const COMPUTADOR = { largura: 1440, altura: 900, movel: false };
   try {
     const grande = await foto(1600, 1200);
     const pequena = await foto(300, 200);
+
+    // ─── 0. A regra das fotos reais: nada desenhado no lugar de foto (src/site/qa-fotos.js) ─────────────
+    const fotosDe = async (html, tela) => {
+      const page = await browser.newPage();
+      await page.setViewport({ width: tela.largura, height: tela.altura, deviceScaleFactor: 1, isMobile: tela.movel, hasTouch: tela.movel });
+      await page.setContent(html, { waitUntil: 'load' });
+      const r = await QF.medir(page);
+      await page.close();
+      return r;
+    };
+    const ico = (w) => `<svg class="ico" width="${w}" height="${w}" viewBox="0 0 20 20"><path d="M2 2h16v16H2z"/></svg>`;
+    const limpa = `<!doctype html><html class="v3"><head><style>body{margin:0;font:16px/1.5 sans-serif}.card{padding:20px;border:1px solid #ccc;border-top:3px solid #c33;background:#fff;margin:10px}figure{margin:0}img{display:block;width:100%;max-width:420px;height:auto}.n{font:700 32px/1 serif;color:#c33}.deco{position:absolute;inset:0;pointer-events:none}.deco span{position:absolute;right:0;top:0;width:300px;height:300px;border:1px solid #ccc;border-radius:50%}</style></head><body>
+      <header><a href="#" class="logo" style="display:grid;place-items:center;width:44px;height:44px;background:#222;color:#fff">AB</a></header><main>
+      <section data-c="dobra:tipografica" style="position:relative;min-height:300px"><div class="hero-deco c-deco deco"><span></span></div><h1>Corte e barba na hora marcada</h1><p>Texto da abertura.</p><a class="btn" href="#">Agendar ${ico(20)}</a></section>
+      <section data-c="oferta:cartoes"><div class="card"><h3>Corte</h3><p>Laterais e topo na tesoura.</p><a href="#">Agendar ${ico(20)}</a></div><div class="card"><h3>Barba</h3><p>Na navalha.</p></div></section>
+      <section data-c="sobre:lado"><figure class="c-foto"><img src="${grande}" alt="Foto 1 da barbearia"></figure></section>
+      <section data-c="processo:numerado"><ol><li><span class="c-proc-ico c-proc-num n">01</span><h3>Escolha o serviço</h3></li><li><span class="c-proc-ico c-proc-num n">02</span><h3>Escolha o horário</h3></li></ol></section>
+      <section data-c="local:compacta"><div class="c-mapa-end"><span class="c-mapa-end-ico" style="display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#c33">${ico(26)}</span><p>Rua das Flores, 120</p></div></section>
+      </main><footer><span style="display:grid;place-items:center;width:80px;height:80px;background:#333;color:#fff">AB</span></footer></body></html>`;
+    const desenhada = `<!doctype html><html class="v3"><head><style>body{margin:0;font:16px/1.5 sans-serif}figure{margin:0}</style></head><body><main>
+      <section data-c="dobra:tipografica"><div class="c-dobra-arte c-arte-pizzaria" aria-hidden="true"><svg width="420" height="300" viewBox="0 0 420 300"><circle cx="210" cy="150" r="120" fill="#c33"/></svg></div><h1>Massa fininha</h1></section>
+      <section data-c="equipe:retratos"><div class="c-membro-foto c-membro-tipo" style="width:220px;height:220px;background:#eee;display:grid;place-items:center" aria-hidden="true"><span style="font-size:48px">HP</span></div><h3>Dra. Helena</h3></section>
+      <section data-c="oferta:mosaico"><div style="width:180px;height:180px;background:#f0e0d0;display:grid;place-items:center">${ico(44)}</div><h3>Calabresa</h3></section>
+      <section data-c="sobre:lado"><figure class="c-foto" style="width:320px;height:220px;background:#ddd"></figure><p>Sobre a casa.</p></section>
+      <section data-c="galeria:grade"><div style="width:140px;height:140px;background:#ccc;font-size:56px;display:grid;place-items:center">P</div></section>
+      </main></body></html>`;
+    for (const tela of [CELULAR, COMPUTADOR]) {
+      const ok0 = await fotosDe(limpa, tela);
+      check(`fotos reais (${tela.largura} px): a página só com texto, a foto real, os ícones dos botões, o número dos passos, o pino do endereço e o grafismo de fundo passa`,
+        !ok0.desenhos.length && !ok0.reservados.length && !ok0.banco.length, JSON.stringify({ d: ok0.desenhos, r: ok0.reservados }));
+      const ruim0 = await fotosDe(desenhada, tela);
+      const tem = (re) => ruim0.reservados.some(x => re.test(x));
+      check(`fotos reais (${tela.largura} px): a ilustração da abertura, as iniciais no lugar do retrato, o ícone no lugar da foto, a moldura sem foto e a letra num quadro são apontados`,
+        ruim0.desenhos.some(x => /ilustração da abertura/.test(x)) && tem(/iniciais no lugar do retrato/) && tem(/só com um ícone/) && tem(/moldura de foto sem foto/) && tem(/só com a letra "P"/),
+        JSON.stringify({ d: ruim0.desenhos, r: ruim0.reservados }));
+    }
 
     // ─── 1. Página boa: nenhum problema e nenhum aviso ──────────────────────
     const boa = { 360: await medirHtml(browser, paginaBoa(grande), CELULAR), 1440: await medirHtml(browser, paginaBoa(grande), COMPUTADOR) };

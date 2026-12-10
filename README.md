@@ -847,7 +847,7 @@ O que é de estrutura o sistema corrige sozinho e confere de novo, sem gastar IA
 
 Sem foto boa da clínica, o site usa o **banco de imagens ilustrativas** que já vem no sistema: 37 fotos do Pexels (uso comercial liberado, sem custo), escolhidas e conferidas uma a uma, em `src/site/ilustrativas/odontologia/`. Nenhuma visita ao site chama o Pexels.
 
-**Nos sites novos, com as fotos reais** (veja [Fotos reais nos sites](#fotos-reais-nos-sites)), o banco não entra: sem foto boa da clínica, os momentos e os tratamentos ficam com ícones e tipografia. O robô refaz as demonstrações ainda não enviadas que usam o banco. As regras abaixo valem para os sites feitos antes:
+**Nos sites novos, com as fotos reais** (veja [Fotos reais nos sites](#fotos-reais-nos-sites)), o banco não entra: sem foto boa da clínica, os momentos e os tratamentos ficam só com tipografia. O robô refaz as demonstrações ainda não enviadas que usam o banco. As regras abaixo valem para os sites feitos antes:
 - **Sempre com o selo "Imagem ilustrativa"** no canto da foto. O rodapé avisa: "Imagens ilustrativas: banco Pexels. Elas não mostram o consultório, a equipe nem resultados de tratamento."
 - **Onde nunca aparecem:** no lugar do dentista ou da equipe, na galeria **Estrutura** e como resultado de tratamento. Os cartões de estética (clareamento, lentes, facetas) só mostram objetos, como a escala de cor. Quando a empresa tem o nome de um dentista, nenhuma ilustrativa mostra um profissional, para ninguém achar que é ele.
 - **Ficaram de fora na escolha:** antes e depois, boca aberta de perto, procedimento, marca e texto na foto.
@@ -1078,14 +1078,34 @@ Os sites novos dos 3 nichos do motor novo (odontologia, barbearia e pizzaria) mo
 
 **Como o site usa as fotos:**
 - **A IA vê só as autorizadas** (uma cópia pequena, sem os dados da câmera), com o que a análise viu em cada uma. Ela escreve só o que dá para ver na foto e o que está na ficha. As fotos do Google vão só como dados (tamanho e orientação).
-- **A abertura** usa a melhor foto autorizada deitada (1000 px ou mais e nota 6 ou mais), com o texto por cima só no lado calmo da foto. Com foto do Google, a foto fica ao lado do texto, nunca por baixo dele. Sem foto boa, a abertura é tipográfica, com a ilustração do ramo.
+- **A abertura** usa a melhor foto autorizada deitada (1000 px ou mais e nota 6 ou mais), com o texto por cima só no lado calmo da foto. Com foto do Google, a foto fica ao lado do texto, nunca por baixo dele. Sem foto boa, a abertura é só tipográfica: o título grande, as informações da empresa e os grafismos da direção, sem nada desenhado no lugar da foto.
 - **Cada foto no seu lugar**, pela função que a análise deu (você pode trocar na ficha): a equipe no "sobre", os serviços nos cortes da barbearia, a estrutura no ambiente e a fachada na localização. O logotipo não entra na galeria: ele dá até 3 cores para o site, com o contraste conferido.
-- **Odontologia:** sem imagens do banco. Os momentos e os tratamentos sem foto ficam com ícones e tipografia.
+- **Odontologia:** sem imagens do banco. Os momentos e os tratamentos sem foto ficam só com tipografia (numerados quando são passos).
 - **Localização:** a foto da fachada autorizada. Sem ela, o endereço e o botão do mapa.
 - **Formato:** WebP em 480, 800 e 1200 px (`srcset`), com largura e altura. A foto da abertura carrega primeiro e as outras, quando aparecem na tela.
 - **Prévia do link** (WhatsApp e redes sociais): a foto da abertura autorizada. Sem ela, a prévia sai sem imagem. A mensagem do WhatsApp leva a mesma foto como miniatura (192 px). Foto do Google nunca vai na prévia nem na miniatura.
 - **Foto removida ou desaprovada** depois sai do site na hora, sem imagem quebrada.
 - **A conferência** confere o crédito em cada foto do Google, nenhum texto por cima delas, nenhuma foto de banco e nenhuma repetida. Ela também passa pelo site uma vez sem as fotos do Google, para provar que o desenho se sustenta sem elas. A avaliação confere se cada texto combina com o que se vê na foto.
+
+### A regra absoluta: só fotos reais, nada desenhado no lugar de foto
+
+Nenhum site da GBL usa imagem ilustrativa, foto de banco, foto gerada, desenho (de dente, tesoura, pizza ou outro) ou foto de pessoa que não é da empresa. Onde falta foto, **nada fica no lugar dela**: a seção é redesenhada só com tipografia, cor, filetes e espaço. Ícones, só pequenos, em botões, menus e contatos.
+
+**No motor (todos os sites novos dos 3 nichos):** a marca `reais` no DNA (vem com as fotos reais) tira da página:
+- a ilustração da abertura tipográfica (a pizza, a tesoura e o dente desenhados): sem foto boa, a abertura é só tipografia;
+- o quadro com as iniciais no lugar do retrato do profissional (a equipe vira cartões só de texto) e as iniciais gigantes atrás do cartão do dentista;
+- o ícone no lugar da foto de um item (os cartões, o carrossel, o mosaico, as abas, a lista e a tabela de serviços, tratamentos e sabores), o ícone grande da janela "Conhecer" de cada tratamento e a coluna de foto vazia do "sobre" em colagem;
+- nos passos, na linha do tempo e nos diferenciais, o número no lugar do ícone;
+- no cardápio do pedido online, o ícone de pizza no lugar da foto do sabor: sem foto real do sabor, o item mostra o nome, a descrição, o preço e o botão;
+- as instruções da IA e do avaliador falam a mesma coisa: com 3 fotos boas, use as 3 onde elas mais valem, e a abertura sem foto é tipográfica, sem desconto por isso.
+
+**Na conferência (bloqueia a aprovação):** nas fotos reais, a conferência aponta como **erro** (o site não sai) qualquer desenho grande na página, a ilustração da abertura, o quadro com iniciais, o ícone no lugar de foto, a moldura de foto sem foto e o quadro que só mostra um ícone ou uma letra, no celular, no computador e na passada sem as fotos do Google. Continuam valendo as de antes: nenhuma imagem de banco, o crédito em cada foto do Google, nenhum texto por cima delas, nenhuma foto repetida e nenhuma quebrada.
+
+**No envio automático:** só sai sozinho o site com as fotos reais e a marca `reais`. O site do motor de antes, o de imagens de banco e o de desenhos ficam para o robô refazer (ou para você), e o site novo cuja estrutura não monta fica com erro (o robô monta de novo), em vez de sair com a página de antes.
+
+**Os sites feitos antes da regra:** uma vez, ao iniciar, todos os sites com as fotos reais ganham a marca (os desenhos saem da página, inclusive nos já enviados). Os que o robô ainda pode mandar (não enviados, sem a sua aprovação, sem mensagem editada) voltam para ele conferir e avaliar de novo antes de qualquer envio, e a ficha avisa. Os sites com imagens de banco continuam na fila do "refazer com as fotos reais" e não saem sozinhos.
+
+**Página de agendamento:** as fotos do Google entram ao vivo, como no site: a que não está disponível no momento sai da página, em vez de virar um bloco cinza. (Num caso raro, a foto ainda pode virar um bloco cinza: quando o limite do dia acaba, ou o Google falha, entre a página abrir e a foto carregar.)
 
 **O site oficial (.zip):**
 - leva só as fotos autorizadas que a página usa, nos tamanhos que ela pede (`fotos/<id>-<largura>.webp`), já sem os dados da câmera e da localização, e nenhuma foto do Google;
@@ -1183,7 +1203,7 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
   - o `test/fotos-google.js` confere as fotos do Google ao vivo, com um Google simulado: os campos pedidos, o redirecionamento, a conferência sem custo, os robôs, o nome de foto vencido, o limite do dia, nada guardado no disco, o crédito, a CSP, o WhatsApp sem miniatura e a limpeza feita uma vez só;
   - o `test/fotos-reais.js` confere as fotos autorizadas: formatos e recusas (inclusive HEIC), limites, a foto regravada sem EXIF nem GPS, os tamanhos, a nitidez, as repetidas, as regras da análise (com a IA simulada), as permissões dos arquivos e a fila;
   - o `test/fotos-dono.js` confere a página do dono com um servidor de verdade: link vencido, trocado e cancelado, envio de outra origem, os limites, o noindex e as rotas do painel;
-  - o `test/criativo-fotos.js` confere os sites com as fotos reais nos 3 nichos, em 6 casos (nenhuma foto, só do Google, só autorizadas, misturadas, muitas e poucas ou ruins): a escolha e a capa, nenhuma foto de banco, nenhum texto por cima de foto do Google, nenhuma foto repetida, o WebP com `srcset`, a prévia do link, as cores do logotipo com contraste, o .zip só com as autorizadas e o registro no LEIA-ME, o "publicar sem fotos", a miniatura do WhatsApp e, sem a marca, as páginas de sempre;
+  - o `test/criativo-fotos.js` confere os sites com as fotos reais nos 3 nichos, em 6 casos (nenhuma foto, só do Google, só autorizadas, misturadas, muitas e poucas ou ruins): a escolha e a capa, nenhuma foto de banco, nenhum texto por cima de foto do Google, nenhuma foto repetida, o WebP com `srcset`, a prévia do link, as cores do logotipo com contraste, o .zip só com as autorizadas e o registro no LEIA-ME, o "publicar sem fotos", a miniatura do WhatsApp, a regra das fotos reais (nada desenhado no lugar de foto em nenhuma das páginas, a marca nos sites feitos antes, uma vez só, e a trava do envio automático) e, sem a marca, as páginas de sempre;
   - o `test/fotos-refazer.js` confere o robô que refaz com as fotos reais: quem espera e em que ordem, a cota dividida com os outros "refazer", a espera de 30 minutos e o limite de 1 vez por dia das fotos novas, o site já enviado só com foto do dono, a cópia que volta (falha, projeto padrão, site com erro e reinício no meio), o envio automático esperando a sua aprovação e os dados da ficha;
   - o `test/gbp.js` confere a importação do Perfil da Empresa com um Google simulado: o PKCE, nenhum acesso guardado, o Place ID diferente recusado, o papel sem permissão recusado, nunca as fotos dos clientes e o acesso cancelado no fim.
 - O `test/consultorio-oficial.js` confere a versão oficial do consultório, também com um servidor de verdade:
@@ -1198,7 +1218,7 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
 Para testar o agendamento e o painel num navegador de verdade, no celular e no computador (usa o mesmo Chromium da conferência):
 - barbearia: a demonstração (`test/agenda-navegador.js`) e a versão oficial (`test/oficial-navegador.js`: duas abas disputando o mesmo horário, internet caindo, login e painel do dono);
 - odontologia: a demonstração (`test/odontologia-navegador.js`), os módulos da estrutura própria (`test/odontologia-modulos-navegador.js`: abas e carrossel com clique e teclado, fotos e selos, botão na primeira dobra, movimento reduzido, de 360 a 1440 px) e a versão oficial (`test/consultorio-navegador.js`: o paciente nos dois tipos de confirmação, o consultório confirma e recusa no painel e o paciente vê a resposta, a resposta que se perde no caminho, duas abas disputando o mesmo horário);
-- a conferência completa dos sites (`test/qa-navegador.js`), com as medições da odontologia;
+- a conferência completa dos sites (`test/qa-navegador.js`), com as medições da odontologia e a regra das fotos reais (a página só com texto e foto real passa; a ilustração, as iniciais, o ícone no lugar de foto, a moldura vazia e a letra num quadro são apontados);
 - as evidências da conferência nova (`test/qualidade-navegador.js`: um site bom e um com defeitos de propósito, que perde nota na evidência certa) e o painel da metodologia nova (`test/qualidade-painel-navegador.js`: notas, rodadas, antes e depois, evidências, os botões, os separados, o relatório da qualidade, o freio e os sites corrigidos ou refeitos por dia, no computador e no celular);
 - a direção criativa (`test/criativo-navegador.js`): cada cabeçalho e cada primeira dobra de 360 a 1920 px, a página inteira, o teclado, o movimento reduzido e o estilo exclusivo, nas clínicas, nas barbearias e nas pizzarias (o pedido pelo formulário, com entrega ou retirada);
 - as fotos do Google ao vivo (`test/fotos-google-navegador.js`: as prévias dos 3 nichos com o crédito em 360 e 1440 px, sem deslocar o desenho, sem imagem quebrada e com o Google fora do ar) e as fotos autorizadas (`test/fotos-reais-navegador.js`: o bloco da ficha no computador e no celular e a página do dono no celular);

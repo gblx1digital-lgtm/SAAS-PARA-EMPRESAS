@@ -186,7 +186,9 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
     previa.esperaPadraoNovo(a) && !previa.esperaPadraoNovo(b) && previa.info(a).esperaMotor === false);
   st.aprovarAntes = false;
   storage.save('settings');
-  check('motor desligado, modo automático: o envio segue as regras de hoje (o site do padrão da semana passada sai)', autosend.podeEnviar(b) && !autosend.podeEnviar(a));
+  // A regra das fotos reais (absoluta): com o motor desligado, nenhum site do modelo de antes sai sozinho (nem o do padrão
+  // da semana passada: ele não tem as fotos reais da empresa nem a marca de nada desenhado no lugar de foto)
+  check('motor desligado, modo automático: pela regra das fotos reais, nenhum site do modelo de antes sai sozinho', !autosend.podeEnviar(b) && !autosend.podeEnviar(a) && previa.pronta(b) && !previa.soFotosReais(b));
   st.aprovarAntes = true;
   storage.save('settings');
 

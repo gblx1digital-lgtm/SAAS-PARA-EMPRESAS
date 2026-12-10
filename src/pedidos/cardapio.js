@@ -101,8 +101,8 @@
     var desc = p.descricao || ing;
     return '<li class="pd-item' + (off ? ' is-off' : '') + (p.destaque ? ' is-destaque' : '') + '" data-busca="' + esc(P.semAcento(p.nome + ' ' + desc + ' ' + ing)) + '">' +
       '<button class="pd-item-btn" type="button" data-acao="produto" data-tipo="' + (p.tipo === 'pizza' ? 'pizza' : 'outro') + '" data-id="' + esc(p.id) + '"' + (off ? ' aria-disabled="true"' : '') + '>' +
-      (p.foto ? '<span class="pd-item-foto"><img src="' + esc(p.foto.src) + '" srcset="' + esc(p.foto.srcset) + '" sizes="96px" width="' + Number(p.foto.w) + '" height="' + Number(p.foto.h) + '" alt="' + esc(p.foto.alt) + '" loading="lazy" decoding="async"></span>'
-        : '<span class="pd-item-ico" aria-hidden="true">' + ico(p.icone || (p.tipo === 'pizza' ? 'pizza' : 'bebida')) + '</span>') +
+      // Só a foto real do sabor (fotosDosSabores); sem ela, nada no lugar: nem ícone nem desenho, o texto ocupa o cartão
+      (p.foto ? '<span class="pd-item-foto"><img src="' + esc(p.foto.src) + '" srcset="' + esc(p.foto.srcset) + '" sizes="96px" width="' + Number(p.foto.w) + '" height="' + Number(p.foto.h) + '" alt="' + esc(p.foto.alt) + '" loading="lazy" decoding="async"></span>' : '') +
       '<span class="pd-item-txt"><span class="pd-item-nome">' + esc(p.nome) + etqEx(p.exemplo) + (p.destaque ? ' <span class="etq pd-etq-destaque">da casa</span>' : '') + '</span>' +
       (desc ? '<span class="pd-item-desc">' + esc(desc) + '</span>' : '') +
       '<span class="pd-item-pe"><span class="pd-item-preco">' + (off ? 'Indisponível no momento' : esc(precoTexto(p))) + '</span>' +
@@ -112,7 +112,6 @@
     var off = k.disponivel === false;
     return '<li class="pd-item pd-item-combo' + (off ? ' is-off' : '') + '" data-busca="' + esc(P.semAcento(k.nome + ' ' + k.descricao + ' combo')) + '">' +
       '<button class="pd-item-btn" type="button" data-acao="combo" data-tipo="combo" data-id="' + esc(k.id) + '"' + (off ? ' aria-disabled="true"' : '') + '>' +
-      '<span class="pd-item-ico" aria-hidden="true">' + ico('presente') + '</span>' +
       '<span class="pd-item-txt"><span class="pd-item-nome">' + esc(k.nome) + etqEx(k.exemplo) + '</span>' +
       (k.descricao ? '<span class="pd-item-desc">' + esc(k.descricao) + '</span>' : '') +
       '<span class="pd-item-pe"><span class="pd-item-preco">' + (off ? 'Indisponível no momento' : esc(moeda(Number(k.preco)))) + '</span>' +
@@ -127,7 +126,7 @@
     var notaDosTamanhos = false; // a regra dos tamanhos vai só na primeira seção de pizzas (repetir em cada uma vira ruído)
     if (combos.length) {
       nav.push('<a class="pd-cat" href="#cat-combos" data-cat="combos">Combos</a>');
-      secoes.push('<section class="pd-sec" id="cat-combos" aria-labelledby="cat-combos-tit"><h2 class="pd-sec-tit" id="cat-combos-tit">' + ico('presente') + '<span>Combos</span></h2><ul class="pd-itens">' + combos.map(cartaoCombo).join('') + '</ul></section>');
+      secoes.push('<section class="pd-sec" id="cat-combos" aria-labelledby="cat-combos-tit"><h2 class="pd-sec-tit" id="cat-combos-tit"><span>Combos</span></h2><ul class="pd-itens">' + combos.map(cartaoCombo).join('') + '</ul></section>');
     }
     cats.forEach(function (c) {
       var id = 'cat-' + c.id;
@@ -136,7 +135,7 @@
       var pizzas = c.tipo === 'pizza';
       var comNota = pizzas && !notaDosTamanhos;
       if (comNota) notaDosTamanhos = true;
-      secoes.push('<section class="pd-sec" id="' + id + '" aria-labelledby="' + id + '-tit"><h2 class="pd-sec-tit" id="' + id + '-tit">' + ico(pizzas ? 'pizza' : (prods[0] && prods[0].icone) || 'bebida') + '<span>' + esc(c.nome) + '</span>' +
+      secoes.push('<section class="pd-sec" id="' + id + '" aria-labelledby="' + id + '-tit"><h2 class="pd-sec-tit" id="' + id + '-tit"><span>' + esc(c.nome) + '</span>' +
         '<small>' + esc(plural(prods.length, 'item', 'itens')) + '</small></h2>' +
         (comNota ? '<p class="pd-sec-nota">' + esc(textoTamanhos()) + '</p>' : '') +
         '<ul class="pd-itens">' + prods.map(cartao).join('') + '</ul></section>');
@@ -199,8 +198,7 @@
     var titulo = l.tipo === 'combo' ? x.nome : l.tipo === 'pizza' ? 'Pizza de ' + x.nome.charAt(0).toLowerCase() + x.nome.slice(1) : x.nome;
     var desc = x.descricao || (x.ingredientes || []).join(', ');
     var h = '<form class="pd-form-item" id="pd-form-item" novalidate>' +
-      '<div class="pd-dlg-cab">' + (x.foto && l.tipo !== 'combo' ? '<span class="pd-dlg-foto"><img src="' + esc(x.foto.src) + '" srcset="' + esc(x.foto.srcset) + '" sizes="120px" width="' + Number(x.foto.w) + '" height="' + Number(x.foto.h) + '" alt="' + esc(x.foto.alt) + '"></span>'
-        : '<span class="pd-dlg-ico" aria-hidden="true">' + ico(l.tipo === 'combo' ? 'presente' : x.icone || 'pizza') + '</span>') + '<div>' +
+      '<div class="pd-dlg-cab">' + (x.foto && l.tipo !== 'combo' ? '<span class="pd-dlg-foto"><img src="' + esc(x.foto.src) + '" srcset="' + esc(x.foto.srcset) + '" sizes="120px" width="' + Number(x.foto.w) + '" height="' + Number(x.foto.h) + '" alt="' + esc(x.foto.alt) + '"></span>' : '') + '<div>' +
       '<h2 class="ag-dlg-tit" id="pd-dlg-tit">' + esc(l.tipo === 'pizza' ? x.nome : titulo) + etqEx(x.exemplo) + '</h2>' +
       (desc ? '<p class="ag-dlg-txt">' + esc(desc) + '</p>' : '') + '</div></div>';
     if (l.tipo === 'outro') {
@@ -210,8 +208,8 @@
       if (l.tipo === 'pizza') h += grupo('tamanho', 'Tamanho', '<div class="pd-ops pd-ops-tam" id="pd-g-tamanho"></div>');
       else {
         var tc = P.tamanho(db, x.tamanho);
-        h += '<p class="pd-combo-info">' + ico('pizza') + '<span>Pizza ' + esc(tc ? tc.nome.toLowerCase() : '') + (tc ? ' · ' + plural(tc.fatias, 'fatia', 'fatias') : '') + ' · até ' + plural(Math.min(x.sabores, tc ? tc.sabores : 1), 'sabor', 'sabores') + '</span></p>';
-        h += '<ul class="pd-combo-inclui">' + (x.inclui || []).map(function (i) { var p = P.produto(db, i.produto); var o = p ? (p.opcoes || []).filter(function (op) { return op.id === i.opcao; })[0] : null; return p ? '<li>' + ico(p.icone || 'bebida') + '<span>' + esc((i.qtd > 1 ? i.qtd + ' × ' : '') + p.nome + (o && o.nome ? ' ' + o.nome : '')) + ' (incluído)</span></li>' : ''; }).join('') + '</ul>';
+        h += '<p class="pd-combo-info"><span>Pizza ' + esc(tc ? tc.nome.toLowerCase() : '') + (tc ? ' · ' + plural(tc.fatias, 'fatia', 'fatias') : '') + ' · até ' + plural(Math.min(x.sabores, tc ? tc.sabores : 1), 'sabor', 'sabores') + '</span></p>';
+        h += '<ul class="pd-combo-inclui">' + (x.inclui || []).map(function (i) { var p = P.produto(db, i.produto); var o = p ? (p.opcoes || []).filter(function (op) { return op.id === i.opcao; })[0] : null; return p ? '<li>' + ico('check') + '<span>' + esc((i.qtd > 1 ? i.qtd + ' × ' : '') + p.nome + (o && o.nome ? ' ' + o.nome : '')) + ' (incluído)</span></li>' : ''; }).join('') + '</ul>';
       }
       h += '<div id="pd-g-sabores"></div>';
       var massas = (db.massas || []).filter(function (m) { return m.ativo !== false; });
@@ -438,7 +436,7 @@
   function htmlCarrinho() {
     var t = contas();
     if (!t.linhas.length) {
-      return '<div class="pd-car-cab"><h2 class="pd-car-tit">' + ico('carrinho') + '<span>Seu pedido</span></h2></div><div class="pd-vazio">' + ico('pizza') + '<p><strong>O carrinho está vazio.</strong><br>Escolha um sabor no cardápio para começar.</p></div>';
+      return '<div class="pd-car-cab"><h2 class="pd-car-tit">' + ico('carrinho') + '<span>Seu pedido</span></h2></div><div class="pd-vazio">' + ico('carrinho') + '<p><strong>O carrinho está vazio.</strong><br>Escolha um sabor no cardápio para começar.</p></div>';
     }
     var invalidos = t.linhas.some(function (l) { return !l.ok; });
     return '<div class="pd-car-cab"><h2 class="pd-car-tit">' + ico('carrinho') + '<span>Seu pedido</span></h2><span class="pd-car-n">' + esc(plural(t.qtd, 'item', 'itens')) + '</span></div>' +
@@ -851,7 +849,7 @@
       '<div class="pd-acomp-acoes">' +
       (!cancelado && !fim ? '<button class="btn btn-linha" type="button" data-acao="resumo-whats">' + ico('whatsapp') + '<span>Enviar resumo pelo WhatsApp</span></button>' : '') +
       (c.status === 'aguardando' ? '<button class="btn btn-linha ag-btn-perigo" type="button" data-acao="cancelar-pedido" data-id="' + esc2(c.id) + '">' + ico('fechar') + '<span>Cancelar pedido</span></button>' : '') +
-      '<a class="btn btn-cor" href="' + esc(rotas.cardapio) + '">' + ico('pizza') + '<span>Fazer outro pedido</span></a></div>' +
+      '<a class="btn btn-cor" href="' + esc(rotas.cardapio) + '">' + ico('mais') + '<span>Fazer outro pedido</span></a></div>' +
       (DEMO ? '<p class="ag-nota ag-nota-demo pd-nota-painel">' + ico('info') + '<span>Para testar como a pizzaria recebe: abra o <a href="' + esc(rotas.painel) + '" target="_blank" rel="noopener">painel de pedidos (demonstração)</a> neste aparelho, confirme e avance o pedido. Esta tela acompanha cada mudança.</span></p>' : '') +
       '</article>';
   }
