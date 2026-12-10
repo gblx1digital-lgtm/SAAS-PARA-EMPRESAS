@@ -26,14 +26,17 @@ html.v3 .c-car-item.sem-foto .c-item-tit { font-family: var(--c-f-tit); font-wei
 
 /* Mosaico: o bloco sem foto é um campo de cor na altura do texto (nada de área vazia no lugar da foto) */
 html.v3 .c-ofm-item.sem-foto { background: color-mix(in srgb, var(--t-acento) 9%, var(--t-cartao)); }
-@media (min-width: 960px) {
-  /* Sem nenhuma foto, as linhas do mosaico na altura do conteúdo (as alturas fixas eram para as fotos) */
-  html.v3 .c-ofm:not(:has(.c-ofm-foto)) { grid-auto-rows: auto; }
-  html.v3 .c-ofm:not(:has(.c-ofm-foto)) .c-ofm-1 { grid-row: span 1; }
+/* Sem nenhuma foto, o mosaico vira uma grade de blocos de texto em 2 colunas, sem buracos: o primeiro na linha toda e,
+   quando sobra um sozinho no fim, ele também (as alturas e os tamanhos variados eram para as fotos) */
+@media (min-width: 640px) {
+  html.v3 .c-ofm:not(:has(.c-ofm-foto)) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
+  html.v3 .c-ofm:not(:has(.c-ofm-foto)) > .c-ofm-item { grid-column: auto; grid-row: auto; }
+  html.v3 .c-ofm:not(:has(.c-ofm-foto)) > .c-ofm-item:first-child,
+  html.v3 .c-ofm:not(:has(.c-ofm-foto)) > .c-ofm-item:last-child:nth-child(even) { grid-column: span 2; }
 }
 html.v3 .c-ofm-item.sem-foto .c-ofm-corpo { padding: 26px 24px 24px; }
 html.v3 .c-ofm-item.sem-foto .c-item-tit { font-family: var(--c-f-tit); font-weight: var(--c-tit-peso); font-size: calc(clamp(1.25rem, 1.1rem + .6vw, 1.7rem) * var(--c-tit-escala)); letter-spacing: var(--c-tit-espaco); line-height: 1.15; }
-@media (min-width: 960px) { html.v3 .c-ofm-1.sem-foto .c-item-tit { font-size: calc(clamp(1.9rem, 1.5rem + 1.2vw, 2.6rem) * var(--c-tit-escala)); } }
+@media (min-width: 960px) { html.v3 .c-ofm-item.sem-foto:first-child .c-item-tit { font-size: calc(clamp(1.9rem, 1.5rem + 1.2vw, 2.6rem) * var(--c-tit-escala)); } }
 
 /* Tabela: sem a coluna do ícone (no celular, uma coluna; no computador, nome, descrição e ações) */
 html.v3 .c-oft:not(:has(.c-oft-ico)) > .c-oft-linha { grid-template-columns: minmax(0, 1fr); }
