@@ -77,6 +77,26 @@ const comPecas = (dna) => Boolean(dna && Number(dna.pecas) >= VERSAO_PECAS);
  * botões da abertura editorial junto do texto e os títulos longos das seções mais baixos no celular.
  */
 const comPecas3 = (dna) => Boolean(dna && Number(dna.pecas) >= VERSAO_PECAS3);
+/**
+ * Peças 3: as páginas de agendamento e do painel (o mesmo tema do site, sem o html.v3) com a marca como no site: o
+ * monograma cheio na cor da marca, com o canto da direção, e as cores dos profissionais tiradas da paleta (a avaliação
+ * de verdade: "a marca muda de forma entre o site, o agendamento e o painel", e um verde fora da paleta no painel).
+ * src/agenda/paginas.js põe o monograma no painel dos sites com a marca.
+ */
+function agendaDaMarca(dna) {
+  const cantos = (dna.secoes || {}).cantos;
+  const raio = cantos === 'redondos' ? '50%' : (RAIO[cantos] || RAIO.suaves)[1];
+  return `:is(.pg-agendar,.pg-painel) :is(.logo,.od-agq-nome) .logo-marca.od-mono{display:grid;place-items:center;width:42px;height:42px;border:0;border-radius:${raio};background:var(--cor);color:var(--sobre-cor);font:700 .95rem/1 var(--f-tit);font-style:normal;letter-spacing:.02em;text-transform:uppercase}
+:is(.pg-agendar,.pg-painel) :is(.logo,.od-agq-nome) .logo-marca.od-mono.mono-n3{font-size:.8rem}
+:is(.pg-agendar,.pg-painel) :is(.logo,.od-agq-nome) .logo-marca.od-mono.mono-n4{font-size:.7rem}
+.ag-av.cor-1{background:var(--cor);color:var(--sobre-cor)}
+.ag-av.cor-2{background:color-mix(in srgb,var(--cor) 60%,var(--escuro));color:#fff}
+.ag-av.cor-3{background:color-mix(in srgb,var(--acento) 45%,var(--escuro));color:#fff}
+.ag-av.cor-4{background:color-mix(in srgb,var(--cor) 35%,var(--escuro));color:#fff}
+.ag-av.cor-5{background:color-mix(in srgb,var(--acento) 70%,var(--escuro));color:#fff}
+.ag-av.cor-6{background:var(--escuro);color:var(--sobre-escuro)}
+`;
+}
 // Só fotos reais (dna.reais): as seções sem foto redesenhadas só com tipografia, lidas uma vez
 const REAIS = fs.readFileSync(path.join(__dirname, '..', 'criativo-reais.css'), 'utf8');
 /**
@@ -166,7 +186,7 @@ function css(dna, { r, nicho = '', fotos = [] } = {}) {
 :root{${temas.cssCores(c)};${legado}}
 ${inv}html.v3{${tokens}}
 ${tonsCss}
-${dna.movel === 'foto' ? MOVEL : ''}${comPecas(dna) ? PECAS : ''}${comFotos(dna) ? `${FOTOS}${focos(fotos)}\n` : ''}${comReais(dna) ? REAIS : ''}${composicao.tem(dna) ? composicao.CSS : ''}${comPecas3(dna) ? PECAS3 : ''}${dna.celular ? cssDoCelular(dna.celular, v['tit-escala'], (dna.secoes || {}).respiro, composicao.tem(dna) && dna.dobra_celular === 'lado') : ''}${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
+${dna.movel === 'foto' ? MOVEL : ''}${comPecas(dna) ? PECAS : ''}${comFotos(dna) ? `${FOTOS}${focos(fotos)}\n` : ''}${comReais(dna) ? REAIS : ''}${composicao.tem(dna) ? composicao.CSS : ''}${comPecas3(dna) ? `${PECAS3}${agendaDaMarca(dna)}` : ''}${dna.celular ? cssDoCelular(dna.celular, v['tit-escala'], (dna.secoes || {}).respiro, composicao.tem(dna) && dna.dobra_celular === 'lado') : ''}${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
 }
 
-module.exports = { css, cssDoCelular, focos, comFotos, comReais, REAIS, FOTOS, RAIO, RAIO_BTN, RESPIRO, LARGURA, MOVIMENTO, FILTRO, MOVEL, PECAS, VERSAO_PECAS, comPecas, PECAS3, VERSAO_PECAS3, comPecas3, CELULAR_TITULO, CELULAR_FOTO, CELULAR_RECORTE, CELULAR_ESPACO, RESPIRO_CELULAR };
+module.exports = { css, cssDoCelular, focos, comFotos, comReais, REAIS, FOTOS, RAIO, RAIO_BTN, RESPIRO, LARGURA, MOVIMENTO, FILTRO, MOVEL, PECAS, VERSAO_PECAS, comPecas, PECAS3, VERSAO_PECAS3, comPecas3, agendaDaMarca, CELULAR_TITULO, CELULAR_FOTO, CELULAR_RECORTE, CELULAR_ESPACO, RESPIRO_CELULAR };

@@ -565,5 +565,25 @@ console.log('\n11. A segunda clínica da segunda rodada');
     ['.c-eq-placas.n2', '.c-local-lado-horas > .c-local-col', 'html.v3 .c-dobra--editorial { padding-top: clamp(32px, 3.5vw, 56px); }', 'grid-row: 3 / span 3; align-self: start;'].every(x => T.PECAS3.includes(x)));
 }
 
+// ─── 12. A quarta clínica da segunda rodada (peças 3) ─────────────────────────
+console.log('\n12. A quarta clínica da segunda rodada');
+{
+  const paginas = require('../src/agenda/paginas');
+  const novo = montar('r24-a', 'dividida');
+  const velho = montar('r24-b', 'dividida', { fotos2: false });
+  const pn = paginas.paginaPainel(novo, { agora: new Date() });
+  const pv = paginas.paginaPainel(velho, { agora: new Date() });
+  const topo = (h) => { const i = h.indexOf('<header class="pn-topo"'); return h.slice(i, h.indexOf('</header>', i)); };
+  check('o painel com as peças 3 com o monograma do site no logo; sem a marca, o ícone de sempre',
+    /logo-marca od-mono/.test(topo(pn)) && !/logo-marca od-mono/.test(topo(pv)));
+  const cssN = cssDe(D.criativoDe(novo.previa.projeto));
+  check('o tema com as peças 3: o monograma cheio na cor da marca no agendamento e no painel, e os profissionais nas cores da paleta; sem a marca, nada disso',
+    /:is\(\.pg-agendar,\.pg-painel\) :is\(\.logo,\.od-agq-nome\) \.logo-marca\.od-mono\{[^}]*background:var\(--cor\)/.test(cssN) && /\.ag-av\.cor-1\{background:var\(--cor\)/.test(cssN) &&
+    !/\.ag-av\.cor-1\{/.test(cssDe(D.criativoDe(velho.previa.projeto))));
+  check('o CSS das peças 3: as aberturas das seções em dois ritmos e a galeria em faixa com a foto seguinte pela metade no celular',
+    ['html.v3.el-numerais:not(.st-numerado) .c-sec.t-alt :is(.c-cab > .c-num, .c-num-solto)', 'html.v3.st-lateral .c-sec.t-alt .c-cab:not(.c-cab-centro) .c-cab-in { display: block;',
+      'html.v3 .c-gal-tira .c-gal-item { flex-basis: calc((100% - 12px) * .62); }'].every(x => T.PECAS3.includes(x)));
+}
+
 console.log(`\n${ok} ok, ${falhas} falhas`);
 process.exit(falhas ? 1 : 0);

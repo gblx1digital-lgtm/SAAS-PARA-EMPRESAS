@@ -97,6 +97,19 @@ function iconesPara(db) {
 }
 /** Consultório de odontologia? (as páginas falam em consulta, paciente e consultório) */
 const ehOd = (c) => c.seg.site === 'odontologia';
+/**
+ * Peças 3 (src/site/criativo/tokens.js comPecas3): o monograma do site também no logo do painel, e o da barbearia no
+ * agendamento e no painel (como no site; o tema desses sites desenha o monograma cheio na cor da marca). Os outros sites
+ * ficam com o logo de sempre: ''.
+ */
+function logoComoNoSite(lead, c) {
+  const TK = require('../site/criativo/tokens');
+  if (!TK.comPecas3(require('../site/criativo/dna').criativoDe(lead.previa.projeto))) return '';
+  const od = require('../site/odontologia');
+  if (ehOd(c)) return od.agendamento(lead, c).logo;
+  if (c.seg.site === 'barbearia') return od.logoMono(require('../site/barbearia').monograma(c.n));
+  return '';
+}
 
 /** Dados que a página entrega para a tela: o banco inicial da demonstração, os ícones e os endereços. */
 function dadosDaPagina(lead, { agora = new Date() } = {}) {
@@ -163,7 +176,7 @@ function paginaAgendar(lead, { agora = new Date() } = {}) {
   const dados = dadosDaPagina(lead, { agora });
   const od = ehOd(c);
   // Odontologia: o monograma da clínica no logo e o quadro ao lado das etapas (src/site/odontologia.js e odontologia-agenda.css)
-  const ag = od ? require('../site/odontologia').agendamento(lead, c) : { classes: '', logo: '', quadro: '' };
+  const ag = od ? require('../site/odontologia').agendamento(lead, c) : { classes: '', logo: logoComoNoSite(lead, c), quadro: '' };
   const extra = od ? `\n<link rel="stylesheet" href="${esc(rota('odontologia-agenda.css'))}">` : '';
   return `<!doctype html>
 <html lang="pt-BR" class="${classes(c, od ? `pg-agendar ${ag.classes}` : 'pg-agendar')}">
@@ -224,7 +237,7 @@ ${cabeca(c, { titulo: `${casa} · ${c.n}`, script: 'painel.js', tema: '?pg=paine
 ${pagina.faixaGbl(c)}
 <header class="pn-topo" id="topo">
   <div class="pn-topo-in">
-    ${marca(c, `/p/${slug}`)}
+    ${marca(c, `/p/${slug}`, logoComoNoSite(lead, c))}
     <p class="pn-titulo"><span>${casa}</span><span class="pn-selo">Demonstração</span></p>
     <div class="pn-topo-acoes">
       <a class="btn btn-linha btn-sm" href="/p/${esc(slug)}/agendar" target="_blank" rel="noopener">${icone('olho')}<span>${od ? 'Ver como paciente' : 'Ver como cliente'}</span></a>

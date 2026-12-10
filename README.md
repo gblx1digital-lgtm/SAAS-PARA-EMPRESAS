@@ -731,6 +731,14 @@ A terceira clínica (8,6, menor 8) trouxe mais estas:
 - **A equipe de exemplo:** as duas descrições não começam mais igual.
 - **A IA que cria o site:** o rótulo da abertura sem a fórmula "Odontologia no bairro" de sempre, e os títulos das seções sem descrever o desenho ("por área" numa lista sem áreas).
 
+A quarta clínica (8,6, menor 8) trouxe mais estas:
+- **A marca igual no site, no agendamento e no painel:** antes, a marca era um quadrado no site, um círculo vazado no agendamento e um ícone de dente no painel.
+  - Nos sites novos, o monograma aparece cheio, na cor da marca e com o canto da direção, nas três páginas.
+  - As cores dos profissionais no painel saem da paleta; antes, havia um verde fixo fora dela.
+  - Vale na odontologia e na barbearia. As páginas de agendamento e do painel dos sites de antes continuam iguais.
+- **As aberturas das seções em dois ritmos:** todas abriam com o mesmo molde (o número grande, o traço, o rótulo e o título ao lado). Agora, nas seções de fundo alternado, o número fica pequeno e o rótulo vai em cima do título.
+- **A galeria em faixa no celular:** a foto seguinte aparece pela metade, em vez de uma fatia estreita na borda.
+
 **Para ver as notas da IA antes de publicar uma mudança no motor:** `node scripts/avaliar-com-ia.js --sim` monta clínicas fictícias, uma depois da outra, pelo mesmo caminho do robô, com a direção da IA, a conferência, a comparação e o ciclo de qualidade com o avaliador e o corretor. Depois mostra a nota de cada uma, os critérios abaixo de 9 com o motivo e o custo.
 - Gasta créditos da IA, com limite próprio: `--limite 20` (US$), `--n 4` clínicas e `--rodadas 3`. A chave vem da variável `CHAVE_IA_GBL` (ou `ANTHROPIC_API_KEY`). Numa sessão do Claude Code na nuvem, use `CHAVE_IA_GBL` nas variáveis do ambiente: a `ANTHROPIC_API_KEY` é a do próprio Claude Code e não chega às sessões.
 - Tudo fica numa pasta temporária: nada encosta nos dados do sistema, nenhuma mensagem é enviada e o Google não é chamado.

@@ -126,3 +126,17 @@ html.v3 .c-local-lado-horas > .c-local-col { display: grid; gap: 24px; }
   html.v3 .c-dobra-txt-pan:has(> .c-mini) > .od-selos { display: none; }
   html.v3 .c-dobra-pan { margin-top: 32px; }
 }
+/* As aberturas das seções em dois ritmos (a avaliação: "todas as seções abrem com o mesmo molde": o número grande, o
+   traço, o rótulo e o título ao lado): nas seções do fundo alternado, o número pequeno com o traço e, com o título
+   lateral, o rótulo em cima do título. As do fundo de base continuam como a direção pede */
+html.v3.el-numerais:not(.st-numerado) .c-sec.t-alt :is(.c-cab > .c-num, .c-num-solto) { font-size: clamp(1rem, .9rem + .4vw, 1.25rem); opacity: 1; margin-bottom: 18px; }
+html.v3.el-numerais:not(.st-numerado) .c-sec.t-alt :is(.c-cab > .c-num, .c-num-solto)::after { content: ""; flex: 0 0 56px; height: 1px; background: currentColor; }
+@media (min-width: 960px) {
+  html.v3.st-lateral .c-sec.t-alt .c-cab:not(.c-cab-centro) .c-cab-in { display: block; max-width: 780px; }
+  html.v3.st-lateral .c-sec.t-alt .c-cab:not(.c-cab-centro) .c-rot { display: flex; margin: 0 0 14px; padding-top: 0; border-top: 0; }
+}
+/* A galeria em faixa no celular: a foto seguinte aparece pela metade, um convite claro para deslizar (a avaliação viu
+   uma "fatia estreita" de foto na borda) */
+@media (max-width: 959px) {
+  html.v3 .c-gal-tira .c-gal-item { flex-basis: calc((100% - 12px) * .62); }
+}
