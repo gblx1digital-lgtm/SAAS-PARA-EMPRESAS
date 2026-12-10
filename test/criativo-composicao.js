@@ -335,5 +335,78 @@ console.log('\n8. As peças revistas pela avaliação de verdade');
   }
 }
 
+// ─── 9. A oferta sem foto (peças 3) ──────────────────────────────────────────
+console.log('\n9. A oferta sem foto nos itens');
+{
+  const CM = require('../src/site/criativo/comum');
+  const PR = require('../src/site/criativo/prompt');
+  const ofertaDe = (html) => ((html.match(/<section[^>]*class="c-sec[^"]*c-oferta--([a-z_]+)/) || [])[1] || '');
+  const planoDe = (lead, secao) => ((D.criativoDe(lead.previa.projeto).plano || []).find(s => s.secao === secao) || {}).desenho;
+  /**
+   * O site com o desenho da oferta trocado no DNA (e, na odontologia, o módulo da estrutura montada com ele), como um
+   * site montado antes desta mudança (pecas: a marca das peças).
+   */
+  const comOferta = (lead, secao, desenho, pecas) => {
+    const p = copia(lead.previa.projeto);
+    p.criativo.plano = p.criativo.plano.map(s => (s.secao === secao ? { ...s, desenho } : s));
+    if (p.arte && A.LEGADO[secao]) p.arte.secoes = p.arte.secoes.map(s => (s.tipo === secao ? { ...s, modulo: A.LEGADO[secao][desenho] } : s));
+    if (pecas) p.criativo.pecas = pecas;
+    return { ...lead, previa: { ...lead.previa, projeto: p } };
+  };
+  check('a regra: só com a marca e sem foto nos itens (com uma foto ou sem a marca, o desenho pedido; os de texto sempre cabem)',
+    CM.ofertaPedeFoto('cartoes', { pecas3: true, fotosNaOferta: 0 }) !== '' && CM.ofertaPedeFoto('cartoes', { pecas3: true, fotosNaOferta: 2 }) === '' &&
+    CM.ofertaPedeFoto('mosaico', { pecas3: false }) === '' && CM.ofertaPedeFoto('lista', { pecas3: true, fotosNaOferta: 0 }) === '' &&
+    CM.desenhoDaOferta('carrossel', { pecas3: true }) === 'tabela' && CM.desenhoDaOferta('mosaico', { pecas3: true }, d => d !== 'indice') === 'destaque' &&
+    CM.desenhoDaOferta('cartoes', { pecas3: false }) === 'cartoes' && CM.desenhoDaOferta('cartoes', { pecas3: true }, () => false) === 'lista');
+  // Odontologia: o caso pede cartões nos tratamentos (nenhum tratamento tem foto com as fotos reais)
+  const novo = montar('of-a', 'dividida');
+  const velho = montar('of-b', 'dividida', { fotos2: false });
+  const dNovo = planoDe(novo, 'tratamentos');
+  check('na criação, com as fotos reais: o plano dos tratamentos fica com um desenho feito para texto, e a página mostra o do plano',
+    c0.bruto.plano.some(s => s.secao === 'tratamentos' && s.desenho === 'cartoes') && dNovo && !CM.OFERTA_COM_FOTO.includes(dNovo) &&
+    ofertaDe(pagina.pagina(novo, { base: '' })) === dNovo, `${dNovo} ${ofertaDe(pagina.pagina(novo, { base: '' }))}`);
+  check('sem as fotos reais (sem a marca): os cartões de sempre', planoDe(velho, 'tratamentos') === 'cartoes' && ofertaDe(pagina.pagina(velho, { base: '' })) === 'cartoes');
+  for (const pedido of CM.OFERTA_COM_FOTO) {
+    const depois = ofertaDe(pagina.pagina(comOferta(novo, 'tratamentos', pedido), { base: '' }));
+    check(`um site que ganhou a marca depois com ${pedido} nos tratamentos: a página mostra o desenho para texto mais próximo`,
+      CM.OFERTA_SEM_FOTO[pedido].includes(depois), depois);
+  }
+  check('um site com as fotos reais feito antes da marca (peças 2): a oferta de sempre',
+    ofertaDe(pagina.pagina(comOferta(novo, 'tratamentos', 'carrossel', 2), { base: '' })) === 'carrossel');
+  // Barbearia e pizzaria: os serviços e o cardápio não têm foto
+  const agora = new Date();
+  for (const [nicho, arq, caso, secao] of [['barbearia', 'criativo-casos-barbearia', 'classica-dividida', 'servicos'], ['pizzaria', 'criativo-casos-pizzaria', 'artesanal-dividida', 'cardapio']]) {
+    const m = require(`./fixtures/${arq}`);
+    const c = m.CASOS.find(x => x.id === caso);
+    const criar = (id, pedido, fotos2) => {
+      const bruto = JSON.parse(JSON.stringify(c.bruto));
+      bruto.plano = bruto.plano.map(s => (s.secao === secao ? { ...s, desenho: pedido } : s));
+      const r = m.leadDe({ ...c, id, bruto }, { agora });
+      const l = r.lead || r;
+      const dados = (l.previa.fotos || []).map(x => ({ o: FV.orientacao(x.w, x.h), w: x.w, h: x.h, daEmpresa: Boolean(x.daEmpresa), real: false }));
+      const ctx = { ...motor.contexto(l, { fotos: dados, fotos2, coresMarca: [] }), recentes: [] };
+      const p0 = { ...l.previa.projeto };
+      delete p0.criativo;
+      delete p0.arte;
+      l.previa.projeto = motor.criar(l, p0, { bruto, ctx, origem: 'ia' }).projeto;
+      return l;
+    };
+    const ln = criar(`of-${nicho}-a`, 'mosaico', true);
+    const dn = planoDe(ln, secao);
+    check(`${nicho}: na criação, o mosaico pedido sem foto nos itens vira um desenho para texto, e a página mostra o do plano`,
+      dn && !CM.OFERTA_COM_FOTO.includes(dn) && ofertaDe(pagina.pagina(ln, { base: '' })) === dn, `${dn} ${ofertaDe(pagina.pagina(ln, { base: '' }))}`);
+    const depois = ofertaDe(pagina.pagina(comOferta(ln, secao, 'carrossel'), { base: '' }));
+    check(`${nicho}: um site que ganhou a marca depois com carrossel: a página troca por um desenho para texto`, depois && !CM.OFERTA_COM_FOTO.includes(depois), depois);
+    check(`${nicho}: um site feito antes da marca (peças 2) com carrossel: o carrossel de sempre`,
+      ofertaDe(pagina.pagina(comOferta(ln, secao, 'carrossel', 2), { base: '' })) === 'carrossel');
+    const lv = criar(`of-${nicho}-b`, 'mosaico', false);
+    check(`${nicho}: sem as fotos reais, o mosaico pedido fica`, planoDe(lv, secao) === 'mosaico' && ofertaDe(pagina.pagina(lv, { base: '' })) === 'mosaico');
+  }
+  check('o pedido à IA com as fotos reais diz que a oferta não tem foto e quais desenhos usar; o de antes, não',
+    /não têm foto: na seção deles, escolha um desenho feito para texto/.test(PR.SISTEMA_V3_FOTOS2) && !/escolha um desenho feito para texto/.test(PR.SISTEMA_V3));
+  check('o CSS das peças 3: o tratamento em destaque sem foto numa faixa larga no computador (só na odontologia)',
+    /html\.v3\.nicho-odontologia \.c-ofd:has\(> \.c-ofd-principal:not\(\.com-foto\)\) \{ grid-template-columns: minmax\(0, 1fr\); \}/.test(T.PECAS3));
+}
+
 console.log(`\n${ok} ok, ${falhas} falhas`);
 process.exit(falhas ? 1 : 0);

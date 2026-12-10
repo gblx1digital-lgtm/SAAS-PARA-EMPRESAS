@@ -150,7 +150,28 @@ function marcarTitulosLongos(html) {
 /** As seções da página com as peças revistas pela avaliação de verdade: a numeração em sequência e os títulos longos. */
 const secoesRevistas = (html) => marcarTitulosLongos(renumerar(html));
 
+/**
+ * A oferta sem foto (peças 3). Os desenhos da oferta (tratamentos, serviços, cardápio) que pedem uma foto em cada item:
+ * com as fotos reais, os itens não têm foto, e esses desenhos viravam caixas de texto iguais lado a lado (a avaliação:
+ * "três cartões iguais"). Com a marca pecas 3 e nenhum item com foto, eles não cabem: na criação, o plano fica com a
+ * reserva (o desenho que a direção prefere e os sites recentes usaram menos); num site que ganhou a marca depois, a
+ * página usa o desenho para texto mais próximo do pedido (OFERTA_SEM_FOTO) que cabe no conteúdo.
+ */
+const OFERTA_COM_FOTO = ['cartoes', 'mosaico', 'carrossel'];
+const OFERTA_SEM_FOTO = {
+  cartoes: ['abas', 'tabela', 'indice', 'lista', 'destaque'],
+  mosaico: ['indice', 'destaque', 'abas', 'tabela', 'lista'],
+  carrossel: ['tabela', 'abas', 'lista', 'indice', 'destaque']
+};
+/** '' (cabe) ou o motivo de o desenho da oferta não caber sem foto nos itens. f: { pecas3, fotosNaOferta }. */
+const ofertaPedeFoto = (desenho, f) => (f && f.pecas3 && !f.fotosNaOferta && OFERTA_COM_FOTO.includes(desenho) ? 'pede uma foto em cada item (os itens não têm foto)' : '');
+/** O desenho da oferta na página: o pedido ou, se ele pede foto que os itens não têm, o mais próximo feito para texto. */
+function desenhoDaOferta(desenho, f, cabe = () => true) {
+  if (!ofertaPedeFoto(desenho, f)) return desenho;
+  return OFERTA_SEM_FOTO[desenho].find(d => cabe(d)) || 'lista';
+}
+
 module.exports = {
   PESADOS, CONVITES, FAIXAS, DIRECOES_SOBRIAS, TEXTO_NA_FOTO, aceitaTexto, ogReal, mapaReal, tonsDaPagina, tomDaDobra, classesDoHtml, miniNoTexto, fatoLinha,
-  renumerar, semAberto, marcarTitulosLongos, secoesRevistas, TITULO_LONGO
+  renumerar, semAberto, marcarTitulosLongos, secoesRevistas, TITULO_LONGO, OFERTA_COM_FOTO, OFERTA_SEM_FOTO, ofertaPedeFoto, desenhoDaOferta
 };

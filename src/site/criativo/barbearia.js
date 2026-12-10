@@ -132,8 +132,9 @@ function fatosDe(c) {
       colagem: resumoDasFotos(fotosPara(c, 'colagem'), c.fotos2),
       tipografica: resumoDasFotos(fotosPara(c, 'tipografica'), c.fotos2)
     },
-    // Os sites com as fotos reais: o texto por cima da capa só numa autorizada com o lado calmo
-    ...(c.fotos2 ? { fotos2: true, capaTexto: CM.aceitaTexto(true, capa) } : {})
+    // Os sites com as fotos reais: o texto por cima da capa só numa autorizada com o lado calmo. Eles saem com as peças
+    // 3 (dna.js), que não usam na oferta os desenhos que pedem uma foto em cada serviço (nenhum tem foto)
+    ...(c.fotos2 ? { fotos2: true, capaTexto: CM.aceitaTexto(true, capa), pecas3: true, fotosNaOferta: 0 } : {})
   };
   return { ...f, ...f.fotos.padrao };
 }
@@ -174,6 +175,9 @@ function presentes(f) {
 function motivoNaoCabe(secao, desenho, f) {
   const n = f.nServ || 0;
   if (secao === 'servicos') {
+    // Peças 3: sem foto nos itens, os cartões, o mosaico e o carrossel viram caixas de texto iguais
+    const semFoto = CM.ofertaPedeFoto(desenho, f);
+    if (semFoto) return semFoto;
     if (desenho === 'abas') return n >= 5 && f.categorias >= 2 && f.categorias <= 6 ? '' : 'pede 5 serviços em 2 categorias ou mais';
     if (desenho === 'carrossel') return n >= 4 ? '' : 'pede 4 serviços ou mais';
     if (desenho === 'destaque' || desenho === 'mosaico') return n >= 3 ? '' : 'pede 3 serviços ou mais';
@@ -498,8 +502,9 @@ function pagina(lead, opts = {}) {
   const dobra = dobraDaPagina(dna, f0);
   const fotos = fotosPara(c, dobra, { comGaleria: plan.has('galeria') });
   const servicos = servicosDaPagina(c);
-  // Os fatos desta página (no oficial, os serviços e a agenda de verdade): o desenho que não couber vira a reserva
-  const fp = { ...f0, ...resumoDasFotos(fotos, c.fotos2) };
+  // Os fatos desta página (no oficial, os serviços e a agenda de verdade): o desenho que não couber vira a reserva (as peças 3 pelo DNA: os sites
+  // feitos antes da marca continuam com a oferta de sempre)
+  const fp = { ...f0, ...resumoDasFotos(fotos, c.fotos2), pecas3: TK.comPecas3(dna) };
   const x = { fotos, servicos };
   // Só as seções com conteúdo nesta página (no oficial sem agendamento online, a equipe de exemplo e a faixa saem)
   const vai = {

@@ -6,7 +6,11 @@
  *   do outro lado (a avaliação achou os botões soltos à direita, longe do título, com um vazio ao lado do quadro);
  * - títulos longos das seções no celular (c-h2-longo: src/site/criativo/comum.js marcarTitulosLongos) um pouco menores,
  *   para não ocuparem 5 linhas;
- * - os botões da localização no celular na largura toda (empilhados, cada um do tamanho do texto, pareciam desalinhados).
+ * - os botões da localização no celular na largura toda (empilhados, cada um do tamanho do texto, pareciam desalinhados);
+ * - o tratamento em destaque sem foto (odontologia) numa faixa larga no computador, com os outros em duas colunas
+ *   embaixo, como na barbearia e na pizzaria (o principal ficava numa coluna curta ao lado da lista comprida, com um vão
+ *   embaixo dele). Com as peças 3, a oferta sem foto nos itens não usa cartões, mosaico nem carrossel
+ *   (src/site/criativo/comum.js ofertaPedeFoto).
  */
 @media (min-width: 960px) {
   /* a linha dos botões fica com a sobra da altura do quadro dos horários: o texto e os botões ficam juntos */
@@ -22,4 +26,18 @@
   html.v3 #contato .acoes > .btn { flex: 1 1 100%; justify-content: center; }
   html.v3 .c-h2.c-h2-longo { font-size: calc(clamp(1.5rem, 1.12rem + 2vw, 1.75rem) * var(--c-tit-escala)); }
   html.v3.st-gigante .c-cab .c-h2.c-h2-longo { font-size: calc(clamp(1.75rem, 1.25rem + 2.6vw, 2.05rem) * var(--c-tit-escala)); }
+}
+/* O tratamento em destaque sem foto: o principal numa faixa larga (o texto de um lado, as ações do outro) e os outros
+   tratamentos em duas colunas embaixo; o último sozinho na linha ocupa as duas */
+@media (min-width: 960px) {
+  html.v3.nicho-odontologia .c-ofd:has(> .c-ofd-principal:not(.com-foto)) { grid-template-columns: minmax(0, 1fr); }
+  html.v3.nicho-odontologia .c-ofd-principal:not(.com-foto) .c-ofd-corpo { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: clamp(24px, 3vw, 48px); align-items: center; }
+  html.v3.nicho-odontologia .c-ofd-principal:not(.com-foto) .c-ofd-corpo > :not(.od-trat-acoes) { grid-column: 1; }
+  html.v3.nicho-odontologia .c-ofd-principal:not(.com-foto) .c-ofd-corpo > .od-trat-acoes { grid-column: 2; grid-row: 1 / span 4; margin: 0; }
+  html.v3.nicho-odontologia .c-ofd:has(> .c-ofd-principal:not(.com-foto)) > .c-ofd-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(36px, 4vw, 72px); border-top: 0; }
+  html.v3.nicho-odontologia .c-ofd:has(> .c-ofd-principal:not(.com-foto)) > .c-ofd-lista > .c-ofd-item:nth-child(-n + 2) { border-top: 1px solid var(--t-linha); }
+  html.v3.nicho-odontologia .c-ofd:has(> .c-ofd-principal:not(.com-foto)) > .c-ofd-lista > .c-ofd-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  html.v3.nicho-odontologia .c-ofd:has(> .c-ofd-principal:not(.com-foto)) > .c-ofd-lista > .c-ofd-item:last-child:nth-child(odd) > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: clamp(24px, 3vw, 48px); align-items: center; }
+  html.v3.nicho-odontologia .c-ofd:has(> .c-ofd-principal:not(.com-foto)) > .c-ofd-lista > .c-ofd-item:last-child:nth-child(odd) > div > :not(.od-trat-acoes) { grid-column: 1; }
+  html.v3.nicho-odontologia .c-ofd:has(> .c-ofd-principal:not(.com-foto)) > .c-ofd-lista > .c-ofd-item:last-child:nth-child(odd) > div > .od-trat-acoes { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
 }

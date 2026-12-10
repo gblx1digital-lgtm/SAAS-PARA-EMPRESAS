@@ -166,8 +166,9 @@ function fatos(lead, opts = {}) {
     capaDeitada: Boolean(capa && capa.w >= capa.h * 1.15),
     extrasGoogle: extras,
     nPerguntas: (t.perguntas && (t.perguntas.itens || []).length) || 0,
-    // Os sites com as fotos reais: o texto por cima da capa só numa autorizada com o lado calmo
-    ...(c.fotos2 ? { fotos2: true, capaTexto: CM.aceitaTexto(true, capa) } : {})
+    // Os sites com as fotos reais: o texto por cima da capa só numa autorizada com o lado calmo. Eles saem com as peças
+    // 3 (dna.js), que não usam na oferta os desenhos que pedem uma foto em cada tratamento quando nenhum tem foto
+    ...(c.fotos2 ? { fotos2: true, capaTexto: CM.aceitaTexto(true, capa), pecas3: true, fotosNaOferta: c.vitrine.filter(x => x.foto).length } : {})
   };
 }
 
@@ -214,6 +215,9 @@ function presentes(f) {
 function motivoNaoCabe(secao, desenho, f) {
   const n = f.nTrat || 0;
   if (secao === 'tratamentos') {
+    // Peças 3: sem foto nos tratamentos, os cartões, o mosaico e o carrossel viram caixas de texto iguais
+    const semFoto = CM.ofertaPedeFoto(desenho, f);
+    if (semFoto) return semFoto;
     if (desenho === 'abas') return n >= 5 && f.grupos >= 2 && f.grupos <= 6 ? '' : 'pede 5 tratamentos em 2 áreas ou mais';
     if (desenho === 'carrossel') return n >= 4 ? '' : 'pede 4 tratamentos ou mais';
     if (desenho === 'destaque' || desenho === 'mosaico') return n >= 3 ? '' : 'pede 3 tratamentos ou mais';
@@ -455,7 +459,10 @@ function secundario(c, dna, { sobreFoto = false } = {}) {
 const SECOES = {
   tratamentos(c, m, it, dna) {
     const t = c.t.catalogo;
-    const d = it.desenho === 'destaque' ? I.destaqueDe(c, c.vitrine) : null;
+    // Peças 3: o desenho que pede uma foto em cada tratamento, sem nenhum com foto, vira o mais próximo feito para texto
+    const fo = { nTrat: c.vitrine.length, grupos: new Set(c.vitrine.map(x => x.grupo)).size };
+    const desenho = CM.desenhoDaOferta(it.desenho, { pecas3: TK.comPecas3(dna), fotosNaOferta: c.vitrine.filter(x => x.foto).length }, (o) => !motivoNaoCabe('tratamentos', o, fo));
+    const d = desenho === 'destaque' ? I.destaqueDe(c, c.vitrine) : null;
     const itens = c.vitrine.map(x => ({
       nome: x.i.nome, etq: I.comEtiqueta(c, x), desc: x.i.descricao, ico: I.iconeDo(x), foto: fotoDe(c, x.foto), acoes: I.acoesDoItem(c, x),
       cat: x.grupo, destaque: x === d, mais: x.info.reconhecido && x.info.oQueE !== x.i.descricao ? x.info.oQueE : ''
@@ -468,7 +475,7 @@ const SECOES = {
       itens, filtro: I.filtroDe(c.vitrine), nota, setas: I.setasDoCarrossel(), rotuloCarrossel: 'Tratamentos: role para o lado para ver todos',
       cta: I.cta(c, c.t.abertura.cta, 'btn btn-cor btn-lg'),
       pecas: TK.comPecas(dna)
-    }, it.desenho);
+    }, desenho);
   },
   clinica(c, m, it, dna) {
     const t = c.t.sobre;
