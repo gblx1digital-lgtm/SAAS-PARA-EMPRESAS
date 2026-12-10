@@ -211,16 +211,86 @@ html.v3.bp-solido .btn-linha:hover { background-color: color-mix(in srgb, var(--
   html.v3.el-linhas .c-dobra .c-dobra-rot::before { flex-basis: 16px; }
 }
 /* No tablet, o quadro dos horários na largura toda, deitado (o título à esquerda, os horários no meio e o "ver todos" à
-   direita): em pé, ele deixava a metade direita da abertura vazia (a quarta rodada, para 10 no impacto). O arco tem as
-   duas colunas dele */
+   direita): em pé, ele deixava a metade direita da abertura vazia (a quarta rodada, para 10 no impacto). O arco e a
+   colagem têm as duas colunas deles */
 @media (min-width: 600px) and (max-width: 959px) {
-  html.v3 .c-dobra:not(.c-dobra--arco) .c-dobra-txt > .c-mini { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: 24px; row-gap: 10px; width: 100%; max-width: none; }
-  html.v3 .c-dobra:not(.c-dobra--arco) .c-dobra-txt > .c-mini .od-mini-tit { grid-column: 1; grid-row: 1; margin: 0; }
-  html.v3 .c-dobra:not(.c-dobra--arco) .c-dobra-txt > .c-mini .od-mini-sub { grid-column: 1; grid-row: 2; margin: 0; }
-  html.v3 .c-dobra:not(.c-dobra--arco) .c-dobra-txt > .c-mini .od-mini-horas { grid-column: 2; grid-row: 1; flex-wrap: nowrap; justify-content: flex-end; margin: 0; }
-  html.v3 .c-dobra:not(.c-dobra--arco) .c-dobra-txt > .c-mini .od-mini-todos { grid-column: 2; grid-row: 2; justify-self: end; }
+  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: 24px; row-gap: 10px; width: 100%; max-width: none; }
+  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini .od-mini-tit { grid-column: 1; grid-row: 1; margin: 0; }
+  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini .od-mini-sub { grid-column: 1; grid-row: 2; margin: 0; }
+  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini .od-mini-horas { grid-column: 2; grid-row: 1; flex-wrap: nowrap; justify-content: flex-end; margin: 0; }
+  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini .od-mini-todos { grid-column: 2; grid-row: 2; justify-self: end; }
 }
 /* Os tratamentos, serviços e sabores de verdade (da ficha) em destaque diante dos de exemplo: com o mesmo peso, os reais
    se perdiam entre os exemplos (a quarta rodada, para 10 na personalização). Só nas listas que misturam os dois */
 html.v3 .c-oferta:has(.etq-ex) .c-item-tit:not(:has(.etq-ex)) { color: var(--t-destaque); }
 html.v3 .c-oferta:has(.etq-ex) .c-item-tit:has(.etq-ex) { color: var(--t-tinta2); }
+/* A colagem (a quarta clínica da terceira rodada: no celular, ela empurrava o título para o meio da tela e os créditos
+   das fotos menores apareciam cortados; no tablet, ocupava mais da metade da altura; no computador, a terceira foto
+   passava da borda da primeira tela). No celular, o rótulo, o título, o texto e os botões antes, e a colagem depois,
+   quadrada: as fotos menores com altura para o crédito inteiro, em duas linhas. No tablet, o texto e a colagem lado a
+   lado, como no computador. No computador, a colagem no alto da coluna dela (com o texto longo, ela não desce além da
+   primeira tela) e a abertura com menos respiro em cima. Com o quadro dos horários na colagem (a capa autorizada), o
+   celular e o tablet ficam como eram */
+@media (max-width: 599px) {
+  html.v3 .c-dobra--colagem:not(:has(.c-colagem > .c-mini)) { padding-top: 28px; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) { gap: 0; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) > .c-dobra-txt { display: contents; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) .c-dobra-rot { order: 1; margin: 0 0 14px; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) .c-dobra-tit { order: 2; margin: 0 0 20px; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) .c-dobra-sub { order: 3; margin: 0 0 22px; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) .c-dobra-acoes { order: 4; margin: 0; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) > .c-colagem { order: 5; margin: 28px 0 0; aspect-ratio: 1 / 1; max-height: none; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) .c-dobra-txt > .c-mini { order: 6; margin: 28px 0 0; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) .c-dobra-txt > :not(.c-dobra-rot, .c-dobra-tit, .c-dobra-sub, .c-dobra-acoes, .c-mini) { order: 7; }
+}
+@media (min-width: 600px) and (max-width: 959px) {
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) { grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); column-gap: 32px; align-items: center; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) > .c-colagem { order: 2; aspect-ratio: 1 / 1; max-width: none; max-height: none; }
+  html.v3.dl-esquerda .c-dobra-col:not(:has(> .c-colagem > .c-mini)) { grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); }
+  html.v3.dl-esquerda .c-dobra-col:not(:has(> .c-colagem > .c-mini)) > .c-colagem { order: -1; }
+}
+@media (min-width: 960px) {
+  html.v3 .c-dobra--colagem { padding-block: clamp(32px, 4vw, 64px); }
+  html.v3 .c-dobra-col > .c-colagem { align-self: start; }
+}
+/* O agendamento em destaque sem os horários (peças 3: os horários só na abertura): no computador, o texto e os botões de
+   um lado e os passos do outro, num quadro (a quarta clínica da terceira rodada: "todo o conteúdo fica na metade
+   esquerda e a direita fica vazia"). Os passos em quadro também no celular */
+html.v3 .c-conv-grade.so-texto .c-conv-passos { gap: 0; padding: 4px clamp(20px, 3vw, 36px); border: 1px solid var(--t-linha); border-radius: var(--c-raio); background: color-mix(in srgb, var(--t-tinta) 5%, transparent); }
+html.v3 .c-conv-grade.so-texto .c-conv-passos li { padding: 18px 0; }
+html.v3 .c-conv-grade.so-texto .c-conv-passos li + li { border-top: 1px solid var(--t-linha); }
+@media (min-width: 960px) {
+  html.v3 .c-conv-grade.so-texto > .c-conv-corpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(5, auto) 1fr; column-gap: clamp(48px, 6vw, 96px); align-items: start; }
+  html.v3 .c-conv-grade.so-texto > .c-conv-corpo > * { grid-column: 1; }
+  html.v3 .c-conv-grade.so-texto > .c-conv-corpo > .c-conv-passos { grid-column: 2; grid-row: 1 / -1; align-self: center; margin: 0; }
+  html.v3 .c-conv-grade.so-texto > .c-conv-corpo > .acoes { margin-top: 32px; }
+}
+/* A localização sem a foto da fachada (a quarta clínica da terceira rodada: o cartão do mapa ocupava dois terços ou a
+   largura toda, numa caixa alta, só com o endereço e o botão). Em cartão: os horários embaixo do cartão do mapa, na
+   coluna dele (como na dividida). Em cartão, dividida, de ponta a ponta e compacta: o cartão do mapa numa faixa baixa,
+   o lugar de um lado e o botão do outro */
+@media (min-width: 960px) {
+  html.v3 .c-local-cartao.c-local-lado-horas { align-items: start; }
+  html.v3 :is(.c-local-ponta, .c-local-comp).c-local-sem > .c-mapa, html.v3 .c-local-lado-horas > .c-local-col > .c-mapa.c-mapa { min-height: 0; }
+  html.v3 :is(.c-local-ponta.c-local-sem, .c-local-comp.c-local-sem, .c-local-lado-horas) .c-mapa-ph { flex-direction: row; justify-content: space-between; gap: 28px; padding: 24px clamp(24px, 2.6vw, 36px); }
+  html.v3 :is(.c-local-ponta.c-local-sem, .c-local-comp.c-local-sem, .c-local-lado-horas) .c-mapa-end { flex: 1 1 auto; min-width: 0; flex-direction: row; justify-content: flex-start; gap: 16px; text-align: left; }
+  html.v3 :is(.c-local-ponta.c-local-sem, .c-local-comp.c-local-sem, .c-local-lado-horas) .c-mapa-end-ico { flex: none; width: 48px; height: 48px; }
+  html.v3 :is(.c-local-ponta.c-local-sem, .c-local-comp.c-local-sem, .c-local-lado-horas) .c-mapa-end p { max-width: 46ch; font-size: clamp(1rem, .92rem + .3vw, 1.15rem); text-wrap: pretty; }
+  html.v3 :is(.c-local-ponta.c-local-sem, .c-local-comp.c-local-sem, .c-local-lado-horas) .c-mapa-acao { flex: 0 1 auto; width: auto; max-width: 320px; justify-content: flex-end; text-align: right; }
+}
+/* Nas seções na cor da marca, o botão secundário só com o contorno, sem fundo: o fundo claro por baixo do texto tirava
+   o contraste (a quarta rodada, para 10 na identidade: "Chamar no WhatsApp" e "Como chegar" em 3,3 a 3,8:1 sobre o
+   terracota). Sem fundo, o texto fica no contraste do texto da seção, que a paleta garante */
+html.v3 .t-cor .btn-linha, html.v3.bp-solido .t-cor .btn-linha { background-color: transparent; border-color: color-mix(in srgb, var(--t-tinta) 72%, transparent); color: var(--t-tinta); }
+html.v3 .t-cor .btn-linha:hover, html.v3.bp-solido .t-cor .btn-linha:hover { background-color: transparent; border-color: var(--t-tinta); }
+/* Pelo mesmo motivo, os cartões nas seções na cor da marca só com o contorno: o fundo deles, mais claro que o da seção,
+   deixava o texto dos cartões abaixo de 4,5:1 ("Agendar com ..." na equipe, em 3,9:1) */
+html.v3 :is(.c-sec, .c-dobra).t-cor { --t-cartao: transparent; }
+/* A equipe em cartões deitados com 3 pessoas: no computador, três colunas (eram 2 + 1, com a vaga vazia ao lado da
+   terceira: a quarta rodada, "os 3 cartões ocupam 3/4 da largura e deixam um vão vazio"). Com foto, ou com 5 pessoas,
+   o último cartão na largura toda */
+@media (min-width: 960px) {
+  html.v3 .c-eq-horiz:has(> .c-membro:nth-child(3):last-child):not(:has(.c-membro-foto)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html.v3 .c-eq-horiz:has(> .c-membro:nth-child(5):last-child) > .c-membro:last-child,
+  html.v3 .c-eq-horiz:has(> .c-membro:nth-child(3):last-child):has(.c-membro-foto) > .c-membro:last-child { grid-column: 1 / -1; }
+}

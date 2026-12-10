@@ -806,7 +806,7 @@ console.log('\n15. O que faltava para 10 na primeira empresa da quarta rodada');
   check('o CSS das peças 3: os botões secundários na cor da marca (não o cinza frio), o rótulo da abertura numa linha no celular estreito, o quadro dos horários deitado no tablet e os itens de verdade em destaque diante dos de exemplo',
     ['html.v3.bp-solido .btn-linha { border-color: transparent; background-color: color-mix(in srgb, var(--t-btn, var(--c-marca)) 12%, transparent); }',
       'html.v3:not(.det-manual) .c-dobra .c-dobra-rot { font-size: .72rem; letter-spacing: .07em; }',
-      'html.v3 .c-dobra:not(.c-dobra--arco) .c-dobra-txt > .c-mini { display: grid; grid-template-columns: auto minmax(0, 1fr);',
+      'html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini { display: grid; grid-template-columns: auto minmax(0, 1fr);',
       'html.v3 .c-oferta:has(.etq-ex) .c-item-tit:not(:has(.etq-ex)) { color: var(--t-destaque); }'].every(x => T.PECAS3.includes(x)));
   // Os tratamentos de verdade antes dos de exemplo (peças 3); nos sites de antes, a ordem de sempre
   // (no desenho em lista: as abas agrupam os tratamentos por área)
@@ -825,6 +825,98 @@ console.log('\n15. O que faltava para 10 na primeira empresa da quarta rodada');
     /^r+x*$/.test(ordemNova) && ordemNova.includes('r') && ordemNova.includes('x') && ordemVelha.length === ordemNova.length, `${ordemNova} | ${ordemVelha}`);
   const PR15 = require('../src/site/criativo/prompt');
   check('o pedido à IA: a lista de uma seção não repete o parágrafo dela, e a mesma expressão ("dia a dia") uma vez só', /a lista \(as facilidades, os itens, os destaques\) não repete o que o parágrafo dela já disse/.test(PR15.SISTEMA_V3) && /"dia a dia"/.test(PR15.SISTEMA_V3));
+}
+
+// ─── 16. A quarta clínica da terceira rodada (peças 3) ───────────────────────
+console.log('\n16. A quarta clínica da terceira rodada');
+{
+  const PR16 = require('../src/site/criativo/prompt');
+  const montar16 = (id, plano) => {
+    const bruto = copia(c0.bruto);
+    bruto.plano = plano;
+    const { lead } = leadDe({ ...c0, id, base: 'moderna-google', nome: `Clínica ${id}`, bruto });
+    lead.previa.versao = 2;
+    const dados = (lead.previa.fotos || []).map(x => ({ o: FV.orientacao(x.w, x.h), w: x.w, h: x.h, daEmpresa: Boolean(x.daEmpresa), real: false }));
+    const ctx = motor.contexto(lead, { fotos: dados, fotos2: true, coresMarca: [] });
+    const p0 = { ...lead.previa.projeto };
+    delete p0.criativo;
+    delete p0.arte;
+    lead.previa.projeto = motor.criar(lead, p0, { bruto, ctx, origem: 'ia' }).projeto;
+    return lead;
+  };
+  const comDesenho = (secao, desenho) => c0.bruto.plano.map(x => (x.secao === secao ? { ...x, desenho } : x));
+  const secaoDe = (h, id) => { const i = h.indexOf(`id="${id}"`); return i < 0 ? '' : h.slice(i, h.indexOf('</section>', i)); };
+  // Os sites de antes (com as fotos do Google, sem as peças 3) para comparar
+  const antes = (l) => { const x = copia(l); x.previa.projeto.criativo.pecas = 2; return x; };
+
+  check('o CSS das peças 3 da colagem: no celular, o texto e os botões antes e a colagem quadrada depois; no tablet, lado a lado; no computador, no alto da coluna (com o quadro na colagem, como era)',
+    ['html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) > .c-dobra-txt { display: contents; }',
+      'html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) > .c-colagem { order: 5; margin: 28px 0 0; aspect-ratio: 1 / 1; max-height: none; }',
+      'html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) { grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); column-gap: 32px; align-items: center; }',
+      'html.v3 .c-dobra-col > .c-colagem { align-self: start; }',
+      'html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini { display: grid;'].every(x => T.PECAS3.includes(x)));
+
+  // O agendamento em destaque: os passos ao lado do texto e o título do sistema sobre marcar
+  const la = montar16('r34-a', comDesenho('agende', 'destaque'));
+  const ag = secaoDe(pagina.pagina(la, { base: '' }), 'agendar');
+  const ag0 = secaoDe(pagina.pagina(antes(la), { base: '' }), 'agendar');
+  check('o agendamento em destaque sem os horários (peças 3): os passos num quadro ao lado do texto no computador, e o título do sistema fala de marcar ("Marque em três passos"); nos sites de antes, "Sua primeira consulta"',
+    /c-conv-grade so-texto/.test(ag) && /Marque em três passos/.test(ag) && /Sua primeira consulta/.test(ag0) &&
+    T.PECAS3.includes('html.v3 .c-conv-grade.so-texto > .c-conv-corpo > .c-conv-passos { grid-column: 2; grid-row: 1 / -1; align-self: center; margin: 0; }'), ag.slice(0, 300));
+
+  // A localização em cartão sem a foto da fachada: os horários na coluna do mapa e o mapa numa faixa com o bairro
+  const lc = montar16('r34-b', comDesenho('localizacao', 'cartao'));
+  const lugar = [lc.bairro, lc.city].filter(Boolean).join(', ');
+  const loc = secaoDe(pagina.pagina(lc, { base: '' }), 'contato');
+  const loc0 = secaoDe(pagina.pagina(antes(lc), { base: '' }), 'contato');
+  check('a localização em cartão sem a foto da fachada (peças 3): os horários embaixo do mapa, na coluna dele, e o cartão do mapa com o bairro e a cidade (o endereço inteiro está ao lado); nos sites de antes, como era',
+    /c-local-cartao c-local-sem c-local-lado-horas/.test(loc) && /<div class="c-local-col">[\s\S]*c-mapa-sem[\s\S]*<table class="horarios/.test(loc) &&
+    loc.includes(`<p>${lugar}</p>`) && /c-local-cartao c-local-sem">/.test(loc0) && !loc0.includes(`<p>${lugar}</p>`) && !/c-local-lado-horas/.test(loc0), loc.slice(0, 400));
+  check('o CSS das peças 3 da localização: o cartão do mapa numa faixa baixa (o lugar de um lado e o botão do outro) em cartão, dividida, de ponta a ponta e compacta',
+    T.PECAS3.includes('html.v3 :is(.c-local-ponta.c-local-sem, .c-local-comp.c-local-sem, .c-local-lado-horas) .c-mapa-ph { flex-direction: row; justify-content: space-between;'));
+
+  // "Para cada momento": os links só para um lugar novo
+  const links = (h) => [...secaoDe(h, 'experiencia').matchAll(/<a class="c-link" href="([^"]*)">/g)].map(m => m[1]);
+  const lm = montar16('r34-c', comDesenho('momentos', 'faixa'));
+  const hm = pagina.pagina(lm, { base: '' });
+  const ordem = [...hm.matchAll(/<section class="c-sec [^"]*" id="([^"]+)"/g)].map(m => m[1]);
+  const lnk = links(hm);
+  const lnk0 = links(pagina.pagina(antes(lm), { base: '' }));
+  const lmc = montar16('r34-d', comDesenho('momentos', 'cartoes'));
+  const lnkC = links(pagina.pagina(lmc, { base: '' }));
+  const agenda = (h) => /\/agendar|#agendar/.test(h);
+  check('"Para cada momento" (peças 3): nenhum link sobe para uma seção que já passou (os tratamentos acima), as dúvidas abaixo ficam, e com o botão da seção nenhum cartão leva ao agendamento; sem o botão, um só; nos sites de antes, os 4 links',
+    ordem.indexOf('catalogo') < ordem.indexOf('experiencia') && ordem.indexOf('duvidas') > ordem.indexOf('experiencia') &&
+    !lnk.includes('#catalogo') && lnk.includes('#duvidas') && !lnk.some(agenda) &&
+    lnkC.filter(agenda).length === 1 && !lnkC.includes('#catalogo') && lnk0.length === 4 && lnk0.includes('#catalogo'), JSON.stringify({ ordem, lnk, lnkC, lnk0 }));
+
+  // Os títulos das seções do sistema: frase completa e curta; o do agendamento fala de marcar
+  const tit = PR16.titulosDasSecoes([{ secao: 'momentos', titulo: 'Dente incomodando, receio ou agenda apertada: começar na Buriti' }, { secao: 'agende', titulo: 'Sua primeira consulta, do exame ao plano' }, { secao: 'equipe', titulo: 'Quem cuida do seu sorriso' }], { name: 'Clínica Buriti', segment: 'odontologia' }, 'odontologia');
+  check('os títulos das seções do sistema: com dois-pontos (ou longos demais) e o do agendamento que fala do exame e do plano saem (fica o do sistema); os bons ficam',
+    !tit.titulos.momentos && !tit.titulos.agende && tit.titulos.equipe === 'Quem cuida do seu sorriso' && tit.trocas.length === 2, JSON.stringify(tit));
+  check('o pedido à IA: o agendamento descrito como os passos para marcar, a primeira consulta por dentro uma vez só (o cartão do receio já explica), e os títulos das seções do sistema sobre o que elas mostram',
+    /agende \(como marcar pelo site, em 3 passos/.test(PR16.GUIAS_V3.odontologia + PR16.GUIAS_V3_FOTOS2.odontologia) &&
+    /O que acontece na primeira consulta \(examinar, mostrar as opções, responder às dúvidas\)/.test(PR16.GUIAS_V3_FOTOS2.odontologia) &&
+    /sem dois-pontos e sem listar os assuntos/.test(PR16.GUIAS_V3_FOTOS2.odontologia));
+}
+
+// ─── 17. A barbearia da quarta rodada (peças 3) ──────────────────────────────
+console.log('\n17. A barbearia da quarta rodada');
+{
+  const QA17 = require('../src/site/qa');
+  const AV17 = require('../src/site/avaliacao');
+  const fonteQa17 = require('fs').readFileSync(require('path').join(__dirname, '../src/site/qa.js'), 'utf8');
+  check('o CSS das peças 3 nas seções na cor da marca: o botão secundário só com o contorno, sem o fundo claro por baixo do texto, e os cartões sem o fundo mais claro (o contraste do texto da seção, que a paleta garante)',
+    T.PECAS3.includes('html.v3 .t-cor .btn-linha, html.v3.bp-solido .t-cor .btn-linha { background-color: transparent;') && T.PECAS3.includes('html.v3 :is(.c-sec, .c-dobra).t-cor { --t-cartao: transparent; }'));
+  check('a equipe em cartões deitados com 3 pessoas em três colunas no computador (com foto ou com 5, o último na largura toda)',
+    T.PECAS3.includes('html.v3 .c-eq-horiz:has(> .c-membro:nth-child(3):last-child):not(:has(.c-membro-foto)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }'));
+  check('o painel no celular (peças 3): a faixa das abas se apaga num degradê na borda direita (a aba cortada parece continuar)',
+    /\.pg-painel \.pn-abas ul\{-webkit-mask-image:linear-gradient/.test(T.agendaDaMarca({ secoes: { cantos: 'suaves' } })));
+  check('a conferência: o painel do dono numa janela limpa (sem os agendamentos dos testes) e um nome comum nos testes (não "Teste da Conferência")',
+    /abrir\(tela, \{ caminho: '\/painel', limpo: true \}\)/.test(fonteQa17) && /browser\.createBrowserContext\(\)/.test(fonteQa17) &&
+    QA17.NOME_DO_TESTE && !/teste|confer/i.test(QA17.NOME_DO_TESTE) && !/'Teste da Conferência'/.test(fonteQa17));
+  check('o avaliador: o acento pequeno que some na captura comprimida não é descontado (o nome e o endereço vêm da ficha; só o que falta nos textos T)',
+    /- Acentos: as capturas são reduzidas e comprimidas/.test(AV17.SISTEMA) && /só desconte acento faltando quando ele falta também nos textos \(T\)/.test(AV17.SISTEMA));
 }
 
 console.log(`\n${ok} ok, ${falhas} falhas`);

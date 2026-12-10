@@ -588,7 +588,11 @@ const infoLocal = (s) => `<div class="c-local-info rv">${s.linhas}${s.horas}<div
 // lado das informações (src/site/criativo-fotos.css). Nos outros sites, a classe não aparece e nada muda
 const semMapa = (s) => (/\bc-mapa-sem\b/.test(s.mapa || '') ? ' c-local-sem' : '');
 const LOCAIS = {
-  cartao: (s) => `<div class="c-local-cartao${semMapa(s)}">${s.mapa}${infoLocal(s)}</div>`,
+  // Peças 3 sem a foto da fachada: como na dividida, os horários na coluna do cartão do endereço (o cartão do mapa,
+  // esticado até a altura das informações, ocupava dois terços da largura só com o endereço e o botão)
+  cartao: (s) => (s.horasAoLado && semMapa(s)
+    ? `<div class="c-local-cartao c-local-sem c-local-lado-horas"><div class="c-local-info rv">${s.linhas}<div class="acoes">${s.acoes}</div>${s.rotas || ''}</div><div class="c-local-col">${s.mapa}${s.horas}</div></div>`
+    : `<div class="c-local-cartao${semMapa(s)}">${s.mapa}${infoLocal(s)}</div>`),
   ponta: (s) => `<div class="c-local-ponta${semMapa(s)}">${s.mapa}${infoLocal(s)}</div>`,
   // Peças 3 (s.horasAoLado): sem a foto da fachada, os horários vão para a coluna do cartão do endereço, embaixo dele (no
   // computador, o cartão esticava até a altura das informações e virava um retângulo vazio)

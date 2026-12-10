@@ -25,9 +25,10 @@ const aceitaTexto = (fotos2, f) => !fotos2 || Boolean(f && f.real && f.lc);
 /**
  * O mapa da localização nos sites com as fotos reais (o mesmo nos 3 nichos): a foto da fachada autorizada (a função
  * localizacao) no lugar do mapa desenhado; sem ela, o endereço em destaque e o botão, sem mapa desenhado. O mapa do
- * Google só carrega quando a pessoa pede (o mesmo botão de sempre: src/site/site.js).
+ * Google só carrega quando a pessoa pede (o mesmo botão de sempre: src/site/site.js). Peças 3 (curto): no cartão, o
+ * bairro e a cidade (o endereço inteiro já está nas informações ao lado: eram três vezes o mesmo endereço na seção).
  */
-function mapaReal(c, { embed, lugar = '' }) {
+function mapaReal(c, { embed, lugar = '', curto = false }) {
   const fachada = (c.fotos || []).find(f => f.real && f.papel === 'localizacao') || null;
   const acao = `<div class="c-mapa-acao">
               <button class="btn btn-cor" id="mapa-carregar" type="button">${icone('mapa')}<span>Ver mapa</span></button>
@@ -36,7 +37,7 @@ function mapaReal(c, { embed, lugar = '' }) {
   const miolo = fachada
     ? `${P.img(c, fachada, { cls: 'c-mapa-foto', sizes: '(min-width: 960px) 50vw, 100vw' })}
             ${lugar ? `<span class="c-mapa-rotulo">${P.esc(lugar)}</span>` : ''}`
-    : `<div class="c-mapa-end"><span class="c-mapa-end-ico" aria-hidden="true">${icone('local')}</span><p>${P.esc(c.endereco || lugar || c.n)}</p></div>`;
+    : `<div class="c-mapa-end"><span class="c-mapa-end-ico" aria-hidden="true">${icone('local')}</span><p>${P.esc((curto && lugar) || c.endereco || lugar || c.n)}</p></div>`;
   return `<div class="mapa c-mapa rv ${fachada ? 'c-mapa-fachada' : 'c-mapa-sem'}" id="mapa" data-src="${P.esc(embed)}" data-titulo="Mapa de ${P.esc(c.n)}">
           <div class="mapa-ph c-mapa-ph">
             ${miolo}

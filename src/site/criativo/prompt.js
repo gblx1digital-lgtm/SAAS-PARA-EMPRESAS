@@ -147,7 +147,8 @@ Nos campos de opção (acao, direcao, modo, tipografia, detalhe, elementos, prim
 // a estrutura de hoje dão lugar à direção criativa e ao plano de navegação
 const GUIA_ODONTOLOGIA = `## Guia deste nicho (odontologia, com agendamento de consultas)
 - O site de demonstração tem agendamento próprio: o paciente escolhe o tipo de atendimento, o dia e um horário livre. Alguns atendimentos são confirmados na hora e outros ficam aguardando a confirmação do consultório, que acompanha tudo num painel separado.
-- O sistema monta sozinho os botões de agendar, os próximos horários livres, o conteúdo das seções agende (a primeira consulta), momentos (dor, receio, dúvidas e pouco tempo) e equipe, o texto educativo de cada tratamento, as imagens ilustrativas e o mapa.
+- O sistema monta sozinho os botões de agendar, os próximos horários livres, o conteúdo das seções agende (como marcar pelo site, em 3 passos: escolher o atendimento e o horário, receber a confirmação e ir ao consultório no dia), momentos (dor, receio, entender um tratamento e pouco tempo, cada um com o primeiro passo) e equipe, o texto educativo de cada tratamento, as imagens ilustrativas e o mapa.
+- O que acontece na primeira consulta (examinar, mostrar as opções, responder às dúvidas) o sistema já explica em "Para cada momento", no cartão do receio. Nos seus textos, isso aparece no máximo uma vez no site inteiro, com um fato desta clínica: não vira a frase de toda seção (na abertura, na clínica, nas dúvidas e no final).
 - Nos seus textos, fale em agendar a avaliação ou a consulta sem dizer por onde: não escreva "pelo WhatsApp", "online" nem "pelo site" junto de agendar, e não escreva que o horário é confirmado pelo WhatsApp. O WhatsApp pode aparecer só para dúvidas.
 - cta: "Agendar avaliação" (é o botão que abre o agendamento).
 - Sem foto boa do consultório, o sistema usa imagens ilustrativas de um banco licenciado, sempre com o selo "Imagem ilustrativa" e nunca no lugar do dentista, da equipe ou do consultório.
@@ -167,7 +168,7 @@ Fotos (campo fotos.itens):
 - "nao_usar" para fotos com rosto de pessoa (paciente, dentista ou equipe), boca, dentes de perto, procedimento, "antes e depois", raio-x, documentos e telas.
 - O site não repete foto: se duas fotos mostram a mesma cena, marque a pior como "nao_usar".
 
-Títulos das seções que o sistema monta (campo titulos_secoes): momentos (hoje "Para cada momento"), equipe (hoje "Quem atende"), agende (hoje "Sua primeira consulta") e faixa_agenda (a faixa estreita com os próximos horários). As mesmas regras dos outros títulos (nada de promessa, preço, "sem dor" nem frase pronta).
+Títulos das seções que o sistema monta (campo titulos_secoes), cada um sobre o que a seção mostra, numa frase completa e curta (até 8 palavras, sem dois-pontos e sem listar os assuntos): momentos (hoje "Para cada momento": situações comuns, cada uma com o primeiro passo), equipe (hoje "Quem atende": os profissionais), agende (hoje "Marque em três passos": como marcar pelo site; o título fala de marcar o horário, não do que acontece na consulta, como o exame ou o plano) e faixa_agenda (a faixa estreita com os próximos horários). As mesmas regras dos outros títulos (nada de promessa, preço, "sem dor" nem frase pronta).
 
 Plano de navegação (campo criativo.plano):
 - Seções e desenhos:
@@ -410,6 +411,12 @@ function titulosDasSecoes(bruto, lead, nicho) {
     if (!livres.includes(secao) || !titulo || titulos[secao]) continue;
     let motivo = '';
     if (titulo.length > LIM.titulo) motivo = 'longo';
+    // Frase completa e curta (a quarta clínica da terceira rodada: "Dente incomodando, receio ou agenda apertada:
+    // começar na Buriti" soava incompleto e ocupava 4 linhas)
+    else if (/:/.test(titulo) || titulo.split(' ').length > 9) motivo = 'dois-pontos ou palavras demais';
+    // O agendamento mostra como marcar, não a consulta por dentro ("Sua primeira consulta, do exame ao plano" não
+    // combinava com os passos de escolher o horário e receber a confirmação)
+    else if (nicho === 'odontologia' && secao === 'agende' && /\b(exame|examin\w*|plano|diagn[óo]stic\w*|tratamentos?)\b/i.test(titulo)) motivo = 'fala da consulta, não de marcar';
     else if (pj.regraQuebrada(titulo)) motivo = 'fala de avaliação ou de horário';
     else if (/https?:|www\.|\d{4,}|r\$/i.test(titulo) || regras.contaEmojis(titulo) > 0) motivo = 'link, número ou emoji';
     else if (nicho === 'odontologia' && (pj.regrasOdontoQuebradas(titulo).length || pj.chavoesOdonto(titulo).length)) motivo = 'regra do CFO ou frase pronta';

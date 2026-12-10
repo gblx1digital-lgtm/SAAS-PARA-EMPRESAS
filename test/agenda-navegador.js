@@ -790,7 +790,7 @@ async function conferenciaDoSistema(browser, url) {
   let erro = '';
   try { await qa.percorrerAgendamento(page); } catch (e) { erro = e.message || String(e); }
   const db = await page.evaluate(k => JSON.parse(localStorage.getItem(k)), `gbl-agenda:${SLUG}`);
-  const feito = db && db.agendamentos.find(a => a.cliente && a.cliente.nome === 'Teste da Conferência');
+  const feito = db && db.agendamentos.find(a => a.cliente && a.cliente.nome === qa.NOME_DO_TESTE);
   check(`${pre}: agenda as 7 etapas até "confirmado com sucesso"`, !erro && feito && feito.status === 'confirmado', erro || JSON.stringify(feito));
   check(`${pre}: sem erros no console`, !v.erros.length, v.erros.join('\n'));
   await ctx.close();

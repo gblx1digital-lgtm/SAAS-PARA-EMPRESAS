@@ -467,6 +467,29 @@ function criancasNaFicha(c) {
     /odontopediatr|infantil|\bkids?\b|crianc/.test(sem(`${c.l.name} ${c.l.category || ''}`));
 }
 
+/**
+ * Peças 3: os links dos cartões de "Para cada momento" só quando levam a um lugar novo (a quarta clínica da terceira
+ * rodada: "os quatro cartões levam para destinos já oferecidos acima"). Nada de subir para uma seção que já passou (os
+ * tratamentos e as dúvidas acima de "Para cada momento"), e o agendamento sem atendimento próprio uma vez só (com o
+ * botão da seção, nenhuma vez). O agendamento da urgência ou da consulta infantil, quando a clínica tem esse
+ * atendimento, fica. itens: [{ id (da situação), href, rotulo... }]; acima: as seções antes desta.
+ */
+function linksQueAvancam(c, itens, { acima = [], comBotao = false } = {}) {
+  const SECAO_DO_LINK = { '#catalogo': 'tratamentos', '#duvidas': 'duvidas' };
+  const proprio = (id) => c.vitrine.some(v => v.info.id === id && v.agendavel);
+  const especifico = { dor: proprio('urgencia'), crianca: proprio('infantil') };
+  let jaAgenda = comBotao;
+  return itens.map((x) => {
+    if (!x.href) return x;
+    const secao = SECAO_DO_LINK[x.href];
+    if (secao) return acima.includes(secao) ? { ...x, href: '' } : x;
+    if (especifico[x.id]) return x;
+    if (jaAgenda) return { ...x, href: '' };
+    jaAgenda = true;
+    return x;
+  });
+}
+
 const SECOES = {
   tratamentos(c, m, it, dna) {
     const t = c.t.catalogo;
@@ -517,12 +540,14 @@ const SECOES = {
     const foto = LEGADO.momentos[it.desenho] === 'cartoes' && c.od.banco ? c.od.banco.experiencia : null;
     // O título na voz da marca (titulos_secoes da IA, já conferido), ou o do sistema
     const tt = c.t.titulos || {};
+    const cta = it.desenho === 'cartoes' ? '' : I.cta(c, c.t.abertura.cta, 'btn btn-cor');
+    const itens = situacoes.map(s => ({ id: s.id, ico: icone(s.icone), titulo: s.titulo, texto: s.texto, href: s.href, rotulo: s.rotulo }));
     return C.processo(m, {
       id: 'experiencia', titId: 'exp-tit', arte: it.arte, tom: it.tom, n: it.n,
       cab: { rotulo: cab.rotulo, titulo: tt.momentos || cab.titulo, texto: cab.texto },
-      itens: situacoes.map(s => ({ ico: icone(s.icone), titulo: s.titulo, texto: s.texto, href: s.href, rotulo: s.rotulo })),
+      itens: p3 ? linksQueAvancam(c, itens, { acima: it.acima || [], comBotao: Boolean(cta) }) : itens,
       foto: fotoDe(c, foto), paralaxe: dna.movimento.estilo === 'nenhum' ? 0 : 0.06,
-      cta: it.desenho === 'cartoes' ? '' : I.cta(c, c.t.abertura.cta, 'btn btn-cor'),
+      cta,
       semNumero: p3
     }, it.desenho);
   },
@@ -583,7 +608,9 @@ const SECOES = {
         </div>` : '';
     return C.convite(m, {
       id: c.idForm, titId: 'agende-tit', arte: it.arte, tom: it.tom, n: it.n, numero: TK.comPecas3(dna),
-      cab: { rotulo: c.agenda ? 'Agendamento online' : 'Agendamento', titulo: tt.agende || 'Sua primeira consulta', texto },
+      // Peças 3: o título do sistema sobre o que a seção mostra, os passos para marcar ("Sua primeira consulta" levava a
+      // IA a escrever sobre o exame e o plano, que a seção não mostra)
+      cab: { rotulo: c.agenda ? 'Agendamento online' : 'Agendamento', titulo: tt.agende || (TK.comPecas3(dna) ? (c.agenda ? 'Marque em três passos' : 'Como marcar a consulta') : 'Sua primeira consulta'), texto },
       passos, horas,
       acoes: `${I.cta(c, c.t.abertura.cta, 'btn btn-cor btn-lg')}${c.agenda ? `<a class="btn btn-linha btn-lg" href="${esc(`${c.urlAgendar}#consultar`)}"><span>Consultar meu agendamento</span></a>` : ''}`
     }, it.desenho);
@@ -632,7 +659,7 @@ const SECOES = {
       horas,
       acoes: `${c.agenda ? I.cta(c, c.t.abertura.cta, 'btn btn-cor') : ''}${P.botaoWhats(c, { cls: 'btn btn-linha', texto: c.agenda ? 'Dúvidas no WhatsApp' : 'Conversar no WhatsApp' })}${P.botaoLigar(c, { cls: 'btn btn-linha' })}`,
       rotas: `<div class="od-rotas c-rotas"><span class="od-rotas-tit">${icone('navegar')}Como chegar</span><a class="od-rota" href="${esc(google)}" target="_blank" rel="noopener">Google Maps</a><a class="od-rota" href="${esc(waze)}" target="_blank" rel="noopener">Waze</a></div>`,
-      mapa: c.fotos2 ? CM.mapaReal(c, { embed, lugar }) : `<div class="mapa c-mapa rv" id="mapa" data-src="${esc(embed)}" data-titulo="Mapa de ${esc(c.n)}">
+      mapa: c.fotos2 ? CM.mapaReal(c, { embed, lugar, curto: TK.comPecas3(dna) }) : `<div class="mapa c-mapa rv" id="mapa" data-src="${esc(embed)}" data-titulo="Mapa de ${esc(c.n)}">
           <div class="mapa-ph c-mapa-ph">
             ${I.mapaIlustrado(c)}
             <span class="od-pino c-pino" aria-hidden="true">${icone('local')}</span>
@@ -685,6 +712,8 @@ function pagina(lead, opts = {}) {
   // Peças 3: momentos e dúvidas nunca seguidos (os mesmos assuntos), nem momentos e tratamentos (duas listas só de texto
   // em sequência, que a avaliação viu como o meio repetitivo), e a faixa de convite longe do fim
   const itens = TK.comPecas3(dna) ? CM.afastar(CM.faixaLongeDoFinal(montados), 'momentos', ['duvidas', 'tratamentos']) : montados;
+  // Peças 3: as seções acima de cada uma (os links de "Para cada momento" não sobem para uma seção que já passou)
+  if (TK.comPecas3(dna)) itens.forEach((it, i) => { it.acima = itens.slice(0, i).map(x => x.secao); });
   // A primeira dobra: a do DNA quando as fotos permitiram a abertura dela
   const dobra = dobraPara(dna.primeira_dobra, c.od.comp, dna);
   const tomDaDobra = CM.tomDaDobra(dobra, dna);

@@ -616,7 +616,7 @@ async function conferenciaDoSistema(browser, srv) {
     let erro = '';
     try { await qa.percorrerAgendamento(page); } catch (e) { erro = e.message || String(e); }
     const db = await page.evaluate(k => JSON.parse(localStorage.getItem(k)), `gbl-agenda:${c.slug}`);
-    const feito = db && db.agendamentos.find(a => a.cliente && a.cliente.nome === 'Teste da Conferência');
+    const feito = db && db.agendamentos.find(a => a.cliente && a.cliente.nome === qa.NOME_DO_TESTE);
     check(`${pre}: agenda até "Seu agendamento foi confirmado!" (${c.etapas} etapas)`, !erro && (await page.$eval('.ag-ok-tit', e => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => '')) === 'Seu agendamento foi confirmado!' &&
       feito && feito.status === 'confirmado', erro || JSON.stringify(feito));
     check(`${pre}: sem erros no console`, !v.erros.length, v.erros.join('\n'));

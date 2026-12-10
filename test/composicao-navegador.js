@@ -8,6 +8,8 @@
  *   computador, e o texto embaixo); o título sem palavra partida e dentro da coluna; o crédito do Google inteiro na
  *   foto da abertura dos arranjos (sem o modo compacto); o quadro dos próximos horários depois dos botões, também quando
  *   ele fica junto da foto (a capa autorizada); sem rolagem lateral.
+ * - Colagem (peças 3): no celular, o título no alto, os botões e depois a colagem quadrada, com os créditos das três
+ *   fotos inteiros; no tablet, ao lado do texto; no computador, as três fotos e o quadro dos horários na primeira tela.
  * - Tablet (768 px): como era (a foto antes do título), em todos os arranjos; o arco, em duas colunas (o arco em pé ao
  *   lado do texto, como no computador).
  * - Computador (1440 px): a foto do lado escolhido, o texto do outro e o botão na primeira tela; sem rolagem lateral.
@@ -110,7 +112,8 @@ function medir() {
     foto: r(foto), tit: r(tit), sub: r(q('.c-dobra .hero-sub')), btn: r(q('.c-dobra .c-btn-principal')), rot: r(q('.c-dobra .hero-rotulo')),
     acoes: r(q('.c-dobra .c-dobra-acoes')), mini: r(q('.c-dobra .c-mini')), miniNaFoto: Boolean(q('.c-dobra :is(.c-dobra-grade, .c-arco, .c-dobra-ed-foto, .c-dobra-pan) > .c-mini')),
     vw: document.documentElement.clientWidth, vh: innerHeight, rolagem: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    partidas, compacto: document.querySelectorAll('.c-dobra .gbl-compacto').length, credito: document.querySelectorAll('.c-dobra .gbl-gm.gbl-pronto').length
+    partidas, compacto: document.querySelectorAll('.c-dobra .gbl-compacto').length, credito: document.querySelectorAll('.c-dobra .gbl-gm.gbl-pronto').length,
+    colagem: r(q('.c-dobra .c-colagem')), colagemB: Math.max(0, ...[...document.querySelectorAll('.c-dobra .c-colagem > figure')].map(e => Math.round(e.getBoundingClientRect().bottom)))
   };
   /* eslint-enable no-undef */
 }
@@ -168,7 +171,12 @@ function medir() {
     check(`${nome} (celular): a foto e o botão principal na primeira tela, sem rolagem lateral, sem erro na página`,
       !ruins(m => m.status === 200 && m.foto && m.foto.t < m.vh && m.foto.b > 0 && m.foto.h >= 100 && m.btn.b <= m.vh && m.rolagem <= 0 && !m.erros.length), ruins(m => m.status === 200 && m.foto && m.foto.t < m.vh && m.foto.b > 0 && m.foto.h >= 100 && m.btn.b <= m.vh && m.rolagem <= 0 && !m.erros.length));
     check(`${nome} (celular): o título sem palavra partida, dentro da coluna`, !ruins(m => !m.partidas.length), ruins(m => !m.partidas.length));
-    if (s.celular === 'faixa' || !s.celular) {
+    if (s.dobra === 'colagem') {
+      // A quarta clínica da terceira rodada: a colagem no alto empurrava o título para o meio da tela e os créditos das
+      // fotos menores apareciam cortados. Agora: o rótulo, o título, o texto e os botões, e depois a colagem quadrada
+      const certa = (m) => m.tit.t < m.vh * 0.4 && m.btn.b <= m.colagem.t && Math.abs(m.colagem.w - m.colagem.h) <= 2 && m.credito >= 3 && m.compacto === 0;
+      check(`${nome} (celular): o título no alto, os botões e depois a colagem quadrada, com os créditos das três fotos inteiros (sem o modo compacto)`, !ruins(certa), ruins(certa));
+    } else if (s.celular === 'faixa' || !s.celular) {
       check(`${nome} (celular): a foto antes do título, como era`, !ruins(m => m.foto.t < m.tit.t), ruins(m => m.foto.t < m.tit.t));
     } else if (s.celular === 'meio') {
       // Peças 3 (a avaliação de verdade: a foto entre o título e o botão cortava a leitura): o texto e os botões antes da foto
@@ -185,11 +193,17 @@ function medir() {
       const quadro = (m) => m.mini && m.mini.t >= m.acoes.b - 1 && m.mini.l >= -1 && m.mini.r <= m.vw + 1 && m.mini.t >= m.foto.b - 1 && (!s.miniNaFoto || m.miniNaFoto);
       check(`${nome} (celular): o quadro dos próximos horários depois dos botões e da foto, inteiro na largura da tela`, !ruins(quadro), ruins(quadro));
     }
-    // (a colagem tem fotos pequenas, com o crédito compacto de sempre; ela não ganhou arranjo)
+    // (a colagem não ganhou arranjo: os créditos dela estão na conferência acima)
     if (s.celular && !s.miniNaFoto) check(`${nome} (celular): o crédito do Google inteiro na foto da abertura (sem o modo compacto)`, !ruins(m => m.credito >= 1 && m.compacto === 0), ruins(m => m.credito >= 1 && m.compacto === 0));
     // ── Tablet: como era ──
     const tab = await abrir(s, 768, 1024, true);
-    if (s.dobra === 'arco') {
+    if (s.dobra === 'colagem') {
+      // A colagem no tablet ao lado do texto, como no computador (a quarta clínica da terceira rodada: no alto, ela
+      // ocupava mais da metade da altura e o título ficava embaixo)
+      const ladoTab = s.lado || 'direita';
+      const certo = (ladoTab === 'direita' ? tab.colagem.l >= tab.tit.r - 1 : tab.colagem.r <= tab.tit.l + 1) && tab.tit.t < tab.vh * 0.3 && tab.compacto === 0;
+      check(`${nome} (tablet): a colagem ao lado do texto (do lado ${ladoTab}), o título no alto, os créditos inteiros e o botão na primeira tela`, certo && tab.btn.b <= tab.vh && tab.rolagem <= 0, JSON.stringify(tab));
+    } else if (s.dobra === 'arco') {
       // O arco no tablet em duas colunas, como no computador (a terceira rodada: um arco pequeno acima do texto)
       const ladoTab = s.lado || 'direita';
       const certo = (ladoTab === 'direita' ? tab.foto.l >= tab.tit.r - 1 : tab.foto.r <= tab.tit.l + 1) && tab.foto.h > tab.foto.w && tab.foto.w >= 260;
@@ -208,6 +222,7 @@ function medir() {
       check(`${nome}: com o estilo da IA que pinta o rótulo na cor da marca, o rótulo, o título, o destaque, o texto e o quadro legíveis no celular e no computador`,
         legivel(cel[1][1]) && legivel(pc), JSON.stringify({ cel: [cel[1][1].tom, cel[1][1].contr], pc: [pc.tom, pc.contr] }));
     }
+    if (s.dobra === 'colagem') check(`${nome} (computador): as três fotos da colagem e o quadro dos horários inteiros na primeira tela`, pc.colagemB <= pc.vh && (!pc.mini || pc.mini.b <= pc.vh), JSON.stringify(pc));
     check(`${nome} (computador): o botão na primeira tela, sem rolagem lateral, as classes certas`,
       pc.btn.b <= pc.vh && pc.rolagem <= 0 && (!s.lado || pc.cls.includes(`dl-${s.lado}`)) && (!s.celular || pc.cls.includes(`dc-${s.celular}`)), JSON.stringify(pc));
   }
