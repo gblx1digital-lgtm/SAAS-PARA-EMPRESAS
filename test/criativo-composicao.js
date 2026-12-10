@@ -82,7 +82,9 @@ console.log('\n2. A escolha do lado e do arranjo');
   check('sem sorteio: a mesma empresa e os mesmos recentes dão a mesma escolha', JSON.stringify(e1) === JSON.stringify(C.escolher(base, { chave: 'clinica-a' })));
   check('a escolha é válida para a composição', C.LADOS.includes(e1.lado) && C.ARRANJOS.includes(e1.celular), JSON.stringify(e1));
   const escolhas = new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(ch => JSON.stringify(C.escolher(base, { chave: ch }))));
-  check('sem sites recentes, empresas diferentes não saem todas iguais (a ordem gira pela empresa)', escolhas.size >= 3, [...escolhas].join(' '));
+  // Sem sites recentes, o celular fica com o arranjo preferido (o meio: o texto antes da foto) e o lado da foto no computador
+  // gira pela empresa; com sites recentes, a repetição decide (as seis clínicas seguidas, na parte 3)
+  check('sem sites recentes, empresas diferentes não saem todas iguais (o lado da foto gira pela empresa)', escolhas.size >= 2, [...escolhas].join(' '));
   const rec = [dnaDe('dividida', 'direita', 'faixa'), dnaDe('arco', 'esquerda', 'meio'), dnaDe('moldura', 'esquerda', 'lado'), dnaDe('letreiro', 'direita', 'meio'), dnaDe('arco', 'direita', 'lado')];
   const e2 = C.melhor(base, { chave: 'clinica-a', recentes: rec });
   check('com cinco sites recentes, a escolha não repete a primeira tela de nenhum (sobra uma livre)', e2.repetidas === 0 &&
@@ -432,7 +434,7 @@ console.log('\n10. A segunda rodada da avaliação de verdade');
   check('as frases revistas: troca todas as vezes, na ordem (a longa antes da curta que está dentro dela)',
     CM.revisarTextos('A b. A b. C', [['A b. C', 'X'], ['A b.', 'Y']]) === 'Y X' && CM.revisarTextos('nada', []) === 'nada');
   // Cada frase revista existe no código de hoje (a troca acha a frase), e as novas passam pelas regras do nicho (test/odontologia.js)
-  const fontes = [fs.readFileSync(path.join(__dirname, '../src/site/criativo/odontologia.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../src/site/odontologia-tratamentos.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../src/site/projeto.js'), 'utf8'),
+  const fontes = [fs.readFileSync(path.join(__dirname, '../src/site/criativo/odontologia.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../src/site/odontologia-tratamentos.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../src/site/projeto.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../src/agenda/exemplo.js'), 'utf8'),
     (t => t.slice(0, t.indexOf('// ─── Peças 3: as frases fixas revistas')))(fs.readFileSync(path.join(__dirname, '../src/site/odontologia-textos.js'), 'utf8'))].join('\n');
   const semOrigem = TX.REVISTAS.filter(([de]) => !fontes.includes(de));
   check('cada frase revista existe no código (a página a encontra) e nenhuma nova fala "o dentista" como quem atende',
@@ -540,8 +542,25 @@ console.log('\n11. A segunda clínica da segunda rodada');
     /data-demo-tit="Assim o paciente fala com o Consultório r22-a pelo WhatsApp"/.test(hn) && /Vim pelo site do Consultório r22-a/.test(hn) && !/data-demo-tit/.test(hv) && /site da Consultório r22-b/.test(hv));
   // O arranjo do celular: a foto no alto só quando os outros repetiriam mais os sites recentes
   const escolhas = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(ch => COMP.escolher({ primeira_dobra: 'dividida', nicho: 'odontologia' }, { chave: ch }));
-  check('sem sites recentes, o celular fica com o meio ou o lado (a foto no alto empurrava o título para o meio da tela)',
-    COMP.FAIXA_PESO > 0 && COMP.FAIXA_PESO < 1 && escolhas.every(e => e.celular !== 'faixa') && new Set(escolhas.map(e => `${e.lado}-${e.celular}`)).size >= 3, JSON.stringify(escolhas));
+  check('sem sites recentes, o celular fica com o meio (a foto no alto empurrava o título para o meio da tela; ao lado, ficava estreita)',
+    COMP.LADO_PESO > 0 && COMP.LADO_PESO < COMP.FAIXA_PESO && COMP.FAIXA_PESO < 1 && escolhas.every(e => e.celular === 'meio') && new Set(escolhas.map(e => e.lado)).size === 2, JSON.stringify(escolhas));
+  const lado = COMP.escolher({ primeira_dobra: 'dividida', nicho: 'odontologia' }, { chave: 'x', recentes: [{ primeira_dobra: 'dividida', dobra_lado: 'direita', dobra_celular: 'meio', nicho: 'odontologia' }, { primeira_dobra: 'dividida', dobra_lado: 'esquerda', dobra_celular: 'meio', nicho: 'odontologia' }] });
+  check('com os dois lados do meio já usados nos sites recentes, o lado (e não a foto no alto) entra', lado.celular === 'lado', JSON.stringify(lado));
+  // A terceira clínica: a seção do agendamento sem os horários (eles ficam na abertura) e a faixa sem prometer horários
+  const ag = (h) => { const i = h.indexOf('id="agendar"'); return h.slice(i, h.indexOf('</section>', i)); };
+  check('o agendamento com as peças 3 sem a lista de horários (só na abertura); sem a marca, com a lista',
+    !/agende-horas/.test(ag(hn)) && /c-conv-passos|Escolha o atendimento e o horário/.test(ag(hn)) && /agende-horas/.test(ag(hv)));
+  const TXo = require('../src/site/odontologia-textos');
+  check('o título da faixa com as peças 3: o da IA, se não fala em horários; senão, um que não promete horários',
+    TXo.tituloDaFaixaRevista('k', 'Próximos horários livres na clínica') !== 'Próximos horários livres na clínica' && !/hor[aá]rios? livres/i.test(TXo.tituloDaFaixaRevista('k', 'Próximos horários livres')) &&
+    TXo.tituloDaFaixaRevista('k', 'Sua avaliação sem sair do Batel') === 'Sua avaliação sem sair do Batel');
+  const PR2 = require('../src/site/criativo/prompt');
+  check('o pedido à IA (odontologia): o rótulo sem a fórmula de sempre, os títulos sem descrever o desenho, o título da abertura que marca e a faixa sem horários (fotos reais)',
+    /não segue sempre a fórmula "Odontologia no <bairro>"/.test(PR2.GUIAS_V3.odontologia) && /não descrevem o desenho delas/.test(PR2.GUIAS_V3.odontologia) &&
+    /O título da abertura marca, não só informa/.test(PR2.GUIAS_V3.odontologia) && /ela não mostra horários/.test(PR2.GUIAS_V3_FOTOS2.odontologia));
+  check('o CSS das peças 3: a lista em duas colunas e o índice na largura toda sem foto, e a panorâmica com o título no alto',
+    ['.c-ofl:not(:has(.c-ofl-foto, .c-ofl-ico)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));', '.c-ofi:not(.com-visor) .c-ofi-corpo { display: contents; }',
+      '.c-dobra-txt-pan > .hero-tit { grid-row: 2 / span 4; align-self: start; }'].every(x => T.PECAS3.includes(x)));
   check('o CSS das peças 3: a equipe de 2 nas placas, a localização com os horários ao lado e a abertura editorial com o quadro perto do título',
     ['.c-eq-placas.n2', '.c-local-lado-horas > .c-local-col', 'html.v3 .c-dobra--editorial { padding-top: clamp(32px, 3.5vw, 56px); }', 'grid-row: 3 / span 3; align-self: start;'].every(x => T.PECAS3.includes(x)));
 }

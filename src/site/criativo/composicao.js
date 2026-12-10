@@ -122,6 +122,8 @@ function escolher(dna, opts = {}) {
  * de um site do mesmo nicho (a variedade entre os sites continua na frente).
  */
 const FAIXA_PESO = 0.35;
+// A foto ao lado do título, estreita no celular (a avaliação: "a foto é uma fatia estreita"): depois do meio, antes da faixa
+const LADO_PESO = 0.2;
 function melhor(dna, { recentes = [], nicho = (dna && dna.nicho) || '', chave = '', evitar = null, titulo = '' } = {}) {
   const dobra = dna.primeira_dobra;
   const lados = temLado(dobra) ? LADOS : [''];
@@ -137,7 +139,7 @@ function melhor(dna, { recentes = [], nicho = (dna && dna.nicho) || '', chave = 
   let lista = cands.map((c, i) => {
     const k = classes({ ...c, primeira_dobra: dobra, dobra_lado: c.lado, dobra_celular: c.celular });
     return {
-      ...c, k, pontos: outros.reduce((s, o) => s + colisao(k, o.k) * o.p, 0) + (c.celular === 'faixa' ? FAIXA_PESO : 0),
+      ...c, k, pontos: outros.reduce((s, o) => s + colisao(k, o.k) * o.p, 0) + (c.celular === 'faixa' ? FAIXA_PESO : c.celular === 'lado' ? LADO_PESO : 0),
       repetidas: outros.reduce((s, o) => s + (colisao(k, o.k) === 1 ? o.p : 0), 0), ordem: (i - giro + cands.length) % cands.length
     };
   });
@@ -190,5 +192,5 @@ const CSS = fs.readFileSync(path.join(__dirname, '..', 'criativo-composicao.css'
 
 module.exports = {
   LADOS, ARRANJOS, LADO_PADRAO, COM_ARRANJO, CHEIAS, NOMES_LADO, NOMES_ARRANJO, MEIA, LADO_MAX, LADO_MIN,
-  temLado, temArranjo, tem, valores, classes, colisao, escolher, melhor, campos, troca, descricao, classesDoHtml, maiorPalavra, cabeAoLado, CSS, FAIXA_PESO
+  temLado, temArranjo, tem, valores, classes, colisao, escolher, melhor, campos, troca, descricao, classesDoHtml, maiorPalavra, cabeAoLado, CSS, FAIXA_PESO, LADO_PESO
 };

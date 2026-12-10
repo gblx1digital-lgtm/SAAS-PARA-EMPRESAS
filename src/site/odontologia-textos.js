@@ -220,11 +220,19 @@ const REVISTAS = [
   // O texto do final quando o da IA falava em formulário ou WhatsApp (src/site/projeto.js finalTexto): começava como o
   // título do final que a IA costuma escrever ("Escolha o dia da sua avaliação")
   ['Escolha o dia e o horário que ficam melhor para você.', 'Os horários livres de cada dia ficam à vista, aqui no site.'],
+  // A equipe de exemplo (src/agenda/exemplo.js): as duas descrições começavam com "Primeiras consultas"
+  ['Primeiras consultas e acompanhamento dos tratamentos.', 'Acompanhamento dos tratamentos, do plano à revisão.'],
   // O cartão da abertura sem horários (curta: por último, depois das que a contêm)
   ['Escolha o atendimento, o dia e um horário livre.', 'Veja os horários livres e marque pelo site.']
 ];
 /** A faixa de agendamento com as peças 3: outro rótulo e outra frase que os do agendamento (eram iguais). */
-const FAIXA_REVISTA = { rotulo: 'Agenda aberta', texto: 'Marque a consulta pelo site, sem precisar ligar.' };
+const FAIXA_REVISTA = {
+  rotulo: 'Agenda aberta', texto: 'Marque a consulta pelo site, sem precisar ligar.',
+  // Sem a lista de horários na faixa, o título não promete horários (a avaliação: "a faixa promete horários que não mostra")
+  titulos: ['Sua consulta em poucos toques', 'O horário que for melhor para você', 'A agenda do consultório no site']
+};
+/** O título da faixa com as peças 3: o da IA, se ele não fala em horários; senão, um destes (chave: o id do lead). */
+const tituloDaFaixaRevista = (chave, daIA) => (daIA && !/hor[aá]rio/i.test(daIA) ? daIA : escolha(String(chave || ''), 'faixa-agenda', FAIXA_REVISTA.titulos));
 
 /** Todas as frases fixas deste repertório (para o teste passar cada uma pelas regras), com os títulos de exemplo. */
 function todasAsFrases() {
@@ -233,11 +241,11 @@ function todasAsFrases() {
     ...Object.values(SITUACOES).flatMap(s => [s.titulo, s.texto]),
     ...Object.values(MINI),
     FAIXA.rotulo, ...FAIXA.titulos, FAIXA.texto,
-    ...REVISTAS.map(([, para]) => para), FAIXA_REVISTA.rotulo, FAIXA_REVISTA.texto,
+    ...REVISTAS.map(([, para]) => para), FAIXA_REVISTA.rotulo, FAIXA_REVISTA.texto, ...FAIXA_REVISTA.titulos,
     ...[{ nome: 'Dra. Ana Lima', bairro: 'Vila Mariana', cidade: 'São Paulo' }, { nome: 'Dr. Paulo Reis', bairro: 'Centro', cidade: 'Curitiba' },
       { nome: 'Clínica Sorriso Leve', bairro: 'Jardim Europa', cidade: 'Campinas' }, { nome: 'Odonto Bem', bairro: '', cidade: '' }]
       .flatMap(titulosPadrao).map(t => t.replace(/\*/g, ''))
   ];
 }
 
-module.exports = { escolha, cabecaDaExperiencia, situacoes, SITUACOES, MINI, FAIXA, tituloDaFaixa, lugarDe, titulosPadrao, tituloPadrao, todasAsFrases, REVISTAS, FAIXA_REVISTA };
+module.exports = { escolha, cabecaDaExperiencia, situacoes, SITUACOES, MINI, FAIXA, tituloDaFaixa, lugarDe, titulosPadrao, tituloPadrao, todasAsFrases, REVISTAS, FAIXA_REVISTA, tituloDaFaixaRevista };

@@ -391,7 +391,9 @@ const SECOES = {
     }, it.desenho);
   },
   agende(c, m, it, dna) {
-    const px = I.proximos(c, 8);
+    // Peças 3: os próximos horários só na abertura (a avaliação de verdade: três blocos de agendamento parecidos, e
+    // os horários desta seção sem cara de botão no fundo claro): aqui, o texto, os passos e os botões
+    const px = TK.comPecas3(dna) ? null : I.proximos(c, 8);
     const tt = c.t.titulos || {};
     const texto = c.agenda
       ? 'Escolha o serviço, o profissional, o dia e um horário livre. A confirmação aparece na hora, sem esperar resposta.'

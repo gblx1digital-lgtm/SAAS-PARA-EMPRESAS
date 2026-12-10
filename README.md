@@ -722,6 +722,15 @@ A segunda clínica (8,8, menor 8) trouxe mais estas, também só nos sites novos
 - **O texto do final**, quando o da IA falava em WhatsApp, não repete mais "Escolha o dia" do título.
 - **O script de avaliação:** cada clínica fictícia tem o telefone com o DDD da cidade dela (aparecia o 31 de Belo Horizonte numa clínica de São Paulo).
 
+A terceira clínica (8,6, menor 8) trouxe mais estas:
+- **A lista e o índice de tratamentos sem foto, no computador:** deixavam metade da tela vazia por várias telas. A lista passa para duas colunas, e o índice mostra o nome grande de um lado e o texto e os botões do outro.
+- **A seção do agendamento sem a lista de horários:** os horários ficam só na abertura. Eram três blocos de agendamento parecidos, e os horários desta seção ficavam sem cara de botão no fundo claro.
+- **A faixa de agendamento não promete horários:** quando o título da IA fala em horários livres, a faixa usa um título dela.
+- **A abertura panorâmica no computador:** o título sobe para o alto, ao lado do texto. Antes, ele flutuava no pé da coluna, num vazio. A foto aparece mais na primeira tela.
+- **No celular, o arranjo preferido é o meio** (o texto e os botões antes da foto na largura toda). Ao lado do título, a foto ficava uma fatia estreita. O lado e a foto no alto continuam sendo usados quando os sites recentes já usaram o meio.
+- **A equipe de exemplo:** as duas descrições não começam mais igual.
+- **A IA que cria o site:** o rótulo da abertura sem a fórmula "Odontologia no bairro" de sempre, e os títulos das seções sem descrever o desenho ("por área" numa lista sem áreas).
+
 **Para ver as notas da IA antes de publicar uma mudança no motor:** `node scripts/avaliar-com-ia.js --sim` monta clínicas fictícias, uma depois da outra, pelo mesmo caminho do robô, com a direção da IA, a conferência, a comparação e o ciclo de qualidade com o avaliador e o corretor. Depois mostra a nota de cada uma, os critérios abaixo de 9 com o motivo e o custo.
 - Gasta créditos da IA, com limite próprio: `--limite 20` (US$), `--n 4` clínicas e `--rodadas 3`. A chave vem da variável `CHAVE_IA_GBL` (ou `ANTHROPIC_API_KEY`). Numa sessão do Claude Code na nuvem, use `CHAVE_IA_GBL` nas variáveis do ambiente: a `ANTHROPIC_API_KEY` é a do próprio Claude Code e não chega às sessões.
 - Tudo fica numa pasta temporária: nada encosta nos dados do sistema, nenhuma mensagem é enviada e o Google não é chamado.

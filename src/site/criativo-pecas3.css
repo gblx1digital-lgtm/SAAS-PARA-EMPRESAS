@@ -103,3 +103,26 @@ html.v3 .c-local-lado-horas > .c-local-col { display: grid; gap: 24px; }
 @media (min-width: 960px) {
   html.v3 .c-eq-placas.n2 { max-width: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* A lista e o índice de tratamentos (serviços, cardápio) sem foto no computador: na largura toda (a avaliação viu metade
+   da tela vazia por várias telas). A lista em duas colunas; o índice com o nome grande de um lado e o texto e as ações
+   do outro */
+@media (min-width: 960px) {
+  html.v3 .c-ofl:not(:has(.c-ofl-foto, .c-ofl-ico)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(40px, 5vw, 80px); border-top: 0; }
+  html.v3 .c-ofl:not(:has(.c-ofl-foto, .c-ofl-ico)) > .c-ofl-item { grid-template-columns: 64px minmax(0, 1fr); }
+  html.v3 .c-ofl:not(:has(.c-ofl-foto, .c-ofl-ico)) > .c-ofl-item:nth-child(-n + 2) { border-top: 1px solid var(--t-linha); }
+  html.v3 .c-ofi:not(.com-visor) .c-ofi-item { grid-template-columns: 52px minmax(0, 1.15fr) minmax(0, 1fr); column-gap: clamp(24px, 3vw, 48px); row-gap: 6px; align-items: center; }
+  html.v3 .c-ofi:not(.com-visor) .c-ofi-corpo { display: contents; }
+  html.v3 .c-ofi:not(.com-visor) .c-ofi-n { grid-row: 1 / span 2; align-self: center; padding-top: 0; }
+  html.v3 .c-ofi:not(.com-visor) .c-ofi-corpo > .c-item-tit { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+  html.v3 .c-ofi:not(.com-visor) .c-ofi-corpo > :not(.c-item-tit) { grid-column: 3; margin-top: 0; }
+}
+/* A abertura panorâmica no computador (a avaliação: o título flutuava num vazio e a foto ficava abaixo da primeira
+   tela): o título no alto, ao lado do texto; sem os selos (o bairro já está no rótulo e o agendamento no botão) quando o
+   quadro dos horários vai no bloco do texto; menos espaço em cima e antes da foto */
+@media (min-width: 960px) {
+  html.v3 .c-dobra--panoramica { padding-top: clamp(32px, 3.5vw, 56px); }
+  html.v3 .c-dobra-txt-pan { align-items: start; }
+  html.v3 .c-dobra-txt-pan > .hero-tit { grid-row: 2 / span 4; align-self: start; }
+  html.v3 .c-dobra-txt-pan:has(> .c-mini) > .od-selos { display: none; }
+  html.v3 .c-dobra-pan { margin-top: 32px; }
+}

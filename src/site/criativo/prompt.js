@@ -155,6 +155,8 @@ ${doGuia('odontologia', 'Textos (saúde')}
 
 ${doGuia('odontologia', 'Tamanhos:')}
 - O título da abertura marca, não só informa: o tipo de cuidado e o bairro já vão no rótulo (abertura.rotulo). Em vez de somar o serviço e o bairro, o título traz uma ideia desta clínica, tirada do conceito da direção, do nome ou do que as avaliações elogiam, numa frase que o dono reconheça como dele (sem promessa de resultado).
+- O rótulo da abertura não segue sempre a fórmula "Odontologia no <bairro>", que todo site repetiria: escreva com algo desta clínica (o bairro dito de outro jeito, o público, um fato da ficha).
+- Os títulos e os textos das seções não descrevem o desenho delas ("por área", "em abas", "nesta lista"): o sistema pode trocar o desenho para caber no conteúdo.
 
 Fotos (campo fotos.itens):
 - O uso de cada foto é um destes: "ambiente" (recepção, sala de espera, consultório, cadeira, equipamentos, fachada, detalhes), "sobre" (uma foto do consultório para a seção da clínica) ou "nao_usar".
@@ -293,6 +295,8 @@ const SISTEMA_V3_FOTOS2 = `${trocar(SISTEMA_V3, [
 const GUIAS_V3_FOTOS2 = {
   odontologia: trocar(GUIA_ODONTOLOGIA, [
     ['o texto educativo de cada tratamento, as imagens ilustrativas e o mapa.', 'o texto educativo de cada tratamento e a localização.'],
+    // Com as peças 3, os próximos horários aparecem só na abertura: a faixa convida a agendar, sem a lista
+    ['faixa_agenda (a faixa estreita com os próximos horários)', 'faixa_agenda (a faixa estreita que convida a agendar pelo site; ela não mostra horários, então o título não fala em horários livres)'],
     ['- Sem foto boa do consultório, o sistema usa imagens ilustrativas de um banco licenciado, sempre com o selo "Imagem ilustrativa" e nunca no lugar do dentista, da equipe ou do consultório.',
       '- O site usa só as fotos do próprio consultório: nenhuma imagem ilustrativa nem foto de banco. Sem foto, a seção fica só com tipografia e cor: nada desenhado no lugar da foto (os momentos e os tratamentos ficam com o texto, numerados quando são passos).'],
     ['o selo "Imagem ilustrativa" em toda imagem do banco', 'só fotos da própria clínica, sem imagem de banco'],

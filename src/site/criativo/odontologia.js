@@ -542,7 +542,9 @@ const SECOES = {
     }, it.desenho);
   },
   agende(c, m, it, dna) {
-    const px = I.proximos(c, 8);
+    // Peças 3: os próximos horários só na abertura (a avaliação de verdade: três blocos de agendamento parecidos, e
+    // os horários desta seção sem cara de botão no fundo claro): aqui, o texto, os passos e os botões
+    const px = TK.comPecas3(dna) ? null : I.proximos(c, 8);
     const tipo = I.confirmacoes(c);
     const tt = c.t.titulos || {};
     const texto = tipo === 'mista' ? 'Escolha o atendimento, o dia e um horário livre. Alguns atendimentos são confirmados na hora; outros, depois que o consultório confirma.'
@@ -576,7 +578,8 @@ const SECOES = {
     const fx = p3 ? TX.FAIXA_REVISTA : TX.FAIXA;
     return C.faixaConvite(m, {
       id: 'agenda-faixa', titId: 'fagenda-tit', arte: it.arte, tom: it.tom,
-      rotulo: `${icone('calendario')}<span>${esc(fx.rotulo)}</span>`, titulo: (c.t.titulos || {}).faixa_agenda || TX.tituloDaFaixa(c.od.chave),
+      rotulo: `${icone('calendario')}<span>${esc(fx.rotulo)}</span>`,
+      titulo: p3 ? TX.tituloDaFaixaRevista(c.od.chave, (c.t.titulos || {}).faixa_agenda) : (c.t.titulos || {}).faixa_agenda || TX.tituloDaFaixa(c.od.chave),
       horas: px && px.horarios.length ? `<div class="od-fa-horas c-faixa-horas"><p class="od-fa-sub">${esc(px.servico.nome)} · ${esc(I.quandoDe(px))} <span class="etq etq-ex">exemplo</span></p><ul class="od-mini-horas od-fa-lista">${I.linksDeHora(c, px)}</ul></div>` : `<p class="od-fa-sub od-fa-convite">${esc(fx.texto)}</p>`,
       acao: I.cta(c, c.t.abertura.cta, 'btn btn-cor btn-lg')
     });
