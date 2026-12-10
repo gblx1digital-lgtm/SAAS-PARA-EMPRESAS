@@ -331,3 +331,6 @@ html.v3 .c-eq-placas .c-membro-n, html.v3 .c-valores-n .c-valor-marca { display:
 @media (max-width: 599px) {
   html.v3.dc-meio .c-arco > .c-foto { width: 100%; max-width: none; aspect-ratio: 1 / 1; max-height: none; justify-self: stretch; }
 }
+/* Os créditos das fotos do Google na fonte do texto do site, com o selo, o tamanho e o fundo de sempre (a quarta rodada,
+   para 10 na identidade: "as etiquetas de crédito usam outra fonte e parecem de outro sistema") */
+html.v3 .gbl-gm { font-family: var(--c-f-txt), system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }

@@ -1050,6 +1050,8 @@ console.log('\n20. A última clínica da quarta rodada');
   check('o agendamento e o painel (peças 3): os botões com a forma dos do site (reto: 0) e o resumo da barra do agendamento em até duas linhas',
     /html:is\(\.pg-agendar,\.pg-painel,\.pg-pedidos\)\{--r-btn:0px\}/.test(ag20) && /\.pg-agendar \.ag-barra-txt span\{white-space:normal;display:-webkit-box;-webkit-line-clamp:2/.test(ag20));
   check('o pedido à IA: a descrição de cada item não começa repetindo o nome dele', /A descrição de cada item \(tratamento, serviço, sabor\) não começa repetindo o nome dele/.test(PR20.SISTEMA_V3));
+  check('os créditos das fotos do Google na fonte do texto do site (peças 3; o selo, o tamanho e o fundo de sempre)',
+    T.PECAS3.includes('html.v3 .gbl-gm { font-family: var(--c-f-txt), system-ui,'));
 }
 
 console.log(`\n${ok} ok, ${falhas} falhas`);
