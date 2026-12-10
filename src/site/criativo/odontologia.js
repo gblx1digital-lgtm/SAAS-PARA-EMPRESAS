@@ -717,6 +717,9 @@ function pagina(lead, opts = {}) {
   // A primeira dobra: a do DNA quando as fotos permitiram a abertura dela
   const dobra = dobraPara(dna.primeira_dobra, c.od.comp, dna);
   const tomDaDobra = CM.tomDaDobra(dobra, dna);
+  // A peça ao lado do texto da abertura: os tratamentos de verdade da ficha que se agendam (nunca os de exemplo)
+  const pecaServicos = TK.comPecas3(dna) && dna.dobra_peca === 'servicos';
+  const servicosDaPeca = pecaServicos ? c.vitrine.filter(x => x.i.origem !== 'exemplo' && x.agendavel && x.servico).map(x => ({ nome: x.i.nome, href: I.agendarDe(c, `?servico=${x.servico}`) })) : [];
   tonsDaPagina(itens, dna, plano, tomDaDobra);
   const cabecalho = dna.cabecalho === 'transparente' && !SOBRE_FOTO.includes(dobra) ? 'barra' : dna.cabecalho;
   const barraCel = dna.barra_celular;
@@ -743,7 +746,9 @@ function pagina(lead, opts = {}) {
       capa: fotoDe(c, dobra === 'tipografica' ? null : capa), extras: (c.od.extrasTopo || []).map(f => fotoDe(c, f)),
       veu: veuDaFoto(c, capa), tom: tomDaDobra === 'foto' ? 'base' : tomDaDobra,
       fotos2: Boolean(c.fotos2),
-      mini: (onde) => (c.agenda ? I.miniAgenda(c, onde).replace('class="od-mini', 'class="c-mini od-mini') : ''),
+      // Peças 3: os serviços da casa no lugar dos próximos horários quando o DNA pede (dna.dobra_peca) e a ficha tem 2
+      // tratamentos de verdade que se agendam
+      mini: (onde) => (c.agenda ? (pecaServicos && CM.pecaDosServicos(servicosDaPeca, { onde, sub: 'Escolha o atendimento e veja os horários livres.' })) || I.miniAgenda(c, onde).replace('class="od-mini', 'class="c-mini od-mini') : ''),
       // Com as fotos reais, o quadro dos horários sai de cima da foto do Google (vai para o bloco do texto)
       miniNoTexto: CM.miniNoTexto(c, dobra, dobra === 'tipografica' ? null : capa, c.od.extrasTopo || []),
       nome: c.n, lugar, info: infoDobra,

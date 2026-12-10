@@ -214,11 +214,11 @@ html.v3.bp-solido .btn-linha:hover { background-color: color-mix(in srgb, var(--
    direita): em pé, ele deixava a metade direita da abertura vazia (a quarta rodada, para 10 no impacto). O arco e a
    colagem têm as duas colunas deles */
 @media (min-width: 600px) and (max-width: 959px) {
-  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: 24px; row-gap: 10px; width: 100%; max-width: none; }
-  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini .od-mini-tit { grid-column: 1; grid-row: 1; margin: 0; }
-  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini .od-mini-sub { grid-column: 1; grid-row: 2; margin: 0; }
-  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini .od-mini-horas { grid-column: 2; grid-row: 1; flex-wrap: nowrap; justify-content: flex-end; margin: 0; }
-  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini .od-mini-todos { grid-column: 2; grid-row: 2; justify-self: end; }
+  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini:not(.od-mini-servicos) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: 24px; row-gap: 10px; width: 100%; max-width: none; }
+  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini:not(.od-mini-servicos) .od-mini-tit { grid-column: 1; grid-row: 1; margin: 0; }
+  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini:not(.od-mini-servicos) .od-mini-sub { grid-column: 1; grid-row: 2; margin: 0; }
+  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini:not(.od-mini-servicos) .od-mini-horas { grid-column: 2; grid-row: 1; flex-wrap: nowrap; justify-content: flex-end; margin: 0; }
+  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini:not(.od-mini-servicos) .od-mini-todos { grid-column: 2; grid-row: 2; justify-self: end; }
 }
 /* Os tratamentos, serviços e sabores de verdade (da ficha) em destaque diante dos de exemplo: com o mesmo peso, os reais
    se perdiam entre os exemplos (a quarta rodada, para 10 na personalização). Só nas listas que misturam os dois */
@@ -294,3 +294,15 @@ html.v3 :is(.c-sec, .c-dobra).t-cor { --t-cartao: transparent; }
   html.v3 .c-eq-horiz:has(> .c-membro:nth-child(5):last-child) > .c-membro:last-child,
   html.v3 .c-eq-horiz:has(> .c-membro:nth-child(3):last-child):has(.c-membro-foto) > .c-membro:last-child { grid-column: 1 / -1; }
 }
+/* A peça dos serviços da casa ao lado do texto da abertura (dna.dobra_peca 'servicos': src/site/criativo/composicao.js
+   escolherPeca), no lugar dos próximos horários: cada serviço de verdade numa linha, com o agendar dele */
+html.v3 .od-ms-lista { display: grid; margin: 4px 0 10px; padding: 0; list-style: none; }
+html.v3 .od-ms-lista li + li { border-top: 1px solid var(--t-linha); }
+html.v3 .od-ms-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 46px; padding: 6px 0; color: var(--t-tinta); font-weight: 600; text-decoration: none; }
+html.v3 .od-ms-nome { min-width: 0; overflow-wrap: anywhere; }
+html.v3 .od-ms-acao { display: inline-flex; flex: none; align-items: center; gap: 6px; color: var(--t-destaque); font-size: .875rem; font-weight: 700; }
+html.v3 .od-ms-acao .ico { width: 16px; height: 16px; transition: transform .2s; }
+html.v3 .od-ms-item:hover .od-ms-acao .ico { transform: translateX(3px); }
+html.v3 .od-ms-item:focus-visible { outline: 2px solid var(--t-destaque); outline-offset: 2px; }
+html.v3 .c-dobra:is(.t-cor, .t-escuro) .od-ms-item { color: var(--t-tinta) !important; }
+html.v3 .c-dobra:is(.t-cor, .t-escuro) .od-ms-acao { color: var(--t-destaque) !important; }

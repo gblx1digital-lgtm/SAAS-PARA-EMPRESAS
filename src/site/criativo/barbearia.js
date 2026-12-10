@@ -543,7 +543,9 @@ function pagina(lead, opts = {}) {
     dobra: {
       capa: fotoDe(c, capa), extras: fotos.extras.map(f => fotoDe(c, f)), veu: veuDaFoto(c, capa), tom: tomDaDobra === 'foto' ? 'base' : tomDaDobra,
       fotos2: Boolean(c.fotos2),
-      mini: (onde) => (c.agenda ? I.miniAgenda(c, onde).replace('class="od-mini', 'class="c-mini od-mini') : ''),
+      // Peças 3: os serviços da casa no lugar dos próximos horários quando o DNA pede (dna.dobra_peca) e a ficha tem 2
+      // serviços de verdade (a quarta rodada: "uma faixa com os serviços da casa e o botão de agendar cada um")
+      mini: (onde) => (c.agenda ? (TK.comPecas3(dna) && dna.dobra_peca === 'servicos' && CM.pecaDosServicos(servicos.itens.filter(i => i.origem !== 'exemplo').map(i => ({ nome: i.nome, href: `${c.urlAgendar}?servico=${i.id}` })), { onde, sub: 'Escolha o serviço e veja os horários livres.' })) || I.miniAgenda(c, onde).replace('class="od-mini', 'class="c-mini od-mini') : ''),
       // Com as fotos reais, o quadro dos horários sai de cima da foto do Google (vai para o bloco do texto)
       miniNoTexto: CM.miniNoTexto(c, dobra, capa, fotos.extras),
       nome: c.n, lugar, info: infoDobra,

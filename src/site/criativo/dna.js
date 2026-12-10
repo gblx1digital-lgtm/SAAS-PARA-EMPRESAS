@@ -204,6 +204,10 @@ function normalizar(bruto = {}, ctx = {}) {
   if (ctx.fotos2) {
     const tom = composicao.escolherTom({ primeira_dobra: escolha.primeira_dobra, paleta, direcao, nicho: ctx.nicho || '' }, { recentes: ctx.recentes || [], nicho: ctx.nicho || '', chave: ctx.chave || '' });
     if (tom) comp.dobra_tom = tom;
+    // E a peça ao lado do texto (os próximos horários ou os serviços da casa), a menos usada nos sites recentes: a coluna
+    // do texto deixa de repetir a do site anterior (a avaliação de verdade: "o mesmo cartão de próximos horários")
+    const peca = composicao.escolherPeca({ nicho: ctx.nicho || '' }, { recentes: ctx.recentes || [], nicho: ctx.nicho || '', chave: ctx.chave || '' });
+    if (peca) comp.dobra_peca = peca;
   }
   const dna = {
     versao: VERSAO, nicho: ctx.nicho || '', direcao, origem: ctx.origem || 'ia',
@@ -411,6 +415,11 @@ function mutar(dna, campos, { parecido = null, recentes = [], adaptador = null, 
     const tom = composicao.escolherTom(alvo, { recentes, nicho: dna.nicho, chave: `${ctx.chave || ''}|mutar`, evitar: parecido });
     if (tom) alvo.dobra_tom = tom;
     else delete alvo.dobra_tom;
+    // A peça ao lado do texto também (só nos DNAs que já têm o campo: os sites de antes ficam com os horários)
+    if ('dobra_peca' in dna) {
+      const peca = composicao.escolherPeca(alvo, { recentes, nicho: dna.nicho, chave: `${ctx.chave || ''}|mutar`, evitar: parecido });
+      if (peca) alvo.dobra_peca = peca;
+    }
     return alvo;
   };
   // A composição na tela primeiro: ela repetia a do site parecido e a troca deixa as duas larguras diferentes, então só

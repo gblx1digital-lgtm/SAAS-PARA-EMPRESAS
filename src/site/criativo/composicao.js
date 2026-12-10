@@ -202,6 +202,31 @@ function escolherTom(dna, { recentes = [], nicho = (dna && dna.nicho) || '', cha
   })).sort((a, b) => a.p - b.p || a.o - b.o)[0].t;
 }
 
+/**
+ * A peça ao lado do texto da abertura (dna.dobra_peca, nos sites com as peças 3 dos nichos com agendamento): os
+ * próximos horários ('horarios', o quadro de sempre) ou os serviços da casa ('servicos': os de verdade da ficha, cada um
+ * com o agendar). A avaliação de verdade: "o cartão 'Próximos horários' da abertura repete o do site anterior; troque
+ * por uma peça própria, com os serviços da casa e o agendar de cada um" (a quarta rodada) e "a coluna de texto repete a
+ * de um site anterior, com o mesmo cartão de horários" (a terceira). A menos usada nos sites recentes (os mais novos
+ * pesam mais; os de outro nicho, menos); empate: a ordem girada pela empresa. Sem o campo (os sites feitos antes), os
+ * horários de sempre. A página volta aos horários quando a ficha não tem 2 serviços de verdade que se agendam.
+ */
+const PECAS_DOBRA = ['horarios', 'servicos'];
+const NICHOS_PECA = ['odontologia', 'barbearia'];
+const NOMES_PECA = { horarios: 'os próximos horários ao lado do texto', servicos: 'os serviços da casa ao lado do texto' };
+const pecaDe = (dna) => (dna && PECAS_DOBRA.includes(dna.dobra_peca) ? dna.dobra_peca : 'horarios');
+/** A peça para o DNA, ou '' fora dos nichos com agendamento. */
+function escolherPeca(dna, { recentes = [], nicho = (dna && dna.nicho) || '', chave = '', evitar = null } = {}) {
+  if (!NICHOS_PECA.includes(nicho)) return '';
+  const outros = (recentes || []).filter(Boolean).slice(0, RECENTES_TOM).map((r, i) => ({ t: pecaDe(r), p: 0.8 ** i * (r.nicho === nicho ? 1 : OUTRO_NICHO) }));
+  if (evitar) outros.unshift({ t: pecaDe(evitar), p: 2 });
+  const giro = hash(`${chave}|peca`) % PECAS_DOBRA.length;
+  return PECAS_DOBRA.map((t, i) => ({
+    t, o: (i - giro + PECAS_DOBRA.length) % PECAS_DOBRA.length,
+    p: outros.reduce((s, x) => s + (x.t === t ? x.p : 0), 0)
+  })).sort((a, b) => a.p - b.p || a.o - b.o)[0].t;
+}
+
 /** A troca em palavras (o registro da correção), ou '' quando nada mudou. */
 function troca(antes, depois, dobra) {
   const a = valores(dobra, antes);
@@ -213,6 +238,8 @@ function troca(antes, depois, dobra) {
   if (depois && TONS_DOBRA.includes(depois.dobra_tom) && temTom(dobra) && tomDe({ ...antes, primeira_dobra: dobra }) !== depois.dobra_tom) {
     partes.push(`${NOMES_TOM[tomDe({ ...antes, primeira_dobra: dobra })]} → ${NOMES_TOM[depois.dobra_tom]}`);
   }
+  // A peça ao lado do texto (só nos DNAs com o campo)
+  if (depois && PECAS_DOBRA.includes(depois.dobra_peca) && pecaDe(antes) !== depois.dobra_peca) partes.push(`${NOMES_PECA[pecaDe(antes)]} → ${NOMES_PECA[depois.dobra_peca]}`);
   return partes.length ? `composição da primeira dobra: ${partes.join('; ')}` : '';
 }
 
@@ -221,7 +248,8 @@ function descricao(dna) {
   if (!tem(dna)) return '';
   const v = valores(dna.primeira_dobra, dna);
   const tom = TONS_DOBRA.includes(dna.dobra_tom) && temTom(dna.primeira_dobra) ? NOMES_TOM[dna.dobra_tom] : '';
-  return [v.lado ? `${NOMES_LADO[v.lado]} no computador` : '', v.celular ? `no celular, ${NOMES_ARRANJO[v.celular]}` : '', tom].filter(Boolean).join('; ');
+  const peca = PECAS_DOBRA.includes(dna.dobra_peca) ? NOMES_PECA[dna.dobra_peca] : '';
+  return [v.lado ? `${NOMES_LADO[v.lado]} no computador` : '', v.celular ? `no celular, ${NOMES_ARRANJO[v.celular]}` : '', tom, peca].filter(Boolean).join('; ');
 }
 
 /**
@@ -244,5 +272,6 @@ const CSS = fs.readFileSync(path.join(__dirname, '..', 'criativo-composicao.css'
 module.exports = {
   LADOS, ARRANJOS, LADO_PADRAO, COM_ARRANJO, CHEIAS, NOMES_LADO, NOMES_ARRANJO, MEIA, LADO_MAX, LADO_MIN,
   temLado, temArranjo, tem, valores, classes, colisao, escolher, melhor, campos, troca, descricao, classesDoHtml, maiorPalavra, cabeAoLado, CSS, FAIXA_PESO, LADO_PESO,
-  TONS_DOBRA, COM_TOM, NOMES_TOM, BASE_PESO, DIRECOES_SOBRIAS, temTom, tonsPara, tomDe, escolherTom, ARRANJOS_ESCOLHA
+  TONS_DOBRA, COM_TOM, NOMES_TOM, BASE_PESO, DIRECOES_SOBRIAS, temTom, tonsPara, tomDe, escolherTom, ARRANJOS_ESCOLHA,
+  PECAS_DOBRA, NICHOS_PECA, NOMES_PECA, pecaDe, escolherPeca
 };

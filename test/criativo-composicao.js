@@ -182,7 +182,7 @@ console.log('\n4. A página');
   const inf = previa.info({ ...l, previa: { ...l.previa, projeto: comLado(l, 'esquerda', 'lado').previa.projeto } });
   check('a ficha: a primeira dobra com o lado da foto, o arranjo do celular e o tom do texto, em palavras',
     inf.criativo && inf.criativo.primeiraDobra.startsWith(`${require('../src/site/criativo/familias').NOMES_DOBRA.dividida}: foto à esquerda no computador; no celular, foto ao lado do título; `) &&
-    Object.values(C.NOMES_TOM).some(n => inf.criativo.primeiraDobra.endsWith(n)), inf.criativo && inf.criativo.primeiraDobra);
+    Object.values(C.NOMES_TOM).some(n => inf.criativo.primeiraDobra.includes(`; ${n}`)) && Object.values(C.NOMES_PECA).some(n => inf.criativo.primeiraDobra.endsWith(n)), inf.criativo && inf.criativo.primeiraDobra);
 }
 
 // ─── 5. A correção de um site parecido demais ───────────────────────────────
@@ -340,7 +340,9 @@ console.log('\n8. As peças revistas pela avaliação de verdade');
     const nn = numeros(hn);
     check(`${nicho}: as peças revistas (pecas 3), a numeração em sequência e a abertura sem o horário de funcionamento`,
       D.criativoDe(l.previa.projeto).pecas === 3 && nn.length >= 3 && nn.every((n, i) => n === i + 1) && !/od-aberto/.test(abertura(hn)), `${nn.join(',')} ${/od-aberto/.test(abertura(hn))}`);
-    if (nicho === 'barbearia') check('barbearia: os próximos horários uma vez só, na abertura', (hn.match(/class="od-mini-horas/g) || []).length === 1);
+    // (os horários na abertura quando a peça dela é a dos horários; com os serviços da casa, nenhuma vez)
+    const pecaB = D.criativoDe(l.previa.projeto).dobra_peca;
+    if (nicho === 'barbearia') check('barbearia: os próximos horários uma vez só, na abertura (ou nenhuma, com os serviços da casa no lugar)', (hn.match(/class="od-mini-horas/g) || []).length === (pecaB === 'servicos' && /od-mini-servicos/.test(hn) ? 0 : 1), pecaB);
   }
 }
 
@@ -806,7 +808,7 @@ console.log('\n15. O que faltava para 10 na primeira empresa da quarta rodada');
   check('o CSS das peças 3: os botões secundários na cor da marca (não o cinza frio), o rótulo da abertura numa linha no celular estreito, o quadro dos horários deitado no tablet e os itens de verdade em destaque diante dos de exemplo',
     ['html.v3.bp-solido .btn-linha { border-color: transparent; background-color: color-mix(in srgb, var(--t-btn, var(--c-marca)) 12%, transparent); }',
       'html.v3:not(.det-manual) .c-dobra .c-dobra-rot { font-size: .72rem; letter-spacing: .07em; }',
-      'html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini { display: grid; grid-template-columns: auto minmax(0, 1fr);',
+      'html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini:not(.od-mini-servicos) { display: grid; grid-template-columns: auto minmax(0, 1fr);',
       'html.v3 .c-oferta:has(.etq-ex) .c-item-tit:not(:has(.etq-ex)) { color: var(--t-destaque); }'].every(x => T.PECAS3.includes(x)));
   // Os tratamentos de verdade antes dos de exemplo (peças 3); nos sites de antes, a ordem de sempre
   // (no desenho em lista: as abas agrupam os tratamentos por área)
@@ -854,7 +856,7 @@ console.log('\n16. A quarta clínica da terceira rodada');
       'html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) > .c-colagem { order: 5; margin: 28px 0 0; aspect-ratio: 1 / 1; max-height: none; }',
       'html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) { grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); column-gap: 32px; align-items: center; }',
       'html.v3 .c-dobra-col > .c-colagem { align-self: start; }',
-      'html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini { display: grid;'].every(x => T.PECAS3.includes(x)));
+      'html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini:not(.od-mini-servicos) { display: grid;'].every(x => T.PECAS3.includes(x)));
 
   // O agendamento em destaque: os passos ao lado do texto e o título do sistema sobre marcar
   const la = montar16('r34-a', comDesenho('agende', 'destaque'));
@@ -917,6 +919,59 @@ console.log('\n17. A barbearia da quarta rodada');
     QA17.NOME_DO_TESTE && !/teste|confer/i.test(QA17.NOME_DO_TESTE) && !/'Teste da Conferência'/.test(fonteQa17));
   check('o avaliador: o acento pequeno que some na captura comprimida não é descontado (o nome e o endereço vêm da ficha; só o que falta nos textos T)',
     /- Acentos: as capturas são reduzidas e comprimidas/.test(AV17.SISTEMA) && /só desconte acento faltando quando ele falta também nos textos \(T\)/.test(AV17.SISTEMA));
+}
+
+// ─── 18. A peça ao lado do texto da abertura: os horários ou os serviços da casa (peças 3) ──
+console.log('\n18. A peça ao lado do texto da abertura');
+{
+  // A escolha: a menos usada nos sites recentes do nicho (alterna); fora dos nichos com agendamento, nenhuma
+  const seq = [];
+  const rec = [];
+  for (let i = 0; i < 6; i++) { const p = C.escolherPeca({ nicho: 'barbearia' }, { recentes: rec, nicho: 'barbearia', chave: `p${i}` }); seq.push(p); rec.unshift({ nicho: 'barbearia', dobra_peca: p }); }
+  check('a peça da abertura: a menos usada nos sites recentes (os horários e os serviços da casa se alternam); na pizzaria, nenhuma; sem o campo, os horários de sempre',
+    seq.every((p, i) => i === 0 || p !== seq[i - 1]) && seq.includes('servicos') && seq.includes('horarios') && C.escolherPeca({}, { nicho: 'pizzaria' }) === '' &&
+    C.pecaDe({}) === 'horarios' && /os serviços da casa ao lado do texto/.test(C.descricao({ primeira_dobra: 'dividida', dobra_lado: 'direita', dobra_celular: 'meio', dobra_peca: 'servicos' })), seq.join(' '));
+  // O DNA: os sites novos com as fotos reais ganham o campo; os de antes não
+  const l18 = montar('peca-a', 'dividida');
+  const d18 = D.criativoDe(l18.previa.projeto);
+  const l18v = montar('peca-b', 'dividida', { fotos2: false });
+  check('o DNA: os sites novos (fotos reais) ganham a peça; os de antes (sem as fotos reais) ficam sem o campo',
+    C.PECAS_DOBRA.includes(d18.dobra_peca) && !('dobra_peca' in D.criativoDe(l18v.previa.projeto)), JSON.stringify(d18.dobra_peca));
+  // A página da clínica: com 'servicos', os tratamentos de verdade que se agendam, cada um com o agendar dele
+  const comPeca = (l, peca) => { const x = copia(l); x.previa.projeto.criativo.dobra_peca = peca; return x; };
+  const dobraDe = (h) => { const i = h.indexOf('id="inicio"'); return i < 0 ? '' : h.slice(i, h.indexOf('</section>', i)); };
+  const hs = dobraDe(pagina.pagina(comPeca(l18, 'servicos'), { base: '' }));
+  const hh = dobraDe(pagina.pagina(comPeca(l18, 'horarios'), { base: '' }));
+  const itens18 = [...hs.matchAll(/<a class="od-ms-item" href="([^"]+)" aria-label="Agendar: ([^"]+)">/g)].map(m => ({ href: m[1], nome: m[2] }));
+  check('a clínica com os serviços da casa (peças 3): "Agende direto" com 2 ou 3 tratamentos, cada um com o link do agendamento com ele escolhido, no lugar dos próximos horários; com os horários, o quadro de sempre',
+    /od-mini-servicos/.test(hs) && /Agende direto/.test(hs) && itens18.length >= 2 && itens18.length <= 3 && itens18.every(x => /\/agendar\?servico=/.test(x.href)) &&
+    !/od-mini-horas/.test(hs) && /od-mini-horas/.test(hh) && !/od-mini-servicos/.test(hh), JSON.stringify(itens18));
+  // Sem 2 tratamentos de verdade que se agendam: os horários
+  const poucos = comPeca(l18, 'servicos');
+  poucos.services = [];
+  poucos.previa.projeto.textos.catalogo.itens = (poucos.previa.projeto.textos.catalogo.itens || []).map(i => ({ ...i, origem: 'exemplo' }));
+  const hp = dobraDe(pagina.pagina(poucos, { base: '' }));
+  check('sem 2 tratamentos de verdade que se agendam (só os de exemplo), a abertura fica com os próximos horários',
+    !/od-mini-servicos/.test(hp) && /od-mini-horas/.test(hp));
+  // A barbearia: os serviços de verdade da ficha (nunca os de exemplo)
+  const mpB = require('./fixtures/criativo-casos-barbearia');
+  const cpB = mpB.CASOS.find(x => x.id === 'classica-dividida');
+  const rB = mpB.leadDe({ ...cpB, id: 'peca-bb' }, { agora: new Date() });
+  const lB = rB.lead || rB;
+  const dadosB = (lB.previa.fotos || []).map(x => ({ o: FV.orientacao(x.w, x.h), w: x.w, h: x.h, daEmpresa: Boolean(x.daEmpresa), real: false }));
+  const ctxB = { ...motor.contexto(lB, { fotos: dadosB, fotos2: true, coresMarca: [] }), recentes: [] };
+  const p0B = { ...lB.previa.projeto };
+  delete p0B.criativo;
+  delete p0B.arte;
+  lB.previa.projeto = motor.criar(lB, p0B, { bruto: copia(cpB.bruto), ctx: ctxB, origem: 'ia' }).projeto;
+  lB.previa.projeto.criativo.dobra_peca = 'servicos';
+  const hB = dobraDe(pagina.pagina(lB, { base: '' }));
+  const itensB = [...hB.matchAll(/aria-label="Agendar: ([^"]+)"/g)].map(m => m[1]);
+  const exemplosB = (lB.previa.projeto.textos.catalogo.itens || []).filter(i => i.origem === 'exemplo').map(i => i.nome);
+  check('a barbearia com os serviços da casa: os serviços de verdade da ficha, cada um com o agendar (nunca os de exemplo)',
+    /od-mini-servicos/.test(hB) && itensB.length >= 2 && itensB.every(n => !exemplosB.includes(n)) && /\?servico=s\d+/.test(hB), JSON.stringify({ itensB, exemplosB }));
+  check('o CSS das peças 3 da peça dos serviços: cada serviço numa linha com o agendar; o quadro deitado do tablet fica com os horários',
+    T.PECAS3.includes('html.v3 .od-ms-item { display: flex;') && T.PECAS3.includes('html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini:not(.od-mini-servicos) { display: grid;'));
 }
 
 console.log(`\n${ok} ok, ${falhas} falhas`);

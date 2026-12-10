@@ -345,9 +345,28 @@ function nomeRevisto(html, nome, { quem = 'o cliente' } = {}) {
   return h.split('data-demo="ligar" ').join(`data-demo="ligar" data-demo-tit="${P.esc(`No site oficial, este botão liga para ${com}`)}" `);
 }
 
+/**
+ * A peça dos serviços da casa ao lado do texto da abertura (dna.dobra_peca 'servicos', nos sites com as peças 3:
+ * src/site/criativo/composicao.js escolherPeca), no lugar dos próximos horários: os serviços de verdade da ficha (nunca
+ * os de exemplo), cada um com o link que abre o agendamento já com ele escolhido, e o link para a lista toda. itens:
+ * [{ nome, href }] (os de verdade que se agendam, na ordem da página); com menos de 2, '' (a página fica com os
+ * próximos horários). onde: o lugar do quadro (a mesma classe od-mini-<onde> dos horários). todos: o link para a lista
+ * inteira (a abertura já tem o botão para os serviços e os tratamentos: sem ele, a peça tem a altura dos horários).
+ */
+function pecaDosServicos(itens, { onde = '', sub = '', todos = null } = {}) {
+  const lista = (itens || []).filter(x => x && x.nome && x.href).slice(0, 3);
+  if (lista.length < 2) return '';
+  return `<div class="c-mini od-mini od-mini-servicos od-mini-${P.esc(onde)}">
+        <p class="od-mini-tit">${icone('calendario')}<span>Agende direto</span></p>
+        ${sub ? `<p class="od-mini-sub">${P.esc(sub)}</p>` : ''}
+        <ul class="od-ms-lista">${lista.map(x => `<li><a class="od-ms-item" href="${P.esc(x.href)}" aria-label="${P.esc(`Agendar: ${x.nome}`)}"><span class="od-ms-nome">${P.esc(x.nome)}</span><span class="od-ms-acao" aria-hidden="true">Agendar${icone('seta')}</span></a></li>`).join('')}</ul>
+        ${todos ? `<a class="od-mini-todos" href="${P.esc(todos.href)}"><span>${P.esc(todos.texto)}</span>${icone('seta')}</a>` : ''}
+      </div>`;
+}
+
 module.exports = {
   PESADOS, CONVITES, FAIXAS, DIRECOES_SOBRIAS, TEXTO_NA_FOTO, aceitaTexto, ogReal, mapaReal, tonsDaPagina, tomDaDobra, classesDoHtml, miniNoTexto, fatoLinha,
   renumerar, semAberto, marcarTitulosLongos, secoesRevistas, TITULO_LONGO, OFERTA_COM_FOTO, OFERTA_SEM_FOTO, ofertaPedeFoto, desenhoDaOferta,
   PARAGRAFO_LONGO, marcarParagrafosLongos, revisarTextos, artigoDoNome, nomeRevisto, separarVizinhas, selosDaAbertura, aberturaFalaDoLugar,
-  faixaLongeDoFinal, cabecalhosAlinhados, afastar
+  faixaLongeDoFinal, cabecalhosAlinhados, afastar, pecaDosServicos
 };
