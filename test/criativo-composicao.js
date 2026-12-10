@@ -179,8 +179,9 @@ console.log('\n4. A página');
     JSON.stringify(C.classesDoHtml({ dobra_lado: '', dobra_celular: 'faixa' }, 'moldura')) === JSON.stringify(['dl-esquerda', 'dc-faixa']) &&
     C.classesDoHtml({ dobra_lado: 'direita', dobra_celular: 'meio' }, 'tipografica').length === 0);
   const inf = previa.info({ ...l, previa: { ...l.previa, projeto: comLado(l, 'esquerda', 'lado').previa.projeto } });
-  check('a ficha: a primeira dobra com o lado da foto e o arranjo do celular, em palavras',
-    inf.criativo && inf.criativo.primeiraDobra === `${require('../src/site/criativo/familias').NOMES_DOBRA.dividida}: foto à esquerda no computador; no celular, foto ao lado do título`, inf.criativo && inf.criativo.primeiraDobra);
+  check('a ficha: a primeira dobra com o lado da foto, o arranjo do celular e o tom do texto, em palavras',
+    inf.criativo && inf.criativo.primeiraDobra.startsWith(`${require('../src/site/criativo/familias').NOMES_DOBRA.dividida}: foto à esquerda no computador; no celular, foto ao lado do título; `) &&
+    Object.values(C.NOMES_TOM).some(n => inf.criativo.primeiraDobra.endsWith(n)), inf.criativo && inf.criativo.primeiraDobra);
 }
 
 // ─── 5. A correção de um site parecido demais ───────────────────────────────
@@ -263,6 +264,7 @@ console.log('\n7. Os sites feitos antes da composição');
     l.status = 'novo';
     delete l.previa.projeto.criativo.dobra_lado; // como os sites feitos antes da composição
     delete l.previa.projeto.criativo.dobra_celular;
+    delete l.previa.projeto.criativo.dobra_tom;
     l.previa.situacao = 'abaixo_do_padrao';
     return Object.assign(l, extra);
   };
@@ -287,6 +289,9 @@ console.log('\n7. Os sites feitos antes da composição');
     (a.previa.historico || []).some(h => h.tipo === 'semelhanca' && /composição na tela/.test(h.detalhe)), JSON.stringify((a.previa.historico || []).slice(-1)));
   const telas = [a, b, c, comPedidos].map(l => JSON.stringify(C.classes(D.criativoDe(l.previa.projeto))));
   check('as quatro clínicas com a mesma primeira dobra ficam com quatro primeiras telas diferentes', new Set(telas).size === 4, telas.join(' '));
+  const tonsMig = [a, b, c, comPedidos].map(l => D.criativoDe(l.previa.projeto).dobra_tom);
+  check('a mudança: o tom do texto da abertura também (como nos sites novos), sem o mesmo tom em todas', tonsMig.every(t => C.TONS_DOBRA.includes(t)) && new Set(tonsMig).size >= 2 &&
+    !('dobra_tom' in D.criativoDe(enviado.previa.projeto)), tonsMig.join(' '));
   check('a mudança roda uma vez só', previa.marcarComposicao([feito('depois')]) === 0 && (storage.read('settings', {}).migracoes || {})[previa.COMPOSICAO].empresas === 4);
   check('a trava do envio automático: o site com a marca reconferir da composição não sai sozinho', !previa.saiSozinho(a));
 }
@@ -665,6 +670,54 @@ console.log('\n12. A quarta clínica da segunda rodada');
   check('pizzaria: o painel de pedidos leva a preposição do nome ("do Forno", "de Dom"); com "da" (Pizzaria), a página de sempre; o script usa ela',
     / data-de="do"/.test(corpoDe('Forno da Vila')) && / data-de="de"/.test(corpoDe('Dom Forno')) && !/data-de=/.test(corpoDe('Pizzaria Bella Massa')) &&
     /Aqui é ' \+ de \+ ' ' \+ nome/.test(painelJs) && !/'a pizzaria'/.test(painelJs), [corpoDe('Forno da Vila'), corpoDe('Pizzaria Bella Massa')].join(' | '));
+}
+
+// ─── 13. O tom da abertura com foto (peças 3) ────────────────────────────────
+console.log('\n13. O tom da abertura com foto');
+{
+  const d0 = { primeira_dobra: 'dividida', paleta: { modo: 'claro' }, direcao: 'contemporanea', nicho: 'odontologia' };
+  const rec = [];
+  const seq = [];
+  for (let i = 0; i < 6; i++) { const t = C.escolherTom(d0, { recentes: rec, chave: `t${i}` }); seq.push(t); rec.unshift({ ...d0, dobra_tom: t }); }
+  check('o tom: os três em sequência, nunca o do site anterior; sem sites recentes, um tom de cor (o claro pesa um pouco mais)',
+    seq.every((t, i) => C.TONS_DOBRA.includes(t) && (i === 0 || t !== seq[i - 1])) && new Set(seq.slice(0, 3)).size === 3 && seq[0] !== 'base', seq.join(' '));
+  check('o tom: a direção sóbria sem a cor chapada, a paleta escura sem o escuro, e nada nas composições de ponta a ponta e na tipográfica',
+    C.DIRECOES_SOBRIAS.every(dir => ['base', 'escuro'].includes(C.escolherTom({ ...d0, direcao: dir }, { chave: dir }))) &&
+    ['a', 'b', 'c', 'd'].every(k => ['base', 'cor'].includes(C.escolherTom({ ...d0, paleta: { modo: 'escuro' } }, { chave: k }))) &&
+    ['ponta', 'revista', 'cartao', 'tipografica'].every(dobra => C.escolherTom({ ...d0, primeira_dobra: dobra }, {}) === ''));
+  check('o tom na correção: nunca o do site parecido', ['a', 'b', 'c', 'd', 'e'].every(k => C.escolherTom(d0, { chave: k, evitar: { ...d0, dobra_tom: 'cor' } }) !== 'cor'));
+  const ln = montar('tom-a', 'dividida');
+  const lv = montar('tom-b', 'dividida', { fotos2: false });
+  const dn = D.criativoDe(ln.previa.projeto);
+  check('o DNA com as fotos reais ganha o tom (um dos três); sem as fotos reais, o DNA de sempre', C.TONS_DOBRA.includes(dn.dobra_tom) && !('dobra_tom' in D.criativoDe(lv.previa.projeto)), dn.dobra_tom);
+  const comTom = (l, tom) => { const x = copia(l); x.previa.projeto.criativo.dobra_tom = tom; return x; };
+  const tomDaPagina = (h) => (h.match(/<section class="hero[^"]*c-dobra c-dobra--[a-z]+ t-([a-z]+)/) || [])[1] || '';
+  const primeiraSecao = (h) => (h.match(/<section[^>]*class="c-sec de-([a-z]+) [^"]*\bt-([a-z]+)/) || []).slice(1).join('>');
+  const hs = ['base', 'cor', 'escuro'].map(t => pagina.pagina(comTom(ln, t), { base: '' }));
+  check('a página: a abertura no tom do DNA, e a primeira seção vem dele sem repetir um fundo pesado',
+    hs.map(tomDaPagina).join(',') === 'base,cor,escuro' && hs.every((h, i) => primeiraSecao(h).startsWith(`${['base', 'cor', 'escuro'][i]}>`)) &&
+    hs.slice(1).every(h => !/>(cor|escuro)$/.test(primeiraSecao(h))), hs.map(h => `${tomDaPagina(h)}|${primeiraSecao(h)}`).join(' '));
+  const hv = pagina.pagina(comTom(lv, 'cor'), { base: '' });
+  check('os sites de antes (sem as peças 3): a abertura no claro de sempre, mesmo com o campo', tomDaPagina(hv) === 'base', tomDaPagina(hv));
+  check('o CSS das peças 3: no tom de cor e no escuro, o rótulo, o título, o destaque, o texto, as etiquetas e o quadro dos horários nas cores do tom (acima do estilo da IA)',
+    ['html.v3 .c-dobra:is(.t-cor, .t-escuro) .c-dobra-rot { color: var(--t-destaque) !important; }', 'html.v3 .c-dobra:is(.t-cor, .t-escuro) .c-dobra-tit em { color: var(--t-destaque) !important; }',
+      'html.v3 .c-dobra:is(.t-cor, .t-escuro) :is(.od-selos li, .od-selos .ico)', ':is(.od-mini-tit, .od-mini-todos, .od-mini-horas a:not(:hover))'].every(x => T.PECAS3.includes(x)));
+  // A correção de um site parecido: o tom também troca, diferente do dele
+  const ctxM = { chave: ln.previa.slug, fatos: A.fatos(ln), titulo: ln.previa.projeto.textos.abertura.titulo };
+  const dm = { ...copia(dn), dobra_lado: 'direita', dobra_celular: 'faixa', dobra_tom: 'cor' };
+  const rm = D.mutar(dm, ['composicao'], { parecido: { ...copia(dm), direcao: 'classica' }, recentes: [], adaptador: A, ctx: ctxM });
+  check('a correção do site parecido: o tom troca junto com a composição (diferente do dele), e a troca fica registrada',
+    C.TONS_DOBRA.includes(rm.dna.dobra_tom) && rm.dna.dobra_tom !== 'cor' && rm.trocas.some(t => /texto na cor da marca → /.test(t)), `${rm.dna.dobra_tom} | ${rm.trocas.join(' | ')}`);
+  // As etiquetas: o título também conta, palavra inteira
+  const CMt = require('../src/site/criativo/comum');
+  const sel = (o) => CMt.selosDaAbertura({ l: { bairro: 'Sé', city: 'São Paulo' }, agenda: true }, o).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  check('as etiquetas: o lugar sai quando o título fala do bairro; "Sessão" não é "Sé"', sel({ titulo: 'Cuidado *na Sé*', comQuadro: true }) === '' && sel({ rotulo: 'Sessão de avaliação', comQuadro: true }) === 'Sé, São Paulo');
+  check('o CSS das peças 3: a moldura no computador com menos respiro no alto e a numeração pequena, com o fio, no celular',
+    T.PECAS3.includes('html.v3 .c-dobra--moldura { padding-top: clamp(32px, 3.5vw, 56px); }') &&
+    /@media \(max-width: 599px\) \{\s*html\.v3\.el-numerais:not\(\.st-numerado\) \.c-sec :is\(\.c-cab > \.c-num, \.c-num-solto\) \{ font-size: clamp\(1rem/.test(T.PECAS3));
+  const PRt = require('../src/site/criativo/prompt');
+  const SIS = `${PRt.SISTEMA_V3}\n${PRt.SISTEMA_V3_FOTOS2}`;
+  check('o pedido à IA: o bairro nunca duas vezes na mesma seção e cada título de seção único', /O bairro também: no máximo 2 vezes no site e nunca duas vezes na mesma seção/.test(SIS) && /Cada título é único/.test(SIS), SIS.slice(0, 80));
 }
 
 console.log(`\n${ok} ok, ${falhas} falhas`);

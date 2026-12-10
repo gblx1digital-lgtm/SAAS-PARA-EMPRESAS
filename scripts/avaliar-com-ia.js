@@ -129,10 +129,12 @@ fs.writeFileSync(path.join(DATA, 'settings.json'), JSON.stringify({ metodologiaN
     const dna = p.projeto ? DNA.criativoDe(p.projeto) : null;
     const notas = q.notas && typeof q.notas === 'object' ? q.notas : {};
     const abaixo = Object.entries(notas).filter(([, v]) => v && Number(v.nota) < 9).map(([k, v]) => ({ criterio: k, nota: v.nota, motivo: String(v.motivo || v.problema || '').slice(0, 400) }));
+    // Os critérios com 9: o que falta para 10 (o avaliador), o caminho da média 9,5
+    const para10 = Object.entries(notas).filter(([, v]) => v && Number(v.nota) === 9 && v.para10).map(([k, v]) => ({ criterio: k, para10: String(v.para10).slice(0, 300) }));
     const item = {
       nome: lead.name, status: p.projeto ? previa.statusMontado(lead) : 'sem site', situacao: p.situacao || '', erro,
       media: q.media ?? null, minima: q.minima ?? null, confirmada: Boolean(q.confirmada), rodadas: q.rodadas ?? null,
-      notas: Object.fromEntries(Object.entries(notas).map(([k, v]) => [k, v && v.nota])), abaixo,
+      notas: Object.fromEntries(Object.entries(notas).map(([k, v]) => [k, v && v.nota])), abaixo, para10,
       dobra: dna ? dna.primeira_dobra : '', composicao: dna ? C.descricao(dna) : '', direcao: dna ? dna.direcao : '',
       semelhanca: p.semelhanca ? { com: p.semelhanca.nome, pct: Math.round(Math.max(p.semelhanca.total, p.semelhanca.dobra) * 100), parecido: Boolean(p.semelhanca.parecido) } : null,
       custo: Math.round(custoDe(lead.id) * 100) / 100, minutos: Math.round((Date.now() - t0) / 6000) / 10
@@ -145,6 +147,7 @@ fs.writeFileSync(path.join(DATA, 'settings.json'), JSON.stringify({ metodologiaN
     } catch (e) { /* sem capturas: só o resumo */ }
     console.log(`   ${item.status}: média ${item.media ?? '—'}, menor ${item.minima ?? '—'}${item.confirmada ? ' (confirmada)' : ''}; ${item.dobra}${item.composicao ? ` (${item.composicao})` : ''}; ${item.semelhanca ? `${item.semelhanca.pct}% com ${item.semelhanca.com}${item.semelhanca.parecido ? ', parecido demais' : ''}` : 'sem comparação'}; US$ ${item.custo}; ${item.minutos} min`);
     for (const a of abaixo) console.log(`     ${a.criterio} ${a.nota}: ${a.motivo}`);
+    for (const a of para10) console.log(`     ${a.criterio} 9, para 10: ${a.para10}`);
     fs.writeFileSync(path.join(SAIDA, 'relatorio.json'), JSON.stringify({ rodadas: RODADAS, limite: LIMITE, gasto: ia.gasto(), clinicas: relatorio }, null, 1));
     if (fatal) { console.log('\nA IA não pode continuar (chave, crédito ou limite): parou aqui.'); break; }
     if (ia.limiteAtingido()) { console.log(`\nChegou no limite de gasto (US$ ${LIMITE}): parou aqui.`); break; }

@@ -100,6 +100,7 @@ Operações:
 
 Regras:
 - Cada critério abaixo de 9 recebe pelo menos uma operação ligada a ele, a não ser que nenhuma alavanca resolva: nesse caso, diga no plano por quê.
+- Sem critério abaixo de 9, a média sobe pelos critérios com 9: siga o que o avaliador disse que falta para 10 em cada um (uma operação para cada, quando alguma alavanca resolve), sem mexer nos pontos fortes.
 - Mude só o necessário. A direção (o conceito) continua a mesma: as opções precisam combinar com ela (o sistema recusa as que não combinam).
 - O que corrigir em cada critério: impacto → a abertura, a foto, as proporções e a hierarquia; personalização → a composição (a primeira dobra, a ordem e o desenho das seções principais), comparada com a dos sites parecidos; identidade → paleta, tipografia, tratamento das fotos e elementos; celular → só as alavancas do celular e os textos longos demais; textos → só os textos apontados; fluidez → movimento, ritmo, respiro, separadores, a ordem e o tom das seções e o que as medições de rolagem acharam; animações → movimento e o estilo exclusivo; comercial → os convites (o cta, a posição do agendamento ou do pedido, a faixa de convite) e os textos de venda.
 - Não repita uma operação que já foi tentada sem resultado ou recusada pelo mesmo motivo.
@@ -176,6 +177,8 @@ function pedido(lead, { projeto, avaliacao, problemas = [], tentativas = [], niv
     const n = q.notas[id] || {};
     return `- ${id} (nota ${n.nota ?? 'sem nota'}${n.medido ? ', medido' : ''}): ${n.problema || n.motivo || ''}${n.onde ? ` Onde: ${n.onde}.` : ''}${(n.evidencias || []).length ? ` Evidências: ${n.evidencias.join(' | ')}.` : ''}`;
   }).join('\n');
+  // Os critérios com 9 e o que falta para 10 (a média 9,5 passa por eles quando nenhum está abaixo de 9)
+  const para10 = Object.entries(q.notas || {}).filter(([, n]) => n && n.nota === 9 && n.para10).map(([id, n]) => `- ${id}: ${n.para10}`).join('\n');
   const partes = [
     `<ficha>\n${regras.ficha(lead)}\n</ficha>`,
     `<direcao>\n${JSON.stringify(direcaoSimples(dna))}\n</direcao>`,
@@ -183,7 +186,7 @@ function pedido(lead, { projeto, avaliacao, problemas = [], tentativas = [], niv
     `<fotos>\nCapa (primeira tela): ${d.capa || 0}; foco: ${d.foco || 'centro'}. ${fotosTxt}.${veem ? `\nO que se vê nas autorizadas (a análise de cada foto): os textos com foto falam só disso e da ficha.\n${veem}` : ''}\n</fotos>`,
     `<textos>\n${textos}\n</textos>`,
     `<css>\n${(dna && dna.css) || ''}\n</css>`,
-    `<avaliacao>\nMédia ${q.media ?? '-'}; menor nota ${q.minima ?? '-'}.${q.resumo ? ` ${q.resumo}` : ''}\nO que corrigir:\n${prob || '- (nenhum critério abaixo de 9: suba a média para 9,5 nos critérios com 9)'}\n</avaliacao>`
+    `<avaliacao>\nMédia ${q.media ?? '-'}; menor nota ${q.minima ?? '-'}.${q.resumo ? ` ${q.resumo}` : ''}\nO que corrigir:\n${prob || '- (nenhum critério abaixo de 9: suba a média para 9,5 nos critérios com 9)'}${para10 ? `\nO que falta para 10 nos critérios com 9 (o avaliador):\n${para10}` : ''}\n</avaliacao>`
   ];
   if ((q.reescrever || []).length) partes.push(`<textos_a_reescrever>\n${q.reescrever.map(r => `- ${r.onde}: "${r.texto}" (${r.motivo})`).join('\n')}\n</textos_a_reescrever>`);
   if ((q.inventado || []).length) partes.push(`<possivel_informacao_inventada>\n${q.inventado.map(x => `- ${x}`).join('\n')}\n</possivel_informacao_inventada>`);

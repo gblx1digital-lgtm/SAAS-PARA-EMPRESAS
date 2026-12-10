@@ -1886,6 +1886,9 @@ function marcarComposicao(todas = leads.all()) {
     // Os outros sites do motor novo (os de antes já com a composição, os mais novos ainda sem): a mesma escolha de um site novo
     const outros = motor.recentes(l);
     Object.assign(dna, C.campos(C.escolher(dna, { recentes: outros, nicho: l.segment, chave: l.previa.slug || l.id, titulo: ab.titulo || '' })));
+    // E o tom do lado do texto da abertura com foto, como nos sites novos (src/site/criativo/composicao.js escolherTom)
+    const tom = C.escolherTom(dna, { recentes: outros, nicho: l.segment, chave: l.previa.slug || l.id });
+    if (tom) dna.dobra_tom = tom;
     // As peças revistas pela avaliação de verdade com a IA (src/site/criativo/tokens.js comPecas3), como nos sites novos
     if (!(Number(dna.pecas) >= 3)) dna.pecas = 3;
     if (!l.previa.reconferir) l.previa.reconferir = { em, motivo: 'composicao' };

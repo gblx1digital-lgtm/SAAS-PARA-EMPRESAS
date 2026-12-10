@@ -239,6 +239,15 @@ function respostaAvaliador(trocas = {}) {
   check('2. o pedido do corretor: as capturas citadas como imagem (com a primeira tela do celular e do computador) e os títulos próprios aceitos',
     bl.filter(b => b.type === 'image').length === 3 && /As capturas antes deste texto \(C2, C5, C1\)|As capturas antes deste texto \(C\d+, C\d+, C\d+\)/.test(tb) && /titulos\.<seção>\): momentos, equipe, agende, faixa_agenda/.test(tb), String(bl.filter(b => b.type === 'image').length));
   check('2. o pedido do corretor: sem a justificativa do criador', !tb.includes(dnaOd.conceito.porque || '§§'));
+  // Tudo em 9 ou mais, com a média abaixo de 9,5: o que falta para 10 nos critérios com 9 (o avaliador) vai para o corretor
+  const qNove = AV.combinar(respostaAvaliador({ impacto: { nota: 9, para10: 'A abertura pede um gesto da marca (C5).' }, textos: { nota: 9, para10: '' }, mobile: { nota: 10, para10: 'nada' } }), conferencia(), { validos: ped.validos });
+  const tb9 = textoDe(C.blocos(leadOd, { projeto: leadOd.previa.projeto, avaliacao: qNove, problemas: [] }, { pasta: PASTA, rotulos: ped.rotulos }));
+  check('2. o avaliador: com 9, o que falta para 10 fica (com 10, não); o formato pede o campo e as instruções dizem quando',
+    qNove.notas.impacto.para10 === 'A abertura pede um gesto da marca (C5).' && qNove.notas.mobile.para10 === '' && AV.SCHEMA.properties.notas.properties.impacto.required.includes('para10') &&
+    /Com 9: "para10"/.test(AV.SISTEMA), JSON.stringify(qNove.notas.impacto));
+  check('2. o pedido do corretor, sem critério abaixo de 9: o que falta para 10 nos critérios com 9 (só os que o avaliador disse) e a regra de seguir por ele',
+    /O que falta para 10 nos critérios com 9 \(o avaliador\):\n- impacto: A abertura pede um gesto da marca \(C5\)\./.test(tb9) && !/- textos: /.test(tb9.split('O que falta para 10')[1] || '') &&
+    /a média sobe pelos critérios com 9: siga o que o avaliador disse que falta para 10/.test(C.SISTEMA), tb9.slice(tb9.indexOf('<avaliacao>'), tb9.indexOf('</avaliacao>')));
   check('2. as instruções do corretor trazem as regras e as opções do criador (direção, tipografias, estilo exclusivo e textos)',
     /## Direção criativa/.test(C.SISTEMA) && /## Tipografias/.test(C.SISTEMA) && /## Estilo exclusivo/.test(C.SISTEMA) && /## Textos/.test(C.SISTEMA) && /você corrige só o que o avaliador apontou/.test(C.SISTEMA));
 

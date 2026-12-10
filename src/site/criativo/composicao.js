@@ -156,6 +156,48 @@ function melhor(dna, { recentes = [], nicho = (dna && dna.nicho) || '', chave = 
 /** Os campos para o DNA (sempre os dois, '' no que não se aplica: a presença deles marca os sites novos). */
 const campos = (v) => ({ dobra_lado: v.lado || '', dobra_celular: v.celular || '' });
 
+/**
+ * O tom da primeira dobra com foto (dna.dobra_tom, nos sites com as peças 3): o lado do texto no fundo claro de sempre
+ * ('base'), na cor da marca ('cor') ou no escuro da paleta ('escuro'). A avaliação de verdade com a IA via "um arranjo
+ * padrão", "sem gesto visual próprio" e "a mesma composição do site anterior em espelho": com o fundo claro em todo site,
+ * a primeira tela de um parecia a do outro. O tom dá peso à abertura e muda a primeira tela de um site para o outro.
+ * - só nas composições com o texto à parte da foto (as de ponta a ponta abrem sobre a foto; a tipográfica tem o dela);
+ * - a paleta escura já abre no escuro: 'base' ou 'cor'; as direções sóbrias: 'base' ou 'escuro' (sem a cor chapada);
+ * - o menos usado nos sites recentes (os mais novos pesam mais; os de outro nicho, menos), com os tons de cor um pouco
+ *   na frente do claro; empate: a ordem girada pela empresa (a mesma empresa dá sempre o mesmo tom). evitar: o DNA do
+ *   site parecido (a correção), como o recente mais novo, em dobro.
+ * Sem o campo (os sites feitos antes), o claro de sempre.
+ */
+const TONS_DOBRA = ['base', 'cor', 'escuro'];
+// As direções sóbrias: a abertura sem a cor chapada (a tipográfica delas vai no fundo alternado: src/site/criativo/comum.js)
+const DIRECOES_SOBRIAS = ['minimalista', 'luxo', 'editorial', 'institucional', 'classica'];
+const COM_TOM = ['dividida', 'moldura', 'arco', 'editorial', 'panoramica', 'letreiro', 'colagem', 'assimetrica'];
+const NOMES_TOM = { base: 'texto no fundo claro', cor: 'texto na cor da marca', escuro: 'texto no fundo escuro' };
+// O claro de sempre pesa um pouco mais (a abertura de cor marca mais), menos que um site recente com o mesmo tom
+const BASE_PESO = 0.3;
+const RECENTES_TOM = 6;
+const temTom = (dobra) => COM_TOM.includes(dobra);
+/** Os tons possíveis para o DNA (a composição, a paleta e a direção); [] nas composições sem tom. */
+function tonsPara(dna) {
+  if (!temTom(dna && dna.primeira_dobra)) return [];
+  if (dna.paleta && dna.paleta.modo === 'escuro') return ['base', 'cor'];
+  return DIRECOES_SOBRIAS.includes(dna.direcao) ? ['base', 'escuro'] : TONS_DOBRA;
+}
+/** O tom de um DNA (sem o campo, o claro de sempre nas composições com tom; '' nas outras). */
+const tomDe = (dna) => (dna && temTom(dna.primeira_dobra) ? (TONS_DOBRA.includes(dna.dobra_tom) ? dna.dobra_tom : 'base') : '');
+/** O tom para o DNA (a composição e a paleta já escolhidas), ou '' quando a composição não tem tom. */
+function escolherTom(dna, { recentes = [], nicho = (dna && dna.nicho) || '', chave = '', evitar = null } = {}) {
+  const opcoes = tonsPara(dna);
+  if (!opcoes.length) return '';
+  const outros = (recentes || []).filter(Boolean).slice(0, RECENTES_TOM).map((r, i) => ({ t: tomDe(r), p: 0.8 ** i * (r.nicho === nicho ? 1 : OUTRO_NICHO) }));
+  if (evitar) outros.unshift({ t: tomDe(evitar), p: 2 });
+  const giro = hash(`${chave}|tom`) % opcoes.length;
+  return opcoes.map((t, i) => ({
+    t, o: (i - giro + opcoes.length) % opcoes.length,
+    p: outros.reduce((s, x) => s + (x.t === t ? x.p : 0), 0) + (t === 'base' ? BASE_PESO : 0)
+  })).sort((a, b) => a.p - b.p || a.o - b.o)[0].t;
+}
+
 /** A troca em palavras (o registro da correção), ou '' quando nada mudou. */
 function troca(antes, depois, dobra) {
   const a = valores(dobra, antes);
@@ -163,6 +205,10 @@ function troca(antes, depois, dobra) {
   const partes = [];
   if (a.lado !== d.lado) partes.push(`no computador, ${NOMES_LADO[a.lado]} → ${NOMES_LADO[d.lado]}`);
   if (a.celular !== d.celular) partes.push(`no celular, ${NOMES_ARRANJO[a.celular]} → ${NOMES_ARRANJO[d.celular]}`);
+  // O tom (só nos DNAs com o campo: os sites feitos antes ficam com o texto de sempre)
+  if (depois && TONS_DOBRA.includes(depois.dobra_tom) && temTom(dobra) && tomDe({ ...antes, primeira_dobra: dobra }) !== depois.dobra_tom) {
+    partes.push(`${NOMES_TOM[tomDe({ ...antes, primeira_dobra: dobra })]} → ${NOMES_TOM[depois.dobra_tom]}`);
+  }
   return partes.length ? `composição da primeira dobra: ${partes.join('; ')}` : '';
 }
 
@@ -170,7 +216,8 @@ function troca(antes, depois, dobra) {
 function descricao(dna) {
   if (!tem(dna)) return '';
   const v = valores(dna.primeira_dobra, dna);
-  return [v.lado ? `${NOMES_LADO[v.lado]} no computador` : '', v.celular ? `no celular, ${NOMES_ARRANJO[v.celular]}` : ''].filter(Boolean).join('; ');
+  const tom = TONS_DOBRA.includes(dna.dobra_tom) && temTom(dna.primeira_dobra) ? NOMES_TOM[dna.dobra_tom] : '';
+  return [v.lado ? `${NOMES_LADO[v.lado]} no computador` : '', v.celular ? `no celular, ${NOMES_ARRANJO[v.celular]}` : '', tom].filter(Boolean).join('; ');
 }
 
 /**
@@ -192,5 +239,6 @@ const CSS = fs.readFileSync(path.join(__dirname, '..', 'criativo-composicao.css'
 
 module.exports = {
   LADOS, ARRANJOS, LADO_PADRAO, COM_ARRANJO, CHEIAS, NOMES_LADO, NOMES_ARRANJO, MEIA, LADO_MAX, LADO_MIN,
-  temLado, temArranjo, tem, valores, classes, colisao, escolher, melhor, campos, troca, descricao, classesDoHtml, maiorPalavra, cabeAoLado, CSS, FAIXA_PESO, LADO_PESO
+  temLado, temArranjo, tem, valores, classes, colisao, escolher, melhor, campos, troca, descricao, classesDoHtml, maiorPalavra, cabeAoLado, CSS, FAIXA_PESO, LADO_PESO,
+  TONS_DOBRA, COM_TOM, NOMES_TOM, BASE_PESO, DIRECOES_SOBRIAS, temTom, tonsPara, tomDe, escolherTom
 };

@@ -15,7 +15,7 @@ const { icone } = require('../icones');
 const PESADOS = new Set(['escuro', 'cor']);
 const CONVITES = new Set(['agende', 'pedido']);
 const FAIXAS = new Set(['faixa_agenda', 'faixa_pedido']);
-const DIRECOES_SOBRIAS = ['minimalista', 'luxo', 'editorial', 'institucional', 'classica'];
+const { DIRECOES_SOBRIAS } = composicao;
 // Os desenhos com o texto por cima da foto (na primeira dobra, no Sobre e no final). Nos sites com as fotos reais (a
 // marca fotos: 2), só sobre uma foto autorizada com o lado calmo (a análise: src/fotos-reais-ia.js) e nunca sobre uma
 // foto do Google (a regra de exibição do Google: a foto não pode ser coberta)
@@ -80,8 +80,12 @@ function tonsDaPagina(itens, dna, plano, tomDaDobra) {
   return itens;
 }
 
-/** O fundo da primeira dobra: 'foto' (o texto sobre a foto), a cor da marca ou o tom alternado (tipográfica) ou 'base'. */
-const tomDaDobra = (dobra, dna) => (['ponta', 'revista'].includes(dobra) ? 'foto' : dobra === 'tipografica' ? (DIRECOES_SOBRIAS.includes(dna.direcao) ? 'alt' : 'cor') : 'base');
+/**
+ * O fundo da primeira dobra: 'foto' (o texto sobre a foto), a cor da marca ou o tom alternado (tipográfica) ou 'base'.
+ * Com as peças 3, a dobra com o texto à parte da foto leva o tom do DNA (dna.dobra_tom: src/site/criativo/composicao.js).
+ */
+const tomDaDobra = (dobra, dna) => (['ponta', 'revista'].includes(dobra) ? 'foto' : dobra === 'tipografica' ? (DIRECOES_SOBRIAS.includes(dna.direcao) ? 'alt' : 'cor')
+  : Number(dna.pecas) >= 3 && composicao.temTom(dobra) && composicao.TONS_DOBRA.includes(dna.dobra_tom) ? dna.dobra_tom : 'base');
 
 /** O que vai no <html>: as escolhas do DNA (o CSS fixo do motor desenha cada uma). */
 function classesDoHtml(dna, { nicho, dobra, cabecalho, barra, c, capa = null }) {
@@ -142,17 +146,22 @@ function semAberto(selos) {
 
 /** Sem acento e em minúsculas, para comparar textos (o rótulo com o bairro). */
 const semAcento = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** O texto fala do nome (a palavra inteira, sem acento e sem diferença de maiúsculas: "Sé" não está em "sessão")? */
+const fala = (texto, nome) => {
+  const n = semAcento(nome).trim();
+  return Boolean(n) && new RegExp(`(^|[^a-z0-9])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`).test(semAcento(texto));
+};
 /**
  * Peças 3: as etiquetas da abertura sem repetir o que ela já diz. A avaliação de verdade via as mesmas peças em todo
- * site ("sobretítulo com bairro", "etiquetas de local"). O lugar sai quando o rótulo já fala do bairro ou da cidade; o
- * "Agendamento online", quando o quadro dos próximos horários está na abertura (comQuadro). O CRO fica. Sem o horário
- * de funcionamento (só no cartão de localização). Sem nada para mostrar: ''.
+ * site ("sobretítulo com bairro", "etiquetas de local"). O lugar sai quando o rótulo ou o título já falam do bairro ou
+ * da cidade; o "Agendamento online", quando o quadro dos próximos horários está na abertura (comQuadro). O CRO fica.
+ * Sem o horário de funcionamento (só no cartão de localização). Sem nada para mostrar: ''.
  */
-function selosDaAbertura(c, { rotulo = '', comQuadro = false } = {}) {
+function selosDaAbertura(c, { rotulo = '', titulo = '', comQuadro = false } = {}) {
   const lugar = [c.l.bairro, c.l.city].filter(Boolean);
-  const rot = semAcento(rotulo);
+  const dito = `${rotulo} ${String(titulo || '').replace(/\*/g, '')}`;
   const itens = [];
-  if (lugar.length && !lugar.some(x => rot.includes(semAcento(x)))) itens.push(`<li>${icone('local')}<span>${P.esc(lugar.join(', '))}</span></li>`);
+  if (lugar.length && !lugar.some(x => fala(dito, x))) itens.push(`<li>${icone('local')}<span>${P.esc(lugar.join(', '))}</span></li>`);
   if (c.agenda && !comQuadro) itens.push(`<li>${icone('calendario')}<span>Agendamento online</span></li>`);
   if (c.rt && c.rt.cro) itens.push(`<li>${icone('escudo')}<span>${P.esc(c.rt.cro)}</span></li>`);
   return itens.length ? `<ul class="od-selos">${itens.join('')}</ul>` : '';

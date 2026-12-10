@@ -438,7 +438,7 @@ function veuDaFoto(c, f) {
   return `veu-${I.veuDe(luz)}`;
 }
 // O fundo de cada seção e da primeira dobra e as classes do <html>: iguais em todos os nichos (src/site/criativo/comum.js)
-const { DIRECOES_SOBRIAS, tonsDaPagina } = CM;
+const { tonsDaPagina } = CM;
 
 /** O convite secundário da primeira dobra (a estratégia comercial do DNA); o principal é sempre agendar. */
 function secundario(c, dna, { sobreFoto = false } = {}) {
@@ -666,7 +666,7 @@ function pagina(lead, opts = {}) {
   const itens = TK.comPecas3(dna) ? CM.separarVizinhas(montados, 'momentos', 'duvidas') : montados;
   // A primeira dobra: a do DNA quando as fotos permitiram a abertura dela
   const dobra = dobraPara(dna.primeira_dobra, c.od.comp, dna);
-  const tomDaDobra = ['ponta', 'revista'].includes(dobra) ? 'foto' : dobra === 'tipografica' ? (DIRECOES_SOBRIAS.includes(dna.direcao) ? 'alt' : 'cor') : 'base';
+  const tomDaDobra = CM.tomDaDobra(dobra, dna);
   tonsDaPagina(itens, dna, plano, tomDaDobra);
   const cabecalho = dna.cabecalho === 'transparente' && !SOBRE_FOTO.includes(dobra) ? 'barra' : dna.cabecalho;
   const barraCel = dna.barra_celular;
@@ -682,7 +682,7 @@ function pagina(lead, opts = {}) {
     abertura: { rotulo: t.abertura.rotulo, titulo: t.abertura.titulo, subtitulo: t.abertura.subtitulo },
     secundario: secundario(c, dna, { sobreFoto: ['ponta', 'revista'].includes(dobra) }),
     // Peças revistas pela avaliação de verdade: o horário de funcionamento só no cartão de localização
-    selos: TK.comPecas3(dna) ? CM.selosDaAbertura(c, { rotulo: t.abertura.rotulo, comQuadro: Boolean(c.agenda) }) : I.selos(c),
+    selos: TK.comPecas3(dna) ? CM.selosDaAbertura(c, { rotulo: t.abertura.rotulo, titulo: t.abertura.titulo, comQuadro: Boolean(c.agenda) }) : I.selos(c),
     topo: {
       nome: c.n, marca: I.logoMono(c.od.mono),
       links: (() => { let l = itens.filter(x => x.nav).map(x => [`#${x.id}`, x.nav]); if (l.length > 5) l = l.filter(([h]) => h !== '#estrutura'); return l; })(),

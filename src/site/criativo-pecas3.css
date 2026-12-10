@@ -150,3 +150,23 @@ html.v3.el-diagonais:not(.el-linhas) .c-dobra .c-dobra-rot::before { content: ""
 @media (min-width: 960px) {
   html.v3.el-linhas .c-dobra .c-dobra-rot::before { flex-basis: 40px; }
 }
+/* O tom da abertura com foto (dna.dobra_tom: a cor da marca ou o escuro da paleta; src/site/criativo/composicao.js). As
+   peças do texto e do quadro dos horários seguem as cores do tom: as cores fixas que o estilo da IA der a elas dão lugar
+   às do tom (a IA escreve o estilo pensando no fundo claro: um rótulo na cor da marca sumia sobre a própria cor) */
+html.v3 .c-dobra:is(.t-cor, .t-escuro) .c-dobra-rot { color: var(--t-destaque) !important; }
+html.v3 .c-dobra:is(.t-cor, .t-escuro) .c-dobra-tit { color: var(--t-tinta) !important; }
+html.v3 .c-dobra:is(.t-cor, .t-escuro) .c-dobra-tit em { color: var(--t-destaque) !important; }
+html.v3 .c-dobra:is(.t-cor, .t-escuro) .c-dobra-sub, html.v3 .c-dobra:is(.t-cor, .t-escuro) .od-mini-sub { color: var(--t-tinta2) !important; }
+html.v3 .c-dobra:is(.t-cor, .t-escuro) :is(.od-selos li, .od-selos .ico) { color: var(--t-tinta2) !important; }
+html.v3 .c-dobra:is(.t-cor, .t-escuro) :is(.od-mini-tit, .od-mini-todos, .od-mini-horas a:not(:hover)) { color: var(--t-tinta) !important; }
+/* A moldura no computador com menos respiro no alto, como a editorial e a panorâmica: com o cabeçalho centralizado e o
+   quadro dos horários no texto, a foto passava da primeira tela */
+@media (min-width: 960px) {
+  html.v3 .c-dobra--moldura { padding-top: clamp(32px, 3.5vw, 56px); }
+}
+/* No celular, a numeração das seções pequena, com o fio, em todas: os numerais grandes de 01 a 08 em todas as seções
+   pareciam marcadores repetidos (a avaliação de verdade, na fluidez). No computador, os dois ritmos continuam */
+@media (max-width: 599px) {
+  html.v3.el-numerais:not(.st-numerado) .c-sec :is(.c-cab > .c-num, .c-num-solto) { font-size: clamp(1rem, .9rem + .4vw, 1.25rem); opacity: 1; margin-bottom: 14px; }
+  html.v3.el-numerais:not(.st-numerado) .c-sec :is(.c-cab > .c-num, .c-num-solto)::after { content: ""; flex: 0 0 40px; height: 1px; background: currentColor; }
+}

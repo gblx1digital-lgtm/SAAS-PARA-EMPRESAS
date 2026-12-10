@@ -199,6 +199,12 @@ function normalizar(bruto = {}, ctx = {}) {
   // A composição da primeira dobra na tela: o lado da foto no computador e o arranjo do celular, os menos repetidos nos
   // sites recentes (src/site/criativo/composicao.js). Só nos sites com as fotos reais; os outros ficam como estavam
   const comp = ctx.fotos2 ? composicao.campos(composicao.escolher({ primeira_dobra: escolha.primeira_dobra, nicho: ctx.nicho || '' }, { recentes: ctx.recentes || [], nicho: ctx.nicho || '', chave: ctx.chave || '', titulo: ctx.titulo || '' })) : {};
+  // E o tom do lado do texto (o claro, a cor da marca ou o escuro), o menos usado nos sites recentes: a primeira tela de
+  // um site deixa de parecer a do outro (a avaliação de verdade: "a mesma composição em espelho")
+  if (ctx.fotos2) {
+    const tom = composicao.escolherTom({ primeira_dobra: escolha.primeira_dobra, paleta, direcao, nicho: ctx.nicho || '' }, { recentes: ctx.recentes || [], nicho: ctx.nicho || '', chave: ctx.chave || '' });
+    if (tom) comp.dobra_tom = tom;
+  }
   const dna = {
     versao: VERSAO, nicho: ctx.nicho || '', direcao, origem: ctx.origem || 'ia',
     conceito, personalidade: texto(b.personalidade, 140), sensacao: texto(b.sensacao, 140),
@@ -398,6 +404,15 @@ function mutar(dna, campos, { parecido = null, recentes = [], adaptador = null, 
   const d = F.DIRECOES[dna.direcao];
   const comComp = composicao.tem(novo);
   const daComp = { recentes, nicho: dna.nicho, chave: `${ctx.chave || ''}|mutar`, evitar: parecido, titulo: ctx.titulo || '' };
+  // O tom da abertura junto com a composição (os sites com as peças 3): o menos usado, diferente do site parecido quando dá
+  const comTom = comComp && Number(novo.pecas) >= 3;
+  const tomNovo = (alvo) => {
+    if (!comTom) return alvo;
+    const tom = composicao.escolherTom(alvo, { recentes, nicho: dna.nicho, chave: `${ctx.chave || ''}|mutar`, evitar: parecido });
+    if (tom) alvo.dobra_tom = tom;
+    else delete alvo.dobra_tom;
+    return alvo;
+  };
   // A composição na tela primeiro: ela repetia a do site parecido e a troca deixa as duas larguras diferentes, então só
   // ela troca e a primeira dobra fica
   let compResolveu = false;
@@ -407,8 +422,10 @@ function mutar(dna, campos, { parecido = null, recentes = [], adaptador = null, 
     const dele = composicao.classes(parecido);
     compResolveu = composicao.colisao(composicao.classes(novo), dele) > 0 && composicao.colisao(composicao.classes({ ...novo, ...escolha }), dele) === 0 && m.repetidas === 0;
     if (compResolveu) {
-      const t = composicao.troca(novo, { ...novo, ...escolha }, novo.primeira_dobra);
-      Object.assign(novo, escolha);
+      const depois = tomNovo({ ...novo, ...escolha });
+      const t = composicao.troca(novo, depois, novo.primeira_dobra);
+      Object.assign(novo, depois);
+      if (!('dobra_tom' in depois)) delete novo.dobra_tom;
       if (t) trocas.push(t);
     }
   }
@@ -463,6 +480,7 @@ function mutar(dna, campos, { parecido = null, recentes = [], adaptador = null, 
   if (comComp && !compResolveu && (dobraMudou || campos.includes('composicao'))) {
     const antes = { ...novo };
     Object.assign(novo, composicao.campos(composicao.escolher(novo, daComp)));
+    tomNovo(novo);
     const t = composicao.troca(antes, novo, novo.primeira_dobra);
     if (t) trocas.push(t);
   }
