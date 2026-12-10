@@ -19,7 +19,8 @@
   if ('IntersectionObserver' in window && !reduzido) {
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('visivel'); io.unobserve(e.target); } });
-    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.06 });
+    // (um pouco antes de entrar na tela: o bloco aparece logo ao entrar, sem o vazio de esperar ele subir 6%)
+    }, { rootMargin: '0px 0px 8% 0px', threshold: 0 });
     rvs.forEach(function (el) { if (!el.classList.contains('visivel')) io.observe(el); });
   } else {
     rvs.forEach(function (el) { el.classList.add('visivel'); });

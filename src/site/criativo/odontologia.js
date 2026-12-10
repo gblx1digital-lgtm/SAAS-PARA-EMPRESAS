@@ -474,7 +474,10 @@ const SECOES = {
     const fo = { nTrat: c.vitrine.length, grupos: new Set(c.vitrine.map(x => x.grupo)).size };
     const desenho = CM.desenhoDaOferta(it.desenho, { pecas3: TK.comPecas3(dna), fotosNaOferta: c.vitrine.filter(x => x.foto).length }, (o) => !motivoNaoCabe('tratamentos', o, fo));
     const d = desenho === 'destaque' ? I.destaqueDe(c, c.vitrine) : null;
-    const itens = c.vitrine.map(x => ({
+    // Peças 3: os tratamentos de verdade (da ficha) antes dos de exemplo (a quarta rodada, para 10 na personalização:
+    // os reais se perdiam entre os exemplos); o destaque continua o mesmo
+    const vitrine = TK.comPecas3(dna) ? [...c.vitrine.filter(x => x.i.origem !== 'exemplo'), ...c.vitrine.filter(x => x.i.origem === 'exemplo')] : c.vitrine;
+    const itens = vitrine.map(x => ({
       nome: x.i.nome, etq: I.comEtiqueta(c, x), desc: x.i.descricao, ico: I.iconeDo(x), foto: fotoDe(c, x.foto), acoes: I.acoesDoItem(c, x),
       cat: x.grupo, destaque: x === d, mais: x.info.reconhecido && x.info.oQueE !== x.i.descricao ? x.info.oQueE : ''
     }));

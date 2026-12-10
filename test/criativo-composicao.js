@@ -415,8 +415,9 @@ console.log('\n9. A oferta sem foto nos itens');
     /não têm foto: na seção deles, escolha um desenho feito para texto/.test(PR.SISTEMA_V3_FOTOS2) && !/escolha um desenho feito para texto/.test(PR.SISTEMA_V3));
   check('o CSS das peças 3: o tratamento em destaque sem foto numa faixa larga no computador (só na odontologia)',
     /html\.v3\.nicho-odontologia \.c-ofd:has\(> \.c-ofd-principal:not\(\.com-foto\)\) \{ grid-template-columns: minmax\(0, 1fr\); \}/.test(T.PECAS3));
-  check('o CSS das peças 3: a revelação ao rolar com a opacidade em 0,3 s e os atrasos menores (o movimento no ritmo da direção)',
-    /html\.js\.v3 \.rv \{ transition: opacity \.3s [^;]*, transform var\(--c-dur\) var\(--c-mov\); \}/.test(T.PECAS3) && /html\.js\.v3 \.rv-d5 \{ transition-delay: \.16s; \}/.test(T.PECAS3));
+  check('o CSS das peças 3: a revelação ao rolar com a opacidade em 0,18 s e os atrasos menores (o movimento no ritmo da direção), e o observador começando um pouco antes de o bloco entrar na tela',
+    /html\.js\.v3 \.rv \{ transition: opacity \.18s [^;]*, transform var\(--c-dur\) var\(--c-mov\); \}/.test(T.PECAS3) && /html\.js\.v3 \.rv-d5 \{ transition-delay: \.12s; \}/.test(T.PECAS3) &&
+    /rootMargin: '0px 0px 8% 0px', threshold: 0/.test(require('fs').readFileSync(require('path').join(__dirname, '../src/site/site.js'), 'utf8')));
 }
 
 // ─── 10. O que a segunda rodada da avaliação de verdade apontou (peças 3) ────
@@ -725,12 +726,13 @@ console.log('\n13. O tom da abertura com foto');
   check('o pedido à IA: sem processo ou ordem de atendimento que a ficha não diz, e o mesmo diferencial no máximo uma vez', /Sem processo inventado/.test(SIS) && /Um diferencial, uma vez/.test(SIS) && /não se repete em frases vizinhas/.test(SIS));
   // A faixa de convite longe do fim e os cabeçalhos num alinhamento só (a segunda clínica da terceira rodada)
   const ordem = (a) => CMt.faixaLongeDoFinal(a.map(x => ({ secao: x }))).map(x => x.secao).join(' ');
-  check('a faixa de convite: perto do final, vai para o meio (sem encostar no convite); longe do final, fica; colada no convite numa página curta, sai',
+  check('a faixa de convite: sem a seção do convite, perto do final vai para o meio; com o convite na segunda metade, a faixa vai para o começo (na outra metade, longe dele); bem colocada, fica; sem lugar certo, com o convite na página, sai',
     ordem(['tratamentos', 'clinica', 'equipe', 'momentos', 'duvidas', 'faixa_agenda', 'local', 'final']) === 'tratamentos clinica equipe faixa_agenda momentos duvidas local final' &&
     ordem(['tratamentos', 'faixa_agenda', 'clinica', 'equipe', 'agende', 'duvidas', 'local', 'final']) === 'tratamentos faixa_agenda clinica equipe agende duvidas local final' &&
-    ordem(['tratamentos', 'clinica', 'equipe', 'agende', 'momentos', 'duvidas', 'faixa_agenda', 'final']) === 'tratamentos clinica faixa_agenda equipe agende momentos duvidas final' &&
-    ordem(['tratamentos', 'clinica', 'agende', 'faixa_agenda', 'local', 'final']) === 'tratamentos clinica agende local final' &&
-    ordem(['cardapio', 'como', 'pedido', 'sobre', 'galeria', 'faixa_pedido', 'local', 'final']) === 'cardapio como pedido sobre galeria faixa_pedido local final');
+    ordem(['tratamentos', 'clinica', 'equipe', 'agende', 'momentos', 'duvidas', 'faixa_agenda', 'final']) === 'tratamentos faixa_agenda clinica equipe agende momentos duvidas final' &&
+    ordem(['tratamentos', 'clinica', 'agende', 'faixa_agenda', 'local', 'final']) === 'tratamentos faixa_agenda clinica agende local final' &&
+    ordem(['tratamentos', 'clinica', 'galeria', 'faixa_agenda', 'equipe', 'momentos', 'agende', 'duvidas', 'local', 'final']) === 'tratamentos clinica galeria faixa_agenda equipe momentos agende duvidas local final' &&
+    ordem(['cardapio', 'como', 'pedido', 'sobre', 'galeria', 'faixa_pedido', 'local', 'final']) === 'cardapio como pedido sobre galeria local final');
   check('o CSS das peças 3: a editorial no computador com o quadro dos horários no alto da segunda coluna, ao lado do título (sem o vazio acima dele)',
     T.PECAS3.includes('html.v3 .c-dobra-txt-ed:has(> .c-mini) > .hero-tit { grid-column: 1; grid-row: 2; max-width: none; }') &&
     T.PECAS3.includes('html.v3 .c-dobra .c-dobra-txt-ed:has(> .c-mini) > .c-mini { grid-row: 2 / span 3; margin-top: 10px; }'));
@@ -793,6 +795,36 @@ console.log('\n14. A terceira clínica da terceira rodada');
   check('o CSS das peças 3: o arco no tablet em duas colunas e sem o círculo decorativo até 959 px; o menu do celular com respiro abaixo do cabeçalho na demonstração',
     T.PECAS3.includes('html.v3 .c-dobra-arco { grid-template-columns: minmax(0, 1fr) minmax(0, .82fr); column-gap: 32px; align-items: center; }') &&
     T.PECAS3.includes('html.v3 .c-deco-arco { display: none; }') && T.PECAS3.includes('html.v3.demo .c-nav { padding-top: calc(var(--topo-h) + 34px + 32px); }'));
+}
+
+// ─── 15. A primeira empresa da quarta rodada: o que faltava para 10 (peças 3) ──
+console.log('\n15. O que faltava para 10 na primeira empresa da quarta rodada');
+{
+  const fonteQa15 = require('fs').readFileSync(require('path').join(__dirname, '../src/site/qa.js'), 'utf8');
+  check('a conferência agenda o mesmo atendimento dos próximos horários da abertura (o de 30 minutos), como quem clica no quadro',
+    /getElementById\('agenda-dados'\)/.test(fonteQa15) && /ativos\.find\(s => s\.duracao === 30\)/.test(fonteQa15) && /x\.getAttribute\('data-id'\) === doQuadro/.test(fonteQa15));
+  check('o CSS das peças 3: os botões secundários na cor da marca (não o cinza frio), o rótulo da abertura numa linha no celular estreito, o quadro dos horários deitado no tablet e os itens de verdade em destaque diante dos de exemplo',
+    ['html.v3.bp-solido .btn-linha { border-color: transparent; background-color: color-mix(in srgb, var(--t-btn, var(--c-marca)) 12%, transparent); }',
+      'html.v3:not(.det-manual) .c-dobra .c-dobra-rot { font-size: .72rem; letter-spacing: .07em; }',
+      'html.v3 .c-dobra:not(.c-dobra--arco) .c-dobra-txt > .c-mini { display: grid; grid-template-columns: auto minmax(0, 1fr);',
+      'html.v3 .c-oferta:has(.etq-ex) .c-item-tit:not(:has(.etq-ex)) { color: var(--t-destaque); }'].every(x => T.PECAS3.includes(x)));
+  // Os tratamentos de verdade antes dos de exemplo (peças 3); nos sites de antes, a ordem de sempre
+  // (no desenho em lista: as abas agrupam os tratamentos por área)
+  const emLista = (l) => {
+    const p = l.previa.projeto;
+    p.criativo.plano = p.criativo.plano.map(sec => (sec.secao === 'tratamentos' ? { ...sec, desenho: 'lista' } : sec));
+    if (p.arte && A.LEGADO.tratamentos) p.arte.secoes = p.arte.secoes.map(sec => (sec.tipo === 'tratamentos' ? { ...sec, modulo: A.LEGADO.tratamentos.lista } : sec));
+    return l;
+  };
+  const l15 = emLista(montar('r41-a', 'dividida'));
+  const lv15 = emLista(montar('r41-b', 'dividida', { fotos2: false }));
+  const nomesDoCatalogo = (h) => { const i = h.indexOf('id="catalogo"'); const j = h.indexOf('</section>', i); return [...h.slice(i, j).matchAll(/<h[34] class="c-item-tit">([^<]*)(<span class="etq etq-ex">)?/g)].map(m => (m[2] ? 'x' : 'r')).join(''); };
+  const ordemNova = nomesDoCatalogo(pagina.pagina(l15, { base: '' }));
+  const ordemVelha = nomesDoCatalogo(pagina.pagina(lv15, { base: '' }));
+  check('os tratamentos de verdade (da ficha) antes dos de exemplo nas peças 3; nos sites de antes, a ordem de sempre',
+    /^r+x*$/.test(ordemNova) && ordemNova.includes('r') && ordemNova.includes('x') && ordemVelha.length === ordemNova.length, `${ordemNova} | ${ordemVelha}`);
+  const PR15 = require('../src/site/criativo/prompt');
+  check('o pedido à IA: a lista de uma seção não repete o parágrafo dela, e a mesma expressão ("dia a dia") uma vez só', /a lista \(as facilidades, os itens, os destaques\) não repete o que o parágrafo dela já disse/.test(PR15.SISTEMA_V3) && /"dia a dia"/.test(PR15.SISTEMA_V3));
 }
 
 console.log(`\n${ok} ok, ${falhas} falhas`);

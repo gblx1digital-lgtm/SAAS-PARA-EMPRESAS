@@ -240,25 +240,38 @@ function desenhoDaOferta(desenho, f, cabe = () => true) {
  * (trocando com a seção depois dela, se não é o final) ou, sem como, a de cima sobe uma. Devolve a lista nova (ou a mesma).
  */
 /**
- * Peças 3: a faixa de convite (agendar ou pedir) longe do fim. Perto do final, o fim da página virava uma sequência de
- * convites (a faixa, a localização com o botão e o final: a avaliação de verdade). Com menos de 3 seções entre ela e o
- * final, ela vai para o meio da página, sem encostar no convite (agende ou pedido). Sem lugar assim (a página curta),
- * ela fica onde estava, a não ser que esteja colada no convite: aí ela sai (o convite continua, com o mesmo botão).
+ * Peças 3: a faixa de convite (agendar ou pedir) no lugar dela. A avaliação de verdade viu o fim da página virar uma
+ * sequência de convites (a faixa, a localização com o botão e o final) e, depois, dois blocos de convite parecidos na
+ * segunda metade (a faixa e a seção do agendamento). Regras: pelo menos 3 seções entre ela e o final, sem encostar no
+ * convite e, com a seção do convite na página, na outra metade dela (convite na segunda metade: a faixa na primeira).
+ * Fora das regras, ela vai para o lugar certo mais perto do preferido (logo no começo, com o convite na segunda
+ * metade; o meio, sem ele). Sem lugar certo: com o convite na página, ela sai (ele e o final já convidam); sem ele, fica.
  */
 function faixaLongeDoFinal(itens) {
   const i = itens.findIndex(x => FAIXAS.has(x.secao));
   if (i < 0) return itens;
   const fimDe = (l) => { const f = l.findIndex(x => x.secao === 'final'); return f >= 0 ? f : l.length; };
-  if (fimDe(itens) - i - 1 >= 3) return itens;
+  const convDe = (l) => l.findIndex(x => CONVITES.has(x.secao));
+  const encosta = (l, j) => CONVITES.has((l[j - 1] || {}).secao) || CONVITES.has((l[j + 1] || {}).secao);
+  const certo = (l, j) => {
+    const fim = fimDe(l);
+    const c = convDe(l);
+    if (j < 1 || fim - j - 1 < 3 || encosta(l, j)) return false;
+    return c < 0 || (c >= fim / 2) !== (j >= fim / 2);
+  };
+  if (certo(itens, i)) return itens;
   const lista = itens.slice();
   const [faixa] = lista.splice(i, 1);
   const fim = fimDe(lista);
-  const livre = (j) => j >= 2 && fim - j >= 3 && !CONVITES.has((lista[j - 1] || {}).secao) && !CONVITES.has((lista[j] || {}).secao);
-  const meio = Math.floor(fim / 2);
-  const j = [meio, meio + 1, meio - 1, meio + 2, meio - 2].find(livre);
-  if (j === undefined) return CONVITES.has((itens[i - 1] || {}).secao) || CONVITES.has((itens[i + 1] || {}).secao) ? lista : itens;
-  lista.splice(j, 0, faixa);
-  return lista;
+  const c = convDe(lista);
+  const alvo = c >= 0 && c >= fim / 2 ? 1 : Math.floor(fim / 2);
+  const lugares = Array.from({ length: fim + 1 }, (_, j) => j).sort((a, b) => Math.abs(a - alvo) - Math.abs(b - alvo) || a - b);
+  for (const j of lugares) {
+    const l = lista.slice();
+    l.splice(j, 0, faixa);
+    if (certo(l, j)) return l;
+  }
+  return c >= 0 ? lista : itens;
 }
 
 function separarVizinhas(itens, a, b) {

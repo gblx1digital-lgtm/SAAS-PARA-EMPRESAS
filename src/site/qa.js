@@ -92,8 +92,22 @@ async function percorrerAgendamento(pg, { naPrimeiraTela, naEtapa } = {}) {
   if (naPrimeiraTela) await naPrimeiraTela();
   await marcar('servico');
   if (od) {
-    // de preferência um atendimento confirmado na hora (o que o consultório confirma também vale)
-    confirmar(await pg.evaluate(() => { const l = [...document.querySelectorAll('.ag-serv')]; const b = l.find(x => !x.querySelector('.ag-conf.is-consultorio')) || l[0]; if (b) b.click(); return Boolean(b); }), 'não há atendimentos para escolher');
+    // o atendimento dos próximos horários da abertura (o de 30 minutos: src/agenda/exemplo.js proximosHorarios), como
+    // quem clica num horário do quadro; sem ele, de preferência um atendimento confirmado na hora (o que o consultório
+    // confirma também vale). Antes, a captura mostrava os horários de outro atendimento, mais longo, e a avaliação via
+    // o quadro da abertura oferecer um horário "ocupado" no agendamento
+    confirmar(await pg.evaluate(() => {
+      const l = [...document.querySelectorAll('.ag-serv')];
+      let doQuadro = '';
+      try {
+        const db = JSON.parse(document.getElementById('agenda-dados').textContent).base;
+        const ativos = (db.servicos || []).filter(s => s.ativo !== false && !(s.itens || []).length);
+        doQuadro = ((ativos.find(s => s.duracao === 30) || ativos[0]) || {}).id || '';
+      } catch (e) { /* sem os dados: a regra de sempre */ }
+      const b = l.find(x => doQuadro && x.getAttribute('data-id') === doQuadro) || l.find(x => !x.querySelector('.ag-conf.is-consultorio')) || l[0];
+      if (b) b.click();
+      return Boolean(b);
+    }), 'não há atendimentos para escolher');
     await pg.waitForFunction(() => /^(profissional|data)$/.test(document.body.getAttribute('data-etapa') || ''), { timeout: 8000 }).catch(() => { throw new Error('o atendimento escolhido não avançou'); });
     if ((await pg.evaluate(() => document.body.getAttribute('data-etapa'))) === 'profissional') confirmar(await qualquerProfissional(), 'não há profissionais para escolher');
   } else {

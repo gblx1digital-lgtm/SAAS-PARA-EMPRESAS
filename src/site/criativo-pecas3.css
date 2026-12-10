@@ -27,11 +27,11 @@
  */
 /* (html.js.v3: um pouco mais forte que a regra do motor; o movimento nenhum, a foto que se revela e o movimento
    reduzido continuam com as regras deles, mais fortes) */
-html.js.v3 .rv { transition: opacity .3s cubic-bezier(.2, .6, .3, 1), transform var(--c-dur) var(--c-mov); }
-html.js.v3 .rv-d2 { transition-delay: .04s; }
-html.js.v3 .rv-d3 { transition-delay: .08s; }
-html.js.v3 .rv-d4 { transition-delay: .12s; }
-html.js.v3 .rv-d5 { transition-delay: .16s; }
+html.js.v3 .rv { transition: opacity .18s cubic-bezier(.2, .6, .3, 1), transform var(--c-dur) var(--c-mov); }
+html.js.v3 .rv-d2 { transition-delay: .03s; }
+html.js.v3 .rv-d3 { transition-delay: .06s; }
+html.js.v3 .rv-d4 { transition-delay: .09s; }
+html.js.v3 .rv-d5 { transition-delay: .12s; }
 @media (min-width: 960px) {
   /* a linha dos botões fica com a sobra da altura do quadro dos horários: o texto e os botões ficam juntos */
   html.v3 .c-dobra-txt-ed { grid-template-rows: auto auto auto 1fr auto; }
@@ -199,3 +199,28 @@ html.v3 .c-dobra.t-cor .c-mini { --t-fundo: var(--c-fundo); --t-tinta: var(--c-t
   html.v3.demo.cab-flutuante .c-nav { padding-top: calc(var(--topo-h) + 34px + 11px + 32px); }
   html.v3.oficial.cab-flutuante .c-nav { padding-top: calc(var(--topo-h) + 11px + 32px); }
 }
+/* Os botões secundários na cor da marca: o fundo e o contorno saíam da cor do texto, um cinza frio que destoava da
+   paleta (a quarta rodada, para 10 na identidade: "um tom creme ou verde-claro da própria paleta") */
+html.v3 .btn-linha { border-color: color-mix(in srgb, var(--t-btn, var(--c-marca)) 45%, transparent); }
+html.v3 .btn-linha:hover { border-color: var(--t-btn, var(--c-marca)); background-color: color-mix(in srgb, var(--t-btn, var(--c-marca)) 8%, transparent); }
+html.v3.bp-solido .btn-linha { border-color: transparent; background-color: color-mix(in srgb, var(--t-btn, var(--c-marca)) 12%, transparent); }
+html.v3.bp-solido .btn-linha:hover { background-color: color-mix(in srgb, var(--t-btn, var(--c-marca)) 20%, transparent); }
+/* O rótulo da abertura numa linha no celular estreito (em 360 px, "CLÍNICA ODONTOLÓGICA DA SAVASSI" quebrava em duas) */
+@media (max-width: 420px) {
+  html.v3:not(.det-manual) .c-dobra .c-dobra-rot { font-size: .72rem; letter-spacing: .07em; }
+  html.v3.el-linhas .c-dobra .c-dobra-rot::before { flex-basis: 16px; }
+}
+/* No tablet, o quadro dos horários na largura toda, deitado (o título à esquerda, os horários no meio e o "ver todos" à
+   direita): em pé, ele deixava a metade direita da abertura vazia (a quarta rodada, para 10 no impacto). O arco tem as
+   duas colunas dele */
+@media (min-width: 600px) and (max-width: 959px) {
+  html.v3 .c-dobra:not(.c-dobra--arco) .c-dobra-txt > .c-mini { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: 24px; row-gap: 10px; width: 100%; max-width: none; }
+  html.v3 .c-dobra:not(.c-dobra--arco) .c-dobra-txt > .c-mini .od-mini-tit { grid-column: 1; grid-row: 1; margin: 0; }
+  html.v3 .c-dobra:not(.c-dobra--arco) .c-dobra-txt > .c-mini .od-mini-sub { grid-column: 1; grid-row: 2; margin: 0; }
+  html.v3 .c-dobra:not(.c-dobra--arco) .c-dobra-txt > .c-mini .od-mini-horas { grid-column: 2; grid-row: 1; flex-wrap: nowrap; justify-content: flex-end; margin: 0; }
+  html.v3 .c-dobra:not(.c-dobra--arco) .c-dobra-txt > .c-mini .od-mini-todos { grid-column: 2; grid-row: 2; justify-self: end; }
+}
+/* Os tratamentos, serviços e sabores de verdade (da ficha) em destaque diante dos de exemplo: com o mesmo peso, os reais
+   se perdiam entre os exemplos (a quarta rodada, para 10 na personalização). Só nas listas que misturam os dois */
+html.v3 .c-oferta:has(.etq-ex) .c-item-tit:not(:has(.etq-ex)) { color: var(--t-destaque); }
+html.v3 .c-oferta:has(.etq-ex) .c-item-tit:has(.etq-ex) { color: var(--t-tinta2); }
