@@ -46,6 +46,12 @@ html.js.v3 .rv-d5 { transition-delay: .16s; }
   html.v3 .c-dobra-ed-foto { margin-top: 32px; }
   html.v3 .c-dobra-txt-ed > .od-selos { grid-row: 5; }
   html.v3 .c-dobra-txt-ed:has(> .c-mini) > .od-selos { grid-column: 1; align-self: start; }
+  /* (a terceira rodada: um vazio à direita do título, acima do quadro, e a foto quase fora da primeira tela) com o
+     quadro dos horários, o título fica na primeira coluna e o quadro no alto da segunda, ao lado dele: o texto e os
+     botões vêm embaixo do título, e a foto sobe */
+  html.v3 .c-dobra-txt-ed:has(> .c-mini) { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); column-gap: clamp(40px, 5vw, 80px); }
+  html.v3 .c-dobra-txt-ed:has(> .c-mini) > .hero-tit { grid-column: 1; grid-row: 2; max-width: none; }
+  html.v3 .c-dobra .c-dobra-txt-ed:has(> .c-mini) > .c-mini { grid-row: 2 / span 3; margin-top: 10px; }
 }
 @media (max-width: 599px) {
   /* Os botões empilhados da localização na largura toda (cada um do tamanho do texto parecia desalinhado) */
@@ -126,15 +132,14 @@ html.v3 .c-local-lado-horas > .c-local-col { display: grid; gap: 24px; }
   html.v3 .c-dobra-txt-pan:has(> .c-mini) > .od-selos { display: none; }
   html.v3 .c-dobra-pan { margin-top: 32px; }
 }
-/* As aberturas das seções em dois ritmos (a avaliação: "todas as seções abrem com o mesmo molde": o número grande, o
-   traço, o rótulo e o título ao lado): nas seções do fundo alternado, o número pequeno com o traço e, com o título
-   lateral, o rótulo em cima do título. As do fundo de base continuam como a direção pede */
-html.v3.el-numerais:not(.st-numerado) .c-sec.t-alt :is(.c-cab > .c-num, .c-num-solto) { font-size: clamp(1rem, .9rem + .4vw, 1.25rem); opacity: 1; margin-bottom: 18px; }
-html.v3.el-numerais:not(.st-numerado) .c-sec.t-alt :is(.c-cab > .c-num, .c-num-solto)::after { content: ""; flex: 0 0 56px; height: 1px; background: currentColor; }
-@media (min-width: 960px) {
-  html.v3.st-lateral .c-sec.t-alt .c-cab:not(.c-cab-centro) .c-cab-in { display: block; max-width: 780px; }
-  html.v3.st-lateral .c-sec.t-alt .c-cab:not(.c-cab-centro) .c-rot { display: flex; margin: 0 0 14px; padding-top: 0; border-top: 0; }
-}
+/* As aberturas das seções num ritmo só: o número pequeno com o fio em todas, em todas as larguras. Os numerais grandes
+   em todas as seções pareciam marcadores repetidos, e dois ritmos (um por fundo) pareciam alternar sem critério (a
+   avaliação de verdade). O resto do cabeçalho segue a direção (o título lateral, centralizado...) em todas as seções */
+html.v3.el-numerais:not(.st-numerado) .c-sec :is(.c-cab > .c-num, .c-num-solto) { font-size: clamp(1rem, .9rem + .4vw, 1.25rem); opacity: 1; margin-bottom: 18px; }
+html.v3.el-numerais:not(.st-numerado) .c-sec :is(.c-cab > .c-num, .c-num-solto)::after { content: ""; flex: 0 0 56px; height: 1px; background: currentColor; }
+/* A galeria larga (a faixa e o mosaico) na largura das outras seções: no computador, ela começava na margem de 32 px e
+   as outras em 122 px (a avaliação viu o acabamento inconsistente) */
+html.v3 .c-wrap-larga { max-width: var(--c-largura); }
 /* A galeria em faixa no celular: a foto seguinte aparece pela metade, um convite claro para deslizar (a avaliação viu
    uma "fatia estreita" de foto na borda) */
 @media (max-width: 959px) {
@@ -169,9 +174,8 @@ html.v3 .c-dobra.t-cor .c-mini { --t-fundo: var(--c-fundo); --t-tinta: var(--c-t
 @media (min-width: 960px) {
   html.v3 .c-dobra--moldura { padding-top: clamp(32px, 3.5vw, 56px); }
 }
-/* No celular, a numeração das seções pequena, com o fio, em todas: os numerais grandes de 01 a 08 em todas as seções
-   pareciam marcadores repetidos (a avaliação de verdade, na fluidez). No computador, os dois ritmos continuam */
+/* No celular, o fio da numeração mais curto e menos espaço embaixo dela */
 @media (max-width: 599px) {
-  html.v3.el-numerais:not(.st-numerado) .c-sec :is(.c-cab > .c-num, .c-num-solto) { font-size: clamp(1rem, .9rem + .4vw, 1.25rem); opacity: 1; margin-bottom: 14px; }
-  html.v3.el-numerais:not(.st-numerado) .c-sec :is(.c-cab > .c-num, .c-num-solto)::after { content: ""; flex: 0 0 40px; height: 1px; background: currentColor; }
+  html.v3.el-numerais:not(.st-numerado) .c-sec :is(.c-cab > .c-num, .c-num-solto) { margin-bottom: 14px; }
+  html.v3.el-numerais:not(.st-numerado) .c-sec :is(.c-cab > .c-num, .c-num-solto)::after { flex-basis: 40px; }
 }

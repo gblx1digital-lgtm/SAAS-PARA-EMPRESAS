@@ -560,10 +560,12 @@ function pagina(lead, opts = {}) {
     galeria: () => fotos.galeria.length >= 3,
     duvidas: () => ((t.perguntas && t.perguntas.itens) || []).length > 0
   };
-  const itens = (dna.plano || []).filter(s => s.secao !== 'rodape' && FAMILIA[s.secao] && (!vai[s.secao] || vai[s.secao]())).map((s, i) => {
+  const doPlano = (dna.plano || []).filter(s => s.secao !== 'rodape' && FAMILIA[s.secao] && (!vai[s.secao] || vai[s.secao]())).map((s, i) => {
     const desenho = plano.cabeDesenho(s.secao, s.desenho, fp) ? s.desenho : plano.reservaDesenho(s.secao, fp, dna, { chave: c.pv.slug || c.l.id });
     return { secao: s.secao, desenho, arte: `${s.secao}:${desenho}`, id: s.secao === 'pedido' ? c.idForm : ID[s.secao], nav: NAV[s.secao] ? NAV[s.secao](c) : '', n: i + 1 };
   });
+  // Peças 3: a faixa de convite longe do fim (src/site/criativo/comum.js)
+  const itens = TK.comPecas3(dna) ? CM.faixaLongeDoFinal(doPlano) : doPlano;
   x.comComo = itens.some(i => i.secao === 'como');
   const tomDaDobra = CM.tomDaDobra(dobra, dna);
   CM.tonsDaPagina(itens, dna, plan, tomDaDobra);

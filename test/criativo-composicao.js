@@ -146,7 +146,8 @@ function montar(id, dobra, { fotos2 = true, titulo = '' } = {}) {
     seis.push(D.criativoDe(l.previa.projeto));
   }
   const telas = seis.map(d => JSON.stringify(C.classes(d)));
-  check('seis clínicas seguidas com a mesma primeira dobra: seis primeiras telas diferentes (lado e arranjo)', new Set(telas).size === 6 && seis.every(d => d.primeira_dobra === 'dividida'), telas.join(' '));
+  check('seis clínicas seguidas com a mesma primeira dobra: as quatro primeiras telas possíveis (dois lados e dois arranjos, sem o lado no celular) antes de repetir, e nunca a do site anterior',
+    new Set(telas.slice(0, 4)).size === 4 && telas.every((t, i) => i === 0 || t !== telas[i - 1]) && seis.every(d => d.primeira_dobra === 'dividida' && d.dobra_celular !== 'lado'), telas.join(' '));
   for (const l of [...leads.all()]) if (/^v3-seguida-/.test(l.id)) leads.all().splice(leads.all().indexOf(l), 1);
 }
 
@@ -288,7 +289,8 @@ console.log('\n7. Os sites feitos antes da composição');
     [a, b, c].every(l => l.previa.reconferir && l.previa.reconferir.motivo === 'composicao') && comPedidos.previa.reconferir.motivo === 'pedidos' && !enviado.previa.reconferir &&
     (a.previa.historico || []).some(h => h.tipo === 'semelhanca' && /composição na tela/.test(h.detalhe)), JSON.stringify((a.previa.historico || []).slice(-1)));
   const telas = [a, b, c, comPedidos].map(l => JSON.stringify(C.classes(D.criativoDe(l.previa.projeto))));
-  check('as quatro clínicas com a mesma primeira dobra ficam com quatro primeiras telas diferentes', new Set(telas).size === 4, telas.join(' '));
+  check('as quatro clínicas com a mesma primeira dobra: pelo menos três primeiras telas diferentes, nunca a do site anterior (os de antes sem a composição ocupam a de sempre)',
+    new Set(telas).size >= 3 && telas.every((t, i) => i === 0 || t !== telas[i - 1]), telas.join(' '));
   const tonsMig = [a, b, c, comPedidos].map(l => D.criativoDe(l.previa.projeto).dobra_tom);
   check('a mudança: o tom do texto da abertura também (como nos sites novos), sem o mesmo tom em todas', tonsMig.every(t => C.TONS_DOBRA.includes(t)) && new Set(tonsMig).size >= 2 &&
     !('dobra_tom' in D.criativoDe(enviado.previa.projeto)), tonsMig.join(' '));
@@ -550,7 +552,7 @@ console.log('\n11. A segunda clínica da segunda rodada');
   check('sem sites recentes, o celular fica com o meio (a foto no alto empurrava o título para o meio da tela; ao lado, ficava estreita)',
     COMP.LADO_PESO > 0 && COMP.LADO_PESO < COMP.FAIXA_PESO && COMP.FAIXA_PESO < 1 && escolhas.every(e => e.celular === 'meio') && new Set(escolhas.map(e => e.lado)).size === 2, JSON.stringify(escolhas));
   const lado = COMP.escolher({ primeira_dobra: 'dividida', nicho: 'odontologia' }, { chave: 'x', recentes: [{ primeira_dobra: 'dividida', dobra_lado: 'direita', dobra_celular: 'meio', nicho: 'odontologia' }, { primeira_dobra: 'dividida', dobra_lado: 'esquerda', dobra_celular: 'meio', nicho: 'odontologia' }] });
-  check('com os dois lados do meio já usados nos sites recentes, o lado (e não a foto no alto) entra', lado.celular === 'lado', JSON.stringify(lado));
+  check('com os dois lados do meio já usados nos sites recentes, a foto no alto entra (o lado saiu da escolha: a avaliação o criticou três vezes)', lado.celular === 'faixa' && !COMP.ARRANJOS_ESCOLHA.includes('lado'), JSON.stringify(lado));
   // A terceira clínica: a seção do agendamento sem os horários (eles ficam na abertura) e a faixa sem prometer horários
   const ag = (h) => { const i = h.indexOf('id="agendar"'); return h.slice(i, h.indexOf('</section>', i)); };
   check('o agendamento com as peças 3 sem a lista de horários (só na abertura); sem a marca, com a lista',
@@ -585,9 +587,9 @@ console.log('\n12. A quarta clínica da segunda rodada');
   check('o tema com as peças 3: o monograma cheio na cor da marca no agendamento e no painel, e os profissionais nas cores da paleta; sem a marca, nada disso',
     /:is\(\.pg-agendar,\.pg-painel,\.pg-pedidos\) :is\(\.logo,\.od-agq-nome\) \.logo-marca\.od-mono\{[^}]*background:var\(--cor\)/.test(cssN) && /\.ag-av\.cor-1\{background:var\(--cor\)/.test(cssN) &&
     !/\.ag-av\.cor-1\{/.test(cssDe(D.criativoDe(velho.previa.projeto))));
-  check('o CSS das peças 3: as aberturas das seções em dois ritmos e a galeria em faixa com a foto seguinte pela metade no celular',
-    ['html.v3.el-numerais:not(.st-numerado) .c-sec.t-alt :is(.c-cab > .c-num, .c-num-solto)', 'html.v3.st-lateral .c-sec.t-alt .c-cab:not(.c-cab-centro) .c-cab-in { display: block;',
-      'html.v3 .c-gal-tira .c-gal-item { flex-basis: calc((100% - 12px) * .62); }'].every(x => T.PECAS3.includes(x)));
+  check('o CSS das peças 3: as aberturas das seções num ritmo só (o número pequeno com o fio em todas, sem os dois ritmos), a galeria larga na largura das outras e a galeria em faixa com a foto seguinte pela metade no celular',
+    ['html.v3.el-numerais:not(.st-numerado) .c-sec :is(.c-cab > .c-num, .c-num-solto) { font-size: clamp(1rem, .9rem + .4vw, 1.25rem);', 'html.v3 .c-wrap-larga { max-width: var(--c-largura); }',
+      'html.v3 .c-gal-tira .c-gal-item { flex-basis: calc((100% - 12px) * .62); }'].every(x => T.PECAS3.includes(x)) && !/\.c-sec\.t-alt/.test(T.PECAS3));
   // A barbearia: o monograma do site no agendamento e no painel (a página monta, sem erro, com e sem a marca)
   const mb = require('./fixtures/criativo-casos-barbearia');
   const cb = mb.CASOS.find(x => x.id === 'classica-dividida');
@@ -713,13 +715,28 @@ console.log('\n13. O tom da abertura com foto');
   const CMt = require('../src/site/criativo/comum');
   const sel = (o) => CMt.selosDaAbertura({ l: { bairro: 'Sé', city: 'São Paulo' }, agenda: true }, o).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   check('as etiquetas: o lugar sai quando o título fala do bairro; "Sessão" não é "Sé"', sel({ titulo: 'Cuidado *na Sé*', comQuadro: true }) === '' && sel({ rotulo: 'Sessão de avaliação', comQuadro: true }) === 'Sé, São Paulo');
-  check('o CSS das peças 3: a moldura no computador com menos respiro no alto e a numeração pequena, com o fio, no celular',
+  check('o CSS das peças 3: a moldura no computador com menos respiro no alto e, no celular, o fio da numeração mais curto',
     T.PECAS3.includes('html.v3 .c-dobra--moldura { padding-top: clamp(32px, 3.5vw, 56px); }') &&
-    /@media \(max-width: 599px\) \{\s*html\.v3\.el-numerais:not\(\.st-numerado\) \.c-sec :is\(\.c-cab > \.c-num, \.c-num-solto\) \{ font-size: clamp\(1rem/.test(T.PECAS3));
+    /@media \(max-width: 599px\) \{\s*html\.v3\.el-numerais:not\(\.st-numerado\) \.c-sec :is\(\.c-cab > \.c-num, \.c-num-solto\) \{ margin-bottom: 14px; \}/.test(T.PECAS3));
   const PRt = require('../src/site/criativo/prompt');
   const SIS = `${PRt.SISTEMA_V3}\n${PRt.SISTEMA_V3_FOTOS2}`;
   check('o pedido à IA: o bairro nunca duas vezes na mesma seção e cada título de seção único', /O bairro também: no máximo 2 vezes no site e nunca duas vezes na mesma seção/.test(SIS) && /Cada título é único/.test(SIS), SIS.slice(0, 80));
   check('o pedido à IA (fotos reais): os títulos e os textos sem falar do Google ("O consultório no Google Maps")', /não falam do Google nem do Google Maps/.test(PRt.SISTEMA_V3_FOTOS2));
+  check('o pedido à IA: sem processo ou ordem de atendimento que a ficha não diz, e o mesmo diferencial no máximo uma vez', /Sem processo inventado/.test(SIS) && /Um diferencial, uma vez/.test(SIS));
+  // A faixa de convite longe do fim e os cabeçalhos num alinhamento só (a segunda clínica da terceira rodada)
+  const ordem = (a) => CMt.faixaLongeDoFinal(a.map(x => ({ secao: x }))).map(x => x.secao).join(' ');
+  check('a faixa de convite: perto do final, vai para o meio (sem encostar no convite); longe do final, fica; colada no convite numa página curta, sai',
+    ordem(['tratamentos', 'clinica', 'equipe', 'momentos', 'duvidas', 'faixa_agenda', 'local', 'final']) === 'tratamentos clinica equipe faixa_agenda momentos duvidas local final' &&
+    ordem(['tratamentos', 'faixa_agenda', 'clinica', 'equipe', 'agende', 'duvidas', 'local', 'final']) === 'tratamentos faixa_agenda clinica equipe agende duvidas local final' &&
+    ordem(['tratamentos', 'clinica', 'equipe', 'agende', 'momentos', 'duvidas', 'faixa_agenda', 'final']) === 'tratamentos clinica faixa_agenda equipe agende momentos duvidas final' &&
+    ordem(['tratamentos', 'clinica', 'agende', 'faixa_agenda', 'local', 'final']) === 'tratamentos clinica agende local final' &&
+    ordem(['cardapio', 'como', 'pedido', 'sobre', 'galeria', 'faixa_pedido', 'local', 'final']) === 'cardapio como pedido sobre galeria faixa_pedido local final');
+  check('o CSS das peças 3: a editorial no computador com o quadro dos horários no alto da segunda coluna, ao lado do título (sem o vazio acima dele)',
+    T.PECAS3.includes('html.v3 .c-dobra-txt-ed:has(> .c-mini) > .hero-tit { grid-column: 1; grid-row: 2; max-width: none; }') &&
+    T.PECAS3.includes('html.v3 .c-dobra .c-dobra-txt-ed:has(> .c-mini) > .c-mini { grid-row: 2 / span 3; margin-top: 10px; }'));
+  check('os cabeçalhos: o centralizado da linha do tempo e das dúvidas em colunas vira o de todas (peças 3)',
+    CMt.cabecalhosAlinhados('<div class="c-cab c-cab-centro rv">x</div><div class="c-cab rv">y</div>') === '<div class="c-cab rv">x</div><div class="c-cab rv">y</div>' &&
+    !/c-cab-centro/.test(CMt.secoesRevistas('<section class="c-sec"><div class="c-cab c-cab-centro rv"><span class="c-num">01</span></div></section>')));
   // O texto da abertura também conta, e a pizzaria segue a mesma regra (as etiquetas dela são outras)
   check('as etiquetas: o texto da abertura também conta ("na Vila Mariana")',
     CMt.aberturaFalaDoLugar({ l: { bairro: 'Vila Mariana', city: 'São Paulo' } }, { rotulo: 'Forno a lenha', titulo: 'Massa *fininha*', subtitulo: 'Delivery ou salão na Vila Mariana.' }) &&

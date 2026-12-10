@@ -200,7 +200,13 @@ function marcarParagrafosLongos(html) {
  * As seções da página com as peças revistas pela avaliação de verdade: a numeração em sequência, os títulos longos e os
  * parágrafos longos em letra grande.
  */
-const secoesRevistas = (html) => marcarParagrafosLongos(marcarTitulosLongos(renumerar(html)));
+/**
+ * Peças 3: os cabeçalhos das seções num alinhamento só. A linha do tempo e as dúvidas em colunas centralizavam o
+ * cabeçalho, e a avaliação de verdade viu o acabamento inconsistente ("diferente das outras"). Na direção de títulos
+ * centralizados, todos continuam centralizados.
+ */
+const cabecalhosAlinhados = (html) => String(html).split('class="c-cab c-cab-centro ').join('class="c-cab ');
+const secoesRevistas = (html) => marcarParagrafosLongos(marcarTitulosLongos(renumerar(cabecalhosAlinhados(html))));
 
 /**
  * Peças 3: as frases fixas do nicho trocadas pelas revistas na página pronta (pares [de, para], na ordem: as mais longas
@@ -233,6 +239,28 @@ function desenhoDaOferta(desenho, f, cabe = () => true) {
  * Peças 3: duas seções que não devem ficar seguidas (a e b, pelo campo secao). Seguidas, a de baixo desce uma posição
  * (trocando com a seção depois dela, se não é o final) ou, sem como, a de cima sobe uma. Devolve a lista nova (ou a mesma).
  */
+/**
+ * Peças 3: a faixa de convite (agendar ou pedir) longe do fim. Perto do final, o fim da página virava uma sequência de
+ * convites (a faixa, a localização com o botão e o final: a avaliação de verdade). Com menos de 3 seções entre ela e o
+ * final, ela vai para o meio da página, sem encostar no convite (agende ou pedido). Sem lugar assim (a página curta),
+ * ela fica onde estava, a não ser que esteja colada no convite: aí ela sai (o convite continua, com o mesmo botão).
+ */
+function faixaLongeDoFinal(itens) {
+  const i = itens.findIndex(x => FAIXAS.has(x.secao));
+  if (i < 0) return itens;
+  const fimDe = (l) => { const f = l.findIndex(x => x.secao === 'final'); return f >= 0 ? f : l.length; };
+  if (fimDe(itens) - i - 1 >= 3) return itens;
+  const lista = itens.slice();
+  const [faixa] = lista.splice(i, 1);
+  const fim = fimDe(lista);
+  const livre = (j) => j >= 2 && fim - j >= 3 && !CONVITES.has((lista[j - 1] || {}).secao) && !CONVITES.has((lista[j] || {}).secao);
+  const meio = Math.floor(fim / 2);
+  const j = [meio, meio + 1, meio - 1, meio + 2, meio - 2].find(livre);
+  if (j === undefined) return CONVITES.has((itens[i - 1] || {}).secao) || CONVITES.has((itens[i + 1] || {}).secao) ? lista : itens;
+  lista.splice(j, 0, faixa);
+  return lista;
+}
+
 function separarVizinhas(itens, a, b) {
   const ia = itens.findIndex(x => x.secao === a);
   const ib = itens.findIndex(x => x.secao === b);
@@ -284,5 +312,6 @@ function nomeRevisto(html, nome, { quem = 'o cliente' } = {}) {
 module.exports = {
   PESADOS, CONVITES, FAIXAS, DIRECOES_SOBRIAS, TEXTO_NA_FOTO, aceitaTexto, ogReal, mapaReal, tonsDaPagina, tomDaDobra, classesDoHtml, miniNoTexto, fatoLinha,
   renumerar, semAberto, marcarTitulosLongos, secoesRevistas, TITULO_LONGO, OFERTA_COM_FOTO, OFERTA_SEM_FOTO, ofertaPedeFoto, desenhoDaOferta,
-  PARAGRAFO_LONGO, marcarParagrafosLongos, revisarTextos, artigoDoNome, nomeRevisto, separarVizinhas, selosDaAbertura, aberturaFalaDoLugar
+  PARAGRAFO_LONGO, marcarParagrafosLongos, revisarTextos, artigoDoNome, nomeRevisto, separarVizinhas, selosDaAbertura, aberturaFalaDoLugar,
+  faixaLongeDoFinal, cabecalhosAlinhados
 };

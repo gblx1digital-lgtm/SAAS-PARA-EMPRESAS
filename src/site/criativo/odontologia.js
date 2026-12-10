@@ -663,7 +663,7 @@ function pagina(lead, opts = {}) {
     return { secao, arte: b.arte, modulo: b.modulo, id: b.id, nav: b.nav, n: i + 1, desenho: desenhoPara(secao, b.modulo, pedido, dna) };
   });
   // Peças 3: "Para cada momento" e as dúvidas nunca seguidas (a avaliação de verdade: os mesmos assuntos, uma depois da outra)
-  const itens = TK.comPecas3(dna) ? CM.separarVizinhas(montados, 'momentos', 'duvidas') : montados;
+  const itens = TK.comPecas3(dna) ? CM.separarVizinhas(CM.faixaLongeDoFinal(montados), 'momentos', 'duvidas') : montados;
   // A primeira dobra: a do DNA quando as fotos permitiram a abertura dela
   const dobra = dobraPara(dna.primeira_dobra, c.od.comp, dna);
   const tomDaDobra = CM.tomDaDobra(dobra, dna);

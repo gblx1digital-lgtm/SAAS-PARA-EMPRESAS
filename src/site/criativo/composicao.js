@@ -28,6 +28,10 @@ const path = require('path');
 
 const LADOS = ['direita', 'esquerda'];
 const ARRANJOS = ['faixa', 'meio', 'lado'];
+// Os arranjos que a escolha usa: o 'lado' saiu (a avaliação de verdade com a IA, três vezes: a foto estreita ao lado de
+// um título espremido, sem a força do tablet e do computador). Os DNAs que já têm o 'lado' continuam com ele (o CSS e as
+// classes ficam), e a correção de um deles escolhe entre os outros dois
+const ARRANJOS_ESCOLHA = ['faixa', 'meio'];
 // No arranjo 'lado', a maior palavra do título que cabe na coluna dele (mais longa: o 'meio')
 const LADO_MAX = 11;
 const LADO_MIN = 7;
@@ -127,7 +131,7 @@ const LADO_PESO = 0.2;
 function melhor(dna, { recentes = [], nicho = (dna && dna.nicho) || '', chave = '', evitar = null, titulo = '' } = {}) {
   const dobra = dna.primeira_dobra;
   const lados = temLado(dobra) ? LADOS : [''];
-  const arranjos = temArranjo(dobra) ? ARRANJOS.filter(a => a !== 'lado' || cabeAoLado(titulo)) : [''];
+  const arranjos = temArranjo(dobra) ? ARRANJOS_ESCOLHA.filter(a => a !== 'lado' || cabeAoLado(titulo)) : [''];
   const cands = [];
   for (const lado of lados) for (const celular of arranjos) cands.push({ lado, celular });
   // A régua compara com todos os vizinhos por igual (src/site/criativo/semelhanca.js: os últimos 20 e os 10 do nicho): o
@@ -240,5 +244,5 @@ const CSS = fs.readFileSync(path.join(__dirname, '..', 'criativo-composicao.css'
 module.exports = {
   LADOS, ARRANJOS, LADO_PADRAO, COM_ARRANJO, CHEIAS, NOMES_LADO, NOMES_ARRANJO, MEIA, LADO_MAX, LADO_MIN,
   temLado, temArranjo, tem, valores, classes, colisao, escolher, melhor, campos, troca, descricao, classesDoHtml, maiorPalavra, cabeAoLado, CSS, FAIXA_PESO, LADO_PESO,
-  TONS_DOBRA, COM_TOM, NOMES_TOM, BASE_PESO, DIRECOES_SOBRIAS, temTom, tonsPara, tomDe, escolherTom
+  TONS_DOBRA, COM_TOM, NOMES_TOM, BASE_PESO, DIRECOES_SOBRIAS, temTom, tonsPara, tomDe, escolherTom, ARRANJOS_ESCOLHA
 };
