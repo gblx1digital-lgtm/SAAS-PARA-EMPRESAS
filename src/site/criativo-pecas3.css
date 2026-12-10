@@ -179,3 +179,23 @@ html.v3 .c-dobra.t-cor .c-mini { --t-fundo: var(--c-fundo); --t-tinta: var(--c-t
   html.v3.el-numerais:not(.st-numerado) .c-sec :is(.c-cab > .c-num, .c-num-solto) { margin-bottom: 14px; }
   html.v3.el-numerais:not(.st-numerado) .c-sec :is(.c-cab > .c-num, .c-num-solto)::after { flex-basis: 40px; }
 }
+/* O arco no tablet em duas colunas, como no computador: o arco em pé ao lado do texto. Empilhado, ele virava "um arco
+   pequeno acima do texto, com um grande círculo decorativo vazio à direita" (a terceira rodada). Até 959 px, sem o
+   círculo decorativo (ele só aparecia como uma mancha vazia ao lado da foto) */
+@media (min-width: 600px) and (max-width: 959px) {
+  html.v3 .c-dobra-arco { grid-template-columns: minmax(0, 1fr) minmax(0, .82fr); column-gap: 32px; align-items: center; }
+  html.v3 .c-dobra-arco > .c-arco { display: block; width: 100%; order: 2; }
+  html.v3 .c-arco > .c-foto { width: 100%; aspect-ratio: 4 / 5; max-height: 60svh; }
+  html.v3.dl-esquerda .c-dobra-arco { grid-template-columns: minmax(0, .82fr) minmax(0, 1fr); }
+  html.v3.dl-esquerda .c-dobra-arco > .c-arco { order: -1; }
+}
+@media (max-width: 959px) {
+  html.v3 .c-deco-arco { display: none; }
+}
+/* O menu aberto no celular com respiro abaixo do cabeçalho: a lista começava na altura do cabeçalho sem contar a faixa
+   da demonstração em cima dele (e a margem do cabeçalho flutuante), e o primeiro item ficava colado no logo */
+@media (max-width: 959px) {
+  html.v3.demo .c-nav { padding-top: calc(var(--topo-h) + 34px + 32px); }
+  html.v3.demo.cab-flutuante .c-nav { padding-top: calc(var(--topo-h) + 34px + 11px + 32px); }
+  html.v3.oficial.cab-flutuante .c-nav { padding-top: calc(var(--topo-h) + 11px + 32px); }
+}

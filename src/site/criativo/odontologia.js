@@ -456,6 +456,17 @@ function secundario(c, dna, { sobreFoto = false } = {}) {
 }
 
 /** As peças de cada seção, com o conteúdo da clínica. */
+/**
+ * A ficha confirma o atendimento infantil? O Google marca "Bom para crianças", um tratamento infantil que veio da ficha
+ * (não o de exemplo) ou o nome e a categoria falam de criança (odontopediatria, infantil, kids).
+ */
+function criancasNaFicha(c) {
+  const sem = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return (c.l.services || []).some(x => x && /crianc/.test(sem(x.label)) && x.value === true) ||
+    c.vitrine.some(x => x.info.id === 'infantil' && x.i.origem !== 'exemplo') ||
+    /odontopediatr|infantil|\bkids?\b|crianc/.test(sem(`${c.l.name} ${c.l.category || ''}`));
+}
+
 const SECOES = {
   tratamentos(c, m, it, dna) {
     const t = c.t.catalogo;
@@ -496,15 +507,20 @@ const SECOES = {
   },
   momentos(c, m, it, dna) {
     const cab = TX.cabecaDaExperiencia(c.od.chave, c.od.id);
+    // Peças 3: a primeira consulta da criança só quando a ficha confirma o atendimento infantil (a avaliação de verdade:
+    // "oferece consulta infantil, que a ficha não confirma"), e os cartões sem número (são situações, não passos)
+    const p3 = TK.comPecas3(dna);
+    const situacoes = I.situacoesDaPagina(c, p3 ? { criancas: criancasNaFicha(c) } : {});
     const foto = LEGADO.momentos[it.desenho] === 'cartoes' && c.od.banco ? c.od.banco.experiencia : null;
     // O título na voz da marca (titulos_secoes da IA, já conferido), ou o do sistema
     const tt = c.t.titulos || {};
     return C.processo(m, {
       id: 'experiencia', titId: 'exp-tit', arte: it.arte, tom: it.tom, n: it.n,
       cab: { rotulo: cab.rotulo, titulo: tt.momentos || cab.titulo, texto: cab.texto },
-      itens: I.situacoesDaPagina(c).map(s => ({ ico: icone(s.icone), titulo: s.titulo, texto: s.texto, href: s.href, rotulo: s.rotulo })),
+      itens: situacoes.map(s => ({ ico: icone(s.icone), titulo: s.titulo, texto: s.texto, href: s.href, rotulo: s.rotulo })),
       foto: fotoDe(c, foto), paralaxe: dna.movimento.estilo === 'nenhum' ? 0 : 0.06,
-      cta: it.desenho === 'cartoes' ? '' : I.cta(c, c.t.abertura.cta, 'btn btn-cor')
+      cta: it.desenho === 'cartoes' ? '' : I.cta(c, c.t.abertura.cta, 'btn btn-cor'),
+      semNumero: p3
     }, it.desenho);
   },
   equipe(c, m, it) {
@@ -663,7 +679,9 @@ function pagina(lead, opts = {}) {
     return { secao, arte: b.arte, modulo: b.modulo, id: b.id, nav: b.nav, n: i + 1, desenho: desenhoPara(secao, b.modulo, pedido, dna) };
   });
   // Peças 3: "Para cada momento" e as dúvidas nunca seguidas (a avaliação de verdade: os mesmos assuntos, uma depois da outra)
-  const itens = TK.comPecas3(dna) ? CM.separarVizinhas(CM.faixaLongeDoFinal(montados), 'momentos', 'duvidas') : montados;
+  // Peças 3: momentos e dúvidas nunca seguidos (os mesmos assuntos), nem momentos e tratamentos (duas listas só de texto
+  // em sequência, que a avaliação viu como o meio repetitivo), e a faixa de convite longe do fim
+  const itens = TK.comPecas3(dna) ? CM.afastar(CM.faixaLongeDoFinal(montados), 'momentos', ['duvidas', 'tratamentos']) : montados;
   // A primeira dobra: a do DNA quando as fotos permitiram a abertura dela
   const dobra = dobraPara(dna.primeira_dobra, c.od.comp, dna);
   const tomDaDobra = CM.tomDaDobra(dobra, dna);

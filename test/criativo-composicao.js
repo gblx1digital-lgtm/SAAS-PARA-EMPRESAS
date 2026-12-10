@@ -767,5 +767,33 @@ console.log('\n13. O tom da abertura com foto');
     !spn.includes(pzt.bairro) && /Delivery|Retirada|salão/i.test(spn) && spv.includes(pzv2.bairro), `${spn} | ${spv}`);
 }
 
+// ─── 14. A terceira clínica da terceira rodada (peças 3) ─────────────────────
+console.log('\n14. A terceira clínica da terceira rodada');
+{
+  const CM14 = require('../src/site/criativo/comum');
+  const QA = require('../src/site/qa');
+  const fonteQa = require('fs').readFileSync(require('path').join(__dirname, '../src/site/qa.js'), 'utf8');
+  check('a conferência abre o navegador em português também pelo ambiente (no Linux, o formato das datas vem do LANG: só o --lang deixava 12/10/2026)',
+    QA.AMBIENTE_PT.LANG === 'pt_BR.UTF-8' && /env: \{ \.\.\.process\.env, \.\.\.AMBIENTE_PT \}/.test(fonteQa) && /'--lang=pt-BR'/.test(fonteQa));
+  const ordem = (a) => CM14.afastar(a.map(x => ({ secao: x })), 'momentos', ['duvidas', 'tratamentos']).map(x => x.secao).join(' ');
+  check('momentos longe das dúvidas e dos tratamentos (o lugar livre mais perto, antes do final); na página curta, fica',
+    ordem(['tratamentos', 'momentos', 'duvidas', 'equipe', 'local', 'final']) === 'tratamentos duvidas equipe momentos local final' &&
+    ordem(['clinica', 'tratamentos', 'momentos', 'galeria', 'duvidas', 'final']) === 'momentos clinica tratamentos galeria duvidas final' &&
+    ordem(['momentos', 'duvidas', 'tratamentos', 'final']) === 'momentos duvidas tratamentos final' &&
+    ordem(['tratamentos', 'clinica', 'momentos', 'equipe', 'final']) === 'tratamentos clinica momentos equipe final');
+  // A página: o cartão da criança só com a ficha confirmando; os cartões dos momentos sem número (peças 3)
+  const l14 = montar('r33-a', 'dividida');
+  const cards = (h) => { const i = h.indexOf('id="experiencia"'); if (i < 0) return null; const j = h.indexOf('</section>', i); return h.slice(i, j); };
+  const comCrianca = (l, sim) => { const x = copia(l); x.services = sim ? [{ label: 'Bom para crianças', value: true }] : []; return x; };
+  const h14a = pagina.pagina(comCrianca(l14, false), { base: '' });
+  const h14b = pagina.pagina(comCrianca(l14, true), { base: '' });
+  const exp = cards(h14a);
+  check('peças 3: "Primeira consulta da criança" só quando a ficha confirma o atendimento infantil ("Bom para crianças"), e os cartões dos momentos sem número',
+    exp !== null && !/Primeira consulta da criança/.test(exp) && /Primeira consulta da criança/.test(cards(h14b) || '') && !/c-proc-num|c-marca-n/.test(exp), (exp || '').slice(0, 300));
+  check('o CSS das peças 3: o arco no tablet em duas colunas e sem o círculo decorativo até 959 px; o menu do celular com respiro abaixo do cabeçalho na demonstração',
+    T.PECAS3.includes('html.v3 .c-dobra-arco { grid-template-columns: minmax(0, 1fr) minmax(0, .82fr); column-gap: 32px; align-items: center; }') &&
+    T.PECAS3.includes('html.v3 .c-deco-arco { display: none; }') && T.PECAS3.includes('html.v3.demo .c-nav { padding-top: calc(var(--topo-h) + 34px + 32px); }'));
+}
+
 console.log(`\n${ok} ok, ${falhas} falhas`);
 process.exit(falhas ? 1 : 0);

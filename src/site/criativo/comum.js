@@ -275,6 +275,28 @@ function separarVizinhas(itens, a, b) {
   return lista;
 }
 
+/**
+ * Peças 3: a seção longe das proibidas (nenhuma delas como vizinha): ela vai para o lugar livre mais perto de onde
+ * estava, antes do final. Sem lugar livre (a página curta), fica onde estava.
+ */
+function afastar(itens, secao, proibidas) {
+  const i = itens.findIndex(x => x.secao === secao);
+  if (i < 0) return itens;
+  const ruim = (l, j) => [l[j - 1], l[j + 1]].some(x => x && proibidas.includes(x.secao));
+  if (!ruim(itens, i)) return itens;
+  const resto = itens.slice();
+  const [ela] = resto.splice(i, 1);
+  const f = resto.findIndex(x => x.secao === 'final');
+  const fim = f >= 0 ? f : resto.length;
+  const lugares = Array.from({ length: fim + 1 }, (_, j) => j).sort((a, b) => Math.abs(a - i) - Math.abs(b - i) || a - b);
+  for (const j of lugares) {
+    const l = resto.slice();
+    l.splice(j, 0, ela);
+    if (!ruim(l, j)) return l;
+  }
+  return itens;
+}
+
 // ─── O nome da empresa com o artigo certo (peças 3) ─────────────────────────
 /**
  * A primeira palavra do nome decide o artigo: "do Consultório Aroeira", "da Clínica Ipê"; sem saber (um nome de marca
@@ -313,5 +335,5 @@ module.exports = {
   PESADOS, CONVITES, FAIXAS, DIRECOES_SOBRIAS, TEXTO_NA_FOTO, aceitaTexto, ogReal, mapaReal, tonsDaPagina, tomDaDobra, classesDoHtml, miniNoTexto, fatoLinha,
   renumerar, semAberto, marcarTitulosLongos, secoesRevistas, TITULO_LONGO, OFERTA_COM_FOTO, OFERTA_SEM_FOTO, ofertaPedeFoto, desenhoDaOferta,
   PARAGRAFO_LONGO, marcarParagrafosLongos, revisarTextos, artigoDoNome, nomeRevisto, separarVizinhas, selosDaAbertura, aberturaFalaDoLugar,
-  faixaLongeDoFinal, cabecalhosAlinhados
+  faixaLongeDoFinal, cabecalhosAlinhados, afastar
 };

@@ -8,7 +8,8 @@
  *   computador, e o texto embaixo); o título sem palavra partida e dentro da coluna; o crédito do Google inteiro na
  *   foto da abertura dos arranjos (sem o modo compacto); o quadro dos próximos horários depois dos botões, também quando
  *   ele fica junto da foto (a capa autorizada); sem rolagem lateral.
- * - Tablet (768 px): como era (a foto antes do título), em todos os arranjos.
+ * - Tablet (768 px): como era (a foto antes do título), em todos os arranjos; o arco, em duas colunas (o arco em pé ao
+ *   lado do texto, como no computador).
  * - Computador (1440 px): a foto do lado escolhido, o texto do outro e o botão na primeira tela; sem rolagem lateral.
  * PRINTS=<pasta>: guarda as primeiras telas para conferir a olho.
  */
@@ -188,7 +189,14 @@ function medir() {
     if (s.celular && !s.miniNaFoto) check(`${nome} (celular): o crédito do Google inteiro na foto da abertura (sem o modo compacto)`, !ruins(m => m.credito >= 1 && m.compacto === 0), ruins(m => m.credito >= 1 && m.compacto === 0));
     // ── Tablet: como era ──
     const tab = await abrir(s, 768, 1024, true);
-    check(`${nome} (tablet): como era, a foto antes do título e o botão na primeira tela`, tab.foto.t < tab.tit.t && tab.btn.b <= tab.vh && tab.rolagem <= 0, JSON.stringify(tab));
+    if (s.dobra === 'arco') {
+      // O arco no tablet em duas colunas, como no computador (a terceira rodada: um arco pequeno acima do texto)
+      const ladoTab = s.lado || 'direita';
+      const certo = (ladoTab === 'direita' ? tab.foto.l >= tab.tit.r - 1 : tab.foto.r <= tab.tit.l + 1) && tab.foto.h > tab.foto.w && tab.foto.w >= 260;
+      check(`${nome} (tablet): o arco em pé ao lado do texto (do lado ${ladoTab}), o botão na primeira tela`, certo && tab.btn.b <= tab.vh && tab.rolagem <= 0, JSON.stringify(tab));
+    } else {
+      check(`${nome} (tablet): como era, a foto antes do título e o botão na primeira tela`, tab.foto.t < tab.tit.t && tab.btn.b <= tab.vh && tab.rolagem <= 0, JSON.stringify(tab));
+    }
     // ── Computador ──
     const pc = await abrir(s, 1440, 900, false);
     if (s.lado) {

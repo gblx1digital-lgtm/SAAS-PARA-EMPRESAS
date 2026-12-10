@@ -48,6 +48,9 @@ const SECUNDARIOS = ['botão flutuante', 'filtro do catálogo', 'fotos ampliadas
 const MAX_SECOES = 16; // capturas de seção por largura
 const TEMPO_MAX = 330000; // a conferência inteira (as 5 larguras, os testes e o uso no celular lento)
 
+// O idioma do navegador da conferência (o formato das datas, dos números e do Intl na página)
+const AMBIENTE_PT = { LANG: 'pt_BR.UTF-8', LC_ALL: 'pt_BR.UTF-8', LANGUAGE: 'pt_BR:pt' };
+
 function caminhoChromium() {
   const env = String(process.env.CHROMIUM_PATH || '').trim();
   if (env) return fs.existsSync(env) ? env : '';
@@ -328,8 +331,10 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
   const browser = await puppeteer.launch({
     executablePath: executavel, headless: true,
     // Em português (--lang): os campos de data do painel e do agendamento aparecem como para quem abre no Brasil
-    // (dia/mês/ano); em inglês, a captura que a avaliação vê mostrava a data no formato americano
-    args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--no-first-run', '--no-zygote', '--hide-scrollbars', '--mute-audio', '--font-render-hinting=none', '--disable-extensions', '--lang=pt-BR', '--accept-lang=pt-BR,pt']
+    // (dia/mês/ano); em inglês, a captura que a avaliação vê mostrava a data no formato americano. No Linux, o formato
+    // dos campos de data vem do LANG do processo (só o --lang deixava 12/10/2026 para 10 de dezembro)
+    args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--no-first-run', '--no-zygote', '--hide-scrollbars', '--mute-audio', '--font-render-hinting=none', '--disable-extensions', '--lang=pt-BR', '--accept-lang=pt-BR,pt'],
+    env: { ...process.env, ...AMBIENTE_PT }
   });
   const tempo = setTimeout(() => { browser.close().catch(() => {}); }, tempoMax);
   try {
@@ -1365,4 +1370,4 @@ function assinaturas(lista, opts = {}) {
   return r;
 }
 
-module.exports = { conferir, assinaturas, disponivel, ehConferencia, cabecalhos, caminhoChromium, percorrerAgendamento, percorrerPedido, marcasQueFaltam, CABECALHO };
+module.exports = { conferir, assinaturas, disponivel, ehConferencia, cabecalhos, caminhoChromium, percorrerAgendamento, percorrerPedido, marcasQueFaltam, CABECALHO, AMBIENTE_PT };

@@ -62,27 +62,27 @@ fs.mkdirSync(SAIDA, { recursive: true });
 const fx = require('../test/fixtures/sites');
 const CLINICAS = [
   // O DDD do telefone de cada uma é o da cidade (a avaliação de verdade estranhou o 31 de Belo Horizonte em São Paulo)
-  { nome: 'Clínica Ipê Fictícia', bairro: 'Savassi', cidade: 'Belo Horizonte', uf: 'MG', ddd: '31', categoria: 'Clínica odontológica', sabado: '08:00 – 12:00' },
-  { nome: 'Consultório Aroeira Fictício', bairro: 'Pinheiros', cidade: 'São Paulo', uf: 'SP', ddd: '11', categoria: 'Dentista', sabado: 'Fechado' },
-  { nome: 'Odonto Jacarandá Fictícia', bairro: 'Batel', cidade: 'Curitiba', uf: 'PR', ddd: '41', categoria: 'Clínica odontológica', sabado: '09:00 – 13:00' },
-  { nome: 'Clínica Buriti Fictícia', bairro: 'Asa Sul', cidade: 'Brasília', uf: 'DF', ddd: '61', categoria: 'Ortodontista', sabado: 'Fechado' },
-  { nome: 'Sorriso Pitanga Fictício', bairro: 'Boa Viagem', cidade: 'Recife', uf: 'PE', ddd: '81', categoria: 'Dentista', sabado: '08:00 – 12:00' },
-  { nome: 'Clínica Jabuticaba Fictícia', bairro: 'Centro', cidade: 'Joinville', uf: 'SC', ddd: '47', categoria: 'Clínica odontológica', sabado: 'Fechado' },
-  { nome: 'Odonto Manacá Fictícia', bairro: 'Moinhos de Vento', cidade: 'Porto Alegre', uf: 'RS', ddd: '51', categoria: 'Implantodontista', sabado: '08:00 – 12:00' },
-  { nome: 'Clínica Ingá Fictícia', bairro: 'Meireles', cidade: 'Fortaleza', uf: 'CE', ddd: '85', categoria: 'Clínica odontológica', sabado: 'Fechado' }
+  { nome: 'Clínica Ipê Fictícia', avaliacoes: ['Levei minha mãe para trocar a prótese e fomos muito bem recebidas.', 'Restauração feita no mesmo dia, sem espera na recepção.', 'Sala clara, cadeira confortável e explicaram o orçamento por escrito.'], bairro: 'Savassi', cidade: 'Belo Horizonte', uf: 'MG', ddd: '31', categoria: 'Clínica odontológica', sabado: '08:00 – 12:00' },
+  { nome: 'Consultório Aroeira Fictício', avaliacoes: ['Fiz clareamento e adorei o resultado. A doutora explica tudo com calma.', 'Consultório muito limpo e organizado, atendimento pontual.', 'Ótima limpeza, sem dor nenhuma.'], bairro: 'Pinheiros', cidade: 'São Paulo', uf: 'SP', ddd: '11', categoria: 'Dentista', sabado: 'Fechado' },
+  { nome: 'Odonto Jacarandá Fictícia', avaliacoes: ['Uso aparelho há um ano e as manutenções são sempre no horário.', 'Lembram da consulta pelo WhatsApp um dia antes.', 'Tirei o siso sem sentir nada e a recuperação foi tranquila.'], bairro: 'Batel', cidade: 'Curitiba', uf: 'PR', ddd: '41', categoria: 'Clínica odontológica', sabado: '09:00 – 13:00' },
+  { nome: 'Clínica Buriti Fictícia', avaliacoes: ['Sempre tive medo de dentista e aqui fui atendida com muita paciência.', 'Fiz implante e acompanharam cada retorno com cuidado.', 'Ambiente calmo, com música baixa.'], bairro: 'Asa Sul', cidade: 'Brasília', uf: 'DF', ddd: '61', categoria: 'Ortodontista', sabado: 'Fechado' },
+  { nome: 'Sorriso Pitanga Fictício', avaliacoes: ['Atendem cedo, antes do trabalho, o que ajuda muito.', 'Fiz limpeza e clareamento no mesmo mês, tudo bem explicado.', 'Recepção atenciosa e consultório fácil de achar.'], bairro: 'Boa Viagem', cidade: 'Recife', uf: 'PE', ddd: '81', categoria: 'Dentista', sabado: '08:00 – 12:00' },
+  { nome: 'Clínica Jabuticaba Fictícia', avaliacoes: ['Minha filha fez a primeira consulta aqui e saiu sorrindo.', 'Consegui horário no fim da tarde, depois do trabalho.', 'Explicaram as opções antes de começar.'], bairro: 'Centro', cidade: 'Joinville', uf: 'SC', ddd: '47', categoria: 'Clínica odontológica', sabado: 'Fechado' },
+  { nome: 'Odonto Manacá Fictícia', avaliacoes: ['Fiz implante e o resultado ficou muito natural.', 'Consultório moderno, com equipamentos novos.', 'Tiraram todas as minhas dúvidas sobre o tratamento.'], bairro: 'Moinhos de Vento', cidade: 'Porto Alegre', uf: 'RS', ddd: '51', categoria: 'Implantodontista', sabado: '08:00 – 12:00' },
+  { nome: 'Clínica Ingá Fictícia', avaliacoes: ['Me atenderam no mesmo dia, com uma dor forte.', 'Fiz canal sem dor, a equipe foi muito cuidadosa.', 'Ótima localização, fácil de chegar.'], bairro: 'Meireles', cidade: 'Fortaleza', uf: 'CE', ddd: '85', categoria: 'Clínica odontológica', sabado: 'Fechado' }
 ];
 // As barbearias e as pizzarias fictícias (as fichas de teste delas com outros nomes, bairros e cidades)
 const BARBEARIAS = [
-  { nome: 'Barbearia Cedro Fictícia', bairro: 'Funcionários', cidade: 'Belo Horizonte', uf: 'MG', ddd: '31', categoria: 'Barbearia' },
-  { nome: 'Studio Navalha Fictício', bairro: 'Vila Madalena', cidade: 'São Paulo', uf: 'SP', ddd: '11', categoria: 'Barbearia' },
-  { nome: 'Barbearia Angico Fictícia', bairro: 'Água Verde', cidade: 'Curitiba', uf: 'PR', ddd: '41', categoria: 'Barbearia' },
-  { nome: 'Dom Ipê Barbearia Fictícia', bairro: 'Asa Norte', cidade: 'Brasília', uf: 'DF', ddd: '61', categoria: 'Barbearia' }
+  { nome: 'Barbearia Cedro Fictícia', avaliacoes: ['Corte na tesoura impecável e barba com toalha quente.', 'Ambiente com boa música e café passado na hora.', 'Marquei pelo celular e fui atendido no horário.'], bairro: 'Funcionários', cidade: 'Belo Horizonte', uf: 'MG', ddd: '31', categoria: 'Barbearia' },
+  { nome: 'Studio Navalha Fictício', avaliacoes: ['Degradê perfeito, o barbeiro é muito detalhista.', 'Espaço moderno e bem decorado.', 'Sempre pontuais com o horário marcado.'], bairro: 'Vila Madalena', cidade: 'São Paulo', uf: 'SP', ddd: '11', categoria: 'Barbearia' },
+  { nome: 'Barbearia Angico Fictícia', avaliacoes: ['Barbearia tradicional, atendimento de bairro.', 'Faço a barba toda semana e sempre saio satisfeito.', 'Preço justo pelo serviço.'], bairro: 'Água Verde', cidade: 'Curitiba', uf: 'PR', ddd: '41', categoria: 'Barbearia' },
+  { nome: 'Dom Ipê Barbearia Fictícia', avaliacoes: ['A barba ficou muito bem desenhada.', 'Atendimento atencioso e café de cortesia.', 'Agendamento fácil pelo site.'], bairro: 'Asa Norte', cidade: 'Brasília', uf: 'DF', ddd: '61', categoria: 'Barbearia' }
 ];
 const PIZZARIAS = [
-  { nome: 'Pizzaria Jatobá Fictícia', bairro: 'Mooca', cidade: 'São Paulo', uf: 'SP', ddd: '11', categoria: 'Pizzaria' },
-  { nome: 'Forno Sucupira Fictício', bairro: 'Cidade Baixa', cidade: 'Porto Alegre', uf: 'RS', ddd: '51', categoria: 'Pizzaria' },
-  { nome: 'Pizzaria Baru Fictícia', bairro: 'Savassi', cidade: 'Belo Horizonte', uf: 'MG', ddd: '31', categoria: 'Pizzaria' },
-  { nome: 'Cantina Guatambu Fictícia', bairro: 'Batel', cidade: 'Curitiba', uf: 'PR', ddd: '41', categoria: 'Pizzaria' }
+  { nome: 'Pizzaria Jatobá Fictícia', avaliacoes: ['Massa fininha e bem assada, a de calabresa é a melhor da região.', 'A entrega chegou quentinha.', 'Bom atendimento pelo WhatsApp.'], bairro: 'Mooca', cidade: 'São Paulo', uf: 'SP', ddd: '11', categoria: 'Pizzaria' },
+  { nome: 'Forno Sucupira Fictício', avaliacoes: ['Pizza de forno a lenha com borda crocante.', 'Salão aconchegante para ir com a família.', 'Muitas opções de sabores doces.'], bairro: 'Cidade Baixa', cidade: 'Porto Alegre', uf: 'RS', ddd: '51', categoria: 'Pizzaria' },
+  { nome: 'Pizzaria Baru Fictícia', avaliacoes: ['A pizza de quatro queijos é imperdível.', 'Retirada rápida no balcão.', 'Preço bom para o tamanho da pizza.'], bairro: 'Savassi', cidade: 'Belo Horizonte', uf: 'MG', ddd: '31', categoria: 'Pizzaria' },
+  { nome: 'Cantina Guatambu Fictícia', avaliacoes: ['Clima de cantina italiana, com massa artesanal.', 'Atendimento simpático no salão.', 'Sobremesa caseira muito boa.'], bairro: 'Batel', cidade: 'Curitiba', uf: 'PR', ddd: '41', categoria: 'Pizzaria' }
 ];
 const FICHA = { odontologia: [fx.CLINICA, /Clínica Sorriso Leve|Sorriso Leve/g], barbearia: [fx.BARBEARIA, /Barbearia Seu Zeca|Seu Zeca/g], pizzaria: [fx.PIZZARIA, /Pizzaria Dom Bastião|Dom Bastião/g] };
 const DO_NICHO = { odontologia: CLINICAS, barbearia: BARBEARIAS, pizzaria: PIZZARIAS };
@@ -103,6 +103,9 @@ const leadsDeTeste = EMPRESAS.map((c, i) => {
   l.address = `Rua Fictícia, ${100 + i * 37} - ${c.bairro}, ${c.cidade} - ${c.uf}`;
   l.phone = `(${c.ddd}) 3${String(200 + i * 11).padStart(3, '0')}-${String(4000 + i * 123).slice(0, 4)}`;
   if (c.sabado) l.hours = (l.hours || []).map(h => (/^sábado/.test(h) ? `sábado: ${c.sabado}` : h));
+  // As avaliações de cada empresa (fictícias, diferentes entre elas): com as mesmas avaliações em todas, a IA tirava o
+  // mesmo conceito para todas, e a avaliação via o site repetir o anterior (empresas de verdade têm avaliações próprias)
+  if (c.avaliacoes) l.reviews = c.avaliacoes.map((text, k) => ({ rating: k === 2 ? 4 : 5, when: ['há 1 mês', 'há 2 meses', 'há 4 meses'][k] || 'há 6 meses', text }));
   l.placeId = `ficticio-${i + 1}`;
   // A ficha com as mesmas 5 fotos da lista do Google simulada abaixo (a avaliação confere a ficha com a página)
   l.photos = [1, 2, 3, 4, 5].map(n => ({ name: `places/${l.placeId}/photos/f${n}`, width: 1600, height: n === 3 ? 2000 : 1067, authorAttributions: [{ displayName: c.nome }] }));

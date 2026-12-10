@@ -467,19 +467,19 @@ const PROCESSOS = {
         <ol class="c-proc-lista">${s.itens.map((x, i) => `<li class="${rvd(i, 4)}"><span class="c-proc-n" aria-hidden="true">${dois(i + 1)}</span><div><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</div></li>`).join('')}</ol>
       </div>`,
   linha_tempo: (m, s) => `${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n, cls: 'c-cab-centro' })}
-      <ol class="c-tempo">${s.itens.map((x, i) => `<li class="${rvd(i, 2)}"><span class="c-tempo-marca" aria-hidden="true">${s.reais ? `<span class="c-marca-n">${dois(i + 1)}</span>` : x.ico}</span><div class="c-tempo-corpo"><span class="c-tempo-n" aria-hidden="true">${dois(i + 1)}</span><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</div></li>`).join('')}</ol>
+      <ol class="c-tempo">${s.itens.map((x, i) => `<li class="${rvd(i, 2)}"><span class="c-tempo-marca" aria-hidden="true">${s.reais ? (s.semNumero ? '' : `<span class="c-marca-n">${dois(i + 1)}</span>`) : x.ico}</span><div class="c-tempo-corpo"><span class="c-tempo-n" aria-hidden="true">${dois(i + 1)}</span><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</div></li>`).join('')}</ol>
       ${s.cta ? `<div class="acoes c-sec-acoes rv">${s.cta}</div>` : ''}`,
   cartoes: (m, s) => `<div class="c-proc-cart${s.foto ? ' com-foto' : ''}">
         ${s.foto ? figura(s.foto, { cls: 'c-proc-foto rv', sizes: '(min-width: 960px) 40vw, 100vw', max: 1200, paralaxe: s.paralaxe }) : ''}
         <div class="c-proc-corpo">
           ${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n })}
-          <ul class="c-proc-cartoes n${s.itens.length}">${s.itens.map((x, i) => `<li class="${rvd(i, 4)}"><span class="c-proc-ico${s.reais ? ' c-proc-num' : ''}" aria-hidden="true">${s.reais ? dois(i + 1) : x.ico}</span><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</li>`).join('')}</ul>
+          <ul class="c-proc-cartoes n${s.itens.length}">${s.itens.map((x, i) => `<li class="${rvd(i, 4)}">${s.reais && s.semNumero ? '' : `<span class="c-proc-ico${s.reais ? ' c-proc-num' : ''}" aria-hidden="true">${s.reais ? dois(i + 1) : x.ico}</span>`}<h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</li>`).join('')}</ul>
         </div>
       </div>`,
   faixa: (m, s) => `${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n })}
       <div class="c-proc-faixa${s.foto ? ' com-foto' : ''}">
         ${s.foto ? figura(s.foto, { cls: 'c-proc-foto rv', sizes: '(min-width: 960px) 34vw, 100vw', max: 1200 }) : ''}
-        <ol class="c-proc-passos n${s.itens.length}">${s.itens.map((x, i) => `<li class="${rvd(i, 4)}"><span class="c-proc-ico${s.reais ? ' c-proc-num' : ''}" aria-hidden="true">${s.reais ? dois(i + 1) : x.ico}</span><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</li>`).join('')}</ol>
+        <ol class="c-proc-passos n${s.itens.length}">${s.itens.map((x, i) => `<li class="${rvd(i, 4)}">${s.reais && s.semNumero ? '' : `<span class="c-proc-ico${s.reais ? ' c-proc-num' : ''}" aria-hidden="true">${s.reais ? dois(i + 1) : x.ico}</span>`}<h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</li>`).join('')}</ol>
       </div>
       ${s.cta ? `<div class="acoes c-sec-acoes rv">${s.cta}</div>` : ''}`
 };
