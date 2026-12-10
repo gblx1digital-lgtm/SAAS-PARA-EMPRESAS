@@ -701,7 +701,8 @@ console.log('\n13. O tom da abertura com foto');
   check('os sites de antes (sem as peças 3): a abertura no claro de sempre, mesmo com o campo', tomDaPagina(hv) === 'base', tomDaPagina(hv));
   check('o CSS das peças 3: no tom de cor e no escuro, o rótulo, o título, o destaque, o texto, as etiquetas e o quadro dos horários nas cores do tom (acima do estilo da IA)',
     ['html.v3 .c-dobra:is(.t-cor, .t-escuro) .c-dobra-rot { color: var(--t-destaque) !important; }', 'html.v3 .c-dobra:is(.t-cor, .t-escuro) .c-dobra-tit em { color: var(--t-destaque) !important; }',
-      'html.v3 .c-dobra:is(.t-cor, .t-escuro) :is(.od-selos li, .od-selos .ico)', ':is(.od-mini-tit, .od-mini-todos, .od-mini-horas a:not(:hover))'].every(x => T.PECAS3.includes(x)));
+      'html.v3 .c-dobra:is(.t-cor, .t-escuro) :is(.od-selos li, .od-selos .ico)', ':is(.od-mini-tit, .od-mini-horas a:not(:hover))', 'html.v3 .c-dobra:is(.t-cor, .t-escuro) .od-mini-todos { color: var(--t-destaque) !important; }',
+      'html.v3 .c-dobra.t-cor .c-mini { --t-fundo: var(--c-fundo);'].every(x => T.PECAS3.includes(x)));
   // A correção de um site parecido: o tom também troca, diferente do dele
   const ctxM = { chave: ln.previa.slug, fatos: A.fatos(ln), titulo: ln.previa.projeto.textos.abertura.titulo };
   const dm = { ...copia(dn), dobra_lado: 'direita', dobra_celular: 'faixa', dobra_tom: 'cor' };
@@ -718,6 +719,33 @@ console.log('\n13. O tom da abertura com foto');
   const PRt = require('../src/site/criativo/prompt');
   const SIS = `${PRt.SISTEMA_V3}\n${PRt.SISTEMA_V3_FOTOS2}`;
   check('o pedido à IA: o bairro nunca duas vezes na mesma seção e cada título de seção único', /O bairro também: no máximo 2 vezes no site e nunca duas vezes na mesma seção/.test(SIS) && /Cada título é único/.test(SIS), SIS.slice(0, 80));
+  check('o pedido à IA (fotos reais): os títulos e os textos sem falar do Google ("O consultório no Google Maps")', /não falam do Google nem do Google Maps/.test(PRt.SISTEMA_V3_FOTOS2));
+  // O texto da abertura também conta, e a pizzaria segue a mesma regra (as etiquetas dela são outras)
+  check('as etiquetas: o texto da abertura também conta ("na Vila Mariana")',
+    CMt.aberturaFalaDoLugar({ l: { bairro: 'Vila Mariana', city: 'São Paulo' } }, { rotulo: 'Forno a lenha', titulo: 'Massa *fininha*', subtitulo: 'Delivery ou salão na Vila Mariana.' }) &&
+    !CMt.aberturaFalaDoLugar({ l: { bairro: 'Vila Mariana', city: 'São Paulo' } }, { rotulo: 'Forno a lenha', titulo: 'Massa fininha', subtitulo: 'Delivery ou salão.' }));
+  const mpz = require('./fixtures/criativo-casos-pizzaria');
+  const cpz = mpz.CASOS.find(x => x.id === 'artesanal-dividida');
+  const pizzaria = (id, fotos2) => {
+    const r = mpz.leadDe({ ...cpz, id }, { agora: new Date() });
+    const l = r.lead || r;
+    const dados = (l.previa.fotos || []).map(x => ({ o: FV.orientacao(x.w, x.h), w: x.w, h: x.h, daEmpresa: Boolean(x.daEmpresa), real: false }));
+    const ctx = { ...motor.contexto(l, { fotos: dados, fotos2, coresMarca: [] }), recentes: [] };
+    const p0 = { ...l.previa.projeto };
+    delete p0.criativo;
+    delete p0.arte;
+    l.previa.projeto = motor.criar(l, p0, { bruto: JSON.parse(JSON.stringify(cpz.bruto)), ctx, origem: 'ia' }).projeto;
+    return l;
+  };
+  const pzt = pizzaria('r24-pz-c', true);
+  pzt.previa.projeto.textos.abertura.rotulo = `Forno a lenha · ${pzt.bairro}`;
+  const pzv2 = pizzaria('r24-pz-d', false);
+  pzv2.previa.projeto.textos.abertura.rotulo = `Forno a lenha · ${pzv2.bairro}`;
+  const selosPz = (h) => { const i = h.indexOf('class="hero'); const j = h.indexOf('</section>', i); const m = h.slice(i, j).match(/<ul class="od-selos">([\s\S]*?)<\/ul>/); return m ? m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : ''; };
+  const spn = selosPz(pagina.pagina(pzt, { base: '' }));
+  const spv = selosPz(pagina.pagina(pzv2, { base: '' }));
+  check('a pizzaria com as peças 3: sem a etiqueta do lugar quando a abertura já fala do bairro (o atendimento fica); a de antes, como sempre',
+    !spn.includes(pzt.bairro) && /Delivery|Retirada|salão/i.test(spn) && spv.includes(pzv2.bairro), `${spn} | ${spv}`);
 }
 
 console.log(`\n${ok} ok, ${falhas} falhas`);

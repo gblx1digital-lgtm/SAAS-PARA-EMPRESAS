@@ -577,7 +577,9 @@ function pagina(lead, opts = {}) {
   const comoAtende = atende.map((f, i) => (i ? f.texto.toLowerCase() : f.texto)).join(', ').replace(/, ([^,]*)$/, ' e $1');
   const infoDobra = [lugar ? `${icone('local')}<span>${esc(lugar)}</span>` : '', c.telefone ? `${icone('telefone')}<span>${esc(c.telefone)}</span>` : '', comoAtende ? `${icone(a.ico)}<span>${esc(comoAtende)}</span>` : ''].filter(Boolean);
   // Peças revistas pela avaliação de verdade: o horário de funcionamento só no cartão de localização (sem o "Aberto agora")
-  const selos = [lugar ? `<li>${icone('local')}<span>${esc(lugar)}</span></li>` : '', ...atende.slice(0, 2).map(f => `<li>${icone(f.icone)}<span>${esc(f.texto)}</span></li>`), TK.comPecas3(dna) ? '' : aberto(c)].filter(Boolean);
+  // Peças 3: sem a etiqueta do lugar quando a abertura já fala do bairro ou da cidade (src/site/criativo/comum.js)
+  const lugarNoSelo = lugar && !(TK.comPecas3(dna) && CM.aberturaFalaDoLugar(c, t.abertura));
+  const selos = [lugarNoSelo ? `<li>${icone('local')}<span>${esc(lugar)}</span></li>` : '', ...atende.slice(0, 2).map(f => `<li>${icone(f.icone)}<span>${esc(f.texto)}</span></li>`), TK.comPecas3(dna) ? '' : aberto(c)].filter(Boolean);
   const m = {
     ic: icone,
     // A regra das fotos reais (dna.reais): nada desenhado no lugar de foto nas peças (src/site/criativo/componentes.js)

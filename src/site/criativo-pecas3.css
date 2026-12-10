@@ -158,7 +158,12 @@ html.v3 .c-dobra:is(.t-cor, .t-escuro) .c-dobra-tit { color: var(--t-tinta) !imp
 html.v3 .c-dobra:is(.t-cor, .t-escuro) .c-dobra-tit em { color: var(--t-destaque) !important; }
 html.v3 .c-dobra:is(.t-cor, .t-escuro) .c-dobra-sub, html.v3 .c-dobra:is(.t-cor, .t-escuro) .od-mini-sub { color: var(--t-tinta2) !important; }
 html.v3 .c-dobra:is(.t-cor, .t-escuro) :is(.od-selos li, .od-selos .ico) { color: var(--t-tinta2) !important; }
-html.v3 .c-dobra:is(.t-cor, .t-escuro) :is(.od-mini-tit, .od-mini-todos, .od-mini-horas a:not(:hover)) { color: var(--t-tinta) !important; }
+html.v3 .c-dobra:is(.t-cor, .t-escuro) :is(.od-mini-tit, .od-mini-horas a:not(:hover)) { color: var(--t-tinta) !important; }
+html.v3 .c-dobra:is(.t-cor, .t-escuro) .od-mini-todos { color: var(--t-destaque) !important; }
+/* Na cor da marca, o quadro dos horários no claro da página, como sobre a foto: no tom dele, o título ficava abaixo do
+   contraste mínimo (o fundo do quadro é a própria cor um pouco mais clara) */
+html.v3 .c-dobra.t-cor .c-mini { --t-fundo: var(--c-fundo); --t-tinta: var(--c-tinta); --t-tinta2: var(--c-tinta2); --t-suave: var(--c-suave); --t-linha: var(--c-linha);
+  --t-btn: var(--c-marca); --t-sobre-btn: var(--c-sobre-marca); --t-destaque: var(--c-marca-texto); --t-acento: var(--c-acento-texto); --t-cartao: var(--c-superficie); }
 /* A moldura no computador com menos respiro no alto, como a editorial e a panorâmica: com o cabeçalho centralizado e o
    quadro dos horários no texto, a foto passava da primeira tela */
 @media (min-width: 960px) {
