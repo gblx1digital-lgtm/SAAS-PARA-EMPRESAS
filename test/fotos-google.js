@@ -417,6 +417,26 @@ escrever('backup/leads-2026-12-01.json', JSON.stringify([{ ...copia(A), id: 'fg-
     check('capa pela regra: só foto da própria empresa, deitada e grande; foto de cliente nunca',
       fotosVivo.capaPelaRegra([{ o: 'h', w: 1600, h: 1067, daEmpresa: false }, { o: 'v', w: 1200, h: 1600, daEmpresa: true }, { o: 'h', w: 1600, h: 1067, daEmpresa: true }]) === 3 &&
       fotosVivo.capaPelaRegra([{ o: 'h', w: 1600, h: 1067, daEmpresa: false }, { o: 'h', w: 640, h: 427, daEmpresa: true }]) === 0);
+    // A arte de divulgação, o post e o logotipo da empresa (um site de verdade abriu com a arte do consultório, com o
+    // nome, o telefone e o CRO escritos): só o formato de foto de câmera ou de celular vai para a capa
+    const fe = (w, h, daEmpresa = true) => ({ o: fotosVivo.orientacao(w, h), w, h, daEmpresa });
+    check('capa pela regra: só o formato de foto (de 4:3 a 3:2); a arte de divulgação (16:9 ou mais larga), o post e o logotipo quadrados nunca',
+      [[fe(1920, 1080)], [fe(1200, 628)], [fe(1640, 924)], [fe(1080, 1080)], [fe(1200, 1200)], [fe(1400, 1300)]].every(l => fotosVivo.capaPelaRegra(l) === 0)
+      && fotosVivo.capaPelaRegra([fe(4032, 3024)]) === 1 && fotosVivo.capaPelaRegra([fe(1920, 1080), fe(4000, 3000)]) === 2);
+    const pNaRegra = fotosVivo.fotosNaRegra({ direcao: { capa: 1, abertura: 'dividida', fotos: [] } }, { name: 'Consultório X' }, [fe(1920, 1080), fe(4032, 3024), fe(1080, 1080), fe(1080, 1080, false)]);
+    check('as fotos da empresa com o formato de arte ficam fora do site (a de cliente fica), e a capa vai para a foto',
+      pNaRegra.direcao.capa === 2 && pNaRegra.direcao.fotos.map(f => f.uso).join() === 'nao_usar,galeria,nao_usar,galeria', JSON.stringify(pNaRegra.direcao));
+    // O site montado antes da regra: na página, a arte sai e a capa passa para a próxima foto boa (ou a abertura fica
+    // tipográfica, nos sites com as fotos reais, sem foto de cliente na capa)
+    const nomeArte = 'Consultório Odontológico Arte Fictícia';
+    const comArte = (fotos2) => ({ name: nomeArte, previa: { fotos: [{ i: 0, o: 'h' }, { i: 1, o: 'h' }, { i: 2, o: 'v' }], projeto: { ...(fotos2 ? { criativo: { fotos: 2 } } : {}), direcao: { capa: 1, abertura: 'dividida', fotos: [1, 2, 3].map(n => ({ n, uso: 'galeria', alt: `Foto ${n} de X` })) } } } });
+    const vivaArte = (segunda) => ({ fotos: [{ w: 1920, h: 1080, o: 'h', autores: [{ nome: nomeArte }] }, { ...segunda, autores: [{ nome: nomeArte }] }, { w: 3024, h: 4032, o: 'v', autores: [{ nome: 'Cliente Fictício' }] }] });
+    const hBoa = fotosVivo.hidratar(comArte(true), vivaArte({ w: 4000, h: 3000, o: 'h' }));
+    const hSo = fotosVivo.hidratar(comArte(true), vivaArte({ w: 1200, h: 628, o: 'h' }));
+    check('na página do site montado antes: a arte da empresa sai e a capa passa para a foto boa; só com artes, a abertura fica tipográfica (a foto de cliente não vai para a capa)',
+      hBoa.lead.previa.fotos.map(f => `${f.w}x${f.h}`).join() === '4000x3000,3024x4032' && hBoa.lead.previa.projeto.direcao.capa === 1
+      && hSo.lead.previa.fotos.map(f => `${f.w}x${f.h}`).join() === '3024x4032' && hSo.lead.previa.projeto.direcao.capa === 0 && hSo.lead.previa.projeto.direcao.abertura === 'tipografica',
+      JSON.stringify([hBoa.lead.previa.projeto.direcao.capa, hSo.lead.previa.projeto.direcao]));
     check('largura pedida ao Google: a da página, arredondada para cima entre as de sempre', [100, 480, 500, 1200, 3000].map(fotosGoogle.larguraDe).join() === '400,480,800,1200,1600');
 
     // ─── 11. WhatsApp: a prévia do link feita pelo sistema, sem miniatura ──────
