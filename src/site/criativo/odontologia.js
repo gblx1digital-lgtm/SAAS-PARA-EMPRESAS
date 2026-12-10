@@ -474,6 +474,7 @@ function criancasNaFicha(c) {
  * botão da seção, nenhuma vez). O agendamento da urgência ou da consulta infantil, quando a clínica tem esse
  * atendimento, fica. itens: [{ id (da situação), href, rotulo... }]; acima: as seções antes desta.
  */
+const RECEIO_P3 = 'Muita gente sente o mesmo. Conte o que preocupa você ao agendar, e tire as dúvidas antes pelo WhatsApp.';
 function linksQueAvancam(c, itens, { acima = [], comBotao = false } = {}) {
   const SECAO_DO_LINK = { '#catalogo': 'tratamentos', '#duvidas': 'duvidas' };
   const proprio = (id) => c.vitrine.some(v => v.info.id === id && v.agendavel);
@@ -541,7 +542,10 @@ const SECOES = {
     // O título na voz da marca (titulos_secoes da IA, já conferido), ou o do sistema
     const tt = c.t.titulos || {};
     const cta = it.desenho === 'cartoes' ? '' : I.cta(c, c.t.abertura.cta, 'btn btn-cor');
-    const itens = situacoes.map(s => ({ id: s.id, ico: icone(s.icone), titulo: s.titulo, texto: s.texto, href: s.href, rotulo: s.rotulo }));
+    // Peças 3: o receio sem descrever a consulta por dentro (a avaliação de verdade: "'entende cada etapa antes de
+    // qualquer procedimento' promete o que a ficha não diz"): o que o site deixa fazer, contar o receio e tirar as dúvidas
+    const textoDe = (s) => (p3 && s.id === 'receio' ? RECEIO_P3 : s.texto);
+    const itens = situacoes.map(s => ({ id: s.id, ico: icone(s.icone), titulo: s.titulo, texto: textoDe(s), href: s.href, rotulo: s.rotulo }));
     return C.processo(m, {
       id: 'experiencia', titId: 'exp-tit', arte: it.arte, tom: it.tom, n: it.n,
       cab: { rotulo: cab.rotulo, titulo: tt.momentos || cab.titulo, texto: cab.texto },
@@ -630,13 +634,15 @@ const SECOES = {
       acao: I.cta(c, c.t.abertura.cta, 'btn btn-cor btn-lg')
     });
   },
-  duvidas(c, m, it) {
+  duvidas(c, m, it, dna) {
     const t = c.t.perguntas;
+    // Peças 3: o agendar ao lado do WhatsApp (a avaliação de verdade: "3,1 telas sem convite para agendar")
+    const agendar = TK.comPecas3(dna) && c.agenda ? I.cta(c, c.t.abertura.cta, 'btn btn-cor') : '';
     return C.duvidas(m, {
       id: 'duvidas', titId: 'faq-tit', arte: it.arte, tom: it.tom, n: it.n,
       cab: { rotulo: t.rotulo || 'Dúvidas', titulo: t.titulo || 'Perguntas frequentes', texto: t.texto || '' },
       itens: t.itens,
-      mais: `<div class="faq-mais c-faq-mais rv"><p>Ficou com outra dúvida?</p>${P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' })}</div>`
+      mais: `<div class="faq-mais c-faq-mais rv"><p>Ficou com outra dúvida?</p>${agendar ? `<div class="acoes">${agendar}${P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' })}</div>` : P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' })}</div>`
     }, it.desenho);
   },
   localizacao(c, m, it, dna) {

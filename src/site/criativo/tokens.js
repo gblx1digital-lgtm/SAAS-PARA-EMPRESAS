@@ -83,7 +83,8 @@ const comPecas3 = (dna) => Boolean(dna && Number(dna.pecas) >= VERSAO_PECAS3);
  * de verdade: "a marca muda de forma entre o site, o agendamento e o painel", e um verde fora da paleta no painel).
  * src/agenda/paginas.js põe o monograma no painel dos sites com a marca. No celular, a faixa das abas do painel se
  * apaga num degradê na borda direita: a aba cortada parece continuar (a quarta rodada: "Profissionais" aparecia
- * cortado como "Pr...", sem sinal de que a faixa rola de lado).
+ * cortado como "Pr...", sem sinal de que a faixa rola de lado). Os botões com a forma dos do site (eram cápsulas no
+ * agendamento e retos no site), e o resumo da barra do agendamento em até duas linhas ("Primeiro profissi...").
  */
 function agendaDaMarca(dna) {
   const cantos = (dna.secoes || {}).cantos;
@@ -97,6 +98,8 @@ function agendaDaMarca(dna) {
 .ag-av.cor-4{background:color-mix(in srgb,var(--cor) 35%,var(--escuro));color:#fff}
 .ag-av.cor-5{background:color-mix(in srgb,var(--acento) 70%,var(--escuro));color:#fff}
 .ag-av.cor-6{background:var(--escuro);color:var(--sobre-escuro)}
+html:is(.pg-agendar,.pg-painel,.pg-pedidos){--r-btn:${RAIO_BTN[(dna.botoes || {}).forma] || RAIO_BTN.suave}}
+.pg-agendar .ag-barra-txt span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 @media (max-width:1023px){.pg-painel .pn-abas ul{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent)}.pg-painel .pn-abas ul::after{content:"";flex:0 0 40px}}
 `;
 }

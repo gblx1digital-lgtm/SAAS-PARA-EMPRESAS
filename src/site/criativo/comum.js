@@ -338,9 +338,38 @@ function artigoDoNome(nome) {
  * empresa (quem: "o paciente" na odontologia). O script comum usava "a <nome>" e "o cliente" (src/site/site.js lê o
  * data-demo-tit; sem ele, como antes).
  */
+// As contrações com o artigo antes do nome, no masculino e no feminino ("no Aroeira" e "na Aroeira")
+const CONTRACOES = { no: 'na', do: 'da', ao: 'à', pelo: 'pela', num: 'numa' };
+const CONTRACOES_F = Object.fromEntries(Object.entries(CONTRACOES).map(([m, f]) => [f, m]));
+/**
+ * Peças 3: o nome sem o tipo ("Aroeira", de "Consultório Aroeira") com o artigo do tipo em toda a página: a IA escrevia
+ * "Primeira vez no Aroeira?" numa seção e "Na Aroeira, a consulta começa" em outra (a avaliação de verdade: "o nome
+ * muda de gênero"). Só quando os dois gêneros aparecem na página, só as contrações logo antes do nome (no/na, do/da,
+ * ao/à, pelo/pela, num/numa) e com a maiúscula de começo de frase preservada.
+ */
+function artigoDoTipo(html, nome) {
+  const ar = artigoDoNome(nome);
+  const palavras = String(nome || '').trim().split(/\s+/).filter(w => !/^fict[íi]ci[oa]$/i.test(w));
+  if (!ar.a || palavras.length < 2) return String(html);
+  const resto = palavras.slice(1).join(' ');
+  const formas = [...new Set([resto, palavras[1]])].filter(x => /^\p{Lu}/u.test(x) && x.length >= 3);
+  const certa = (c) => (ar.a === 'o' ? (CONTRACOES_F[c] || c) : (CONTRACOES[c] || c));
+  let h = String(html);
+  for (const f of formas) {
+    const re = new RegExp(`(^|[\\s>(\"'“])(no|na|do|da|ao|à|pelo|pela|num|numa|No|Na|Do|Da|Ao|À|Pelo|Pela|Num|Numa) (${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})(?![\\p{L}])`, 'gu');
+    // Só quando os dois gêneros aparecem: com o nome sempre no mesmo gênero ("no Ipê" em todo o site), fica como está
+    const usados = [...h.matchAll(re)].map(m => m[2].toLowerCase());
+    if (!(usados.some(c => c in CONTRACOES) && usados.some(c => c in CONTRACOES_F))) continue;
+    h = h.replace(re, (m, antes, c, n) => {
+      const nova = certa(c.toLowerCase());
+      return `${antes}${c[0] === c[0].toUpperCase() ? nova.charAt(0).toUpperCase() + nova.slice(1) : nova} ${n}`;
+    });
+  }
+  return h;
+}
 function nomeRevisto(html, nome, { quem = 'o cliente' } = {}) {
   const ar = artigoDoNome(nome);
-  let h = String(html);
+  let h = artigoDoTipo(String(html), nome);
   if (nome && ar.de !== 'da') {
     h = h.split(`da ${P.esc(nome)}`).join(`${ar.de} ${P.esc(nome)}`);
     h = h.split(`da%20${encodeURIComponent(nome)}`).join(`${ar.de}%20${encodeURIComponent(nome)}`);
@@ -372,6 +401,6 @@ function pecaDosServicos(itens, { onde = '', sub = '', todos = null } = {}) {
 module.exports = {
   PESADOS, CONVITES, FAIXAS, DIRECOES_SOBRIAS, TEXTO_NA_FOTO, aceitaTexto, ogReal, mapaReal, tonsDaPagina, tomDaDobra, classesDoHtml, miniNoTexto, fatoLinha,
   renumerar, semAberto, marcarTitulosLongos, secoesRevistas, TITULO_LONGO, OFERTA_COM_FOTO, OFERTA_SEM_FOTO, ofertaPedeFoto, desenhoDaOferta,
-  PARAGRAFO_LONGO, marcarParagrafosLongos, revisarTextos, artigoDoNome, nomeRevisto, separarVizinhas, selosDaAbertura, aberturaFalaDoLugar,
+  PARAGRAFO_LONGO, marcarParagrafosLongos, revisarTextos, artigoDoNome, artigoDoTipo, nomeRevisto, separarVizinhas, selosDaAbertura, aberturaFalaDoLugar,
   faixaLongeDoFinal, cabecalhosAlinhados, afastar, pecaDosServicos
 };

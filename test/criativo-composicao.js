@@ -896,9 +896,9 @@ console.log('\n16. A quarta clínica da terceira rodada');
   const tit = PR16.titulosDasSecoes([{ secao: 'momentos', titulo: 'Dente incomodando, receio ou agenda apertada: começar na Buriti' }, { secao: 'agende', titulo: 'Sua primeira consulta, do exame ao plano' }, { secao: 'equipe', titulo: 'Quem cuida do seu sorriso' }], { name: 'Clínica Buriti', segment: 'odontologia' }, 'odontologia');
   check('os títulos das seções do sistema: com dois-pontos (ou longos demais) e o do agendamento que fala do exame e do plano saem (fica o do sistema); os bons ficam',
     !tit.titulos.momentos && !tit.titulos.agende && tit.titulos.equipe === 'Quem cuida do seu sorriso' && tit.trocas.length === 2, JSON.stringify(tit));
-  check('o pedido à IA: o agendamento descrito como os passos para marcar, a primeira consulta por dentro uma vez só (o cartão do receio já explica), e os títulos das seções do sistema sobre o que elas mostram',
+  check('o pedido à IA: o agendamento descrito como os passos para marcar, a primeira consulta por dentro sem descrição nem promessa (a ficha não diz), e os títulos das seções do sistema sobre o que elas mostram',
     /agende \(como marcar pelo site, em 3 passos/.test(PR16.GUIAS_V3.odontologia + PR16.GUIAS_V3_FOTOS2.odontologia) &&
-    /O que acontece na primeira consulta \(examinar, mostrar as opções, responder às dúvidas\)/.test(PR16.GUIAS_V3_FOTOS2.odontologia) &&
+    /Como a primeira consulta acontece por dentro \(o exame, as opções, as etapas, as dúvidas respondidas\) a ficha não diz: não descreva nem prometa/.test(PR16.GUIAS_V3_FOTOS2.odontologia) &&
     /sem dois-pontos e sem listar os assuntos/.test(PR16.GUIAS_V3_FOTOS2.odontologia));
 }
 
@@ -1019,6 +1019,37 @@ console.log('\n19. A pizzaria da quarta rodada');
   check('o pedido à IA (pizzaria): os sabores em no máximo 2 seções; o pagamento e as formas de receber não se repetem nos textos; o "como pedir" só na reserva',
     /Os sabores que a ficha cita aparecem em no máximo 2 seções/.test(PR19.GUIAS_V3_FOTOS2.pizzaria + PR19.GUIAS_V3.pizzaria) &&
     /Só na pizzaria da reserva: com o pedido online, a seção pedido já mostra os passos/.test(PR19.GUIAS_V3_FOTOS2.pizzaria + PR19.GUIAS_V3.pizzaria));
+}
+
+// ─── 20. A última clínica da quarta rodada (peças 3) ─────────────────────────
+console.log('\n20. A última clínica da quarta rodada');
+{
+  const CM20 = require('../src/site/criativo/comum');
+  const PR20 = require('../src/site/criativo/prompt');
+  check('o nome sem o tipo com o artigo do tipo quando a página mistura os gêneros ("Na Aroeira" e "no Aroeira" viram "No Aroeira"); com um gênero só, fica como está; "à Rua Aroeira" não muda',
+    CM20.artigoDoTipo('<h2>Primeira vez no Aroeira?</h2><p>Na Aroeira, a consulta. Equipe da Aroeira. Vá à Rua Aroeira.</p>', 'Consultório Aroeira Fictício') === '<h2>Primeira vez no Aroeira?</h2><p>No Aroeira, a consulta. Equipe do Aroeira. Vá à Rua Aroeira.</p>' &&
+    CM20.artigoDoTipo('<p>No Ipê, a limpeza. Equipe do Ipê.</p>', 'Clínica Ipê Fictícia') === '<p>No Ipê, a limpeza. Equipe do Ipê.</p>' &&
+    CM20.artigoDoTipo('<p>Na Cedro e no Cedro.</p>', 'Barbearia Cedro Fictícia') === '<p>Na Cedro e na Cedro.</p>');
+  // O cartão do receio sem descrever a consulta por dentro (peças 3); nos sites de antes, o de sempre
+  const l20 = montar('r44-a', 'dividida');
+  const exp20 = (h) => { const i = h.indexOf('id="experiencia"'); return i < 0 ? '' : h.slice(i, h.indexOf('</section>', i)); };
+  const h20 = exp20(pagina.pagina(l20, { base: '' }));
+  const l20v = copia(l20);
+  l20v.previa.projeto.criativo.pecas = 2;
+  const h20v = exp20(pagina.pagina(l20v, { base: '' }));
+  check('o cartão do receio (peças 3): conte o que preocupa ao agendar e tire as dúvidas pelo WhatsApp, sem prometer como a consulta acontece; nos sites de antes, o de sempre',
+    /Conte o que preocupa você ao agendar, e tire as dúvidas antes pelo WhatsApp/.test(h20) && !/entende cada etapa antes de qualquer procedimento/.test(h20) && /entende cada etapa antes de qualquer procedimento/.test(h20v), h20.slice(0, 200));
+  // As dúvidas com o agendar ao lado do WhatsApp (peças 3)
+  const duv20 = (h) => { const i = h.indexOf('id="duvidas"'); return i < 0 ? '' : h.slice(i, h.indexOf('</section>', i)); };
+  const hd = duv20(pagina.pagina(l20, { base: '' }));
+  check('as dúvidas (peças 3): "Ficou com outra dúvida?" com o agendar ao lado do WhatsApp', /faq-mais[\s\S]*class="acoes"[\s\S]*btn btn-cor[\s\S]*WhatsApp/.test(hd), hd.slice(hd.indexOf('faq-mais'), hd.indexOf('faq-mais') + 300));
+  check('o CSS das peças 3: números grandes só onde há ordem (os diferenciais e a equipe em placas sem o número); no celular, "Como chegar" numa linha e as rotas lado a lado; o arco do meio na largura do texto e quadrado',
+    T.PECAS3.includes('html.v3 .c-eq-placas .c-membro-n, html.v3 .c-valores-n .c-valor-marca { display: none; }') && T.PECAS3.includes('html.v3 .c-rotas .od-rotas-tit { flex-basis: 100%; }') &&
+    T.PECAS3.includes('html.v3.dc-meio .c-arco > .c-foto { width: 100%; max-width: none; aspect-ratio: 1 / 1; max-height: none; justify-self: stretch; }'));
+  const ag20 = T.agendaDaMarca({ secoes: { cantos: 'suaves' }, botoes: { forma: 'reto' } });
+  check('o agendamento e o painel (peças 3): os botões com a forma dos do site (reto: 0) e o resumo da barra do agendamento em até duas linhas',
+    /html:is\(\.pg-agendar,\.pg-painel,\.pg-pedidos\)\{--r-btn:0px\}/.test(ag20) && /\.pg-agendar \.ag-barra-txt span\{white-space:normal;display:-webkit-box;-webkit-line-clamp:2/.test(ag20));
+  check('o pedido à IA: a descrição de cada item não começa repetindo o nome dele', /A descrição de cada item \(tratamento, serviço, sabor\) não começa repetindo o nome dele/.test(PR20.SISTEMA_V3));
 }
 
 console.log(`\n${ok} ok, ${falhas} falhas`);

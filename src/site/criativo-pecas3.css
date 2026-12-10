@@ -317,3 +317,17 @@ html.v3 .c-dobra:is(.t-cor, .t-escuro) .od-ms-acao { color: var(--t-destaque) !i
 html.v3 .od-aba-in { animation: c-aba-troca .16s ease-out; }
 @keyframes c-aba-troca { from { opacity: .35; } to { opacity: 1; } }
 html.js.v3 [role="tabpanel"] .rv { opacity: 1 !important; transform: none !important; clip-path: none !important; transition: none !important; }
+/* Números grandes só onde há ordem (os passos do agendamento, do pedido e do "como funciona"): os diferenciais e a
+   equipe em placas sem o número (a avaliação de verdade: "quase toda seção repete o mesmo desenho de lista com números
+   grandes em serifa: tratamentos, passos, benefícios, momentos, equipe") */
+html.v3 .c-eq-placas .c-membro-n, html.v3 .c-valores-n .c-valor-marca { display: none; }
+/* No celular, "Como chegar" numa linha e o Google Maps e o Waze lado a lado embaixo (o Waze ficava sozinho na linha) */
+@media (max-width: 599px) {
+  html.v3 .c-rotas .od-rotas-tit { flex-basis: 100%; }
+}
+/* O arco no celular, depois dos botões (o arranjo do meio): na largura do texto e quadrado, um arco de verdade com a foto
+   (era uma cúpula baixa e pequena, solta embaixo dos botões: a avaliação de verdade, "meio arco cortado sob os
+   botões") */
+@media (max-width: 599px) {
+  html.v3.dc-meio .c-arco > .c-foto { width: 100%; max-width: none; aspect-ratio: 1 / 1; max-height: none; justify-self: stretch; }
+}
