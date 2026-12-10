@@ -65,6 +65,7 @@ O site montado é avaliado no navegador, com capturas, testes e medições no ce
 - Um diferencial, uma vez: o mesmo adjetivo, diferencial ou expressão (por exemplo, "organizado", "pontual", "acolhedor", "dia a dia") aparece no máximo uma vez no site, e frases que serviriam para qualquer empresa do ramo ("da recepção à cadeira, tudo em ordem") não entram.
 - Numa seção, a lista (as facilidades, os itens, os destaques) não repete o que o parágrafo dela já disse (por exemplo, o estacionamento no parágrafo e de novo como a primeira facilidade): cada item traz uma informação nova da ficha.
 - Cada seção diz uma coisa nova: a mesma ideia ou o mesmo convite (por exemplo, "comece pela avaliação") aparece no máximo 2 vezes no site inteiro; o destaque de uma seção não repete o parágrafo dela; o texto do final não copia a frase da abertura.
+- Os itens de exemplo do cardápio ou da lista (origem "exemplo": o site os mostra com a etiqueta) não são da casa: não viram benefício, destaque nem frase da abertura, do Sobre ou do final ("Tem pizza doce também" quando a ficha não fala de pizza doce).
 - Linhas vizinhas não dizem a mesma coisa: o subtítulo da abertura completa o título com outra informação da ficha, sem as palavras dele ("Navalha e toalha quente" e logo depois "Barba na navalha com toalha quente" diz duas vezes o mesmo); o texto de cada benefício e de cada passo traz o que o título não diz ("Crédito, débito e Pix" com "Aceitamos crédito, débito e Pix" não acrescenta nada); e nenhum benefício repete o que a abertura já disse (agendar, escolher quem atende).
 - O sistema já explica como agendar ou pedir (os passos e a confirmação): nos seus textos, não repita "escolha o atendimento, o dia e o horário"; convide com palavras próprias, e cada convite diferente do outro.
 - Quem atende: a ficha não diz quem atende nem o gênero dessa pessoa. Não escreva "o dentista", "a dentista" ou "o barbeiro" como a pessoa da casa: escreva "a equipe", "quem atende" ou "na avaliação" ("ir ao dentista", no geral, pode). Com o nome de uma pessoa no nome da empresa, use o gênero dela em todo o site.
@@ -477,6 +478,54 @@ function repeticoesNosTextos(textos) {
       if (x.n >= 2 && x.achadas / x.n >= 0.75 && x.novas < 3) avisos.push(`O texto do ${nome} "${String(it.titulo).slice(0, 40)}" só repete o título dele: escreva o que o título não diz (como funciona, para quem, onde), com um fato da ficha.`);
     }
   }
+  // O final que repete um trecho da abertura (a quinta rodada: "'monte a sua pizza' se repete igual na abertura e no
+  // fechamento")
+  const fi = t.final || {};
+  const doFinal = trechoEmComum(`${ab.titulo || ''}. ${ab.subtitulo || ''}`, `${fi.titulo || ''}. ${fi.texto || ''}`);
+  if (doFinal) avisos.push(`O final repete um trecho da abertura ("${doFinal}"): feche com outra frase, com o ângulo desta empresa.`);
+  avisos.push(...exemplosComoFato(t));
+  return avisos;
+}
+// O que todo negócio do ramo faz (o corte, a barba e o combo da barbearia; a pizza salgada e a bebida da pizzaria; a
+// consulta e a limpeza do dentista): o item ou a categoria de exemplo só com essas palavras não é fato inventado
+const NUCLEO_DO_RAMO = new Set(['corte', 'cortes', 'barba', 'barbas', 'cabelo', 'cabelos', 'combo', 'combos', 'pizza', 'pizzas', 'salgada', 'salgadas',
+  'tradicional', 'tradicionais', 'bebida', 'bebidas', 'consulta', 'consultas', 'limpeza', 'avaliacao']);
+/**
+ * Os itens de exemplo (origem "exemplo", com a etiqueta no site) contados como fato da casa na abertura, no Sobre, nos
+ * benefícios ou no final: o nome do item ou a categoria que só tem exemplos (a quinta rodada: "'Tem pizza doce também'
+ * afirma um serviço que não está na ficha"; os doces do cardápio eram de exemplo).
+ */
+function exemplosComoFato(textos) {
+  const itens = ((textos.catalogo || {}).itens || []).filter(i => i && i.nome);
+  const reais = itens.filter(i => i.origem !== 'exemplo');
+  const exemplos = itens.filter(i => i.origem === 'exemplo');
+  if (!exemplos.length) return [];
+  const norm = (s) => ` ${palavrasDe(s).join(' ')} `;
+  const nosReais = norm(reais.map(i => i.nome).join(' . '));
+  const termos = [];
+  for (const i of exemplos) {
+    const p = palavrasDe(i.nome);
+    const n = p.join(' ');
+    if (n.length > 3 && !nosReais.includes(` ${n} `) && !p.filter(deConteudo).every(w => NUCLEO_DO_RAMO.has(w))) termos.push([n, i.nome]);
+  }
+  const categorias = [...new Set(exemplos.map(i => i.categoria).filter(Boolean))].filter(cat => !reais.some(i => i.categoria === cat));
+  for (const cat of categorias) {
+    const p = palavrasDe(cat);
+    const n = p.join(' ').replace(/s$/, '');
+    if (n.length > 3 && !p.filter(deConteudo).every(w => NUCLEO_DO_RAMO.has(w))) termos.push([n, cat]);
+  }
+  const ab = textos.abertura || {};
+  const so = textos.sobre || {};
+  const fi = textos.final || {};
+  const lugares = [['a abertura', `${ab.titulo || ''} . ${ab.subtitulo || ''}`], ['o Sobre', `${so.titulo || ''} . ${so.texto || ''} . ${so.destaque || ''}`],
+    ...(((textos.beneficios || {}).itens || []).map(b => [`o benefício "${String((b && b.titulo) || '').slice(0, 40)}"`, `${(b && b.titulo) || ''} . ${(b && b.texto) || ''}`])),
+    ['o final', `${fi.titulo || ''} . ${fi.texto || ''}`]];
+  const avisos = [];
+  for (const [onde, texto] of lugares) {
+    const x = norm(texto);
+    const achado = termos.find(([n]) => new RegExp(` ${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s? `).test(x));
+    if (achado) avisos.push(`${onde.charAt(0).toUpperCase()}${onde.slice(1)} fala de "${achado[1]}", que está no cardápio só como exemplo (a ficha não cita): fale só do que a ficha diz desta empresa.`);
+  }
   return avisos;
 }
 
@@ -517,4 +566,4 @@ function conferirV3(json, lead = {}, { totalFotos = 0 } = {}) {
   return { projeto: c.projeto, bruto: k, problemas, avisos: repeticoesNosTextos(c.projeto.textos), trocas: t.trocas };
 }
 
-module.exports = { SISTEMA_V3, GUIAS_V3, SISTEMA_V3_FOTOS2, GUIAS_V3_FOTOS2, REGRAS_FOTOS2, TITULOS_LIVRES, SCHEMA_V3, sistemaV3, guiaV3, pedidoV3, conferirV3, titulosDasSecoes, repeticoesNosTextos };
+module.exports = { SISTEMA_V3, GUIAS_V3, SISTEMA_V3_FOTOS2, GUIAS_V3_FOTOS2, REGRAS_FOTOS2, TITULOS_LIVRES, SCHEMA_V3, sistemaV3, guiaV3, pedidoV3, conferirV3, titulosDasSecoes, repeticoesNosTextos, exemplosComoFato };

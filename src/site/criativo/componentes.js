@@ -680,7 +680,8 @@ function barra(m, desenho) {
   if (!m.barra) return '';
   const b = m.barra;
   const sec = desenho === 'dupla' || desenho === 'icones' ? b.secundario || '' : '';
-  return `<div class="barra-agendar c-barra c-barra--${desenho} t-base" id="barra-agendar">${botao(m, { href: m.cta.href, texto: m.cta.texto, ico: m.cta.ico || 'calendario', seta: false, cls: 'c-barra-btn', marca: m.cta.marca })}${sec}</div>`;
+  // b.texto: o rótulo curto da barra, quando o do convite quebraria em duas linhas (a pizzaria, peças 3)
+  return `<div class="barra-agendar c-barra c-barra--${desenho} t-base" id="barra-agendar">${botao(m, { href: m.cta.href, texto: b.texto || m.cta.texto, ico: m.cta.ico || 'calendario', seta: false, cls: 'c-barra-btn', marca: m.cta.marca })}${sec}</div>`;
 }
 
 module.exports = {

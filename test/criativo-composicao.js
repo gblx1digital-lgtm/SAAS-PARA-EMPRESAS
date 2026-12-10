@@ -1161,5 +1161,71 @@ console.log('\n22. A barbearia da quinta rodada');
     /Linhas vizinhas não dizem a mesma coisa/.test(PR22.SISTEMA_V3));
 }
 
+// ─── 23. A pizzaria da quinta rodada (peças 3) ───────────────────────────────
+console.log('\n23. A pizzaria da quinta rodada');
+{
+  const CM23 = require('../src/site/criativo/comum');
+  const PR23 = require('../src/site/criativo/prompt');
+  const K23 = require('../src/site/criativo/componentes');
+  const CO23 = require('../src/site/criativo/cores');
+  const mp23 = require('./fixtures/criativo-casos-pizzaria');
+  // A pizzaria pelas fotos reais (peças 3), com o letreiro e a pizzaria que entrega
+  const pizzaria = (id, { fotos2 = true } = {}) => {
+    const cp = mp23.CASOS[0];
+    const r = mp23.leadDe({ ...cp, id }, { agora: new Date() });
+    const l = r.lead || r;
+    l.previa.versao = 2;
+    l.previa.criadaEm = new Date(Date.now() - 3600000 + leads.all().length * 1000).toISOString();
+    const dados = (l.previa.fotos || []).map(x => ({ o: FV.orientacao(x.w, x.h), w: x.w, h: x.h, daEmpresa: Boolean(x.daEmpresa), real: false }));
+    const ctx = { ...motor.contexto(l, { fotos: dados, fotos2, coresMarca: [] }), recentes: [] };
+    const p0 = { ...l.previa.projeto };
+    delete p0.criativo;
+    delete p0.arte;
+    l.previa.projeto = motor.criar(l, p0, { bruto: { ...copia(cp.bruto), primeira_dobra: 'letreiro' }, ctx, origem: 'ia' }).projeto;
+    return l;
+  };
+  const lp = pizzaria('r53-a');
+  const lpv = copia(lp);
+  lpv.previa.projeto.criativo.pecas = 2;
+  const hp = pagina.pagina(lp, { base: '' });
+  const hpv = pagina.pagina(lpv, { base: '' });
+  const fim = (h) => { const i = h.indexOf('id="final"'); return i < 0 ? '' : h.slice(i, h.indexOf('</section>', i)); };
+  const barra = (h) => { const i = h.indexOf('id="barra-agendar"'); return i < 0 ? '' : h.slice(i, h.indexOf('</div>', i)); };
+  const ctaP = D.criativoDe(lp.previa.projeto) && lp.previa.projeto.textos.abertura.cta;
+  check('o final da pizzaria que entrega (peças 3): o segundo botão chama no WhatsApp, no lugar do "Como chegar" (o caminho fica na localização); nos sites de antes, como era',
+    /Chamar no WhatsApp/.test(fim(hp)) && !/Como chegar/.test(fim(hp)) && /Como chegar/.test(fim(hpv)) && !/Chamar no WhatsApp/.test(fim(hpv)), `${fim(hp).length} ${fim(hpv).length}`);
+  check('a barra do celular da pizzaria (peças 3): o rótulo curto numa linha só quando o convite passa de 13 letras; nos sites de antes, o convite',
+    String(ctaP).length > 13 ? (/<span>Ver cardápio<\/span>/.test(barra(hp)) && !/<span>Ver cardápio<\/span>/.test(barra(hpv))) : barra(hp).includes(String(ctaP)), `${ctaP} | ${barra(hp).slice(0, 200)}`);
+  check('a barra: o rótulo da peça (b.texto) no lugar do convite, e o convite quando ela não tem',
+    /<span>Curto<\/span>/.test(K23.barra({ ic: () => '', barra: { texto: 'Curto' }, cta: { href: '/x', texto: 'Um convite bem comprido' } }, 'botao'))
+    && /<span>Um convite bem comprido<\/span>/.test(K23.barra({ ic: () => '', barra: {}, cta: { href: '/x', texto: 'Um convite bem comprido' } }, 'botao')));
+  // O tom da primeira seção nos temas escuros
+  const escura = CO23.normalizar({ modo: 'escuro', fundo: '#1B1512', tinta: '#F3EADF', marca: '#B5532E', acento: '#C9A227', escuro: '#0E0B09' });
+  const clara = CO23.normalizar({ modo: 'claro', fundo: '#F7EFE2', tinta: '#221A14', marca: '#B5532E', acento: '#6B7A3C', escuro: '#2A1E16' });
+  const tons = (paleta, pecas, dobra) => CM23.tonsDaPagina([{ secao: 'cardapio' }, { secao: 'como' }, { secao: 'sobre' }], { paleta, secoes: { ritmo: 'alternado' }, pecas }, new Map(), dobra).map(x => x.tom);
+  check('a primeira seção depois da abertura escura num tema escuro (peças 3): o tom que se vê diferente (o claro), não o quase-preto alternado; no tema claro e nos sites de antes, como era',
+    tons(escura, 3, 'base')[0] === 'escuro' && tons(escura, 2, 'base')[0] === 'alt' && JSON.stringify(tons(clara, 3, 'escuro')) === JSON.stringify(['base', 'alt', 'base']),
+    JSON.stringify([tons(escura, 3, 'base'), tons(escura, 2, 'base'), tons(clara, 3, 'escuro')]));
+  check('o CSS das peças 3: a legenda do mapa na tinta do tom da seção, a faixa rolante que passa duas vezes e para, e o letreiro com a foto da altura toda da dobra no computador',
+    T.PECAS3.includes('html.v3 .c-mapa-sem .c-mapa-acao p { color: var(--t-tinta2); }') && T.PECAS3.includes('html.v3 .c-let-trilho { animation-iteration-count: 2; }')
+    && T.PECAS3.includes('html.v3 .c-dobra-let > .c-dobra-foto { align-self: stretch; aspect-ratio: auto; min-height: clamp(420px, 38vw, 600px); border-radius: 0; }')
+    && T.PECAS3.includes('html.v3 .c-dobra--letreiro > .c-letreiro.hero-deco { margin-top: 0; }'));
+  // Os textos: os itens de exemplo como fato da casa e o final que repete a abertura
+  const tx = {
+    abertura: { titulo: 'Massa fininha, bem assada', subtitulo: 'A calabresa que o bairro elogia. Monte a sua pizza no cardápio.' },
+    sobre: { titulo: 'A casa', texto: 'A calabresa é a da casa.', destaque: '' },
+    beneficios: { itens: [{ titulo: 'Tem pizza doce também', texto: 'Para fechar o pedido com sobremesa.' }] },
+    final: { titulo: 'Fome de pizza?', texto: 'Monte a sua pizza e receba em casa.' },
+    catalogo: { itens: [{ nome: 'Calabresa', categoria: 'Salgadas', origem: 'citado' }, { nome: 'Chocolate', categoria: 'Doces', origem: 'exemplo' }, { nome: 'Corte e barba', categoria: 'Combos', origem: 'exemplo' }] }
+  };
+  const av23 = PR23.repeticoesNosTextos(tx);
+  const fx23 = require('./fixtures/sites');
+  check('os avisos da pizzaria: o final que repete um trecho da abertura e o benefício com a categoria que só tem exemplos (a pizza doce); o que todo negócio do ramo faz (corte e barba, combo) e os projetos de exemplo passam',
+    av23.some(a => /O final repete um trecho da abertura \("monte a sua pizza"\)/.test(a)) && av23.some(a => /benefício "Tem pizza doce também" fala de "Doces"/.test(a)) && av23.length === 2
+    && Object.keys(fx23).filter(k => /^PROJETO_/.test(k)).every(k => PR23.exemplosComoFato(fx23[k].textos).length === 0), JSON.stringify(av23));
+  check('o pedido à IA: os itens de exemplo não viram benefício, destaque nem frase da abertura, do Sobre ou do final',
+    /Os itens de exemplo do cardápio ou da lista \(origem "exemplo"/.test(PR23.SISTEMA_V3));
+}
+
 console.log(`\n${ok} ok, ${falhas} falhas`);
 process.exit(falhas ? 1 : 0);
