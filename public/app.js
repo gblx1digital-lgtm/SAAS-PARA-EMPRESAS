@@ -749,10 +749,12 @@ function aprovacaoHtml(l) {
     return `<p class="ap-ok small"><strong>Aprovada</strong>${p.aprovadaEm ? ` em ${esc(when(p.aprovadaEm))}` : ''}: sai no envio automático, na vez dela. Mudar a mensagem ou refazer o site pede aprovação de novo.</p>
       <div class="actions"><button class="btn btn-ghost btn-sm" type="button" data-site="desaprovar">Desfazer aprovação</button></div>`;
   }
-  if (!aprovarAntes()) return '';
+  // A aprovação que você tinha dado deixou de valer porque a nota caiu (o site foi avaliado de novo, com a mesma página)
+  const perdida = p.aprovacaoPerdidaPelaNota ? `<p class="ap-erro small"><strong>A sua aprovação não vale mais:</strong> o site foi avaliado de novo e ficou abaixo do padrão (${p.qualidade && Number.isFinite(p.qualidade.minima) ? `menor nota ${esc(String(p.qualidade.minima))}` : 'nota menor que 9'}). O robô não manda site abaixo do padrão que você não viu: aprove de novo, se quiser mandar assim.</p>` : '';
+  if (!aprovarAntes() && !perdida) return '';
   const bloqueio = bloqueioAprovar(p);
   if (bloqueio) return `<p class="ap-erro small">${esc(bloqueio)}</p>`;
-  return `<div class="actions"><button class="btn btn-primary btn-sm" type="button" data-site="aprovar">Aprovar ${p.ligada ? 'site e mensagem' : 'mensagem'}</button>
+  return `${perdida}<div class="actions"><button class="btn btn-primary btn-sm" type="button" data-site="aprovar">Aprovar ${p.ligada ? 'site e mensagem' : 'mensagem'}</button>
       <span class="muted small">${p.status === 'revisao_manual' ? 'O site está em "Aguardando revisão manual" (veja por que não sai sozinho).' : 'O texto da caixa vai como está.'}</span></div>`;
 }
 

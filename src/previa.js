@@ -1165,13 +1165,44 @@ async function prepararTudo(lead, opts = {}) {
 
 const hash = (s) => crypto.createHash('sha1').update(String(s || '')).digest('hex').slice(0, 16);
 
-/** Aprovado e ainda vale (mesmo site e mesma mensagem da aprovação, site pronto). */
+/**
+ * A nota que a aprovação viu: o método, a média, a menor nota, a confirmação e a rodada da avaliação guardada. Uma
+ * avaliação nova do mesmo site (sem mudar a página: a reavaliação, o ciclo que só avalia) muda o carimbo.
+ */
+function carimboDaNota(lead) {
+  const q = (lead && lead.previa && lead.previa.qualidade) || {};
+  return hash(JSON.stringify([q.metodo || '', Number.isFinite(q.media) ? q.media : null, Number.isFinite(q.minima) ? q.minima : null, Boolean(q.confirmada), q.versao || 0, q.rodada || 0, q.rodadas || 0]));
+}
+
+/**
+ * Aprovado e ainda vale (mesmo site e mesma mensagem da aprovação, site pronto). Abaixo do padrão, a aprovação só vale
+ * para a nota que você viu ao aprovar ("Aprovar mesmo assim?"): se o site foi avaliado de novo depois dela (a mesma
+ * página, outra nota), ou se você aprovou quando ele estava no padrão e a nota caiu, a aprovação deixa de valer e o
+ * site volta para a sua aprovação. Assim o robô nunca manda um site com nota abaixo de 9 que você não viu.
+ */
 function aprovada(lead) {
   const a = lead && lead.aprovacao;
   if (!a || !lead.ia || !lead.ia.mensagem || a.mensagem !== hash(lead.ia.mensagem)) return false;
   if (!ia.pronta(lead)) return false;
-  if (ligada()) return a.versaoSite !== null && Boolean(lead.previa) && lead.previa.versaoSite === a.versaoSite && pronta(lead);
+  if (ligada()) {
+    if (!(a.versaoSite !== null && Boolean(lead.previa) && lead.previa.versaoSite === a.versaoSite && pronta(lead))) return false;
+    return noPadrao(lead) || aprovacaoDaNota(lead);
+  }
   return true;
+}
+/**
+ * A aprovação deixou de valer só pela nota (a mesma página e a mesma mensagem, mas o site está abaixo do padrão com uma
+ * nota que você não aprovou): a ficha avisa e pede a aprovação de novo.
+ */
+function aprovacaoPerdidaPelaNota(lead) {
+  const a = lead && lead.aprovacao;
+  if (!a || !ligada() || !lead.ia || !lead.ia.mensagem || a.mensagem !== hash(lead.ia.mensagem) || !lead.previa) return false;
+  return lead.previa.versaoSite === a.versaoSite && !noPadrao(lead) && !aprovacaoDaNota(lead);
+}
+/** A aprovação abaixo do padrão foi dada para a nota de agora (você viu esta nota e aprovou mesmo assim)? */
+function aprovacaoDaNota(lead) {
+  const a = lead && lead.aprovacao;
+  return Boolean(a && a.abaixo === true && a.nota === carimboDaNota(lead));
 }
 
 /** Você aprova o site e a mensagem (texto editado na tela vira a mensagem, como está). */
@@ -1194,7 +1225,11 @@ function aprovar(lead, { mensagem } = {}) {
     if (ligada() && urlPainel(lead) && !texto.includes(urlPainel(lead)) && !texto.includes(regras.TOKEN_PAINEL)) throw erro('', `A mensagem precisa ter também o link do painel, numa linha própria: ${urlPainel(lead)}`, 400);
     ia.editar(lead, texto);
   } else if (!atual) throw erro('', 'A mensagem desta empresa ainda não foi escrita.', 409);
-  lead.aprovacao = { em: new Date().toISOString(), versaoSite: ligada() ? lead.previa.versaoSite : null, mensagem: hash(lead.ia.mensagem) };
+  // A nota que você viu: abaixo do padrão, a aprovação só vale para ela (aprovada)
+  lead.aprovacao = {
+    em: new Date().toISOString(), versaoSite: ligada() ? lead.previa.versaoSite : null, mensagem: hash(lead.ia.mensagem),
+    ...(ligada() ? { nota: carimboDaNota(lead), abaixo: !noPadrao(lead) } : {})
+  };
   if (lead.refazerFotos) delete lead.refazerFotos.aprovar; // o site refeito com as fotos novas foi aprovado por você
   limparMarcasDoRobo(lead); // aprovado por você: sai dos separados
   if (lead.previa) evento(lead, 'aprovado', `Site versão ${lead.previa.versaoSite || 1} e mensagem aprovados.`);
@@ -1317,7 +1352,7 @@ function info(lead) {
     validadaEm: p.validadaEm || null, linkErro: p.linkErro || '', desativadaEm: p.desativadaEm || null,
     analise: pr.analise ? { segmento: pr.analise.segmento, publico: pr.analise.publico, dor: pr.analise.dor, acao: pr.analise.acao, posicionamento: pr.analise.posicionamento, oportunidades: pr.analise.oportunidades } : null,
     estilo: pr.direcao ? pr.direcao.estilo : '', combinacao: pj.combinacao(pr, lead),
-    aprovada: aprovada(lead), aprovadaEm: lead.aprovacao ? lead.aprovacao.em : null,
+    aprovada: aprovada(lead), aprovadaEm: lead.aprovacao ? lead.aprovacao.em : null, aprovacaoPerdidaPelaNota: aprovacaoPerdidaPelaNota(lead),
     ...(ehOdonto(lead) ? { padrao: infoPadrao(lead) } : {}),
     ...infoCriativo(lead),
     esperaMotor: esperaMotorNovo(lead),

@@ -548,6 +548,7 @@ Com o robô ligado, tudo acontece sozinho, e só sai site **Aprovado**: média 9
   - no automático: o máximo por dia do envio, de 5 a 30. De noite, o robô deixa pronto o envio do dia seguinte (é gasto antecipado, não gasto a mais).
 - Um site abaixo do padrão não ocupa vaga, e o robô não trava.
 - **Com a metodologia nova ligada,** só sai sozinho o site com a avaliação nova confirmada. A nota antiga "Aprovado" não basta, nem quando o ciclo do robô deu erro ou a cota do dia acabou.
+- **A sua aprovação vale para a nota que você viu.** Se o site é avaliado de novo sem mudar a página (a reavaliação, o ciclo que só avalia) e fica abaixo do padrão, a aprovação de antes deixa de valer: ele não sai, e a ficha avisa ("A sua aprovação não vale mais"). Aprovado de novo, vendo a nota ("Aprovar mesmo assim?"), ele sai. No padrão, a aprovação continua valendo. Assim o robô nunca manda um site com nota abaixo de 9 que você não viu.
 
 **Segunda chance** (com a metodologia nova):
 - **O que faz:** o site do motor novo que não chegou ao padrão é montado do zero, uma vez, com outra direção criativa, e passa pelo ciclo completo.
