@@ -262,7 +262,7 @@ O que a conferência não verificou conta como falha. Por isso, os sites feitos 
 - **Horário num lugar só:** o horário de funcionamento aparece uma vez, na tabela do cartão de localização (fora dele, nem nos benefícios, nem no Sobre, nem nas perguntas, nem no rodapé). Na abertura, pode aparecer só a linha "Hoje: …".
 - **Fotos:**
   - nos sites novos dos 3 nichos do motor novo, só fotos da própria empresa: primeiro as autorizadas por ela, depois as do Google ao vivo, e nenhuma foto de banco (veja [Fotos reais nos sites](#fotos-reais-nos-sites));
-  - sem foto boa, a abertura é tipográfica. Nos sites novos, o título ganha um painel com uma ilustração do ramo desenhada pelo sistema, que nunca é foto (veja [Qualidade dos sites](#qualidade-dos-sites)). Nos sites de odontologia feitos antes das fotos reais, pode entrar uma imagem ilustrativa marcada (veja **Imagens ilustrativas**);
+  - sem foto boa, a abertura é só tipográfica: nada desenhado no lugar da foto (veja [A regra absoluta: só fotos reais](#a-regra-absoluta-só-fotos-reais-nada-desenhado-no-lugar-de-foto)). Os sites feitos antes da regra podiam ter um painel com uma ilustração do ramo e, na odontologia, uma imagem ilustrativa marcada (veja **Imagens ilustrativas**);
   - nunca é usada foto de outra empresa; foto de banco de imagens, só nos sites de odontologia feitos antes das fotos reais, sempre com o selo "Imagem ilustrativa";
   - na odontologia, do Google entram só as fotos publicadas pela própria clínica, e foto de paciente ou de resultado de tratamento nunca é aprovada entre as autorizadas.
 
@@ -401,7 +401,7 @@ A metodologia nova avalia o site montado com evidências e corrige só o que fic
 - o que a conferência olha em cada nicho (abaixo).
 
 **Abertura tipográfica com ilustração:** sem foto boa, a primeira dobra é tipográfica.
-- Nos sites novos, o título ganha um painel com uma ilustração do ramo, desenhada pelo sistema: a pizza com uma fatia saindo, a tesoura com o pente e a navalha, o dente com a escova.
+- Nos sites novos (a regra das fotos reais), a abertura sem foto é só tipografia: o título grande, as informações e os grafismos da direção, sem desenho. Os sites feitos antes da regra tinham um painel com uma ilustração do ramo (a pizza, a tesoura, o dente), que saiu deles na mudança.
 - O painel usa as cores do site e o grafismo da direção ao fundo. Não é foto e não lembra o estabelecimento nem uma pessoa.
 - No celular e no tablet, o painel fica deitado acima do título; no computador, fica ao lado dele.
 - No notebook, o título e o respiro acompanham a altura da tela, para o botão principal caber na primeira tela.
