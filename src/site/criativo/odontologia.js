@@ -682,7 +682,7 @@ function pagina(lead, opts = {}) {
     abertura: { rotulo: t.abertura.rotulo, titulo: t.abertura.titulo, subtitulo: t.abertura.subtitulo },
     secundario: secundario(c, dna, { sobreFoto: ['ponta', 'revista'].includes(dobra) }),
     // Peças revistas pela avaliação de verdade: o horário de funcionamento só no cartão de localização
-    selos: TK.comPecas3(dna) ? CM.semAberto(I.selos(c)) : I.selos(c),
+    selos: TK.comPecas3(dna) ? CM.selosDaAbertura(c, { rotulo: t.abertura.rotulo, comQuadro: Boolean(c.agenda) }) : I.selos(c),
     topo: {
       nome: c.n, marca: I.logoMono(c.od.mono),
       links: (() => { let l = itens.filter(x => x.nav).map(x => [`#${x.id}`, x.nav]); if (l.length > 5) l = l.filter(([h]) => h !== '#estrutura'); return l; })(),

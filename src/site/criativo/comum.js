@@ -140,6 +140,24 @@ function semAberto(selos) {
   return /<ul class="od-selos">\s*<\/ul>/.test(r) ? '' : r;
 }
 
+/** Sem acento e em minúsculas, para comparar textos (o rótulo com o bairro). */
+const semAcento = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/**
+ * Peças 3: as etiquetas da abertura sem repetir o que ela já diz. A avaliação de verdade via as mesmas peças em todo
+ * site ("sobretítulo com bairro", "etiquetas de local"). O lugar sai quando o rótulo já fala do bairro ou da cidade; o
+ * "Agendamento online", quando o quadro dos próximos horários está na abertura (comQuadro). O CRO fica. Sem o horário
+ * de funcionamento (só no cartão de localização). Sem nada para mostrar: ''.
+ */
+function selosDaAbertura(c, { rotulo = '', comQuadro = false } = {}) {
+  const lugar = [c.l.bairro, c.l.city].filter(Boolean);
+  const rot = semAcento(rotulo);
+  const itens = [];
+  if (lugar.length && !lugar.some(x => rot.includes(semAcento(x)))) itens.push(`<li>${icone('local')}<span>${P.esc(lugar.join(', '))}</span></li>`);
+  if (c.agenda && !comQuadro) itens.push(`<li>${icone('calendario')}<span>Agendamento online</span></li>`);
+  if (c.rt && c.rt.cro) itens.push(`<li>${icone('escudo')}<span>${P.esc(c.rt.cro)}</span></li>`);
+  return itens.length ? `<ul class="od-selos">${itens.join('')}</ul>` : '';
+}
+
 /**
  * Peças revistas pela avaliação de verdade: os títulos de seção longos (TITULO_LONGO letras ou mais, sem as marcas do
  * destaque) ganham a classe c-h2-longo (src/site/criativo-pecas3.css: um pouco menores no celular, para não ocuparem 5
@@ -253,5 +271,5 @@ function nomeRevisto(html, nome, { quem = 'o cliente' } = {}) {
 module.exports = {
   PESADOS, CONVITES, FAIXAS, DIRECOES_SOBRIAS, TEXTO_NA_FOTO, aceitaTexto, ogReal, mapaReal, tonsDaPagina, tomDaDobra, classesDoHtml, miniNoTexto, fatoLinha,
   renumerar, semAberto, marcarTitulosLongos, secoesRevistas, TITULO_LONGO, OFERTA_COM_FOTO, OFERTA_SEM_FOTO, ofertaPedeFoto, desenhoDaOferta,
-  PARAGRAFO_LONGO, marcarParagrafosLongos, revisarTextos, artigoDoNome, nomeRevisto, separarVizinhas
+  PARAGRAFO_LONGO, marcarParagrafosLongos, revisarTextos, artigoDoNome, nomeRevisto, separarVizinhas, selosDaAbertura
 };

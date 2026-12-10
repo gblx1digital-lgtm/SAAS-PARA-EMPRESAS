@@ -140,3 +140,13 @@ html.v3.el-numerais:not(.st-numerado) .c-sec.t-alt :is(.c-cab > .c-num, .c-num-s
 @media (max-width: 959px) {
   html.v3 .c-gal-tira .c-gal-item { flex-basis: calc((100% - 12px) * .62); }
 }
+/* O gesto da abertura: o elemento gráfico da direção também na primeira dobra com foto (a avaliação de verdade: "a
+   abertura não tem um gesto visual próprio"; os fios e os traços apareciam só nas seções). Linhas: o bloco do texto abre
+   com o fio do alto, como as aberturas das seções, e o rótulo com um traço. Diagonais: o traço inclinado dos rótulos */
+html.v3.el-linhas .c-dobra:not(.hero-imersiva):not(.c-dobra--tipografica) .c-dobra-txt { padding-top: 22px; border-top: 1px solid var(--t-linha); }
+html.v3:is(.el-linhas, .el-diagonais) .c-dobra .c-dobra-rot { display: flex; align-items: center; gap: 12px; }
+html.v3.el-linhas .c-dobra .c-dobra-rot::before { content: ""; flex: 0 0 24px; height: 1px; background: currentColor; }
+html.v3.el-diagonais:not(.el-linhas) .c-dobra .c-dobra-rot::before { content: ""; flex: 0 0 16px; height: 2px; background: currentColor; transform: rotate(-45deg); }
+@media (min-width: 960px) {
+  html.v3.el-linhas .c-dobra .c-dobra-rot::before { flex-basis: 40px; }
+}

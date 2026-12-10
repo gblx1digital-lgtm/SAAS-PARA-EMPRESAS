@@ -745,7 +745,12 @@ A quarta clínica (8,6, menor 8) trouxe mais estas:
   - Se algo der errado ao montar a página de agendamento, ela responde com erro, como a página do site: o sistema continua de pé.
 - **O artigo do nome nas páginas da barbearia e da pizzaria** (como no site):
   - o aviso do agendamento dizia "na <nome>" mesmo para "Studio..." e agora diz "no Studio...";
-  - a mensagem de exemplo do painel de pedidos dizia "Aqui é da Forno da Nonna" e agora diz "Aqui é do Forno da Nonna". Sem o nome, dizia "Aqui é da a pizzaria".
+  - a mensagem de exemplo do painel de pedidos dizia "Aqui é da Forno da Nonna" e agora diz "Aqui é do Forno da Nonna". Sem o nome, dizia "Aqui é da a pizzaria";
+  - na versão oficial da barbearia, a página de entrar no painel e a de privacidade ("horários do Studio...", "Agendamento online do Studio...").
+
+Também antes da terceira rodada, na abertura dos sites novos (clínicas e barbearias):
+- **As etiquetas sem repetir a abertura:** o sobretítulo já dizia o bairro ("Odontologia na Savassi, BH") e a etiqueta logo abaixo repetia "Savassi, Belo Horizonte"; a etiqueta "Agendamento online" repetia o quadro dos próximos horários. Cada etiqueta sai quando repete o que a abertura já diz; o CRO fica. Era uma das "mesmas peças, na mesma ordem" que a avaliação via em todo site.
+- **O gesto da direção também na abertura com foto:** os fios e os traços da direção apareciam só nas seções. Nos sites com linhas, o texto da abertura começa com o mesmo fio das aberturas das seções, e o rótulo ganha um traço; nas diagonais, o traço inclinado dos rótulos.
 
 **Para ver as notas da IA antes de publicar uma mudança no motor:** `node scripts/avaliar-com-ia.js --sim` monta clínicas fictícias, uma depois da outra, pelo mesmo caminho do robô, com a direção da IA, a conferência, a comparação e o ciclo de qualidade com o avaliador e o corretor. Depois mostra a nota de cada uma, os critérios abaixo de 9 com o motivo e o custo.
 - Gasta créditos da IA, com limite próprio: `--limite 20` (US$), `--n 4` clínicas e `--rodadas 3`. A chave vem da variável `CHAVE_IA_GBL` (ou `ANTHROPIC_API_KEY`). Numa sessão do Claude Code na nuvem, use `CHAVE_IA_GBL` nas variáveis do ambiente: a `ANTHROPIC_API_KEY` é a do próprio Claude Code e não chega às sessões.

@@ -304,7 +304,7 @@ console.log('\n8. As peças revistas pela avaliação de verdade');
   const h = pagina.pagina(novo, { base: '' });
   const ns = numeros(h);
   check('a numeração dos títulos das seções em sequência (01, 02, 03...), sem pular', ns.length >= 4 && ns.every((n, i) => n === i + 1), ns.join(','));
-  check('a abertura sem o "Aberto agora / Fechado agora" (o horário fica só no cartão de localização)', !/od-aberto/.test(abertura(h)) && /od-selos/.test(abertura(h)) && /Horário de atendimento/i.test(h));
+  check('a abertura sem o "Aberto agora / Fechado agora" (o horário fica só no cartão de localização)', !/od-aberto/.test(abertura(h)) && /Horário de atendimento/i.test(h));
   const listas = (h.match(/class="od-mini-horas/g) || []).length;
   check('os próximos horários uma vez só, na abertura (a faixa de convite e o final sem a lista)', listas === 1 && /class="od-mini-horas/.test(abertura(h)), String(listas));
   const titulos = [...h.matchAll(/<h2 id="[^"]*" class="(c-h2[^"]*)">([\s\S]*?)<\/h2>/g)].map(m => ({ cls: m[1], n: m[2].replace(/<[^>]*>/g, '').trim().length }));
@@ -647,6 +647,20 @@ console.log('\n12. A quarta clínica da segunda rodada');
     D.criativoDe(pzn.previa.projeto).pecas === 3 && [...hn, ...hv].every(h => !/^ERRO/.test(h)) && hn.every(marcaNoTopo) && hv.every(h => !marcaNoTopo(h)) &&
     hn[0].includes(`>${monoPz}</span>`) && /<footer[\s\S]*logo-marca od-mono/.test(hn[0]),
     [...hn, ...hv].filter(h => /^ERRO/.test(h)).join(' | ') || monoPz);
+  // As etiquetas da abertura sem repetir o que ela já diz (a avaliação: "sobretítulo com bairro" e "etiquetas de local")
+  const CMe = require('../src/site/criativo/comum');
+  const ce = (o) => ({ l: { bairro: 'Savassi', city: 'Belo Horizonte' }, agenda: true, ...o });
+  const txt = (h) => [...String(h).matchAll(/<span>([^<]*)<\/span>/g)].map(x => x[1]).join(' | ');
+  check('as etiquetas da abertura: sem o lugar quando o rótulo já fala do bairro ou da cidade (sem acento), sem "Agendamento online" com o quadro dos horários, o CRO fica',
+    CMe.selosDaAbertura(ce({}), { rotulo: 'Odontologia na Savassi, BH', comQuadro: true }) === '' &&
+    txt(CMe.selosDaAbertura(ce({ rt: { cro: 'CRO-MG 12345' } }), { rotulo: 'Clínica em BELO HORIZONTE', comQuadro: true })) === 'CRO-MG 12345' &&
+    txt(CMe.selosDaAbertura(ce({}), { rotulo: 'Cuidado de família', comQuadro: true })) === 'Savassi, Belo Horizonte' &&
+    txt(CMe.selosDaAbertura(ce({ l: { bairro: 'Jardim Paulistano', city: 'São Paulo' } }), { rotulo: 'Odontologia no jardim paulistano', comQuadro: false })) === 'Agendamento online' &&
+    txt(CMe.selosDaAbertura(ce({ agenda: false }), { rotulo: '', comQuadro: false })) === 'Savassi, Belo Horizonte',
+    CMe.selosDaAbertura(ce({}), { rotulo: 'Cuidado de família', comQuadro: true }));
+  check('o CSS das peças 3: o gesto da abertura (o fio do alto e o traço do rótulo nas linhas, o traço inclinado nas diagonais)',
+    ['html.v3.el-linhas .c-dobra:not(.hero-imersiva):not(.c-dobra--tipografica) .c-dobra-txt { padding-top: 22px; border-top: 1px solid var(--t-linha); }',
+      'html.v3.el-linhas .c-dobra .c-dobra-rot::before', 'html.v3.el-diagonais:not(.el-linhas) .c-dobra .c-dobra-rot::before'].every(x => T.PECAS3.includes(x)));
   check('o tema com as peças 3: o monograma cheio também nas páginas dos pedidos', /:is\(\.pg-agendar,\.pg-painel,\.pg-pedidos\) :is\(\.logo,\.od-agq-nome\) \.logo-marca\.od-mono\{/.test(cssN));
   check('pizzaria: o painel de pedidos leva a preposição do nome ("do Forno", "de Dom"); com "da" (Pizzaria), a página de sempre; o script usa ela',
     / data-de="do"/.test(corpoDe('Forno da Vila')) && / data-de="de"/.test(corpoDe('Dom Forno')) && !/data-de=/.test(corpoDe('Pizzaria Bella Massa')) &&
