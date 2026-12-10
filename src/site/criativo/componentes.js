@@ -307,11 +307,11 @@ const OFERTAS = {
   lista: (s) => `<ol class="c-ofl">${s.itens.map((x, i) => `<li class="c-ofl-item ${rvd(i)}" data-cat="${esc(x.cat)}">
           <span class="c-ofl-n" aria-hidden="true">${dois(i + 1)}</span>
           <div class="c-ofl-corpo">${tituloItem(x)}${descItem(x)}${x.acoes}</div>
-          ${x.foto ? figura(x.foto, { cls: 'c-ofl-foto', sizes: '(min-width: 960px) 200px, 112px', max: 800, alt: '' }) : `<span class="c-ofl-ico" aria-hidden="true">${x.ico}</span>`}
+          ${x.foto ? figura(x.foto, { cls: 'c-ofl-foto', sizes: '(min-width: 960px) 200px, 112px', max: 800, alt: '' }) : s.reais ? '' : `<span class="c-ofl-ico" aria-hidden="true">${x.ico}</span>`}
         </li>`).join('')}</ol>`,
   cartoes: (s) => `<ul class="c-ofc n${Math.min(s.itens.length, 9)}">${s.itens.map((x, i) => `<li class="c-ofc-item ${x.foto ? 'com-foto' : 'sem-foto'} ${rvd(i)}" data-cat="${esc(x.cat)}">
-          ${x.foto ? figura(x.foto, { cls: 'c-ofc-foto', sizes: '(min-width: 1100px) 400px, (min-width: 640px) 46vw, 100vw', max: 800, alt: '' }) : `<span class="c-ofc-ico" aria-hidden="true">${x.ico}</span>`}
-          <div class="c-ofc-corpo">${x.foto ? `<span class="c-ofc-mini" aria-hidden="true">${x.ico}</span>` : ''}${tituloItem(x)}${descItem(x)}${x.acoes}</div>
+          ${x.foto ? figura(x.foto, { cls: 'c-ofc-foto', sizes: '(min-width: 1100px) 400px, (min-width: 640px) 46vw, 100vw', max: 800, alt: '' }) : s.reais ? '' : `<span class="c-ofc-ico" aria-hidden="true">${x.ico}</span>`}
+          <div class="c-ofc-corpo">${x.foto && !s.reais ? `<span class="c-ofc-mini" aria-hidden="true">${x.ico}</span>` : ''}${tituloItem(x)}${descItem(x)}${x.acoes}</div>
         </li>`).join('')}</ul>`,
   destaque: (s) => {
     const d = s.itens.find(x => x.destaque) || s.itens[0];
@@ -319,9 +319,9 @@ const OFERTAS = {
     return `<div class="c-ofd">
         <article class="c-ofd-principal${d.foto ? ' com-foto' : ''} rv" data-cat="${esc(d.cat)}">
           ${d.foto ? figura(d.foto, { cls: 'c-ofd-foto', sizes: '(min-width: 960px) 46vw, 100vw', max: 1200, alt: '' }) : ''}
-          <div class="c-ofd-corpo"><span class="c-ofd-ico" aria-hidden="true">${d.ico}</span>${tituloItem(d)}${descItem(d)}${d.mais ? `<p class="c-ofd-mais">${esc(d.mais)}</p>` : ''}${d.acoes}</div>
+          <div class="c-ofd-corpo">${s.reais ? '' : `<span class="c-ofd-ico" aria-hidden="true">${d.ico}</span>`}${tituloItem(d)}${descItem(d)}${d.mais ? `<p class="c-ofd-mais">${esc(d.mais)}</p>` : ''}${d.acoes}</div>
         </article>
-        <ul class="c-ofd-lista">${resto.map((x, i) => `<li class="c-ofd-item ${rvd(i)}" data-cat="${esc(x.cat)}"><span class="c-ofd-mini" aria-hidden="true">${x.ico}</span><div>${tituloItem(x)}${descItem(x)}${x.acoes}</div></li>`).join('')}</ul>
+        <ul class="c-ofd-lista">${resto.map((x, i) => `<li class="c-ofd-item ${rvd(i)}" data-cat="${esc(x.cat)}">${s.reais ? '' : `<span class="c-ofd-mini" aria-hidden="true">${x.ico}</span>`}<div>${tituloItem(x)}${descItem(x)}${x.acoes}</div></li>`).join('')}</ul>
       </div>`;
   },
   // Abas por área (o odontologia-navegador.js liga as abas; sem JavaScript, as áreas aparecem em sequência)
@@ -331,11 +331,11 @@ const OFERTAS = {
     const botoes = areas.map(a => `<button type="button" class="c-aba" id="aba-${a.n + 1}" data-aba="${a.id}"><span>${esc(a.g)}</span><small aria-hidden="true">${a.lista.length}</small></button>`).join('');
     const paineis = areas.map((a) => {
       const capa = a.lista.find(x => x.foto);
-      return `<div class="c-aba-painel" id="${a.id}">
-          ${capa ? figura(capa.foto, { cls: 'c-aba-foto', sizes: '(min-width: 960px) 46vw, 100vw', max: 1200, alt: '' }) : `<span class="c-aba-foto c-aba-sem" aria-hidden="true">${a.lista[0].ico}</span>`}
+      return `<div class="c-aba-painel${capa || !s.reais ? '' : ' sem-foto'}" id="${a.id}">
+          ${capa ? figura(capa.foto, { cls: 'c-aba-foto', sizes: '(min-width: 960px) 46vw, 100vw', max: 1200, alt: '' }) : s.reais ? '' : `<span class="c-aba-foto c-aba-sem" aria-hidden="true">${a.lista[0].ico}</span>`}
           <div class="c-aba-corpo">
             <h3 class="c-aba-tit"><span class="c-aba-n" aria-hidden="true">${dois(a.n + 1)}</span>${esc(a.g)}</h3>
-            <ul class="c-aba-itens">${a.lista.map((x, i) => `<li class="c-aba-item ${rvd(i)}"><span class="c-aba-ico" aria-hidden="true">${x.ico}</span><div>${tituloItem(x, 'h4')}${descItem(x)}${x.acoes}</div></li>`).join('')}</ul>
+            <ul class="c-aba-itens">${a.lista.map((x, i) => `<li class="c-aba-item ${rvd(i)}">${s.reais ? '' : `<span class="c-aba-ico" aria-hidden="true">${x.ico}</span>`}<div>${tituloItem(x, 'h4')}${descItem(x)}${x.acoes}</div></li>`).join('')}</ul>
           </div>
         </div>`;
     }).join('');
@@ -347,18 +347,18 @@ const OFERTAS = {
   // Carrossel com encaixe (as setas ficam no título: [data-car-nav]); a lista rola com o dedo, o mouse e o teclado
   carrossel: (s) => `<div class="c-car rv" data-car>
         <ul class="c-car-lista od-car-lista n${Math.min(s.itens.length, 9)}" tabindex="0" aria-label="${esc(s.rotuloCarrossel || 'Lista: role para o lado para ver todos')}">${s.itens.map(x => `<li class="c-car-item od-car-item ${x.foto ? 'com-foto' : 'sem-foto'}">
-          ${x.foto ? figura(x.foto, { cls: 'c-car-foto', sizes: '(min-width: 1100px) 640px, (min-width: 422px) 560px, 140vw', max: 1200, alt: '' }) : `<span class="c-car-foto c-car-sem" aria-hidden="true">${x.ico}</span>`}
+          ${x.foto ? figura(x.foto, { cls: 'c-car-foto', sizes: '(min-width: 1100px) 640px, (min-width: 422px) 560px, 140vw', max: 1200, alt: '' }) : s.reais ? '' : `<span class="c-car-foto c-car-sem" aria-hidden="true">${x.ico}</span>`}
           <div class="c-car-corpo">${tituloItem(x)}${descItem(x)}${x.acoes}</div>
         </li>`).join('')}</ul>
       </div>`,
   // Mosaico: o primeiro grande, os outros em tamanhos variados (o texto sempre numa faixa sólida, nunca sobre a foto)
   mosaico: (s) => `<ul class="c-ofm n${Math.min(s.itens.length, 9)}">${s.itens.map((x, i) => `<li class="c-ofm-item c-ofm-${(i % 5) + 1} ${x.foto ? 'com-foto' : 'sem-foto'} ${rvd(i)}" data-cat="${esc(x.cat)}">
-          ${x.foto ? figura(x.foto, { cls: 'c-ofm-foto', ...tamanhoNoMosaico(s, i), alt: '' }) : `<span class="c-ofm-ico" aria-hidden="true">${x.ico}</span>`}
+          ${x.foto ? figura(x.foto, { cls: 'c-ofm-foto', ...tamanhoNoMosaico(s, i), alt: '' }) : s.reais ? '' : `<span class="c-ofm-ico" aria-hidden="true">${x.ico}</span>`}
           <div class="c-ofm-corpo">${tituloItem(x)}${descItem(x)}${x.acoes}</div>
         </li>`).join('')}</ul>`,
   // Tabela: nome, descrição e ações em colunas, com filetes (sem fotos)
   tabela: (s) => `<div class="c-oft" role="list">${s.itens.map((x, i) => `<div class="c-oft-linha ${rvd(i, 4)}" role="listitem" data-cat="${esc(x.cat)}">
-          <span class="c-oft-ico" aria-hidden="true">${x.ico}</span>${tituloItem(x)}${descItem(x)}${x.acoes}
+          ${s.reais ? '' : `<span class="c-oft-ico" aria-hidden="true">${x.ico}</span>`}${tituloItem(x)}${descItem(x)}${x.acoes}
         </div>`).join('')}</div>`,
   // Índice: os nomes em letra grande; no computador, a foto do item em que o mouse ou o foco está aparece ao lado
   indice: (s) => {
@@ -377,7 +377,7 @@ function oferta(m, s, desenho) {
   const filtro = ['lista', 'cartoes'].includes(desenho) ? s.filtro || '' : '';
   const corpo = `${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n, lado })}
       ${filtro}
-      ${(OFERTAS[desenho] || OFERTAS.cartoes)(s)}
+      ${(OFERTAS[desenho] || OFERTAS.cartoes)(m && m.reais ? { ...s, reais: true } : s)}
       ${s.nota || ''}
       ${s.cta ? `<div class="acoes c-sec-acoes rv">${s.cta}</div>` : ''}`;
   return secao({ familia: 'oferta', desenho, tom: s.tom, id: s.id, arte: s.arte, titId: s.titId, corpo, larga: desenho === 'mosaico' });
@@ -397,6 +397,7 @@ function textoSobre(s, { grande = false } = {}) {
 function valoresSobre(s, { numerados = false } = {}) {
   const v = s.valores;
   if (!v || !v.itens.length) return '';
+  if (s.reais) numerados = true;
   const tag = v.titulo ? 'h4' : 'h3';
   return `<div class="c-valores${numerados ? ' c-valores-n' : ''}">
         ${v.titulo ? `<h3 class="c-valores-tit rv">${esc(v.titulo)}</h3>` : ''}
@@ -423,8 +424,9 @@ const SOBRES = {
       </div>
       ${valoresSobre(s, { numerados: true })}`,
   // Peças revistas: o arquivo pela moldura em pé (4:5), que recorta a foto deitada pela altura e ficava esticada
-  colagem: (s) => `<div class="c-sobre-col">
-        <div class="c-sobre-col-midia">${s.foto ? figura(s.foto, { cls: 'c-sobre-foto rv', sizes: s.pecas ? `(min-width: 960px) ${vwNaMoldura(s.foto, 42, 4 / 5)}, ${vwNaMoldura(s.foto, 92, 4 / 5)}` : '(min-width: 960px) 50vw, 100vw', max: 1200 }) : ''}<span class="c-sobre-bloco" aria-hidden="true"></span>${s.lado || ''}</div>
+  // Com a regra das fotos reais (s.reais), sem foto: nem a coluna da foto nem o bloco de cor que ficava atrás dela
+  colagem: (s) => `<div class="c-sobre-col${s.reais && !s.foto && !s.lado ? ' so-texto' : ''}">
+        ${s.reais && !s.foto && !s.lado ? '' : `<div class="c-sobre-col-midia">${s.foto ? figura(s.foto, { cls: 'c-sobre-foto rv', sizes: s.pecas ? `(min-width: 960px) ${vwNaMoldura(s.foto, 42, 4 / 5)}, ${vwNaMoldura(s.foto, 92, 4 / 5)}` : '(min-width: 960px) 50vw, 100vw', max: 1200 }) : ''}${s.reais && !s.foto ? '' : '<span class="c-sobre-bloco" aria-hidden="true"></span>'}${s.lado || ''}</div>`}
         <div class="c-sobre-txt">${textoSobre(s)}${acoesSobre(s)}</div>
       </div>
       ${valoresSobre(s)}`,
@@ -452,7 +454,7 @@ const SOBRES = {
       </div>
       ${valoresSobre(s)}`
 };
-const sobre = (m, s, desenho) => secao({ familia: 'sobre', desenho, tom: s.tom, id: s.id, arte: s.arte, titId: s.titId, corpo: (SOBRES[desenho] || SOBRES.lado)(s), larga: desenho === 'faixa' });
+const sobre = (m, s, desenho) => secao({ familia: 'sobre', desenho, tom: s.tom, id: s.id, arte: s.arte, titId: s.titId, corpo: (SOBRES[desenho] || SOBRES.lado)(m && m.reais ? { ...s, reais: true } : s), larga: desenho === 'faixa' });
 
 // ─── Como funciona (processo) ─────────────────────────────────────────────────
 /** s: { cab, itens [{ ico, titulo, texto, href, rotulo }], foto, cta }. */
@@ -463,23 +465,23 @@ const PROCESSOS = {
         <ol class="c-proc-lista">${s.itens.map((x, i) => `<li class="${rvd(i, 4)}"><span class="c-proc-n" aria-hidden="true">${dois(i + 1)}</span><div><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</div></li>`).join('')}</ol>
       </div>`,
   linha_tempo: (m, s) => `${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n, cls: 'c-cab-centro' })}
-      <ol class="c-tempo">${s.itens.map((x, i) => `<li class="${rvd(i, 2)}"><span class="c-tempo-marca" aria-hidden="true">${x.ico}</span><div class="c-tempo-corpo"><span class="c-tempo-n" aria-hidden="true">${dois(i + 1)}</span><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</div></li>`).join('')}</ol>
+      <ol class="c-tempo">${s.itens.map((x, i) => `<li class="${rvd(i, 2)}"><span class="c-tempo-marca" aria-hidden="true">${s.reais ? `<span class="c-marca-n">${dois(i + 1)}</span>` : x.ico}</span><div class="c-tempo-corpo"><span class="c-tempo-n" aria-hidden="true">${dois(i + 1)}</span><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</div></li>`).join('')}</ol>
       ${s.cta ? `<div class="acoes c-sec-acoes rv">${s.cta}</div>` : ''}`,
   cartoes: (m, s) => `<div class="c-proc-cart${s.foto ? ' com-foto' : ''}">
         ${s.foto ? figura(s.foto, { cls: 'c-proc-foto rv', sizes: '(min-width: 960px) 40vw, 100vw', max: 1200, paralaxe: s.paralaxe }) : ''}
         <div class="c-proc-corpo">
           ${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n })}
-          <ul class="c-proc-cartoes n${s.itens.length}">${s.itens.map((x, i) => `<li class="${rvd(i, 4)}"><span class="c-proc-ico" aria-hidden="true">${x.ico}</span><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</li>`).join('')}</ul>
+          <ul class="c-proc-cartoes n${s.itens.length}">${s.itens.map((x, i) => `<li class="${rvd(i, 4)}"><span class="c-proc-ico${s.reais ? ' c-proc-num' : ''}" aria-hidden="true">${s.reais ? dois(i + 1) : x.ico}</span><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</li>`).join('')}</ul>
         </div>
       </div>`,
   faixa: (m, s) => `${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n })}
       <div class="c-proc-faixa${s.foto ? ' com-foto' : ''}">
         ${s.foto ? figura(s.foto, { cls: 'c-proc-foto rv', sizes: '(min-width: 960px) 34vw, 100vw', max: 1200 }) : ''}
-        <ol class="c-proc-passos n${s.itens.length}">${s.itens.map((x, i) => `<li class="${rvd(i, 4)}"><span class="c-proc-ico" aria-hidden="true">${x.ico}</span><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</li>`).join('')}</ol>
+        <ol class="c-proc-passos n${s.itens.length}">${s.itens.map((x, i) => `<li class="${rvd(i, 4)}"><span class="c-proc-ico${s.reais ? ' c-proc-num' : ''}" aria-hidden="true">${s.reais ? dois(i + 1) : x.ico}</span><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</li>`).join('')}</ol>
       </div>
       ${s.cta ? `<div class="acoes c-sec-acoes rv">${s.cta}</div>` : ''}`
 };
-const processo = (m, s, desenho) => secao({ familia: 'processo', desenho, tom: s.tom, id: s.id, arte: s.arte, titId: s.titId, corpo: (PROCESSOS[desenho] || PROCESSOS.cartoes)(m, s) });
+const processo = (m, s, desenho) => secao({ familia: 'processo', desenho, tom: s.tom, id: s.id, arte: s.arte, titId: s.titId, corpo: (PROCESSOS[desenho] || PROCESSOS.cartoes)(m, m && m.reais ? { ...s, reais: true } : s) });
 
 // ─── Equipe ───────────────────────────────────────────────────────────────────
 /**
@@ -487,17 +489,17 @@ const processo = (m, s, desenho) => secao({ familia: 'processo', desenho, tom: s
  * Sem foto inventada: quem não tem retrato autorizado aparece só em tipografia.
  */
 const corpoMembro = (x) => `<h3 class="c-membro-nome">${esc(x.nome)}${x.etq || ''}</h3><p class="c-membro-cargo">${x.cargo}</p>${x.desc ? `<p class="c-membro-desc">${esc(x.desc)}</p>` : ''}${x.acao}`;
-const retrato = (x, sizes) => (x.foto ? figura(x.foto, { cls: 'c-membro-foto', sizes }) : `<div class="c-membro-foto c-membro-tipo" aria-hidden="true"><span>${esc(x.iniciais)}</span></div>`);
+const retrato = (x, sizes, reais = false) => (x.foto ? figura(x.foto, { cls: 'c-membro-foto', sizes }) : reais ? '' : `<div class="c-membro-foto c-membro-tipo" aria-hidden="true"><span>${esc(x.iniciais)}</span></div>`);
 const EQUIPES = {
   placas: (s) => `<ul class="c-eq-placas n${Math.min(s.membros.length, 4)}">${s.membros.map((x, i) => `<li class="c-membro ${rvd(i)}">${x.foto ? retrato(x, '(min-width: 960px) 30vw, 100vw') : `<span class="c-membro-n" aria-hidden="true">${dois(i + 1)}</span>`}${corpoMembro(x)}</li>`).join('')}</ul>`,
-  retratos: (s) => `<ul class="c-eq-retratos n${Math.min(s.membros.length, 4)}">${s.membros.map((x, i) => `<li class="c-membro ${rvd(i)}">${retrato(x, '(min-width: 960px) 25vw, 50vw')}<div class="c-membro-corpo">${corpoMembro(x)}</div></li>`).join('')}</ul>`,
+  retratos: (s) => `<ul class="c-eq-retratos n${Math.min(s.membros.length, 4)}">${s.membros.map((x, i) => `<li class="c-membro${x.foto || !s.reais ? '' : ' sem-foto'} ${rvd(i)}">${retrato(x, '(min-width: 960px) 25vw, 50vw', s.reais)}<div class="c-membro-corpo">${corpoMembro(x)}</div></li>`).join('')}</ul>`,
   lista: (s) => `<ol class="c-eq-lista">${s.membros.map((x, i) => `<li class="c-membro ${rvd(i)}"><span class="c-membro-n" aria-hidden="true">${dois(i + 1)}</span><div class="c-membro-corpo">${corpoMembro(x)}</div>${x.foto ? retrato(x, '160px') : ''}</li>`).join('')}</ol>`,
-  horizontais: (s) => `<ul class="c-eq-horiz">${s.membros.map((x, i) => `<li class="c-membro ${rvd(i)}">${retrato(x, '(min-width: 960px) 240px, 40vw')}<div class="c-membro-corpo">${corpoMembro(x)}</div></li>`).join('')}</ul>`
+  horizontais: (s) => `<ul class="c-eq-horiz">${s.membros.map((x, i) => `<li class="c-membro${x.foto || !s.reais ? '' : ' sem-foto'} ${rvd(i)}">${retrato(x, '(min-width: 960px) 240px, 40vw', s.reais)}<div class="c-membro-corpo">${corpoMembro(x)}</div></li>`).join('')}</ul>`
 };
 const equipe = (m, s, desenho) => secao({
   familia: 'equipe', desenho, tom: s.tom, id: s.id, arte: s.arte, titId: s.titId,
   corpo: `${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n })}
-      ${(EQUIPES[desenho] || EQUIPES.placas)(s)}
+      ${(EQUIPES[desenho] || EQUIPES.placas)(m && m.reais ? { ...s, reais: true } : s)}
       ${s.nota || ''}`
 });
 
@@ -519,7 +521,7 @@ const galeria = (m, s, desenho) => secao({
 
 // ─── Convite (agendar, pedir, reservar) ───────────────────────────────────────
 /** s: { cab { rotulo, titulo, texto }, passos [[icone, titulo, texto]], horas (html), acoes (html) }. */
-const passosConvite = (m, s) => (s.passos.length ? `<ol class="c-conv-passos">${s.passos.map(([ico, tit, txt]) => `<li><span class="c-conv-ico" aria-hidden="true">${m.ic(ico)}</span><span><strong>${esc(tit)}</strong><small>${esc(txt)}</small></span></li>`).join('')}</ol>` : '');
+const passosConvite = (m, s) => (s.passos.length ? `<ol class="c-conv-passos">${s.passos.map(([ico, tit, txt], i) => `<li><span class="c-conv-ico${m.reais ? ' c-conv-num' : ''}" aria-hidden="true">${m.reais ? dois(i + 1) : m.ic(ico)}</span><span><strong>${esc(tit)}</strong><small>${esc(txt)}</small></span></li>`).join('')}</ol>` : '');
 const textoConvite = (s, { enorme = false } = {}) => `${s.cab.rotulo ? `<p class="c-rot">${esc(s.cab.rotulo)}</p>` : ''}
           <h2 id="${esc(s.titId)}" class="c-h2${enorme ? ' c-h2-enorme' : ''}">${comDestaque(s.cab.titulo)}</h2>
           ${s.cab.texto ? `<p class="c-conv-txt">${esc(s.cab.texto)}</p>` : ''}`;

@@ -659,6 +659,8 @@ function pagina(lead, opts = {}) {
   const infoDobra = [lugar ? `${icone('local')}<span>${esc(lugar)}</span>` : '', c.telefone ? `${icone('telefone')}<span>${esc(c.telefone)}</span>` : '', c.agenda ? `${icone('calendario')}<span>Agendamento online, a qualquer hora</span>` : ''].filter(Boolean);
   const m = {
     ic: icone,
+    // A regra das fotos reais (dna.reais): nada desenhado no lugar de foto nas peças (src/site/criativo/componentes.js)
+    reais: TK.comReais(dna),
     cta: { href: ctaHref, texto: t.abertura.cta },
     abertura: { rotulo: t.abertura.rotulo, titulo: t.abertura.titulo, subtitulo: t.abertura.subtitulo },
     secundario: secundario(c, dna, { sobreFoto: ['ponta', 'revista'].includes(dobra) }),

@@ -361,7 +361,9 @@ function acoesQualidadeHtml(l, p) {
       <div class="actions">${botao('ciclo', 'btn-primary', corrigir)}<span class="muted small">até ${m.rodadas} rodada${m.rodadas > 1 ? 's' : ''} (cerca de US$ 0,50 cada)</span></div>
       <div class="actions qualidade-focos">${FOCOS_ORDEM.map(a => botao(a, 'btn-ghost', corrigir)).join('')}${botao('reavaliar', 'btn-ghost', reavaliar)}</div>
       ${corrigir && !reavaliar ? `<p class="muted small">${esc(corrigir)}</p>` : ''}
-      ${m.reconferir ? '<p class="small"><strong>Esta nota veio de uma conferência com erro do sistema, já corrigido</strong> (o crédito das fotos do Google e o bloco do endereço). Clique em Avaliar e corrigir para avaliar de novo agora. Com o robô ligado, ele faz isso sozinho.</p>'
+      ${m.reconferir && m.reconferirMotivo === 'pedidos' ? '<p class="small"><strong>Este site ganhou os pedidos online</strong> (cardápio com carrinho, finalização, acompanhamento e painel de pedidos). A nota é de antes deles: clique em Avaliar e corrigir para avaliar de novo agora. Com o robô ligado, ele faz isso sozinho, antes de qualquer envio.</p>'
+        : m.reconferir && m.reconferirMotivo === 'fotos' ? '<p class="small"><strong>Este site segue agora a regra das fotos reais</strong>: nada desenhado no lugar de foto (sem a ilustração da abertura, sem quadro com as iniciais e sem ícone grande no lugar da foto de um item). A nota é de antes: clique em Avaliar e corrigir para avaliar de novo agora. Com o robô ligado, ele faz isso sozinho, antes de qualquer envio.</p>'
+        : m.reconferir ? '<p class="small"><strong>Esta nota veio de uma conferência com erro do sistema, já corrigido</strong> (o crédito das fotos do Google e o bloco do endereço). Clique em Avaliar e corrigir para avaliar de novo agora. Com o robô ligado, ele faz isso sozinho.</p>'
         : m.esperaRobo ? '<p class="muted small">Com o robô ligado, ele passa este site pelo ciclo antes de ele poder sair sozinho.</p>' : ''}
     </div>`;
 }
@@ -747,10 +749,12 @@ function aprovacaoHtml(l) {
     return `<p class="ap-ok small"><strong>Aprovada</strong>${p.aprovadaEm ? ` em ${esc(when(p.aprovadaEm))}` : ''}: sai no envio automático, na vez dela. Mudar a mensagem ou refazer o site pede aprovação de novo.</p>
       <div class="actions"><button class="btn btn-ghost btn-sm" type="button" data-site="desaprovar">Desfazer aprovação</button></div>`;
   }
-  if (!aprovarAntes()) return '';
+  // A aprovação que você tinha dado deixou de valer porque a nota caiu (o site foi avaliado de novo, com a mesma página)
+  const perdida = p.aprovacaoPerdidaPelaNota ? `<p class="ap-erro small"><strong>A sua aprovação não vale mais:</strong> o site foi avaliado de novo e ficou abaixo do padrão (${p.qualidade && Number.isFinite(p.qualidade.minima) ? `menor nota ${esc(String(p.qualidade.minima))}` : 'nota menor que 9'}). O robô não manda site abaixo do padrão que você não viu: aprove de novo, se quiser mandar assim.</p>` : '';
+  if (!aprovarAntes() && !perdida) return '';
   const bloqueio = bloqueioAprovar(p);
   if (bloqueio) return `<p class="ap-erro small">${esc(bloqueio)}</p>`;
-  return `<div class="actions"><button class="btn btn-primary btn-sm" type="button" data-site="aprovar">Aprovar ${p.ligada ? 'site e mensagem' : 'mensagem'}</button>
+  return `${perdida}<div class="actions"><button class="btn btn-primary btn-sm" type="button" data-site="aprovar">Aprovar ${p.ligada ? 'site e mensagem' : 'mensagem'}</button>
       <span class="muted small">${p.status === 'revisao_manual' ? 'O site está em "Aguardando revisão manual" (veja por que não sai sozinho).' : 'O texto da caixa vai como está.'}</span></div>`;
 }
 

@@ -1,0 +1,32 @@
+/* Pizzaria com os pedidos online (a marca dos pedidos no DNA): a seção do pedido online (os passos e o
+   acompanhamento das etapas, de exemplo) e o "Pedir" de cada item do cardápio. Usa os tons da seção (--t-*) e as peças
+   do motor novo (criativo.css). Só os sites com os pedidos online carregam este arquivo. */
+
+/* O acompanhamento de exemplo, ao lado (ou embaixo) dos passos do pedido */
+.v3 .c-pz-acomp { padding: clamp(20px, 3vw, 30px); border: 1px solid var(--t-linha); border-radius: var(--c-raio); background: color-mix(in srgb, var(--t-tinta) 6%, transparent); text-align: left; }
+.v3 .c-pz-acomp-tit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 18px; color: var(--t-tinta); font-weight: 700; }
+.v3 .c-pz-acomp-tit .ico { width: 20px; height: 20px; color: var(--t-destaque); }
+.v3 .c-pz-acomp-tit .etq { margin-left: auto; }
+.v3 .c-pz-etapas { position: relative; display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.v3 .c-pz-etapas li { position: relative; display: flex; align-items: center; gap: 12px; color: var(--t-tinta2); font-size: .95rem; }
+.v3 .c-pz-etapas li::before { content: ""; position: absolute; left: 12px; top: 26px; height: calc(100% - 8px); width: 2px; background: var(--t-linha); }
+.v3 .c-pz-etapas li:last-child::before { display: none; }
+.v3 .c-pz-etapas li.is-feito::before { background: var(--t-destaque); }
+.v3 .c-pz-et-marca { position: relative; z-index: 1; display: grid; place-items: center; width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%; border: 2px solid var(--t-linha); background: var(--t-fundo); color: var(--t-sobre-btn); }
+.v3 .c-pz-et-marca .ico { width: 14px; height: 14px; stroke-width: 2.6; }
+.v3 .c-pz-etapas li.is-feito { color: var(--t-tinta); font-weight: 600; }
+.v3 .c-pz-etapas li.is-feito .c-pz-et-marca { border-color: var(--t-btn); background: var(--t-btn); }
+.v3 .c-pz-etapas li.is-atual { color: var(--t-tinta); font-weight: 700; }
+.v3 .c-pz-etapas li.is-atual .c-pz-et-marca { border-color: var(--t-destaque); box-shadow: 0 0 0 5px color-mix(in srgb, var(--t-destaque) 22%, transparent); }
+.v3 .c-pz-acomp-nota { margin: 18px 0 0; color: var(--t-tinta2); font-size: .88rem; line-height: 1.5; }
+.v3 .c-conv-cartao > .c-conv-horas > .c-pz-acomp, .v3 .c-conv-tipo > .c-conv-horas > .c-pz-acomp { max-width: 560px; }
+.v3 .c-conv-div-b > .c-pz-acomp { margin-top: 24px; }
+
+/* O "Pedir" de cada sabor do cardápio do site (abre o cardápio do pedido já nele) */
+.v3 .c-pz-pedir { margin-top: 10px; }
+.v3 .c-pz-pedir .od-agendar { min-height: 44px; }
+@media (min-width: 960px) {
+  .v3 .c-oft .c-pz-pedir { margin-top: 6px; }
+  .v3 .c-ofl-item .c-pz-pedir { margin-top: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .v3 .c-pz-etapas li.is-atual .c-pz-et-marca { box-shadow: none; } }

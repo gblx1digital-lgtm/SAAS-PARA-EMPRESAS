@@ -40,6 +40,7 @@ Antes de apagar, o sistema grava uma cópia em `backup/` (na pasta de dados). As
 - **Mensagem de prospecção na ficha**: a IA escreve a mensagem da empresa; você edita se quiser e abre o WhatsApp com ela pronta.
 - **Site de demonstração feito pela IA para cada empresa**: a IA monta um site completo, com a cara da empresa. O sistema confere o site no navegador (celular, tablet e computador) e a IA dá nota de 0 a 10 em 10 critérios e escreve a mensagem com o link. Você aprova cada empresa antes do envio, vê quem abriu e exporta o site quando a empresa fechar.
 - **Barbearias e consultórios de odontologia** ganham agendamento online no próprio site e um painel separado para o dono (veja [Barbearias](#barbearias-agendamento-online-e-painel-do-dono) e [Odontologia](#odontologia-site-agendamento-de-consultas-e-painel-do-consultório)).
+- **Pizzarias** ganham pedido online no próprio site: cardápio com carrinho, pizza meio a meio, borda e adicionais, finalização com entrega ou retirada, acompanhamento pelo código e um painel de pedidos separado (veja [Pizzarias](#pizzarias-pedidos-online-e-painel-de-pedidos)).
 - O botão **WhatsApp** de cada empresa abre a conversa para você escrever do seu jeito (e tira a empresa do envio automático).
 
 ## Publicar no Railway (cerca de 10 minutos)
@@ -261,7 +262,7 @@ O que a conferência não verificou conta como falha. Por isso, os sites feitos 
 - **Horário num lugar só:** o horário de funcionamento aparece uma vez, na tabela do cartão de localização (fora dele, nem nos benefícios, nem no Sobre, nem nas perguntas, nem no rodapé). Na abertura, pode aparecer só a linha "Hoje: …".
 - **Fotos:**
   - nos sites novos dos 3 nichos do motor novo, só fotos da própria empresa: primeiro as autorizadas por ela, depois as do Google ao vivo, e nenhuma foto de banco (veja [Fotos reais nos sites](#fotos-reais-nos-sites));
-  - sem foto boa, a abertura é tipográfica. Nos sites novos, o título ganha um painel com uma ilustração do ramo desenhada pelo sistema, que nunca é foto (veja [Qualidade dos sites](#qualidade-dos-sites)). Nos sites de odontologia feitos antes das fotos reais, pode entrar uma imagem ilustrativa marcada (veja **Imagens ilustrativas**);
+  - sem foto boa, a abertura é só tipográfica: nada desenhado no lugar da foto (veja [A regra absoluta: só fotos reais](#a-regra-absoluta-só-fotos-reais-nada-desenhado-no-lugar-de-foto)). Os sites feitos antes da regra podiam ter um painel com uma ilustração do ramo e, na odontologia, uma imagem ilustrativa marcada (veja **Imagens ilustrativas**);
   - nunca é usada foto de outra empresa; foto de banco de imagens, só nos sites de odontologia feitos antes das fotos reais, sempre com o selo "Imagem ilustrativa";
   - na odontologia, do Google entram só as fotos publicadas pela própria clínica, e foto de paciente ou de resultado de tratamento nunca é aprovada entre as autorizadas.
 
@@ -360,7 +361,7 @@ A conferência no navegador junta as evidências que a nota e a liberação usam
 - os estados depois do clique: menu aberto, formulário com erro e preenchido, janela da demonstração, pergunta aberta, foto ampliada, carrossel e abas.
 
 **Testes de uso** (em 390 e 1440 px; os que o site não tem contam como "não se aplica"):
-- **essenciais:** menu e os links dele (chegam na seção), botão principal, barra do celular, janela da demonstração, formulário (o pedido, na pizzaria), agendamento, painel e o site com o movimento reduzido. Um essencial que falha é erro técnico: o site fica **Reprovado** até ser refeito;
+- **essenciais:** menu e os links dele (chegam na seção), botão principal, barra do celular, janela da demonstração, formulário (o pedido, na pizzaria sem os pedidos online), agendamento, painel, o pedido online e o painel de pedidos (na pizzaria) e o site com o movimento reduzido. Um essencial que falha é erro técnico: o site fica **Reprovado** até ser refeito;
 - **secundários:** botão flutuante, filtro do catálogo, fotos ampliadas, perguntas, mapa, carrossel e abas. Um que falha deixa **funcionalidades** com no máximo 9; dois, com no máximo 8.
 
 **Fluidez e desempenho** (celular de 390 px com o processador 4 vezes mais lento e rede 4G):
@@ -400,7 +401,7 @@ A metodologia nova avalia o site montado com evidências e corrige só o que fic
 - o que a conferência olha em cada nicho (abaixo).
 
 **Abertura tipográfica com ilustração:** sem foto boa, a primeira dobra é tipográfica.
-- Nos sites novos, o título ganha um painel com uma ilustração do ramo, desenhada pelo sistema: a pizza com uma fatia saindo, a tesoura com o pente e a navalha, o dente com a escova.
+- Nos sites novos (a regra das fotos reais), a abertura sem foto é só tipografia: o título grande, as informações e os grafismos da direção, sem desenho. Os sites feitos antes da regra tinham um painel com uma ilustração do ramo (a pizza, a tesoura, o dente), que saiu deles na mudança.
 - O painel usa as cores do site e o grafismo da direção ao fundo. Não é foto e não lembra o estabelecimento nem uma pessoa.
 - No celular e no tablet, o painel fica deitado acima do título; no computador, fica ao lado dele.
 - No notebook, o título e o respiro acompanham a altura da tela, para o botão principal caber na primeira tela.
@@ -442,7 +443,7 @@ A metodologia nova avalia o site montado com evidências e corrige só o que fic
 **O que a conferência olha em cada nicho** (no potencial comercial). O padrão é de qualidade, não de aparência: cada empresa continua com um site exclusivo.
 - **Odontologia:** confiança (o CRO quando a ficha tem, nenhuma promessa de resultado, o selo "Imagem ilustrativa"), tratamentos claros e o agendamento à vista e funcionando.
 - **Barbearia:** agendamento rápido (serviço, profissional e horário), a equipe, o estilo do lugar e o painel do dono.
-- **Pizzaria:** cardápio claro e sem preço inventado, o pedido pelo WhatsApp com o formulário e os horários e a entrega iguais aos da ficha.
+- **Pizzaria:** cardápio claro e sem preço inventado no site (no cardápio do pedido online, os preços de exemplo marcados), o pedido online funcionando de ponta a ponta nas capturas (a pizza montada, o carrinho, a finalização, a confirmação com o código e o painel de pedidos) e os horários e a entrega iguais aos da ficha. Nas pizzarias feitas antes dos pedidos online, o pedido pelo WhatsApp com o formulário.
 
 **Corretor:** devolve um plano por critério (causa → ação) e operações pontuais, nunca um projeto novo.
 
@@ -547,6 +548,7 @@ Com o robô ligado, tudo acontece sozinho, e só sai site **Aprovado**: média 9
   - no automático: o máximo por dia do envio, de 5 a 30. De noite, o robô deixa pronto o envio do dia seguinte (é gasto antecipado, não gasto a mais).
 - Um site abaixo do padrão não ocupa vaga, e o robô não trava.
 - **Com a metodologia nova ligada,** só sai sozinho o site com a avaliação nova confirmada. A nota antiga "Aprovado" não basta, nem quando o ciclo do robô deu erro ou a cota do dia acabou.
+- **A sua aprovação vale para a nota que você viu.** Se o site é avaliado de novo sem mudar a página (a reavaliação, o ciclo que só avalia) e fica abaixo do padrão, a aprovação de antes deixa de valer: ele não sai, e a ficha avisa ("A sua aprovação não vale mais"). Aprovado de novo, vendo a nota ("Aprovar mesmo assim?"), ele sai. No padrão, a aprovação continua valendo. Assim o robô nunca manda um site com nota abaixo de 9 que você não viu.
 
 **Segunda chance** (com a metodologia nova):
 - **O que faz:** o site do motor novo que não chegou ao padrão é montado do zero, uma vez, com outra direção criativa, e passa pelo ciclo completo.
@@ -663,8 +665,8 @@ Nos 3 nichos (odontologia, barbearia e pizzaria), cada site novo sai com uma **d
 - **Odontologia:** o agendamento ao longo da página com os próximos horários (só na demonstração), os tratamentos com **Conhecer**, a equipe com o CRO e a versão oficial.
 - **Barbearia:** o agendamento, o painel do dono, a equipe e a mensagem com os 2 links.
 - **Pizzaria:**
-  - o cardápio: sabores da ficha ou marcados como "exemplo", sem preço;
-  - o pedido pelo WhatsApp, com o formulário. Se a ficha diz que a pizzaria não entrega, o site não fala em entrega (nem em retirada, quando ela também não faz);
+  - o cardápio: sabores da ficha ou marcados como "exemplo", sem preço no site, cada um com o **Pedir**;
+  - o pedido online (veja [Pizzarias](#pizzarias-pedidos-online-e-painel-de-pedidos)): os convites levam ao cardápio com o carrinho, e a seção do pedido mostra os passos e as etapas que o cliente acompanha. Se a ficha diz que a pizzaria não entrega, o site e a finalização não falam em entrega (nem em retirada, quando ela também não faz);
   - os horários e a localização;
   - sem fotos boas, a primeira dobra é tipográfica (não há banco de imagens de pizzaria).
 
@@ -846,7 +848,7 @@ O que é de estrutura o sistema corrige sozinho e confere de novo, sem gastar IA
 
 Sem foto boa da clínica, o site usa o **banco de imagens ilustrativas** que já vem no sistema: 37 fotos do Pexels (uso comercial liberado, sem custo), escolhidas e conferidas uma a uma, em `src/site/ilustrativas/odontologia/`. Nenhuma visita ao site chama o Pexels.
 
-**Nos sites novos, com as fotos reais** (veja [Fotos reais nos sites](#fotos-reais-nos-sites)), o banco não entra: sem foto boa da clínica, os momentos e os tratamentos ficam com ícones e tipografia. O robô refaz as demonstrações ainda não enviadas que usam o banco. As regras abaixo valem para os sites feitos antes:
+**Nos sites novos, com as fotos reais** (veja [Fotos reais nos sites](#fotos-reais-nos-sites)), o banco não entra: sem foto boa da clínica, os momentos e os tratamentos ficam só com tipografia. O robô refaz as demonstrações ainda não enviadas que usam o banco. As regras abaixo valem para os sites feitos antes:
 - **Sempre com o selo "Imagem ilustrativa"** no canto da foto. O rodapé avisa: "Imagens ilustrativas: banco Pexels. Elas não mostram o consultório, a equipe nem resultados de tratamento."
 - **Onde nunca aparecem:** no lugar do dentista ou da equipe, na galeria **Estrutura** e como resultado de tratamento. Os cartões de estética (clareamento, lentes, facetas) só mostram objetos, como a escala de cor. Quando a empresa tem o nome de um dentista, nenhuma ilustrativa mostra um profissional, para ninguém achar que é ele.
 - **Ficaram de fora na escolha:** antes e depois, boca aberta de perto, procedimento, marca e texto na foto.
@@ -917,6 +919,54 @@ Quando o consultório fecha e manda fotos, envie pela ficha, no quadro **Versão
 - **O .zip** leva só as fotos usadas, e o LEIA-ME registra quantas são, a data da autorização e como remover.
 - **Remover:** o botão **Remover** de cada foto apaga os arquivos e registra no histórico. Exporte o .zip de novo para o site ficar sem ela.
 - **Recusas:** sem a autorização; arquivo que não é JPEG nem PNG de verdade (inclusive HEIC); acima de 12 MB; menor que 600 px ou acima de 25 megapixels; PNG com transparência; e a 10ª foto do consultório.
+
+## Pizzarias: pedidos online e painel de pedidos
+
+Nos sites novos de **pizzaria** (a marca dos pedidos no DNA), o botão principal **Fazer meu pedido** abre o cardápio do pedido online, e não o WhatsApp. O mesmo vale para os convites ao longo da página, a barra do celular e o **Pedir** de cada sabor do cardápio do site. O WhatsApp fica para dúvidas.
+
+Muda o seguinte no site:
+- a seção do pedido vira **Pedido online**: os passos (escolher no cardápio, montar do seu jeito, entrega ou retirada) e, ao lado, as etapas que o cliente acompanha pelo código (marcadas como exemplo);
+- os textos que mandavam pedir pelo WhatsApp (da IA ou do projeto padrão) viram os do pedido online; os de dúvidas no WhatsApp ficam;
+- o site não mostra preço (os preços de exemplo ficam no cardápio do pedido, marcados);
+- o painel de pedidos **não aparece no site**: ele é o segundo link da mensagem.
+
+**Páginas** (o endereço do site e mais):
+
+| Página | O que tem |
+|---|---|
+| `/cardapio` | **Cardápio:** busca, categorias (combos, pizzas salgadas e doces, bebidas...), "a partir de" em cada item, "Aberto agora" ou quando abre, as formas de receber, a taxa e o pedido mínimo.<br>**Montar a pizza:** tamanho (fatias e quantos sabores), meio a meio (até 2 ou 3 sabores, com a regra de cobrança à vista), massa, borda recheada, adicionais, ingredientes que dá para tirar, observação e quantidade, com o preço na hora.<br>**Carrinho:** ao lado no computador; no celular, a barra fixa embaixo abre o carrinho. Quantidade, editar, remover, cupom, subtotal e total. Fica guardado no aparelho por 3 dias. |
+| `/finalizar` | **4 etapas:** como receber (entrega com o endereço e o bairro atendido, retirada ou comer no local, só o que a ficha diz), seus dados (nome e WhatsApp), pagamento (na entrega, na retirada ou no local; troco para o dinheiro) e revisão, com "Alterar" em cada item. |
+| `/acompanhar` | **O pedido feito:** número, código para acompanhar, as etapas (recebido, confirmado, em preparação, saiu para entrega ou pronto, entregue), os itens e as contas. A tela muda sozinha quando a pizzaria avança no painel. Dá para cancelar enquanto a pizzaria não confirmou.<br>**Meus pedidos:** os deste aparelho e a consulta pelo código e pelo WhatsApp. |
+| `/painel` | **Início:** os números do dia, os novos pedidos (confirmar ou recusar) e os em andamento.<br>**Pedidos:** em aberto (novos, em preparação, prontos e a caminho), concluídos e cancelados; a próxima etapa, detalhes, pagamento recebido, cancelar com motivo e a mensagem pronta para avisar o cliente.<br>**Cadastros:** cardápio (produtos, preços por tamanho, ingredientes, disponível ou não, categorias), tamanhos e opções (massas, bordas, adicionais e a cobrança pelo sabor mais caro ou pela média), combos e cupons, entrega e pagamento (bairros e taxas, pedido mínimo, entrega grátis, formas de pagamento, confirmação manual ou automática e o tempo médio, que só aparece se preenchido) e horários, com **Pausar pedidos**.<br>**Vendas:** 7 ou 30 dias, com o previsto, o confirmado e o recebido separados, o ticket médio e os mais pedidos. |
+
+**As regras do preço** ficam num motor só (`src/pedidos/motor.js`), o mesmo da tela e do envio:
+- a pizza de mais de um sabor custa o do sabor mais caro (o padrão) ou a média dos sabores, como a pizzaria escolher no painel;
+- a borda tem preço por tamanho; a massa e os adicionais somam; o combo tem preço fechado e só a borda e os adicionais somam;
+- o sabor que não é feito no tamanho, o indisponível, sabores demais e o ingrediente que não sai são recusados;
+- a taxa vem do bairro (só os atendidos), com a entrega grátis acima de um valor e o pedido mínimo da entrega;
+- o cupom confere o mínimo dele, e o de entrega grátis só vale na entrega;
+- **no envio, tudo é calculado de novo**: o total que a tela mostrou não vale;
+- nenhum pagamento é aprovado pelo site: o pagamento fica "a receber" até a pizzaria marcar que recebeu.
+
+**Os 2 links da mensagem são a demonstração.** Servem para o dono da pizzaria experimentar:
+- **Nada é enviado nem cobrado:** o pedido, o carrinho e o painel ficam só no navegador de quem abre, separados por pizzaria. Nenhum dado digitado sai do aparelho.
+- **Exemplos marcados:** os preços, os tamanhos, as bordas, os adicionais, o combo, os cupons, as taxas e os pedidos do painel são fictícios e vêm marcados. Os sabores citados pela pizzaria aparecem sem a etiqueta "exemplo".
+- **Da ficha:** entrega, retirada e salão (o que o Google diz), o horário (sem horário no Google, um de exemplo, marcado) e o pagamento (cartões e só dinheiro; Pix e dinheiro entram de exemplo). Os bairros da entrega são o da pizzaria e outros da mesma cidade que o sistema conhece (de outras empresas buscadas no Google): nenhum bairro inventado.
+- **A qualquer hora:** a demonstração deixa testar o pedido com a pizzaria fechada (a versão oficial não deixa).
+- **Fotos dos sabores:** só uma foto autorizada pela pizzaria, quando a análise da IA viu o sabor com clareza (o nome do sabor nos itens vistos com confiança alta). Sem isso, o sabor fica com o ícone: nunca a foto de outro sabor, e nunca uma foto do Google (a IA não vê as fotos do Google).
+
+**Mensagem com 2 links**, no mesmo formato da barbearia:
+- 🍕 **Site e pedidos online:** o endereço do site.
+- 📋 **Painel de pedidos:** o endereço do site com `/painel` no fim.
+- A conferência recusa a mensagem que diz que o cliente pede pelo WhatsApp.
+
+**Na conferência e na avaliação:** o navegador faz um pedido completo como um cliente (a pizza meio a meio com borda, uma bebida, o carrinho, a finalização e o acompanhamento com o código) e abre o painel (o pedido chega, é confirmado e avança, e as abas abrem), no celular e no computador. São testes essenciais: um que falha é erro técnico. As capturas do cardápio, da pizza montada, do carrinho, da revisão, do pedido feito e do painel vão para a avaliação.
+
+**As pizzarias feitas antes:** continuam com o formulário do WhatsApp (a página é a mesma). Uma vez, ao iniciar, as do motor novo que ainda não foram enviadas, sem a sua aprovação e sem mensagem editada por você ganham os pedidos online e voltam para o robô de qualidade: ele avalia cada uma de novo, com o pedido testado no navegador, na cota do dia. Até lá, o site não sai sozinho, e a mensagem de 1 link dá lugar à de 2 links. A correção da metodologia nova também põe os pedidos online nas pizzarias que ela corrige.
+
+**A pizzaria só de salão** (quando a análise da IA escolhe a reserva de mesa como a ação principal) continua com a reserva pelo formulário do WhatsApp: sem o cardápio do pedido, sem o painel de pedidos e com a mensagem de 1 link. A mudança das pizzarias feitas antes também não mexe nela.
+
+**Site oficial (.zip):** por enquanto, a pizzaria exportada continua com o pedido pelo formulário do WhatsApp. A versão oficial dos pedidos (gravados no servidor, com o painel com senha) ainda não existe; o motor dos pedidos já roda no servidor e confere tudo de novo no envio, pronto para ela.
 
 ## Dicas de busca
 
@@ -1029,14 +1079,34 @@ Os sites novos dos 3 nichos do motor novo (odontologia, barbearia e pizzaria) mo
 
 **Como o site usa as fotos:**
 - **A IA vê só as autorizadas** (uma cópia pequena, sem os dados da câmera), com o que a análise viu em cada uma. Ela escreve só o que dá para ver na foto e o que está na ficha. As fotos do Google vão só como dados (tamanho e orientação).
-- **A abertura** usa a melhor foto autorizada deitada (1000 px ou mais e nota 6 ou mais), com o texto por cima só no lado calmo da foto. Com foto do Google, a foto fica ao lado do texto, nunca por baixo dele. Sem foto boa, a abertura é tipográfica, com a ilustração do ramo.
+- **A abertura** usa a melhor foto autorizada deitada (1000 px ou mais e nota 6 ou mais), com o texto por cima só no lado calmo da foto. Com foto do Google, a foto fica ao lado do texto, nunca por baixo dele. Sem foto boa, a abertura é só tipográfica: o título grande, as informações da empresa e os grafismos da direção, sem nada desenhado no lugar da foto.
 - **Cada foto no seu lugar**, pela função que a análise deu (você pode trocar na ficha): a equipe no "sobre", os serviços nos cortes da barbearia, a estrutura no ambiente e a fachada na localização. O logotipo não entra na galeria: ele dá até 3 cores para o site, com o contraste conferido.
-- **Odontologia:** sem imagens do banco. Os momentos e os tratamentos sem foto ficam com ícones e tipografia.
+- **Odontologia:** sem imagens do banco. Os momentos e os tratamentos sem foto ficam só com tipografia (numerados quando são passos).
 - **Localização:** a foto da fachada autorizada. Sem ela, o endereço e o botão do mapa.
 - **Formato:** WebP em 480, 800 e 1200 px (`srcset`), com largura e altura. A foto da abertura carrega primeiro e as outras, quando aparecem na tela.
 - **Prévia do link** (WhatsApp e redes sociais): a foto da abertura autorizada. Sem ela, a prévia sai sem imagem. A mensagem do WhatsApp leva a mesma foto como miniatura (192 px). Foto do Google nunca vai na prévia nem na miniatura.
 - **Foto removida ou desaprovada** depois sai do site na hora, sem imagem quebrada.
 - **A conferência** confere o crédito em cada foto do Google, nenhum texto por cima delas, nenhuma foto de banco e nenhuma repetida. Ela também passa pelo site uma vez sem as fotos do Google, para provar que o desenho se sustenta sem elas. A avaliação confere se cada texto combina com o que se vê na foto.
+
+### A regra absoluta: só fotos reais, nada desenhado no lugar de foto
+
+Nenhum site da GBL usa imagem ilustrativa, foto de banco, foto gerada, desenho (de dente, tesoura, pizza ou outro) ou foto de pessoa que não é da empresa. Onde falta foto, **nada fica no lugar dela**: a seção é redesenhada só com tipografia, cor, filetes e espaço. Ícones, só pequenos, em botões, menus e contatos.
+
+**No motor (todos os sites novos dos 3 nichos):** a marca `reais` no DNA (vem com as fotos reais) tira da página:
+- a ilustração da abertura tipográfica (a pizza, a tesoura e o dente desenhados): sem foto boa, a abertura é só tipografia;
+- o quadro com as iniciais no lugar do retrato do profissional (a equipe vira cartões só de texto) e as iniciais gigantes atrás do cartão do dentista;
+- o ícone no lugar da foto de um item (os cartões, o carrossel, o mosaico, as abas, a lista e a tabela de serviços, tratamentos e sabores), o ícone grande da janela "Conhecer" de cada tratamento e a coluna de foto vazia do "sobre" em colagem;
+- nos passos, na linha do tempo e nos diferenciais, o número no lugar do ícone;
+- no cardápio do pedido online, o ícone de pizza no lugar da foto do sabor: sem foto real do sabor, o item mostra o nome, a descrição, o preço e o botão;
+- as instruções da IA e do avaliador falam a mesma coisa: com 3 fotos boas, use as 3 onde elas mais valem, e a abertura sem foto é tipográfica, sem desconto por isso.
+
+**Na conferência (bloqueia a aprovação):** nas fotos reais, a conferência aponta como **erro** (o site não sai) qualquer desenho grande na página, a ilustração da abertura, o quadro com iniciais, o ícone no lugar de foto, a moldura de foto sem foto e o quadro que só mostra um ícone ou uma letra, no celular, no computador e na passada sem as fotos do Google. Continuam valendo as de antes: nenhuma imagem de banco, o crédito em cada foto do Google, nenhum texto por cima delas, nenhuma foto repetida e nenhuma quebrada.
+
+**No envio automático:** só sai sozinho o site com as fotos reais e a marca `reais`. O site do motor de antes, o de imagens de banco e o de desenhos ficam para o robô refazer (ou para você), e o site novo cuja estrutura não monta fica com erro (o robô monta de novo), em vez de sair com a página de antes.
+
+**Os sites feitos antes da regra:** uma vez, ao iniciar, todos os sites com as fotos reais ganham a marca (os desenhos saem da página, inclusive nos já enviados). Os que o robô ainda pode mandar (não enviados, sem a sua aprovação, sem mensagem editada) voltam para ele conferir e avaliar de novo antes de qualquer envio, e a ficha avisa. Os sites com imagens de banco continuam na fila do "refazer com as fotos reais" e não saem sozinhos.
+
+**Página de agendamento:** as fotos do Google entram ao vivo, como no site: a que não está disponível no momento sai da página, em vez de virar um bloco cinza. (Num caso raro, a foto ainda pode virar um bloco cinza: quando o limite do dia acaba, ou o Google falha, entre a página abrir e a foto carregar.)
 
 **O site oficial (.zip):**
 - leva só as fotos autorizadas que a página usa, nos tamanhos que ela pede (`fotos/<id>-<largura>.webp`), já sem os dados da câmera e da localização, e nenhuma foto do Google;
@@ -1093,6 +1163,10 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
   - todas as aberturas e variantes;
   - o modo demonstração e a versão oficial;
   - a nota.
+- O `test/pedidos.js` confere os pedidos online das pizzarias:
+  - o motor: o preço de cada pizza (meio a meio pelo sabor mais caro e pela média, borda por tamanho, adicionais, ingredientes), o combo, as combinações recusadas, a taxa por bairro, o pedido mínimo, os cupons, o troco, o horário, o preço recalculado no envio, as etapas, o cancelamento e o pagamento;
+  - os números do painel (previsto, confirmado e recebido separados), os cadastros e as permissões;
+  - a demonstração (o cardápio do site, bairros só reais, entrega pela ficha, pedidos fictícios sem telefone), as páginas, as fotos dos sabores, o site com os pedidos online, a mensagem de 2 links e as pizzarias feitas antes.
 - O `test/agenda.js` confere o agendamento das barbearias:
   - o motor de horários;
   - os dados de exemplo;
@@ -1130,7 +1204,7 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
   - o `test/fotos-google.js` confere as fotos do Google ao vivo, com um Google simulado: os campos pedidos, o redirecionamento, a conferência sem custo, os robôs, o nome de foto vencido, o limite do dia, nada guardado no disco, o crédito, a CSP, o WhatsApp sem miniatura e a limpeza feita uma vez só;
   - o `test/fotos-reais.js` confere as fotos autorizadas: formatos e recusas (inclusive HEIC), limites, a foto regravada sem EXIF nem GPS, os tamanhos, a nitidez, as repetidas, as regras da análise (com a IA simulada), as permissões dos arquivos e a fila;
   - o `test/fotos-dono.js` confere a página do dono com um servidor de verdade: link vencido, trocado e cancelado, envio de outra origem, os limites, o noindex e as rotas do painel;
-  - o `test/criativo-fotos.js` confere os sites com as fotos reais nos 3 nichos, em 6 casos (nenhuma foto, só do Google, só autorizadas, misturadas, muitas e poucas ou ruins): a escolha e a capa, nenhuma foto de banco, nenhum texto por cima de foto do Google, nenhuma foto repetida, o WebP com `srcset`, a prévia do link, as cores do logotipo com contraste, o .zip só com as autorizadas e o registro no LEIA-ME, o "publicar sem fotos", a miniatura do WhatsApp e, sem a marca, as páginas de sempre;
+  - o `test/criativo-fotos.js` confere os sites com as fotos reais nos 3 nichos, em 6 casos (nenhuma foto, só do Google, só autorizadas, misturadas, muitas e poucas ou ruins): a escolha e a capa, nenhuma foto de banco, nenhum texto por cima de foto do Google, nenhuma foto repetida, o WebP com `srcset`, a prévia do link, as cores do logotipo com contraste, o .zip só com as autorizadas e o registro no LEIA-ME, o "publicar sem fotos", a miniatura do WhatsApp, a regra das fotos reais (nada desenhado no lugar de foto em nenhuma das páginas, a marca nos sites feitos antes, uma vez só, e a trava do envio automático) e, sem a marca, as páginas de sempre;
   - o `test/fotos-refazer.js` confere o robô que refaz com as fotos reais: quem espera e em que ordem, a cota dividida com os outros "refazer", a espera de 30 minutos e o limite de 1 vez por dia das fotos novas, o site já enviado só com foto do dono, a cópia que volta (falha, projeto padrão, site com erro e reinício no meio), o envio automático esperando a sua aprovação e os dados da ficha;
   - o `test/gbp.js` confere a importação do Perfil da Empresa com um Google simulado: o PKCE, nenhum acesso guardado, o Place ID diferente recusado, o papel sem permissão recusado, nunca as fotos dos clientes e o acesso cancelado no fim.
 - O `test/consultorio-oficial.js` confere a versão oficial do consultório, também com um servidor de verdade:
@@ -1145,12 +1219,13 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
 Para testar o agendamento e o painel num navegador de verdade, no celular e no computador (usa o mesmo Chromium da conferência):
 - barbearia: a demonstração (`test/agenda-navegador.js`) e a versão oficial (`test/oficial-navegador.js`: duas abas disputando o mesmo horário, internet caindo, login e painel do dono);
 - odontologia: a demonstração (`test/odontologia-navegador.js`), os módulos da estrutura própria (`test/odontologia-modulos-navegador.js`: abas e carrossel com clique e teclado, fotos e selos, botão na primeira dobra, movimento reduzido, de 360 a 1440 px) e a versão oficial (`test/consultorio-navegador.js`: o paciente nos dois tipos de confirmação, o consultório confirma e recusa no painel e o paciente vê a resposta, a resposta que se perde no caminho, duas abas disputando o mesmo horário);
-- a conferência completa dos sites (`test/qa-navegador.js`), com as medições da odontologia;
+- a conferência completa dos sites (`test/qa-navegador.js`), com as medições da odontologia e a regra das fotos reais (a página só com texto e foto real passa; a ilustração, as iniciais, o ícone no lugar de foto, a moldura vazia e a letra num quadro são apontados);
 - as evidências da conferência nova (`test/qualidade-navegador.js`: um site bom e um com defeitos de propósito, que perde nota na evidência certa) e o painel da metodologia nova (`test/qualidade-painel-navegador.js`: notas, rodadas, antes e depois, evidências, os botões, os separados, o relatório da qualidade, o freio e os sites corrigidos ou refeitos por dia, no computador e no celular);
 - a direção criativa (`test/criativo-navegador.js`): cada cabeçalho e cada primeira dobra de 360 a 1920 px, a página inteira, o teclado, o movimento reduzido e o estilo exclusivo, nas clínicas, nas barbearias e nas pizzarias (o pedido pelo formulário, com entrega ou retirada);
 - as fotos do Google ao vivo (`test/fotos-google-navegador.js`: as prévias dos 3 nichos com o crédito em 360 e 1440 px, sem deslocar o desenho, sem imagem quebrada e com o Google fora do ar) e as fotos autorizadas (`test/fotos-reais-navegador.js`: o bloco da ficha no computador e no celular e a página do dono no celular);
 - os sites novos com as fotos reais (`test/fotos-sites-navegador.js`): 2 sites por nicho, um com a capa autorizada (o texto no lado calmo da foto) e outro com a capa do Google (a foto ao lado do texto), em 360 e 1440 px. Confere as autorizadas em WebP pela rota delas, o crédito em cada foto do Google, nenhum texto por cima delas, nenhuma foto repetida, nenhuma imagem de banco, a prévia do link, o movimento reduzido, a conferência com os blocos neutros e sem as fotos do Google, e a conferência completa num site de cada nicho. Com `LIGHTHOUSE=<caminho do cli.js do Lighthouse>`, mede também o Lighthouse no celular em cada site (meta: 90 ou mais); com `CAPTURAS=<pasta>`, guarda a primeira tela de cada site (390 e 1440 px);
-- nos dois nichos, a mesma rotina com que a conferência dos sites percorre o agendamento.
+- nos dois nichos, a mesma rotina com que a conferência dos sites percorre o agendamento;
+- os pedidos online das pizzarias (`test/pedidos-navegador.js`): o pedido completo em 390 e 1440 px (com e sem entrega), o preço da tela igual ao do motor, o carrinho guardado ao recarregar, cupom, remover, a finalização com os erros de cada etapa, o acompanhamento mudando sozinho quando o painel avança (outra aba), o painel (confirmar, preparo, pagamento, indisponível, a média, bairro novo, pausar, vendas), sem rolagem lateral, sem erro no console e nenhum dado digitado saindo do aparelho.
 
 ```bash
 npm run test:navegador

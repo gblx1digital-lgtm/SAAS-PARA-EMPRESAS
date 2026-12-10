@@ -79,7 +79,14 @@ const ICONES = {
   ajustes: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
   lista: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>',
   refazer: '<path d="M4.5 12a7.5 7.5 0 0 1 12.9-5.2L19.5 9"/><path d="M19.5 4v5h-5"/><path d="M19.5 12a7.5 7.5 0 0 1-12.9 5.2L4.5 15"/><path d="M4.5 20v-5h5"/>',
-  copiar: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>'
+  copiar: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
+  // Pedidos online (pizzarias): carrinho, menos, recibo, cupom, dinheiro e Pix
+  carrinho: '<path d="M3 4h2.2l2.1 11.2a1.6 1.6 0 0 0 1.6 1.3h8.4a1.6 1.6 0 0 0 1.6-1.2L20.5 8H6.1"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>',
+  menos: '<path d="M5 12h14"/>',
+  recibo: '<path d="M6 3.5h12v17l-2.5-1.6-2 1.6-1.5-1.2-1.5 1.2-2-1.6L6 20.5z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/>',
+  cupom: '<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5v2a2.5 2.5 0 0 0 0 5v2a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5v-2a2.5 2.5 0 0 0 0-5z"/><path d="M14.5 6v12" stroke-dasharray="1.6 2"/>',
+  dinheiro: '<rect x="2.5" y="6.5" width="19" height="11" rx="1.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v5M18 9.5v5"/>',
+  pix: '<path d="M12 3.2l3.4 3.4a2 2 0 0 0 1.4.6h.9L20.8 10.3a2.4 2.4 0 0 1 0 3.4l-3.1 3.1h-.9a2 2 0 0 0-1.4.6L12 20.8l-3.4-3.4a2 2 0 0 0-1.4-.6h-.9L3.2 13.7a2.4 2.4 0 0 1 0-3.4l3.1-3.1h.9a2 2 0 0 0 1.4-.6z"/><path d="M8.6 9.2l2.2 2.2a1.7 1.7 0 0 0 2.4 0l2.2-2.2M8.6 14.8l2.2-2.2a1.7 1.7 0 0 1 2.4 0l2.2 2.2"/>'
 };
 
 /** <svg> de um ícone (ou do ícone padrão, se o nome não existir). */
@@ -90,7 +97,9 @@ function icone(nome, cls = 'ico') {
 
 // Ícones de interface (não servem para itens e benefícios)
 const INTERFACE = new Set(['seta', 'menu', 'fechar', 'ampliar', 'anterior', 'proxima', 'aspas', 'mais', 'info', 'navegar', 'whatsapp', 'instagram',
-  'lixo', 'editar', 'bloqueio', 'grafico', 'usuario', 'busca', 'baixar', 'alerta', 'ajustes', 'lista', 'refazer', 'copiar']);
+  'lixo', 'editar', 'bloqueio', 'grafico', 'usuario', 'busca', 'baixar', 'alerta', 'ajustes', 'lista', 'refazer', 'copiar',
+  // os dos pedidos online (o carrinho, a finalização e o painel)
+  'carrinho', 'menos', 'recibo', 'cupom', 'dinheiro', 'pix']);
 /** Ícones que a IA pode escolher para itens, benefícios e provas. */
 const CONTEUDO = Object.keys(ICONES).filter(n => !INTERFACE.has(n));
 

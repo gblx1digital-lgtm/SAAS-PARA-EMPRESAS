@@ -123,7 +123,9 @@ function urlDe(lead) { return valida(lead) ? urlPublica(lead) : ''; }
 /** Link para ir na mensagem (só com o site pronto). */
 function urlEnviavel(lead) { return pronta(lead) ? urlPublica(lead) : ''; }
 /** Barbearia: o painel do dono da demonstração (o segundo link da mensagem). Os outros nichos não têm painel. */
-const urlPainel = (lead) => (lead && lead.previa && pj.segmentoDe(lead).agenda && urlPublica(lead) ? `${urlPublica(lead)}/painel` : '');
+// O painel do dono na demonstração: o da agenda (barbearia e consultório) ou o de pedidos (pizzaria com os pedidos online)
+const temPainel = (lead) => Boolean(pj.segmentoDe(lead).agenda) || require('./pedidos/exemplo').temPedidos(lead);
+const urlPainel = (lead) => (lead && lead.previa && temPainel(lead) && urlPublica(lead) ? `${urlPublica(lead)}/painel` : '');
 function urlPainelEnviavel(lead) { return pronta(lead) ? urlPainel(lead) : ''; }
 
 /**
@@ -594,9 +596,11 @@ async function validarLink(lead) {
     const capa = arquivosDe(html).find(a => /\/foto\/\d+\/\d+$/.test(a));
     // Odontologia: uma das imagens ilustrativas da página (o banco do sistema)
     const ilustrativa = arquivosDe(html).find(a => a.startsWith('/p/arquivos/od/'));
-    // Barbearia: o agendamento online e o painel do dono (demonstração) também precisam abrir
-    if (agendaExemplo.temAgenda(lead)) {
-      for (const extra of ['agendar', 'painel']) {
+    // Barbearia e consultório: o agendamento online e o painel do dono (demonstração) também precisam abrir; pizzaria
+    // com os pedidos online: o cardápio, a finalização, o acompanhamento e o painel de pedidos
+    const extras = agendaExemplo.temAgenda(lead) ? ['agendar', 'painel'] : require('./pedidos/exemplo').temPedidos(lead) ? ['cardapio', 'finalizar', 'acompanhar', 'painel'] : [];
+    if (extras.length) {
+      for (const extra of extras) {
         const h = await pegar(`${url}/${extra}`, true);
         if (!h.includes(`data-previa="${lead.previa.slug}"`)) throw new Error(`a página /${extra} abriu, mas não é desta empresa`);
         for (const a of essenciaisDe(h)) essenciais.add(a);
@@ -776,9 +780,19 @@ async function montar(lead, { motivo }) {
     ...(escolha ? { reaisVistas: aprovadasAgora.map(f => f.id) } : {})
   };
   delete lead.aprovacao; // site novo: precisa de aprovação de novo
+  // Site novo: a marca de separado era da versão de antes (a regra das fotos reais separa o site antigo que o robô ainda
+  // não pode refazer; refeito, ele é avaliado de novo e volta a ser separado se não chegar ao padrão)
+  delete lead.separado;
   // Odontologia: a estrutura própria da clínica entra no projeto antes da primeira conferência. Motor novo: o DNA
   // conferido (sem IA, a primeira direção da lista curta), a direção de hoje que o acompanha e a estrutura pelo plano
   const est = ctxV3 ? motor.criar(lead, projeto, { bruto, ctx: ctxV3, origem }) : estruturar(lead, projeto);
+  // A regra das fotos reais: o site novo sai sempre do motor novo (só as fotos da empresa e nada desenhado no lugar de
+  // foto). Se a estrutura dele não montar, a montagem para aqui (o site fica com erro, e o robô monta de novo uma vez) em
+  // vez de sair a página de antes, com as imagens de banco e os desenhos
+  if (ctxV3 && !DNA.criativoDe(est.projeto)) {
+    const falhou = (est.eventos || []).find(ev => ev[0] === 'erro');
+    throw erro('estrutura', `${falhou ? falhou[1].replace(/ O site saiu com a página de sempre\.$/, '') : 'A estrutura do motor novo não foi montada.'} O site não sai com a página de antes (a regra das fotos reais).`);
+  }
   projeto = est.projeto;
   lead.previa.projeto = projeto;
   evento(lead, antes ? 'refeito' : 'criado', `${origem === 'ia' ? 'Projeto da IA' : 'Projeto padrão'}: ${pj.combinacao(projeto, lead)}`);
@@ -1043,6 +1057,18 @@ function iniciar() {
   } catch (e) {
     console.error('[qualidade] a marca dos sites para avaliar de novo falhou:', e.message);
   }
+  // Uma vez só: as pizzarias feitas antes ganham os pedidos online e voltam para o robô de qualidade (marcarPedidosOnline)
+  try {
+    marcarPedidosOnline();
+  } catch (e) {
+    console.error('[pedidos] a marca dos pedidos online nas pizzarias feitas antes falhou:', e.message);
+  }
+  // Uma vez só: os sites com as fotos reais feitos antes da regra perdem os desenhos no lugar de foto (marcarSoFotosReais)
+  try {
+    marcarSoFotosReais();
+  } catch (e) {
+    console.error('[fotos] a marca da regra das fotos reais nos sites feitos antes falhou:', e.message);
+  }
   let mudou = false;
   const agoraIso = new Date().toISOString();
   for (const l of leads.all()) {
@@ -1139,13 +1165,44 @@ async function prepararTudo(lead, opts = {}) {
 
 const hash = (s) => crypto.createHash('sha1').update(String(s || '')).digest('hex').slice(0, 16);
 
-/** Aprovado e ainda vale (mesmo site e mesma mensagem da aprovação, site pronto). */
+/**
+ * A nota que a aprovação viu: o método, a média, a menor nota, a confirmação e a rodada da avaliação guardada. Uma
+ * avaliação nova do mesmo site (sem mudar a página: a reavaliação, o ciclo que só avalia) muda o carimbo.
+ */
+function carimboDaNota(lead) {
+  const q = (lead && lead.previa && lead.previa.qualidade) || {};
+  return hash(JSON.stringify([q.metodo || '', Number.isFinite(q.media) ? q.media : null, Number.isFinite(q.minima) ? q.minima : null, Boolean(q.confirmada), q.versao || 0, q.rodada || 0, q.rodadas || 0]));
+}
+
+/**
+ * Aprovado e ainda vale (mesmo site e mesma mensagem da aprovação, site pronto). Abaixo do padrão, a aprovação só vale
+ * para a nota que você viu ao aprovar ("Aprovar mesmo assim?"): se o site foi avaliado de novo depois dela (a mesma
+ * página, outra nota), ou se você aprovou quando ele estava no padrão e a nota caiu, a aprovação deixa de valer e o
+ * site volta para a sua aprovação. Assim o robô nunca manda um site com nota abaixo de 9 que você não viu.
+ */
 function aprovada(lead) {
   const a = lead && lead.aprovacao;
   if (!a || !lead.ia || !lead.ia.mensagem || a.mensagem !== hash(lead.ia.mensagem)) return false;
   if (!ia.pronta(lead)) return false;
-  if (ligada()) return a.versaoSite !== null && Boolean(lead.previa) && lead.previa.versaoSite === a.versaoSite && pronta(lead);
+  if (ligada()) {
+    if (!(a.versaoSite !== null && Boolean(lead.previa) && lead.previa.versaoSite === a.versaoSite && pronta(lead))) return false;
+    return noPadrao(lead) || aprovacaoDaNota(lead);
+  }
   return true;
+}
+/**
+ * A aprovação deixou de valer só pela nota (a mesma página e a mesma mensagem, mas o site está abaixo do padrão com uma
+ * nota que você não aprovou): a ficha avisa e pede a aprovação de novo.
+ */
+function aprovacaoPerdidaPelaNota(lead) {
+  const a = lead && lead.aprovacao;
+  if (!a || !ligada() || !lead.ia || !lead.ia.mensagem || a.mensagem !== hash(lead.ia.mensagem) || !lead.previa) return false;
+  return lead.previa.versaoSite === a.versaoSite && !noPadrao(lead) && !aprovacaoDaNota(lead);
+}
+/** A aprovação abaixo do padrão foi dada para a nota de agora (você viu esta nota e aprovou mesmo assim)? */
+function aprovacaoDaNota(lead) {
+  const a = lead && lead.aprovacao;
+  return Boolean(a && a.abaixo === true && a.nota === carimboDaNota(lead));
 }
 
 /** Você aprova o site e a mensagem (texto editado na tela vira a mensagem, como está). */
@@ -1168,7 +1225,11 @@ function aprovar(lead, { mensagem } = {}) {
     if (ligada() && urlPainel(lead) && !texto.includes(urlPainel(lead)) && !texto.includes(regras.TOKEN_PAINEL)) throw erro('', `A mensagem precisa ter também o link do painel, numa linha própria: ${urlPainel(lead)}`, 400);
     ia.editar(lead, texto);
   } else if (!atual) throw erro('', 'A mensagem desta empresa ainda não foi escrita.', 409);
-  lead.aprovacao = { em: new Date().toISOString(), versaoSite: ligada() ? lead.previa.versaoSite : null, mensagem: hash(lead.ia.mensagem) };
+  // A nota que você viu: abaixo do padrão, a aprovação só vale para ela (aprovada)
+  lead.aprovacao = {
+    em: new Date().toISOString(), versaoSite: ligada() ? lead.previa.versaoSite : null, mensagem: hash(lead.ia.mensagem),
+    ...(ligada() ? { nota: carimboDaNota(lead), abaixo: !noPadrao(lead) } : {})
+  };
   if (lead.refazerFotos) delete lead.refazerFotos.aprovar; // o site refeito com as fotos novas foi aprovado por você
   limparMarcasDoRobo(lead); // aprovado por você: sai dos separados
   if (lead.previa) evento(lead, 'aprovado', `Site versão ${lead.previa.versaoSite || 1} e mensagem aprovados.`);
@@ -1285,13 +1346,13 @@ function info(lead) {
       corrigir: ciclo.motivoParaNao(lead, 'ciclo'), reavaliar: ciclo.motivoParaNao(lead, 'reavaliar'),
       esperaRobo: esperaQualidade(lead),
       // A nota guardada veio da conferência errada (marcarReconferir): o site vai ser avaliado de novo
-      reconferir: Boolean(p.reconferir)
+      reconferir: Boolean(p.reconferir), reconferirMotivo: (p.reconferir && p.reconferir.motivo) || ''
     },
     capturas: (p.capturas || []).map(nome => ({ nome, url: capturaUrl(lead, nome) })), capturasApagadas: Boolean(p.capturasApagadas),
     validadaEm: p.validadaEm || null, linkErro: p.linkErro || '', desativadaEm: p.desativadaEm || null,
     analise: pr.analise ? { segmento: pr.analise.segmento, publico: pr.analise.publico, dor: pr.analise.dor, acao: pr.analise.acao, posicionamento: pr.analise.posicionamento, oportunidades: pr.analise.oportunidades } : null,
     estilo: pr.direcao ? pr.direcao.estilo : '', combinacao: pj.combinacao(pr, lead),
-    aprovada: aprovada(lead), aprovadaEm: lead.aprovacao ? lead.aprovacao.em : null,
+    aprovada: aprovada(lead), aprovadaEm: lead.aprovacao ? lead.aprovacao.em : null, aprovacaoPerdidaPelaNota: aprovacaoPerdidaPelaNota(lead),
     ...(ehOdonto(lead) ? { padrao: infoPadrao(lead) } : {}),
     ...infoCriativo(lead),
     esperaMotor: esperaMotorNovo(lead),
@@ -1715,6 +1776,78 @@ function marcarReconferir(todas = leads.all()) {
   return n;
 }
 
+// ─── Pedidos online nas pizzarias feitas antes (pedidosOnline) ───────────────
+// As pizzarias do motor novo feitas antes dos pedidos online (sem a marca no DNA), ainda não enviadas e sem a sua
+// aprovação nem mensagem editada por você, ganham os pedidos online (a marca no DNA) uma vez, ao iniciar, e a marca
+// reconferir: a avaliação guardada não vale mais (a página mudou) e o robô passa cada uma pelo ciclo de qualidade de novo,
+// com a conferência do pedido no navegador, na cota do dia. Até lá, o site não sai sozinho (esperaQualidade). A mensagem
+// de 1 link cai sozinha (src/ia.js faltaPainel): a nova leva os 2 links (o site e o painel de pedidos)
+const PEDIDOS_ONLINE = 'pedidosOnlineV1';
+function marcarPedidosOnline(todas = leads.all()) {
+  const s = storage.read('settings', {});
+  if (s.migracoes && s.migracoes[PEDIDOS_ONLINE]) return 0;
+  const em = new Date().toISOString();
+  let n = 0;
+  for (const l of todas) {
+    const p = l.previa;
+    const dna = p && p.projeto && p.projeto.criativo;
+    if (l.segment !== 'pizzaria' || !p || p.versao !== 2 || !dna || Number(dna.pedidos) >= 1) continue;
+    // A pizzaria de salão montada para a reserva de mesa continua com a reserva (src/pedidos/exemplo.js temPedidos)
+    if (p.projeto.analise && p.projeto.analise.acao && p.projeto.analise.acao !== 'pedido') continue;
+    if (l.contactedAt || l.status !== 'novo' || l.aprovacao || (l.ia && l.ia.editada) || !valida(l) || desativada(l)) continue;
+    dna.pedidos = 1;
+    p.reconferir = { em, motivo: 'pedidos' };
+    evento(l, 'qualidade', 'O site ganhou os pedidos online (cardápio com carrinho, finalização, acompanhamento e painel de pedidos): o robô avalia de novo, com o pedido testado no navegador, antes de qualquer envio.');
+    n++;
+  }
+  s.migracoes = { ...(s.migracoes || {}), [PEDIDOS_ONLINE]: { em, empresas: n } };
+  storage.save('settings');
+  storage.save('leads');
+  if (n) console.log(`[pedidos] ${n} pizzaria(s) ganharam os pedidos online: o robô avalia cada uma de novo (até ${refazerPorDia()} por dia).`);
+  return n;
+}
+
+/**
+ * A regra das fotos reais (absoluta): o site do motor novo montado com as fotos reais da empresa (a marca fotos: 2, sem
+ * imagem de banco) e com a marca reais (nada desenhado no lugar de foto: src/site/criativo/tokens.js comReais).
+ */
+function soFotosReais(l) {
+  const dna = l && l.previa && l.previa.versao === 2 && l.previa.projeto ? DNA.criativoDe(l.previa.projeto) : null;
+  return Boolean(dna && dna.fotos === 2 && Number(dna.reais) >= 1);
+}
+
+/**
+ * Uma vez, ao iniciar (settings.migracoes.soFotosReaisV1): os sites com as fotos reais feitos antes da regra ganham a
+ * marca reais (a ilustração da abertura, os quadros com as iniciais e os ícones grandes no lugar de foto saem da página).
+ * Os que o robô ainda pode mandar (não enviados, sem a sua aprovação, sem mensagem editada por você, no ar e dentro da
+ * validade) ganham também a marca reconferir: a avaliação guardada é da página com os desenhos, e o robô confere de
+ * novo antes de qualquer envio. A marca reconferir que já existe (os pedidos online) fica.
+ */
+const SO_FOTOS_REAIS = 'soFotosReaisV1';
+function marcarSoFotosReais(todas = leads.all()) {
+  const s = storage.read('settings', {});
+  if (s.migracoes && s.migracoes[SO_FOTOS_REAIS]) return 0;
+  const em = new Date().toISOString();
+  let n = 0;
+  let conferir = 0;
+  for (const l of todas) {
+    const p = l.previa;
+    const dna = p && p.versao === 2 && p.projeto ? DNA.criativoDe(p.projeto) : null;
+    if (!dna || dna.fotos !== 2 || Number(dna.reais) >= 1) continue;
+    dna.reais = 1;
+    n++;
+    if (l.contactedAt || l.status !== 'novo' || l.aprovacao || (l.ia && l.ia.editada) || !valida(l) || desativada(l)) continue;
+    if (!p.reconferir) p.reconferir = { em, motivo: 'fotos' };
+    evento(l, 'qualidade', 'A regra das fotos reais: nada desenhado no lugar de foto (sem a ilustração da abertura, sem quadro com as iniciais e sem ícone grande no lugar da foto de um item). O robô confere o site de novo antes de qualquer envio.');
+    conferir++;
+  }
+  s.migracoes = { ...(s.migracoes || {}), [SO_FOTOS_REAIS]: { em, empresas: n, conferir } };
+  storage.save('settings');
+  storage.save('leads');
+  if (n) console.log(`[fotos] ${n} site(s) seguem a regra das fotos reais (nada desenhado no lugar de foto); ${conferir} voltam para o robô conferir de novo.`);
+  return n;
+}
+
 /** O próximo site com a marca reconferir para o ciclo de qualidade pelo robô (antes dos outros "refazer"), na cota do dia. */
 function proximaReconferir(fila = [], now = Date.now()) {
   if (refeitosHoje(now) >= refazerPorDia()) return null;
@@ -2072,6 +2205,12 @@ const separado = (l) => Boolean(l && l.separado);
  */
 function saiSozinho(l, now = Date.now()) {
   if (!pronta(l, now) || montando(l) || separado(l)) return false;
+  // A regra das fotos reais (absoluta): só sai sozinho o site com as fotos reais da empresa e nada desenhado no lugar de
+  // foto. O motor de antes, as imagens de banco e as peças com desenho ficam para o robô refazer ou para você
+  if (!soFotosReais(l)) return false;
+  // A pizzaria que ganhou os pedidos online (marcarPedidosOnline) e o site que perdeu os desenhos no lugar de foto
+  // (marcarSoFotosReais) só saem sozinhos depois de uma conferência nova: a marca sai quando ela é publicada
+  if (l.previa && l.previa.reconferir && ['pedidos', 'fotos'].includes(l.previa.reconferir.motivo)) return false;
   if (esperaPadraoNovo(l, now) || esperaMotorNovo(l, now) || esperaFotos(l, now) || esperaSuaAprovacao(l) || esperaQualidade(l, now) || parecidaDemais(l)) return false;
   return noPadrao(l);
 }
@@ -2451,7 +2590,7 @@ module.exports = {
   REFAZER_POR_DIA, refazerPorDia, refeitosHoje, esperaMotorNovo, proximaMotorNovo, painelMotor, refazerComMotor, limitesSemBanco,
   esperaNota, proximaNota, refazerComNota, melhorQue, RODADA_EXTRA,
   qualidade, versoes, esperaQualidade, proximaQualidade, qualidadePeloRobo, refazer, conferenciaGuardada,
-  conferenciaErrada, reconferirPeloRobo, marcarReconferir, proximaReconferir, RECONFERIR, CONF_ERRADA,
+  conferenciaErrada, reconferirPeloRobo, marcarReconferir, proximaReconferir, RECONFERIR, CONF_ERRADA, marcarPedidosOnline, PEDIDOS_ONLINE, marcarSoFotosReais, SO_FOTOS_REAIS, soFotosReais,
   ESPERA_FOTOS_MS, fotosNovas, esperaFotos, proximaFotos, refazerComFotos, esperaSuaAprovacao, infoFotos,
   opcoesDaConferencia,
   // Envio automático só com site 100%

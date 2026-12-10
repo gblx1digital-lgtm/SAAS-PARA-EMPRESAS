@@ -186,7 +186,9 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
     previa.esperaPadraoNovo(a) && !previa.esperaPadraoNovo(b) && previa.info(a).esperaMotor === false);
   st.aprovarAntes = false;
   storage.save('settings');
-  check('motor desligado, modo automático: o envio segue as regras de hoje (o site do padrão da semana passada sai)', autosend.podeEnviar(b) && !autosend.podeEnviar(a));
+  // A regra das fotos reais (absoluta): com o motor desligado, nenhum site do modelo de antes sai sozinho (nem o do padrão
+  // da semana passada: ele não tem as fotos reais da empresa nem a marca de nada desenhado no lugar de foto)
+  check('motor desligado, modo automático: pela regra das fotos reais, nenhum site do modelo de antes sai sozinho', !autosend.podeEnviar(b) && !autosend.podeEnviar(a) && previa.pronta(b) && !previa.soFotosReais(b));
   st.aprovarAntes = true;
   storage.save('settings');
 
@@ -395,11 +397,11 @@ const semHistorico = (p) => JSON.stringify({ ...p, historico: undefined });
       && IA.mensagens === msgsPz + 1 && historico(pizza).some(h => /^motor_novo: Refeito com o motor novo/.test(h)) && !fs.existsSync(path.join(storage.DATA_DIR, 'copias-motor', slugPz)),
     `${pizza.previa.situacao} ${JSON.stringify(pizza.refazerCriativo)} ${dnaPz ? dnaPz.plano.map(x => x.secao).join('>') : 'sem dna'} | ${historico(pizza).slice(-2).join(' | ')}`);
   const abrirPz = async (resto) => { const r = await fetch(`${process.env.PREVIA_URL}/p/${slugPz}${resto}`, { headers: qa.cabecalhos() }); return { status: r.status, html: await r.text() }; };
-  const [sitePz, agendarPz, painelPz] = [await abrirPz(''), await abrirPz('/agendar'), await abrirPz('/painel')];
-  check('pizzaria refeita: o site novo no ar (o motor novo), com o formulário do pedido e os convites para ele; sem agendamento nem painel (404)',
-    sitePz.status === 200 && /<html[^>]*class="[^"]*\bv3\b/.test(sitePz.html) && /<form[^>]*id="form-acao"[^>]*data-acao="pedido"/.test(sitePz.html) && sitePz.html.includes('href="#pedido"')
-      && !sitePz.html.includes(`/p/${slugPz}/agendar`) && agendarPz.status === 404 && painelPz.status === 404,
-    `${sitePz.status} ${agendarPz.status} ${painelPz.status} ${(sitePz.html.match(/<html[^>]*>/) || [''])[0]}`);
+  const [sitePz, agendarPz, painelPz, cardapioPz] = [await abrirPz(''), await abrirPz('/agendar'), await abrirPz('/painel'), await abrirPz('/cardapio')];
+  check('pizzaria refeita: o site novo no ar (o motor novo), com os pedidos online (os convites levam ao cardápio do pedido) e o painel de pedidos; sem agendamento (404)',
+    sitePz.status === 200 && /<html[^>]*class="[^"]*\bv3\b[^"]*\bcom-pedidos\b/.test(sitePz.html) && !/<form[^>]*id="form-acao"/.test(sitePz.html) && sitePz.html.includes(`href="/p/${slugPz}/cardapio"`)
+      && !sitePz.html.includes(`/p/${slugPz}/agendar`) && agendarPz.status === 404 && painelPz.status === 200 && /Painel de pedidos/.test(painelPz.html) && cardapioPz.status === 200,
+    `${sitePz.status} ${agendarPz.status} ${painelPz.status} ${cardapioPz.status} ${(sitePz.html.match(/<html[^>]*>/) || [''])[0]}`);
   check('pizzaria refeita: não espera de novo e a ficha mostra a direção criativa', !previa.esperaMotorNovo(pizza) && previa.info(pizza).criativo && previa.info(pizza).esperaMotor === false);
   st.aprovarAntes = false;
   storage.save('settings');

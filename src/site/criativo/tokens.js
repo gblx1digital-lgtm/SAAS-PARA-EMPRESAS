@@ -62,6 +62,13 @@ function focos(fotos) {
 }
 /** O site tem as peças revistas (a marca dna.pecas): o CSS deste arquivo e as mudanças no HTML das peças que dependem dele. */
 const comPecas = (dna) => Boolean(dna && Number(dna.pecas) >= VERSAO_PECAS);
+// Só fotos reais (dna.reais): as seções sem foto redesenhadas só com tipografia, lidas uma vez
+const REAIS = fs.readFileSync(path.join(__dirname, '..', 'criativo-reais.css'), 'utf8');
+/**
+ * O site segue a regra das fotos reais (a marca dna.reais): nada desenhado no lugar de foto (a ilustração da abertura,
+ * os quadros com iniciais e os ícones grandes dos itens saem) e o CSS que redesenha essas seções só com tipografia.
+ */
+const comReais = (dna) => Boolean(dna && Number(dna.reais) >= 1);
 
 // As alavancas do celular (dna.celular): "padrao" não entra no DNA (fica o de sempre)
 const CELULAR_TITULO = { menor: 0.86, maior: 1.12 };
@@ -141,7 +148,7 @@ function css(dna, { r, nicho = '', fotos = [] } = {}) {
 :root{${temas.cssCores(c)};${legado}}
 ${inv}html.v3{${tokens}}
 ${tonsCss}
-${dna.movel === 'foto' ? MOVEL : ''}${comPecas(dna) ? PECAS : ''}${comFotos(dna) ? `${FOTOS}${focos(fotos)}\n` : ''}${dna.celular ? cssDoCelular(dna.celular, v['tit-escala'], (dna.secoes || {}).respiro) : ''}${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
+${dna.movel === 'foto' ? MOVEL : ''}${comPecas(dna) ? PECAS : ''}${comFotos(dna) ? `${FOTOS}${focos(fotos)}\n` : ''}${comReais(dna) ? REAIS : ''}${dna.celular ? cssDoCelular(dna.celular, v['tit-escala'], (dna.secoes || {}).respiro) : ''}${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
 }
 
-module.exports = { css, cssDoCelular, focos, comFotos, FOTOS, RAIO, RAIO_BTN, RESPIRO, LARGURA, MOVIMENTO, FILTRO, MOVEL, PECAS, VERSAO_PECAS, comPecas, CELULAR_TITULO, CELULAR_FOTO, CELULAR_RECORTE, CELULAR_ESPACO, RESPIRO_CELULAR };
+module.exports = { css, cssDoCelular, focos, comFotos, comReais, REAIS, FOTOS, RAIO, RAIO_BTN, RESPIRO, LARGURA, MOVIMENTO, FILTRO, MOVEL, PECAS, VERSAO_PECAS, comPecas, CELULAR_TITULO, CELULAR_FOTO, CELULAR_RECORTE, CELULAR_ESPACO, RESPIRO_CELULAR };

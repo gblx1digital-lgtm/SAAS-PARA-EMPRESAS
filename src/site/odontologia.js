@@ -570,9 +570,10 @@ function janelasDosTratamentos(c) {
     const { i, k, info } = x;
     const blocos = [['O que é', info.oQueE], ['Quando procurar', info.quando], ['Como começa', info.comeca]].filter(([, v]) => v);
     const id = `tr-${k + 1}`;
+    // Sem foto, o ícone grande no alto da janela; com a regra das fotos reais (c.reais), nada no lugar da foto
     const topoJanela = x.foto
       ? `<figure class="od-janela-midia od-ilus">${il.img(c.r, x.foto, { sizes: '(min-width: 640px) 580px, 100vw', max: 800, alt: '' })}${il.selo()}</figure>`
-      : `<span class="od-janela-ico" aria-hidden="true">${icone(info.reconhecido ? info.icone : (i.icone || 'dente'))}</span>`;
+      : c.reais ? '' : `<span class="od-janela-ico" aria-hidden="true">${icone(info.reconhecido ? info.icone : (i.icone || 'dente'))}</span>`;
     return `<dialog class="od-janela" id="${id}" aria-labelledby="${id}-tit">
   <div class="od-janela-caixa${x.foto ? ' com-foto' : ''}">
     <button class="od-fechar" type="button" data-fechar aria-label="Fechar">${icone('fechar')}</button>
@@ -619,7 +620,7 @@ function cartaoProfissional(c) {
           <p class="od-prof-nome">${esc(p.completo)}</p>
           <p class="od-prof-cargo">Dentista${cro ? ` · <span class="od-cro">${esc(cro)}</span>` : ''}</p>
           ${cta(c, chamar, 'btn od-prof-btn')}
-          <span class="od-prof-fundo" aria-hidden="true">${esc(p.iniciais)}</span>
+          ${c.reais ? '' : `<span class="od-prof-fundo" aria-hidden="true">${esc(p.iniciais)}</span>`}
         </div>`;
 }
 /**

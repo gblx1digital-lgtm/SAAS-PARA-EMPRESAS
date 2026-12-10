@@ -85,7 +85,7 @@ function classesDoHtml(dna, { nicho, dobra, cabecalho, barra, c, capa = null }) 
     `ritmo-${dna.secoes.ritmo}`, `resp-${dna.secoes.respiro}`, `grade-${dna.secoes.grade}`, `cantos-${dna.secoes.cantos}`,
     `mov-${dna.movimento.estilo}`, `int-${dna.movimento.intensidade}`, `ft-${dna.foto.tratamento}`, `fe-${dna.foto.enquadramento}`,
     `modo-${dna.paleta.modo}`, ...dna.elementos.map(e => `el-${e}`), dna.detalhe ? `det-${dna.detalhe}` : '',
-    c.agenda ? 'com-agenda' : '', c.oficial ? 'oficial' : 'demo',
+    c.agenda ? 'com-agenda' : '', c.pedidos ? 'com-pedidos' : '', c.oficial ? 'oficial' : 'demo',
     // As fotos reais: o lado calmo da capa autorizada (src/site/criativo-fotos.css põe o texto da abertura desse lado)
     c.fotos2 && capa && capa.real && TEXTO_NA_FOTO.dobra.includes(dobra) && ['direita', 'topo'].includes(capa.lc) ? `capa-lc-${capa.lc}` : ''
   ].filter(Boolean).join(' ');

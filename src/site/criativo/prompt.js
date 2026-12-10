@@ -209,12 +209,14 @@ Plano de navegação (campo criativo.plano):
 - Os textos continuam nos mesmos campos: catalogo (servicos), sobre e beneficios (sobre), galeria, perguntas (duvidas), localizacao e final. passos e formulario não aparecem neste site: deixe os textos deles vazios.`;
 
 // Pizzaria: o site de sempre não tem guia próprio (só as regras comuns de texto); este é o primeiro. Sem banco de
-// imagens: só as fotos do Google, cada uma uma vez só. O pedido é o formulário da própria página (vai pelo WhatsApp)
-const GUIA_PIZZARIA = `## Guia deste nicho (pizzaria, com pedido pelo WhatsApp)
-- O site tem o pedido na própria página: o cliente escreve o nome e o que quer pedir, escolhe entrega ou retirada (quando a pizzaria entrega) e o site monta a mensagem pronta para o WhatsApp da pizzaria. Na demonstração, nada é enviado. O sistema monta sozinho o formulário, os botões que levam a ele, a faixa com entrega, retirada e o "Aberto agora" e o mapa.
-- Nos seus textos, pedir pelo WhatsApp é um fato deste site e pode aparecer. Fale de entrega ou delivery só quando a ficha diz que a pizzaria entrega; sem delivery na ficha, fale de retirada ou do salão. Não prometa tempo de entrega, taxa, frete grátis, área de entrega, preço, promoção, combo nem desconto.
+// imagens: só as fotos do Google, cada uma uma vez só. Os sites novos têm os pedidos online (src/pedidos: o cardápio com
+// o carrinho, a finalização, o acompanhamento e o painel da pizzaria); o WhatsApp fica para dúvidas
+const GUIA_PIZZARIA = `## Guia deste nicho (pizzaria, com pedido online)
+- O site tem pedido online próprio, numa página de cardápio: o cliente busca e escolhe os sabores, monta a pizza (tamanho, meio a meio, massa, borda, adicionais e os ingredientes que quer tirar), vê o carrinho com o total, escolhe entrega, retirada ou salão (só o que a ficha diz) e a forma de pagamento, finaliza e acompanha cada etapa pelo código do pedido. A pizzaria recebe os pedidos num painel separado, onde confirma, avança as etapas e atualiza o cardápio, os preços, as taxas e os horários. Na demonstração, os preços são de exemplo (marcados) e nada é enviado nem cobrado. O sistema monta sozinho a página do cardápio, o carrinho, a finalização, o acompanhamento, o painel, os botões que levam a eles, os passos do pedido, a faixa com entrega, retirada e o "Aberto agora" e o mapa.
+- Nos seus textos, fale em pedir pelo site ou pelo cardápio. Não escreva que o pedido é feito, enviado ou confirmado pelo WhatsApp: o WhatsApp fica só para dúvidas. Fale de entrega ou delivery só quando a ficha diz que a pizzaria entrega; sem delivery na ficha, fale de retirada ou do salão. Não prometa tempo de entrega, taxa, frete grátis, área de entrega, preço, promoção, combo nem desconto.
 - Não invente o que a ficha e as fotos não mostram: forno a lenha, massa de fermentação natural, ingrediente importado, receita de família, ano de fundação ou prêmio só entram quando aparecem nelas.
-- cta: "Montar meu pedido" ou parecido (é o botão que leva ao formulário do pedido). Na pizzaria só de salão, com reservas na ficha (acao "reserva"): "Reservar mesa".
+- cta: "Fazer meu pedido", "Ver o cardápio e pedir" ou parecido (é o botão que abre o cardápio com o carrinho). Na pizzaria só de salão, com reservas na ficha (acao "reserva"): "Reservar mesa".
+- Na pizzaria da reserva (acao "reserva"), o site não tem o pedido online: tem o formulário da reserva de mesa, que monta a mensagem para o WhatsApp da pizzaria. Ali, passos e formulario falam da reserva (escolher o dia, o horário e quantas pessoas, mandar a mensagem pronta e aguardar a confirmação da pizzaria), sem cardápio online, carrinho, entrega nem pagamento.
 - O site usa só as fotos da pizzaria (não há imagens ilustrativas neste nicho), cada uma uma vez só: a capa na primeira dobra e as outras no Sobre, na galeria e no final. Nenhuma foto ilustra um sabor do cardápio. Sem foto boa, a primeira dobra é a "tipografica".
 ${confereNoNicho('pizzaria')}
 
@@ -222,8 +224,8 @@ Tamanhos e conteúdo:
 - abertura.titulo: curto e específico, de 2 a 6 palavras, com algo desta pizzaria que a ficha ou as fotos mostram.
 - abertura.subtitulo: até 130 letras.
 - catalogo.itens: de 6 a 10 itens com nomes curtos (ex.: "Margherita", "Calabresa", "Quatro queijos", "Chocolate") e descrição de uma frase com os ingredientes comuns do sabor; categorias curtas, como "Salgadas", "Doces" e "Bebidas". Sem preço, sem tamanho (broto, média, grande) e sem número de fatias: o cardápio do site não mostra preço.
-- passos: os 3 passos do pedido por este site (escolher no cardápio, montar o pedido aqui e receber ou retirar), sem prazo de entrega. passos.rotulo e passos.titulo dão nome à seção (ex.: "Como pedir").
-- formulario: rotulo, titulo e texto da seção do pedido e o texto do botão de enviar (ex.: "Enviar pedido pelo WhatsApp").
+- passos: os 3 passos do pedido por este site (escolher no cardápio, montar a pizza do seu jeito e finalizar com entrega, retirada ou salão), sem prazo de entrega. passos.rotulo e passos.titulo dão nome à seção (ex.: "Como pedir").
+- formulario: rotulo, titulo e texto da seção do pedido online (o título aparece na seção; ex.: "Monte o seu pedido em poucos toques") e o texto do botão (ex.: "Fazer meu pedido"). Sem falar em WhatsApp.
 
 Fotos (campo fotos.itens):
 - O uso de cada foto é um destes: "galeria" (as pizzas, o forno, o salão, a fachada, os detalhes da casa), "sobre" (uma foto para a seção Sobre: o salão, o forno ou a equipe trabalhando, de longe) ou "nao_usar".
@@ -238,7 +240,7 @@ Plano de navegação (campo criativo.plano):
   - sobre (obrigatória; usa os textos de sobre e de beneficios): "lado" (texto e foto lado a lado), "faixa" (foto de ponta a ponta com o texto num cartão: pede uma boa foto deitada), "manifesto" (o texto em letra grande e os diferenciais numerados), "colagem" (fotos sobrepostas), "valores" (os diferenciais em destaque) ou "tipografico" (só texto, em letra grande).
   - como (como pedir; usa os textos de passos): "numerado", "linha_tempo", "cartoes" ou "faixa".
   - galeria (as fotos da pizzaria: só com 3 ou mais fotos boas além da capa): "mosaico", "carrossel", "tira" ou "grade".
-  - pedido (obrigatória; o formulário do pedido, com os textos de formulario): "destaque" (o texto e o formulário lado a lado), "cartao" (tudo num cartão), "dividido" (o texto de um lado; as vantagens e o formulário do outro) ou "tipografico" (o título grande e o formulário embaixo).
+  - pedido (obrigatória; o pedido online: os passos, as etapas que o cliente acompanha e o botão do cardápio, com o título de formulario): "destaque" (o texto e as etapas lado a lado), "cartao" (tudo num cartão), "dividido" (o texto de um lado; os passos e as etapas do outro) ou "tipografico" (o título grande e os passos embaixo).
   - faixa_pedido (faixa estreita no meio da página, com entrega, retirada, o "Aberto agora" e o botão): "convite".
   - duvidas: "acordeao", "colunas", "indice" (pede 3 perguntas ou mais) ou "cartoes".
   - localizacao (obrigatória): "cartao" (mapa com um cartão), "ponta" (mapa de ponta a ponta), "dividido" (com os horários ao lado) ou "compacta".
@@ -265,22 +267,26 @@ function trocar(texto, trocas, onde) {
   }, texto);
 }
 const REGRAS_FOTOS2 = `## Fotos reais da empresa
-- O site usa só fotos da própria empresa, cada uma uma vez só: as autorizadas pela empresa (você vê cada uma, e o pedido diz o que se vê nela) e as do Google (você não vê: só o tamanho, a orientação e quem publicou). Nada de imagem ilustrativa, foto de banco ou foto gerada: onde faltar foto, a seção fica com tipografia, ícones e cor.
+- O site usa só fotos da própria empresa, cada uma uma vez só: as autorizadas pela empresa (você vê cada uma, e o pedido diz o que se vê nela) e as do Google (você não vê: só o tamanho, a orientação e quem publicou). Nada de imagem ilustrativa, foto de banco, foto gerada, desenho (de dente, tesoura, pizza ou outro) ou foto de pessoa que não é da empresa.
+- Onde faltar foto, nada fica no lugar dela: nem ilustração, nem ícone grande, nem quadro reservado. A seção é desenhada só com tipografia, cor, filetes e espaço; ícones só pequenos, em botões e contatos. Não é preciso uma foto para cada serviço ou produto: com 3 fotos boas, use as 3 onde elas mais valem (a melhor na primeira dobra), e o resto da página vive da tipografia.
 - O sistema põe cada foto no lugar dela pela função que a empresa deu (o pedido diz qual): a capa na primeira dobra, a equipe no Sobre, a fachada na localização e o logotipo só nas cores, nunca como foto.
 - Texto por cima de foto só numa foto autorizada com um lado calmo: a primeira dobra "ponta", "cartao", "revista" ou "assimetrica", a seção com a foto de ponta a ponta e o texto num cartão ("faixa") e o final "foto" ou "cartao". Nunca sobre uma foto do Google: com a capa do Google, escolha uma primeira dobra com a foto ao lado do texto ("dividida", "moldura", "arco", "editorial", "panoramica", "letreiro" ou "colagem"). O sistema troca o desenho que não cabe.
 - Localização: no lugar do mapa desenhado, a foto da fachada autorizada; sem ela, o endereço em destaque e o botão que abre o mapa do Google.
 - O texto de uma seção com foto fala só do que se vê nas fotos autorizadas dela e dos fatos da ficha. Não invente serviços, características, equipamentos, prêmios ou benefícios a partir de uma foto, e não diga quem são as pessoas das fotos.
 - Com as cores do logotipo no pedido, a paleta parte delas: cor_marca é a cor mais forte do logotipo (o sistema confere o contraste e ajusta o tom quando precisa).`;
 const SISTEMA_V3_FOTOS2 = `${trocar(SISTEMA_V3, [
-  ['(a melhor foto da empresa, uma imagem ilustrativa onde o nicho tem, ou a composição tipográfica,', '(a melhor foto da empresa ou a composição tipográfica,'],
+  ['(a melhor foto da empresa, uma imagem ilustrativa onde o nicho tem, ou a composição tipográfica, que ganha uma ilustração do ramo e os grafismos da direção) e de um título com algo desta empresa. Nunca uma abertura só com texto e cartõezinhos.',
+    '(a melhor foto da empresa ou, sem foto boa, a composição só tipográfica: o título grande, as informações da empresa e os grafismos da direção, sem nada desenhado no lugar da foto) e de um título com algo desta empresa. Sem foto, a força vem da tipografia, do contraste e das informações.'],
   ['Nunca mexa nos selos "Imagem ilustrativa", nas etiquetas "exemplo",', 'Nunca mexa nos créditos das fotos do Google, nas etiquetas "exemplo",'],
-  ['(0 se nenhuma for boa: o sistema usa uma imagem ilustrativa ou a dobra tipográfica)', '(o pedido diz qual foto o sistema escolheu; 0 para a dobra tipográfica)']
+  ['(0 se nenhuma for boa: o sistema usa uma imagem ilustrativa ou a dobra tipográfica)', '(o pedido diz qual foto o sistema escolheu; 0 para a dobra tipográfica)'],
+  ['- "tipografica": sem foto da empresa: o título grande ao lado de um painel com uma ilustração do ramo desenhada pelo sistema (nas cores da direção, com os grafismos dos elementos), nunca uma foto. Boa quando não há foto forte.',
+    '- "tipografica": sem foto da empresa: só tipografia, com o título grande, as informações da empresa ao lado e os grafismos da direção ao fundo; nada desenhado no lugar da foto. Boa quando não há foto forte.']
 ], 'bloco comum')}\n\n${REGRAS_FOTOS2}`;
 const GUIAS_V3_FOTOS2 = {
   odontologia: trocar(GUIA_ODONTOLOGIA, [
     ['o texto educativo de cada tratamento, as imagens ilustrativas e o mapa.', 'o texto educativo de cada tratamento e a localização.'],
     ['- Sem foto boa do consultório, o sistema usa imagens ilustrativas de um banco licenciado, sempre com o selo "Imagem ilustrativa" e nunca no lugar do dentista, da equipe ou do consultório.',
-      '- O site usa só as fotos do próprio consultório: nenhuma imagem ilustrativa nem foto de banco. Sem foto, a seção fica com tipografia, ícones e cor (os momentos e os tratamentos ficam com ícones).'],
+      '- O site usa só as fotos do próprio consultório: nenhuma imagem ilustrativa nem foto de banco. Sem foto, a seção fica só com tipografia e cor: nada desenhado no lugar da foto (os momentos e os tratamentos ficam com o texto, numerados quando são passos).'],
     ['o selo "Imagem ilustrativa" em toda imagem do banco', 'só fotos da própria clínica, sem imagem de banco'],
     ['Sem foto boa do consultório, o sistema abre com uma imagem ilustrativa na composição pedida, ou escolha "tipografica".', 'Sem foto boa do consultório, escolha "tipografica".']
   ], 'guia da odontologia'),

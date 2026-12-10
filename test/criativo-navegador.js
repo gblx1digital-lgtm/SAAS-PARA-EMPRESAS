@@ -77,11 +77,22 @@ const PRONTOS = [...CASOS, EDITORIAL].map(c => ({ c, ...leadDe(c) }));
 const BARBEARIAS = BB.CASOS.map(c => ({ c, ...BB.leadDe(c) }));
 // As 8 pizzarias do acervo (uma por direção), na demonstração
 const PIZZARIAS = PZ.CASOS.map(c => ({ c, ...PZ.leadDe(c) }));
-const TODOS = [...PRONTOS, ...BARBEARIAS, ...PIZZARIAS];
+// O pedido pelo formulário do WhatsApp (as pizzarias feitas antes dos pedidos online, sem a marca deles, e a de salão):
+// cópias de 3 casos, com outro endereço. Os pedidos online têm o teste deles (test/pedidos-navegador.js)
+const COM_FORMULARIO = ['artesanal-dividida', 'minimalista-tipografica', 'classica-moldura'].map((id) => {
+  const x = PIZZARIAS.find(p => p.c.id === id);
+  const lead = JSON.parse(JSON.stringify(x.lead));
+  lead.id = `${lead.id}-form`;
+  lead.previa.slug = `${x.slug}-form`;
+  delete lead.previa.projeto.criativo.pedidos;
+  return { c: x.c, lead, slug: lead.previa.slug };
+});
+const TODOS = [...PRONTOS, ...BARBEARIAS, ...PIZZARIAS, ...COM_FORMULARIO];
 const url = (x, resto = '') => `${BASE}/p/${x.slug}${resto}`;
 const porId = (id) => PRONTOS.find(x => x.c.id === id);
 const barbearia = (id) => BARBEARIAS.find(x => x.c.id === id);
 const pizzaria = (id) => PIZZARIAS.find(x => x.c.id === id);
+const comFormulario = (id) => COM_FORMULARIO.find(x => x.c.id === id);
 
 /** As fotos falsas das clínicas com fotos (as três larguras de cada uma), em cores diferentes. */
 async function fotosFalsas() {
@@ -694,7 +705,7 @@ function formularioNaPagina() {
 async function pizzarias(browser) {
   // A pizzaria com entrega (o celular) e a sem entrega (o computador)
   for (const [id, largura, altura, movel] of [['artesanal-dividida', 390, 844, true], ['minimalista-tipografica', 1440, 900, false]]) {
-    const x = pizzaria(id);
+    const x = comFormulario(id);
     const comEntrega = !x.c.semDelivery;
     const pre = `pizzaria ${id} (${largura} px)`;
     const { ctx, page, v } = await abrir(browser, url(x), { largura, altura, movel, nome: pre });
@@ -751,12 +762,17 @@ async function pizzarias(browser) {
   }
   // A conferência inteira numa pizzaria, como na montagem: sem agendamento online, a barra do celular leva ao formulário
   // do pedido, e a conferência não pode acusar erro técnico por isso
-  const z = pizzaria('classica-moldura');
+  const z = comFormulario('classica-moldura');
   const conf = await qa.conferir(url(z), { pasta: path.join(DATA, 'conferencia-pizzaria'), odonto: 'pizzaria', tempoMax: 420000, assinatura: { nome: z.lead.name } });
   check('qa.conferir (pizzaria): a barra do celular conferida pelo formulário do pedido, sem erro técnico',
     conf.disponivel && conf.ok && !conf.erros.length && conf.interacoes['barra do celular'] === 'ok' && !('barra de agendar' in conf.interacoes),
     JSON.stringify({ erros: conf.erros, barra: conf.interacoes['barra do celular'], agendar: conf.interacoes['barra de agendar'] }));
 }
+
+// Só algumas partes (para ver uma mudança mais rápido): CRIATIVO_PARTES=6 node test/criativo-navegador.js. Sem a
+// variável, todas (como no npm run test:navegador)
+const PARTES = String(process.env.CRIATIVO_PARTES || '').split(',').map(x => x.trim()).filter(Boolean);
+const parte = (n) => !PARTES.length || PARTES.includes(String(n));
 
 (async () => {
   const inicio = Date.now();
@@ -770,20 +786,32 @@ async function pizzarias(browser) {
       executablePath: CHROMIUM, headless: true, protocolTimeout: 60000,
       args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--no-first-run', '--no-zygote', '--hide-scrollbars', '--mute-audio', '--font-render-hinting=none', '--disable-extensions']
     });
-    console.log('\n1. Cada cabeçalho e cada primeira dobra (360 a 1920 px) e a página inteira');
-    for (const x of PRONTOS) await clinica(browser, x);
-    console.log('\n2. Interações');
-    await interacoes(browser);
-    console.log('\n3. O estilo exclusivo');
-    await estiloExclusivo(browser);
-    console.log('\n4. A assinatura e as páginas de agendamento e de painel');
-    await assinaturaEPaginas(browser);
-    console.log('\n5. As barbearias: cada direção de 360 a 1920 px, os convites para agendar e as páginas de agendamento e de painel');
-    for (const x of BARBEARIAS) await clinica(browser, x);
-    await barbearias(browser);
-    console.log('\n6. As pizzarias: cada direção de 360 a 1920 px e o formulário do pedido (vazio, entrega ou retirada e a mensagem pronta)');
-    for (const x of PIZZARIAS) await clinica(browser, x);
-    await pizzarias(browser);
+    if (parte(1)) {
+      console.log('\n1. Cada cabeçalho e cada primeira dobra (360 a 1920 px) e a página inteira');
+      for (const x of PRONTOS) await clinica(browser, x);
+    }
+    if (parte(2)) {
+      console.log('\n2. Interações');
+      await interacoes(browser);
+    }
+    if (parte(3)) {
+      console.log('\n3. O estilo exclusivo');
+      await estiloExclusivo(browser);
+    }
+    if (parte(4)) {
+      console.log('\n4. A assinatura e as páginas de agendamento e de painel');
+      await assinaturaEPaginas(browser);
+    }
+    if (parte(5)) {
+      console.log('\n5. As barbearias: cada direção de 360 a 1920 px, os convites para agendar e as páginas de agendamento e de painel');
+      for (const x of BARBEARIAS) await clinica(browser, x);
+      await barbearias(browser);
+    }
+    if (parte(6)) {
+      console.log('\n6. As pizzarias: cada direção de 360 a 1920 px e o formulário do pedido pelo WhatsApp (vazio, entrega ou retirada e a mensagem pronta)');
+      for (const x of PIZZARIAS) await clinica(browser, x);
+      await pizzarias(browser);
+    }
   } catch (e) {
     falhas++;
     console.log(`FALHA o teste parou: ${e.stack || e}`);

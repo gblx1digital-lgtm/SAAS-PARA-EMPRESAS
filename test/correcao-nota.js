@@ -11,7 +11,9 @@
  *   a revisão decidir pelas capturas; espaço vazio e foto esticada continuam limitando;
  * - a primeira dobra sem botão: a correção automática troca o desenho da abertura;
  * - o robô refaz os sites do motor novo que ficaram com 8 na revisão de antes: quem entra, a cota dividida com o motor
- *   novo, a versão nova só fica se for melhor (senão, o site anterior volta) e o reinício no meio.
+ *   novo, a versão nova só fica se for melhor (senão, o site anterior volta) e o reinício no meio;
+ * - a página inteira que a revisão vê é capturada antes do teste que abre o mapa (o mapa do Google não carrega na
+ *   conferência e aparecia em branco nela).
  */
 const fs = require('fs');
 const os = require('os');
@@ -433,6 +435,19 @@ const notasDe = (baixas = {}) => ({
     semHistorico(meio.previa) === semHistorico(antesMeio) && JSON.stringify(meio.ia) === JSON.stringify(iaMeio) && fs.readFileSync(marcador(meio), 'utf8') === 'anterior de cn-reinicio' &&
     !meio.montagem && !meio.previaFalha && meio.refazerNota.resultado === 'mantido' && /reiniciou/.test(meio.refazerNota.motivo) && !previa.esperaNota(meio),
     JSON.stringify(meio.refazerNota));
+
+  // A página inteira que a revisão da IA vê: o mapa do Google não carrega na conferência (só o próprio sistema), e o
+  // mapa aberto pelo teste aparecia em branco nela. Em cada largura, as capturas da página inteira vêm antes do teste
+  // do mapa (o teste continua, depois delas)
+  {
+    const codigo = fs.readFileSync(path.join(__dirname, '..', 'src', 'site', 'qa.js'), 'utf8');
+    const antesDoMapa = (captura, mapa) => { const c = codigo.indexOf(captura); const m = codigo.indexOf(mapa); return c > 0 && m > 0 && c < m; };
+    check('conferência: a página inteira é capturada antes do teste que abre o mapa (360, 390 e 1440 px)',
+      antesDoMapa("folha(page, 'celular-pagina.jpg'", "tentar('mapa', () => testeMapa(page));") &&
+      antesDoMapa("capturasOdonto(page, paginaEmFolhas)", "tentar('mapa', () => testeMapa(page));") &&
+      antesDoMapa("folha(page, 'celular-390-pagina.jpg'", "tentar('mapa', () => testeMapa(page), { largura: 390 })") &&
+      antesDoMapa("folha(page, 'computador-pagina.jpg'", "tentar('mapa', () => testeMapa(page), { largura: 1440 })"));
+  }
 
   for (const n of ['odontologia', 'barbearia', 'pizzaria']) motor.ligar(n, ligados.includes(n));
   console.log(`\n${ok} ok, ${falhas} falhas`);

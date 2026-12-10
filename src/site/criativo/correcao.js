@@ -517,7 +517,8 @@ function aplicar(lead, projeto, operacoes, ctx = {}) {
   const atualizacoes = [];
   if (ctx.componentes && dna.movel !== 'foto') { dna.movel = 'foto'; atualizacoes.push('a foto no topo da primeira tela do celular (como nos sites novos)'); }
   if (ctx.componentes && !(Number(dna.pecas) >= 2)) { dna.pecas = 2; atualizacoes.push('as peças revistas (a abertura tipográfica com ilustração e os componentes corrigidos, como nos sites novos)'); }
-  const extras = atualizacoes.length ? ['movel', 'pecas'] : [];
+  if (ctx.componentes && lead.segment === 'pizzaria' && !(Number(dna.pedidos) >= 1)) { dna.pedidos = 1; atualizacoes.push('os pedidos online (o cardápio com o carrinho, a finalização, o acompanhamento e o painel de pedidos, como nos sites novos)'); }
+  const extras = atualizacoes.length ? ['movel', 'pecas', 'pedidos'] : [];
   /** O projeto montado: a direção de hoje que acompanha o DNA (agendamento, painel e .zip) e a estrutura de novo. */
   const montar = () => {
     const q = copia(p);
@@ -630,6 +631,7 @@ function mudancasFora(antes, depois, declarados) {
   if ((a.css || '') !== (b.css || '') && !declarados.has('css')) fora.push('css');
   if ((a.movel || '') !== (b.movel || '') && !declarados.has('movel')) fora.push('foto do celular');
   if ((a.pecas || 0) !== (b.pecas || 0) && !declarados.has('pecas')) fora.push('peças revistas');
+  if ((a.pedidos || 0) !== (b.pedidos || 0) && !declarados.has('pedidos')) fora.push('pedidos online');
   // A marca das fotos reais (dna.fotos) nunca muda na correção: nenhuma operação a declara
   if ((a.fotos || 0) !== (b.fotos || 0)) fora.push('fotos reais');
   if (JSON.stringify(a.comercial) !== JSON.stringify(b.comercial) && !declarados.has('secundario')) fora.push('convite secundário');

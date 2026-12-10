@@ -47,7 +47,14 @@ const PACOTES = {
   'criativo-barbearia.css': { tipo: CSS, partes: ['../site/criativo-barbearia.css'] },
   // A pizzaria no motor novo: o formulário do pedido e os selos de entrega e retirada (src/site/criativo-pizzaria.css)
   'criativo-pizzaria.css': { tipo: CSS, partes: ['../site/criativo-pizzaria.css'] },
-  'criativo.js': { tipo: JS, partes: ['../site/odontologia-navegador.js'] }
+  // A pizzaria com os pedidos online (a marca dos pedidos no DNA): a seção do pedido online e os botões "Pedir"
+  'criativo-pedidos.css': { tipo: CSS, partes: ['../site/criativo-pedidos.css'] },
+  'criativo.js': { tipo: JS, partes: ['../site/odontologia-navegador.js'] },
+  // Pedidos online das pizzarias (src/pedidos): o cardápio, a finalização e o acompanhamento num pacote, o painel em
+  // outro; as peças comuns do agendamento (datas, fuso, WhatsApp, janela e avisos) vão junto
+  'pedidos.js': { tipo: JS, partes: ['motor.js', '../pedidos/motor.js', '../pedidos/demo-loja.js', 'comum.js', '../pedidos/cardapio.js'] },
+  'pedidos-painel.js': { tipo: JS, partes: ['motor.js', '../pedidos/motor.js', '../pedidos/demo-loja.js', 'comum.js', '../pedidos/painel.js'] },
+  'pedidos.css': { tipo: CSS, partes: ['../pedidos/pedidos.css'] }
 };
 const cache = new Map();
 /** Conteúdo do pacote (lido uma vez por processo) e a versão (pedaço do hash do conteúdo). */
@@ -243,4 +250,4 @@ ${pagina.faixaGbl(c)}
 </html>`;
 }
 
-module.exports = { paginaAgendar, paginaPainel, pacote, rota, dadosDaPagina, PACOTES, jsonSeguro, iconesPara, fonteDoTitulo };
+module.exports = { paginaAgendar, paginaPainel, pacote, rota, dadosDaPagina, PACOTES, jsonSeguro, iconesPara, fonteDoTitulo, cabeca, classes, marca, rodape };

@@ -534,13 +534,14 @@ function escondidosNoCelular(pc, cel) {
  * A demonstração identificada: { site (demonstracaoNaPagina no celular e no computador), agendamento, painel } →
  * { ok, falta: [o que falta] }. agendamento/painel: true/false, ou null quando o site não tem.
  */
-function avaliarDemonstracao({ site = [], agendamento = null, painel = null } = {}) {
+function avaliarDemonstracao({ site = [], agendamento = null, painel = null, pedido = null } = {}) {
   const falta = [];
   if (!site.length || site.some(s => !s.aviso)) falta.push('o aviso de demonstração no alto do site');
   if (!site.length || site.some(s => !s.rodape)) falta.push('a demonstração no rodapé do site');
   const semSelo = Math.max(0, ...site.map(s => s.semSelo || 0));
   if (semSelo) falta.push(`o selo "Imagem ilustrativa" em ${semSelo} foto(s) do banco`);
   if (agendamento === false) falta.push('o aviso de demonstração no agendamento');
+  if (pedido === false) falta.push('o aviso de demonstração no pedido online');
   if (painel === false) falta.push('o aviso de demonstração no painel');
   return { ok: !falta.length, falta };
 }

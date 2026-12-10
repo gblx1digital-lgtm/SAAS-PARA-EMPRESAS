@@ -5,6 +5,8 @@
  * - a reserva à frente só conta os sites que vão sair: 5 abaixo do padrão não travam o robô (nos 2 modos);
  * - com a metodologia nova, só sai sozinho o site "Aprovado" com a avaliação nova confirmada: a nota antiga "Aprovado"
  *   não sai depois de o ciclo do robô falhar, nem com a cota zerada;
+ * - a sua aprovação vale para a nota que você viu: o site avaliado de novo (a mesma página) com nota abaixo de 9 não sai
+ *   com a aprovação de antes (a ficha avisa); aprovado de novo, vendo a nota, sai; no padrão, a aprovação continua;
  * - a segunda chance: quem entra e quem fica de fora, o limite do dia, a cota, as lições e a direção anterior fora da
  *   lista, o melhor para enviar (um "Aprovado" com média menor ganha do anterior parecido demais), o reinício no meio e o
  *   separado depois;
@@ -283,6 +285,33 @@ function avaliacaoJson(spec = {}) {
   ajustar({ aprovarAntes: true });
   check('com "Aprovar antes": o site no padrão espera você (ocupa a vaga), e aprovado sai', !autosend.podeEnviar(m1) && autosend.contaAFrente(m1) &&
     (previa.aprovar(m1), autosend.podeEnviar(m1)));
+  // A aprovação vale para a nota que você viu: o site aprovado no padrão e avaliado de novo (a mesma página, outra nota:
+  // a reavaliação, o ciclo que só avalia) com um critério 8 não sai; aprovado de novo (você viu o 8), sai; avaliado de
+  // novo outra vez, a aprovação deixa de valer de novo. No padrão, a aprovação continua valendo
+  const qPadrao = copia(m1.previa.qualidade);
+  const reavaliar = (nota, media) => {
+    const q = copia(qPadrao);
+    q.notas.impacto = { ...q.notas.impacto, nota };
+    q.minima = Math.min(...Object.values(q.notas).map(x => x.nota));
+    q.media = media;
+    q.versao = (m1.previa.qualidade.versao || 1) + 1;
+    m1.previa.qualidade = q;
+  };
+  const versaoAntes = m1.previa.versaoSite;
+  reavaliar(8, 9.6);
+  check('aprovado no padrão e avaliado de novo com um 8 (a mesma página): a aprovação deixa de valer, não sai, e a ficha avisa',
+    m1.previa.versaoSite === versaoAntes && previa.statusMontado(m1) === 'revisao_manual' && Boolean(m1.aprovacao) && !previa.aprovada(m1) && !autosend.podeEnviar(m1) &&
+      previa.info(m1).aprovacaoPerdidaPelaNota === true, JSON.stringify({ st: previa.statusMontado(m1), ap: m1.aprovacao }));
+  previa.aprovar(m1);
+  check('aprovado de novo, vendo o 8 ("Aprovar mesmo assim?"): a aprovação vale e sai', previa.aprovada(m1) && autosend.podeEnviar(m1) && m1.aprovacao.abaixo === true && !previa.info(m1).aprovacaoPerdidaPelaNota);
+  reavaliar(8, 9.4);
+  check('avaliado de novo depois da sua aprovação abaixo do padrão: a aprovação deixa de valer outra vez', !previa.aprovada(m1) && !autosend.podeEnviar(m1));
+  m1.previa.qualidade = copia(qPadrao);
+  previa.aprovar(m1);
+  const qAprovada = copia(m1.previa.qualidade);
+  m1.previa.qualidade = { ...copia(qPadrao), versao: (qPadrao.versao || 1) + 5 };
+  check('no padrão, a aprovação continua valendo mesmo com outra avaliação (também no padrão)', previa.noPadrao(m1) && previa.aprovada(m1) && autosend.podeEnviar(m1));
+  m1.previa.qualidade = qAprovada;
   previa.desaprovar(m1);
   check('o registro da qualidade: o site novo do robô entra como "novo", no padrão', log().some(e => e.leadId === m1.id && e.tipo === 'novo' && e.noPadrao && e.metodo === 'avaliador'));
   tirarDaFila([m1]);
