@@ -1266,6 +1266,14 @@ console.log('\n24. A última clínica da quinta rodada');
     && T.PECAS3.includes('html.v3 .c-conv-grade.so-texto .c-conv-passos { padding: 0; border: 0; border-radius: 0; background: none; }'));
   const mClaro = T.agendaDaMarca({ secoes: {}, botoes: {}, plano: [{ secao: 'rodape', desenho: 'colunas' }] });
   const mEscuro = T.agendaDaMarca({ secoes: {}, botoes: {}, plano: [{ secao: 'rodape', desenho: 'escuro' }] });
+  // Os nomes de categoria de sempre (os tratamentos, os serviços, o cardápio) não contam como item de exemplo
+  const ex24 = PR24.exemplosComoFato({
+    abertura: { titulo: 'Tratamento explicado com *calma*', subtitulo: 'Clínica geral com hora marcada.' }, beneficios: { itens: [{ titulo: 'Tudo explicado', texto: 'Cada tratamento é explicado antes de começar.' }] },
+    catalogo: { itens: [{ nome: 'Avaliação', categoria: 'Tratamentos', origem: 'exemplo' }, { nome: 'Tratamento de canal', categoria: 'Tratamentos', origem: 'exemplo' }] }
+  });
+  const ex24b = PR24.exemplosComoFato({ beneficios: { itens: [{ titulo: 'Canal sem dor', texto: 'O tratamento de canal com anestesia.' }] }, catalogo: { itens: [{ nome: 'Tratamento de canal', categoria: 'Tratamentos', origem: 'exemplo' }] } });
+  check('os itens de exemplo: "tratamento" num texto não conta (o nome de categoria de sempre); o item de exemplo pelo nome ("tratamento de canal") conta',
+    ex24.length === 0 && ex24b.length === 1, JSON.stringify([ex24, ex24b]));
   check('o rodapé do agendamento e do pedido no tom do rodapé do site (o de colunas e o claro); com o rodapé escuro do site, o de sempre',
     /:is\(\.pg-agendar,\.pg-pedidos\) \.ag-rodape\{background:var\(--alt\)/.test(mClaro) && !/\.ag-rodape\{background/.test(mEscuro));
 }

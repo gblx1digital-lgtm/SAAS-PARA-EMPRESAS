@@ -503,10 +503,13 @@ function bairroRepetido(t, bairro) {
   const avisos = secoes.filter(([, n]) => n >= 2).map(([onde]) => `O bairro ("${bairro}") aparece duas vezes ${onde}: deixe uma vez só e use o espaço para outra informação da ficha.`);
   return avisos;
 }
-// O que todo negócio do ramo faz (o corte, a barba e o combo da barbearia; a pizza salgada e a bebida da pizzaria; a
-// consulta e a limpeza do dentista): o item ou a categoria de exemplo só com essas palavras não é fato inventado
+// O que todo negócio do ramo faz e os nomes de categoria de sempre (o corte, a barba e o combo da barbearia; a pizza
+// salgada, o lanche e a bebida; a consulta, a limpeza e os tratamentos do dentista; os serviços e o cardápio): o item ou
+// a categoria de exemplo só com essas palavras não é fato inventado ("tratamento" num texto não fala dos exemplos)
 const NUCLEO_DO_RAMO = new Set(['corte', 'cortes', 'barba', 'barbas', 'cabelo', 'cabelos', 'combo', 'combos', 'pizza', 'pizzas', 'salgada', 'salgadas',
-  'tradicional', 'tradicionais', 'bebida', 'bebidas', 'consulta', 'consultas', 'limpeza', 'avaliacao']);
+  'tradicional', 'tradicionais', 'bebida', 'bebidas', 'consulta', 'consultas', 'limpeza', 'avaliacao', 'tratamento', 'tratamentos',
+  'servico', 'servicos', 'cardapio', 'lanche', 'lanches', 'burger', 'burgers', 'hamburguer', 'hamburgueres', 'acompanhamento', 'acompanhamentos',
+  'procedimento', 'procedimentos', 'especialidade', 'especialidades']);
 /**
  * Os itens de exemplo (origem "exemplo", com a etiqueta no site) contados como fato da casa na abertura, no Sobre, nos
  * benefícios ou no final: o nome do item ou a categoria que só tem exemplos (a quinta rodada: "'Tem pizza doce também'
