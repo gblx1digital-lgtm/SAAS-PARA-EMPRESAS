@@ -711,6 +711,17 @@ Numa clínica fictícia montada pelo caminho do robô, com o avaliador de verdad
   - No tablet, a foto da abertura ficou mais baixa: o título começava abaixo da metade da tela.
 - **A IA que cria o site:** recebeu as regras de não falar "o dentista" ou "a dentista" como a pessoa que atende, de reler cada frase, de convidar com palavras próprias e de manter curto o parágrafo da clínica.
 
+A segunda clínica (8,8, menor 8) trouxe mais estas, também só nos sites novos e nos que voltam para o robô:
+- **O nome com o artigo certo:** a janela do WhatsApp dizia "a Consultório" e "da Consultório", e "o cliente" numa clínica. Agora o artigo sai da primeira palavra do nome ("do Consultório", "da Clínica", "do Studio"; sem saber, "de Sorriso Leve"), e a janela fala em "o paciente" na odontologia.
+  - O título da janela vem da página. O script comum dos sites (`site.js`) passou a aceitar esse título; sem ele, faz o de sempre. Por isso as travas do `site.js` e do .zip de 4 sites de antes foram regravadas: as páginas continuam iguais.
+- **"Para cada momento" e as dúvidas** nunca ficam seguidas (falavam dos mesmos assuntos, uma depois da outra), e a IA não repete nas dúvidas os assuntos dos momentos.
+- **A abertura editorial no computador:** o quadro dos horários fica logo abaixo do título, ao lado do texto, e a foto aparece na primeira tela (começa em 629 px; antes, em 752).
+- **No celular, a foto no alto só quando precisa:** o arranjo com a foto no topo empurrava o título para o meio da tela. A escolha passa a preferir o texto antes da foto ou a foto ao lado do título, e usa a foto no alto só quando os outros arranjos repetiriam mais os sites recentes.
+- **A localização sem a foto da fachada:** o cartão do endereço deixou de esticar até virar um retângulo vazio; os horários vão embaixo dele.
+- **A equipe de 2 nas placas** também ocupa a largura toda no computador.
+- **O texto do final**, quando o da IA falava em WhatsApp, não repete mais "Escolha o dia" do título.
+- **O script de avaliação:** cada clínica fictícia tem o telefone com o DDD da cidade dela (aparecia o 31 de Belo Horizonte numa clínica de São Paulo).
+
 **Para ver as notas da IA antes de publicar uma mudança no motor:** `node scripts/avaliar-com-ia.js --sim` monta clínicas fictícias, uma depois da outra, pelo mesmo caminho do robô, com a direção da IA, a conferência, a comparação e o ciclo de qualidade com o avaliador e o corretor. Depois mostra a nota de cada uma, os critérios abaixo de 9 com o motivo e o custo.
 - Gasta créditos da IA, com limite próprio: `--limite 20` (US$), `--n 4` clínicas e `--rodadas 3`. A chave vem da variável `CHAVE_IA_GBL` (ou `ANTHROPIC_API_KEY`). Numa sessão do Claude Code na nuvem, use `CHAVE_IA_GBL` nas variáveis do ambiente: a `ANTHROPIC_API_KEY` é a do próprio Claude Code e não chega às sessões.
 - Tudo fica numa pasta temporária: nada encosta nos dados do sistema, nenhuma mensagem é enviada e o Google não é chamado.

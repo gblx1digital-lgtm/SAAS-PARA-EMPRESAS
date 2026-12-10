@@ -198,8 +198,60 @@ function desenhoDaOferta(desenho, f, cabe = () => true) {
   return OFERTA_SEM_FOTO[desenho].find(d => cabe(d)) || 'lista';
 }
 
+/**
+ * Peças 3: duas seções que não devem ficar seguidas (a e b, pelo campo secao). Seguidas, a de baixo desce uma posição
+ * (trocando com a seção depois dela, se não é o final) ou, sem como, a de cima sobe uma. Devolve a lista nova (ou a mesma).
+ */
+function separarVizinhas(itens, a, b) {
+  const ia = itens.findIndex(x => x.secao === a);
+  const ib = itens.findIndex(x => x.secao === b);
+  if (ia < 0 || ib < 0 || Math.abs(ia - ib) !== 1) return itens;
+  const lista = itens.slice();
+  const lo = Math.min(ia, ib);
+  const hi = lo + 1;
+  const fim = (x) => !x || ['final', 'rodape'].includes(x.secao);
+  if (!fim(lista[hi + 1])) [lista[hi], lista[hi + 1]] = [lista[hi + 1], lista[hi]];
+  else if (lo > 0) [lista[lo - 1], lista[lo]] = [lista[lo], lista[lo - 1]];
+  else return itens;
+  return lista;
+}
+
+// ─── O nome da empresa com o artigo certo (peças 3) ─────────────────────────
+/**
+ * A primeira palavra do nome decide o artigo: "do Consultório Aroeira", "da Clínica Ipê"; sem saber (um nome de marca
+ * ou de pessoa), sem artigo: "de Sorriso Leve". As frases fixas do sistema usavam sempre "da" e "a", e a avaliação de
+ * verdade viu "a Consultório" e "da Consultório" na janela do WhatsApp.
+ */
+const NOMES_MASCULINOS = new Set(('consultorio consultorios instituto centro espaco studio estudio nucleo grupo atelie atelier salao restaurante bar ' +
+  'emporio ponto recanto forno rancho clube complexo hospital laboratorio escritorio dr doutor box boteco buteco armazem galpao cantinho mundo').split(' '));
+const NOMES_FEMININOS = new Set(('clinica clinicas policlinica barbearia pizzaria odontologia odonto casa cantina padaria oficina dra doutora estetica ' +
+  'academia companhia cia sorveteria lanchonete hamburgueria churrascaria esmalteria').split(' '));
+function artigoDoNome(nome) {
+  const w = String(nome || '').trim().split(/\s+/)[0].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+  if (NOMES_MASCULINOS.has(w)) return { a: 'o', de: 'do' };
+  if (NOMES_FEMININOS.has(w)) return { a: 'a', de: 'da' };
+  return { a: '', de: 'de' };
+}
+/**
+ * Peças 3: na página pronta, "da <nome>" vira "do <nome>" ou "de <nome>" (no texto e nos links do WhatsApp), e os
+ * botões de demonstração do WhatsApp e de ligar levam o título da janela com o artigo certo e com quem fala com a
+ * empresa (quem: "o paciente" na odontologia). O script comum usava "a <nome>" e "o cliente" (src/site/site.js lê o
+ * data-demo-tit; sem ele, como antes).
+ */
+function nomeRevisto(html, nome, { quem = 'o cliente' } = {}) {
+  const ar = artigoDoNome(nome);
+  let h = String(html);
+  if (nome && ar.de !== 'da') {
+    h = h.split(`da ${P.esc(nome)}`).join(`${ar.de} ${P.esc(nome)}`);
+    h = h.split(`da%20${encodeURIComponent(nome)}`).join(`${ar.de}%20${encodeURIComponent(nome)}`);
+  }
+  const com = ar.a ? `${ar.a} ${nome}` : nome;
+  h = h.split('data-demo="whatsapp" ').join(`data-demo="whatsapp" data-demo-tit="${P.esc(`Assim ${quem} fala com ${com} pelo WhatsApp`)}" `);
+  return h.split('data-demo="ligar" ').join(`data-demo="ligar" data-demo-tit="${P.esc(`No site oficial, este botão liga para ${com}`)}" `);
+}
+
 module.exports = {
   PESADOS, CONVITES, FAIXAS, DIRECOES_SOBRIAS, TEXTO_NA_FOTO, aceitaTexto, ogReal, mapaReal, tonsDaPagina, tomDaDobra, classesDoHtml, miniNoTexto, fatoLinha,
   renumerar, semAberto, marcarTitulosLongos, secoesRevistas, TITULO_LONGO, OFERTA_COM_FOTO, OFERTA_SEM_FOTO, ofertaPedeFoto, desenhoDaOferta,
-  PARAGRAFO_LONGO, marcarParagrafosLongos, revisarTextos
+  PARAGRAFO_LONGO, marcarParagrafosLongos, revisarTextos, artigoDoNome, nomeRevisto, separarVizinhas
 };

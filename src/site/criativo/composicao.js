@@ -115,6 +115,13 @@ function escolher(dna, opts = {}) {
  * O mesmo de escolher, com as contas: { lado, celular, pontos (a repetição, inteira e meia, pesada), repetidas (o peso
  * dos recentes com a mesma primeira tela nas duas larguras: 0 é nenhum) }.
  */
+/**
+ * A foto no alto do celular (a faixa) só quando os outros arranjos repetiriam mais os sites recentes: a avaliação de
+ * verdade viu a foto no topo empurrar o título para o meio da tela (o meio, com o texto e os botões antes da foto, e o
+ * lado, com a foto ao lado do título, deixam o título no alto). O peso é menor que uma repetição na largura do celular
+ * de um site do mesmo nicho (a variedade entre os sites continua na frente).
+ */
+const FAIXA_PESO = 0.35;
 function melhor(dna, { recentes = [], nicho = (dna && dna.nicho) || '', chave = '', evitar = null, titulo = '' } = {}) {
   const dobra = dna.primeira_dobra;
   const lados = temLado(dobra) ? LADOS : [''];
@@ -130,7 +137,7 @@ function melhor(dna, { recentes = [], nicho = (dna && dna.nicho) || '', chave = 
   let lista = cands.map((c, i) => {
     const k = classes({ ...c, primeira_dobra: dobra, dobra_lado: c.lado, dobra_celular: c.celular });
     return {
-      ...c, k, pontos: outros.reduce((s, o) => s + colisao(k, o.k) * o.p, 0),
+      ...c, k, pontos: outros.reduce((s, o) => s + colisao(k, o.k) * o.p, 0) + (c.celular === 'faixa' ? FAIXA_PESO : 0),
       repetidas: outros.reduce((s, o) => s + (colisao(k, o.k) === 1 ? o.p : 0), 0), ordem: (i - giro + cands.length) % cands.length
     };
   });
@@ -183,5 +190,5 @@ const CSS = fs.readFileSync(path.join(__dirname, '..', 'criativo-composicao.css'
 
 module.exports = {
   LADOS, ARRANJOS, LADO_PADRAO, COM_ARRANJO, CHEIAS, NOMES_LADO, NOMES_ARRANJO, MEIA, LADO_MAX, LADO_MIN,
-  temLado, temArranjo, tem, valores, classes, colisao, escolher, melhor, campos, troca, descricao, classesDoHtml, maiorPalavra, cabeAoLado, CSS
+  temLado, temArranjo, tem, valores, classes, colisao, escolher, melhor, campos, troca, descricao, classesDoHtml, maiorPalavra, cabeAoLado, CSS, FAIXA_PESO
 };

@@ -154,6 +154,7 @@ ${doGuia('odontologia', 'Antes de escrever')}
 ${doGuia('odontologia', 'Textos (saúde')}
 
 ${doGuia('odontologia', 'Tamanhos:')}
+- O título da abertura marca, não só informa: o tipo de cuidado e o bairro já vão no rótulo (abertura.rotulo). Em vez de somar o serviço e o bairro, o título traz uma ideia desta clínica, tirada do conceito da direção, do nome ou do que as avaliações elogiam, numa frase que o dono reconheça como dele (sem promessa de resultado).
 
 Fotos (campo fotos.itens):
 - O uso de cada foto é um destes: "ambiente" (recepção, sala de espera, consultório, cadeira, equipamentos, fachada, detalhes), "sobre" (uma foto do consultório para a seção da clínica) ou "nao_usar".
@@ -177,6 +178,7 @@ Plano de navegação (campo criativo.plano):
   - rodape: "escuro", "claro", "gigante" (com o nome em letra gigante) ou "colunas".
 - Primeira dobra: "ponta", "cartao" e "revista" pedem uma foto deitada forte; "colagem" pede 3 fotos boas. Sem foto boa do consultório, o sistema abre com uma imagem ilustrativa na composição pedida, ou escolha "tipografica".
 - Monte a ordem pela jornada deste paciente: o que ele precisa ver primeiro para confiar e agendar. A ordem da lista acima não é a ordem do site: parta da jornada da direção escolhida (no catálogo de direções) e ajuste aos dados desta clínica. Em geral, os tratamentos ficam entre as 3 primeiras seções, as dúvidas depois dos tratamentos e a localização perto do fim. faixa_agenda ajuda quando o agende fica longe do começo.
+- As dúvidas (perguntas) não repetem os assuntos de "Para cada momento", que o sistema já escreve: dor, receio de ir ao dentista, entender um tratamento, rotina corrida e a primeira consulta da criança. Pergunte sobre outras coisas que a ficha sugere (pagamento, convênio, estacionamento, quanto tempo leva, um tratamento citado nas avaliações). E não ponha as duas seções uma logo depois da outra.
 - O sistema confere: troca o desenho que não cabe no conteúdo e completa as seções que você não citar.
 - Os textos continuam nos mesmos campos: catalogo (tratamentos), sobre e beneficios (clinica), galeria (estrutura), perguntas (duvidas), localizacao e final. passos e formulario não aparecem neste site: deixe os textos deles vazios.`;
 

@@ -217,6 +217,9 @@ const REVISTAS = [
   ['Com uma avaliação, em que o dentista explica as opções antes de qualquer procedimento.', 'Com uma avaliação, que explica as opções antes de qualquer procedimento.'],
   ['Informação geral, para você conhecer o tratamento. Só o dentista, na avaliação, indica o que é adequado para você.',
     'Informação geral, para você conhecer o tratamento. Só a avaliação profissional, no consultório, indica o que é adequado para você.'],
+  // O texto do final quando o da IA falava em formulário ou WhatsApp (src/site/projeto.js finalTexto): começava como o
+  // título do final que a IA costuma escrever ("Escolha o dia da sua avaliação")
+  ['Escolha o dia e o horário que ficam melhor para você.', 'Os horários livres de cada dia ficam à vista, aqui no site.'],
   // O cartão da abertura sem horários (curta: por último, depois das que a contêm)
   ['Escolha o atendimento, o dia e um horário livre.', 'Veja os horários livres e marque pelo site.']
 ];

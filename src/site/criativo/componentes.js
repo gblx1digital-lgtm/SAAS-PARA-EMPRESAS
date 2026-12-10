@@ -590,7 +590,11 @@ const semMapa = (s) => (/\bc-mapa-sem\b/.test(s.mapa || '') ? ' c-local-sem' : '
 const LOCAIS = {
   cartao: (s) => `<div class="c-local-cartao${semMapa(s)}">${s.mapa}${infoLocal(s)}</div>`,
   ponta: (s) => `<div class="c-local-ponta${semMapa(s)}">${s.mapa}${infoLocal(s)}</div>`,
-  dividido: (s) => `<div class="c-local-div${semMapa(s)}">${infoLocal(s)}${s.mapa}</div>`,
+  // Peças 3 (s.horasAoLado): sem a foto da fachada, os horários vão para a coluna do cartão do endereço, embaixo dele (no
+  // computador, o cartão esticava até a altura das informações e virava um retângulo vazio)
+  dividido: (s) => (s.horasAoLado && semMapa(s)
+    ? `<div class="c-local-div c-local-sem c-local-lado-horas"><div class="c-local-info rv">${s.linhas}<div class="acoes">${s.acoes}</div>${s.rotas || ''}</div><div class="c-local-col">${s.mapa}${s.horas}</div></div>`
+    : `<div class="c-local-div${semMapa(s)}">${infoLocal(s)}${s.mapa}</div>`),
   compacta: (s) => `<div class="c-local-comp${semMapa(s)}">${infoLocal(s)}${s.mapa}</div>`
 };
 const local = (m, s, desenho) => secao({

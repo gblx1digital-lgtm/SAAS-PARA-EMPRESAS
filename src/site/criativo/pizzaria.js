@@ -488,7 +488,7 @@ const SECOES = {
       mais: `<div class="faq-mais c-faq-mais rv"><p>Ficou com outra dúvida?</p>${P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' })}</div>`
     }, it.desenho);
   },
-  localizacao(c, m, it) {
+  localizacao(c, m, it, dna) {
     const t = c.t.localizacao;
     const enderecoMapa = c.l.address || [c.n, c.l.bairro, c.l.city, c.l.uf].filter(Boolean).join(', ');
     const embed = `https://www.google.com/maps?q=${encodeURIComponent(enderecoMapa)}&output=embed`;
@@ -501,7 +501,7 @@ const SECOES = {
       : '<p class="c-suave">Consulte o horário com a pizzaria.</p>';
     const lugar = [c.l.bairro, c.l.city].filter(Boolean).join(', ');
     return C.local(m, {
-      id: 'contato', titId: 'loc-tit', arte: it.arte, tom: it.tom, n: it.n,
+      id: 'contato', titId: 'loc-tit', arte: it.arte, tom: it.tom, n: it.n, horasAoLado: TK.comPecas3(dna),
       cab: { rotulo: t.rotulo || 'Localização', titulo: t.titulo || 'Como chegar' },
       linhas: `<div class="c-local-linha">${icone('local')}<address>${esc(c.endereco || 'Endereço não informado')}</address></div>
           ${c.telefone ? `<div class="c-local-linha">${icone('telefone')}<span>${esc(c.telefone)}</span></div>` : ''}
@@ -643,7 +643,7 @@ function pagina(lead, opts = {}) {
   const cssPedidos = c.pedidos ? pacotes.rota('criativo-pedidos.css') : '';
   const jsMotor = c.r.criativoJs || pacotes.rota('criativo.js');
   const tons = require('./cores').tonsDe(dna.paleta);
-  return `<!doctype html>
+  const html = `<!doctype html>
 <html lang="pt-BR" class="${CM.classesDoHtml(dna, { nicho: 'pizzaria', dobra, cabecalho, barra: barraCel, c, capa })}">
 <head>
 <meta charset="utf-8">
@@ -680,6 +680,8 @@ ${C.barra(m, barraCel)}
 ${janelas}
 </body>
 </html>`;
+  // Peças 3: o nome com o artigo certo ("do Studio", "da Barbearia"; a janela do WhatsApp usava sempre "a")
+  return TK.comPecas3(dna) ? CM.nomeRevisto(html, c.n) : html;
 }
 
 module.exports = {

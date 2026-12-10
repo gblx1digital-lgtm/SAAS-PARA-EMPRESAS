@@ -432,7 +432,7 @@ console.log('\n10. A segunda rodada da avaliação de verdade');
   check('as frases revistas: troca todas as vezes, na ordem (a longa antes da curta que está dentro dela)',
     CM.revisarTextos('A b. A b. C', [['A b. C', 'X'], ['A b.', 'Y']]) === 'Y X' && CM.revisarTextos('nada', []) === 'nada');
   // Cada frase revista existe no código de hoje (a troca acha a frase), e as novas passam pelas regras do nicho (test/odontologia.js)
-  const fontes = [fs.readFileSync(path.join(__dirname, '../src/site/criativo/odontologia.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../src/site/odontologia-tratamentos.js'), 'utf8'),
+  const fontes = [fs.readFileSync(path.join(__dirname, '../src/site/criativo/odontologia.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../src/site/odontologia-tratamentos.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../src/site/projeto.js'), 'utf8'),
     (t => t.slice(0, t.indexOf('// ─── Peças 3: as frases fixas revistas')))(fs.readFileSync(path.join(__dirname, '../src/site/odontologia-textos.js'), 'utf8'))].join('\n');
   const semOrigem = TX.REVISTAS.filter(([de]) => !fontes.includes(de));
   check('cada frase revista existe no código (a página a encontra) e nenhuma nova fala "o dentista" como quem atende',
@@ -477,6 +477,73 @@ console.log('\n10. A segunda rodada da avaliação de verdade');
     ['.c-num-solto', '.c-h2 + .c-sobre-p { margin-top: 18px; }', '.c-eq-retratos.n2', '.c-sobre-grande.c-sobre-longo', 'html.v3.dc-meio .c-dobra .c-dobra-sub { order: 3; }', 'max-height: 30svh'].every(x => T.PECAS3.includes(x)));
   check('o CSS das peças 3 entra depois do das fotos reais e da composição (e antes do CSS da IA)',
     !COMP.tem(dn) || (cssN.indexOf(T.PECAS3) > cssN.indexOf(COMP.CSS) && cssN.indexOf(COMP.CSS) >= 0), `${cssN.indexOf(T.PECAS3)} ${cssN.indexOf(COMP.CSS)}`);
+}
+
+// ─── 11. A segunda clínica da segunda rodada (peças 3) ────────────────────────
+console.log('\n11. A segunda clínica da segunda rodada');
+{
+  const CM = require('../src/site/criativo/comum');
+  const COMP = require('../src/site/criativo/composicao');
+  const ar = (n) => CM.artigoDoNome(n).de;
+  check('o artigo pelo nome: do Consultório, da Clínica, da Odonto, do Studio, da Dra., do Dr.; sem saber, de',
+    ar('Consultório Aroeira') === 'do' && ar('Clínica Ipê') === 'da' && ar('Odonto Jacarandá') === 'da' && ar('Studio Navalha') === 'do' &&
+    ar('Dra. Ana Lima') === 'da' && ar('Dr. Paulo Reis') === 'do' && ar('Sorriso Leve') === 'de' && ar('') === 'de');
+  const pag = '<h2>Assim o pedido chega no WhatsApp da Consultório Aroeira</h2><button data-demo="whatsapp" data-msg="Olá! Vim pelo site da Consultório Aroeira."></button><a href="https://wa.me/1?text=Vim%20pelo%20site%20da%20Consult%C3%B3rio%20Aroeira.">x</a><button data-demo="ligar" data-tel="1"></button>';
+  const rev = CM.nomeRevisto(pag, 'Consultório Aroeira', { quem: 'o paciente' });
+  check('o nome revisto: "do" no texto e no link do WhatsApp, e o título da janela com o artigo e com quem fala',
+    !/da Consult/.test(rev) && /chega no WhatsApp do Consultório Aroeira/.test(rev) && /site%20do%20Consult/.test(rev) &&
+    /data-demo-tit="Assim o paciente fala com o Consultório Aroeira pelo WhatsApp"/.test(rev) && /data-demo-tit="No site oficial, este botão liga para o Consultório Aroeira"/.test(rev), rev);
+  check('com um nome que já pede "da", só o título da janela; sem artigo conhecido, sem artigo',
+    CM.nomeRevisto('site da Clínica Ipê', 'Clínica Ipê') === 'site da Clínica Ipê' && /fala com Sorriso Leve pelo/.test(CM.nomeRevisto('<b data-demo="whatsapp" x>', 'Sorriso Leve')));
+  check('o script comum usa o título que a página manda (e, sem ele, o de sempre)',
+    /b\.getAttribute\('data-demo-tit'\) \|\| \('Assim o cliente fala com a '/.test(fs.readFileSync(path.join(__dirname, '../src/site/site.js'), 'utf8')));
+  const L = (...a) => a.map(secao => ({ secao }));
+  const f = (l) => l.map(x => x.secao).join(',');
+  check('"Para cada momento" e as dúvidas nunca seguidas: a de baixo desce (antes do final) ou a de cima sobe',
+    f(CM.separarVizinhas(L('a', 'momentos', 'duvidas', 'localizacao', 'final'), 'momentos', 'duvidas')) === 'a,momentos,localizacao,duvidas,final' &&
+    f(CM.separarVizinhas(L('a', 'b', 'momentos', 'duvidas', 'final'), 'momentos', 'duvidas')) === 'a,momentos,b,duvidas,final' &&
+    f(CM.separarVizinhas(L('duvidas', 'x', 'momentos', 'final'), 'momentos', 'duvidas')) === 'duvidas,x,momentos,final');
+  // Odontologia com as peças 3: os momentos e as dúvidas seguidos no plano, e a localização dividida
+  const montarCom = (id, fotos2, plano) => {
+    const bruto = copia(c0.bruto);
+    bruto.plano = plano;
+    const { lead } = leadDe({ ...c0, id, base: 'moderna-google', nome: `Consultório ${id}`, bruto });
+    lead.previa.versao = 2;
+    const dados = (lead.previa.fotos || []).map(x => ({ o: FV.orientacao(x.w, x.h), w: x.w, h: x.h, daEmpresa: Boolean(x.daEmpresa), real: false }));
+    const ctx = motor.contexto(lead, { fotos: dados, fotos2, coresMarca: [] });
+    const p0 = { ...lead.previa.projeto };
+    delete p0.criativo;
+    delete p0.arte;
+    lead.previa.projeto = motor.criar(lead, p0, { bruto, ctx, origem: 'ia' }).projeto;
+    return lead;
+  };
+  const plano = [['tratamentos', 'tabela'], ['clinica', 'lado'], ['agende', 'dividido'], ['momentos', 'cartoes'], ['duvidas', 'colunas'], ['localizacao', 'dividido'], ['final', 'faixa_cor'], ['rodape', 'colunas']].map(([secao, desenho]) => ({ secao, desenho, tom: '' }));
+  // A estrutura montada com os momentos logo antes das dúvidas (como na clínica da avaliação)
+  const colados = (l) => {
+    const sec = l.previa.projeto.arte.secoes;
+    const d = sec.splice(sec.findIndex(x => x.tipo === 'duvidas'), 1)[0];
+    sec.splice(sec.findIndex(x => x.tipo === 'momentos') + 1, 0, d);
+    return l;
+  };
+  const ln = colados(montarCom('r22-a', true, plano));
+  const lv = colados(montarCom('r22-b', false, plano));
+  const hn = pagina.pagina(ln, { base: '' });
+  const hv = pagina.pagina(lv, { base: '' });
+  const ordem = (h) => [...h.matchAll(/<section class="c-sec [^"]*" id="([^"]+)"/g)].map(m => m[1]);
+  const on = ordem(hn);
+  check('a página com as peças 3: "Para cada momento" e as dúvidas separadas; sem a marca, como no plano',
+    Math.abs(on.indexOf('experiencia') - on.indexOf('duvidas')) > 1 && Math.abs(ordem(hv).indexOf('experiencia') - ordem(hv).indexOf('duvidas')) === 1, `${on.join(',')} / ${ordem(hv).join(',')}`);
+  const loc = (h) => { const i = h.indexOf('id="contato"'); return h.slice(i, h.indexOf('</section>', i)); };
+  check('a localização dividida sem a foto da fachada: os horários embaixo do cartão do endereço (só com a marca)',
+    /<div class="c-local-col"><div class="mapa c-mapa[^"]*c-mapa-sem"[\s\S]*<table class="horarios/.test(loc(hn)) && !/c-local-col/.test(loc(hv)), loc(hn).slice(0, 300));
+  check('a janela do WhatsApp com o nome revisto ("do Consultório") e "o paciente" (só com a marca)',
+    /data-demo-tit="Assim o paciente fala com o Consultório r22-a pelo WhatsApp"/.test(hn) && /Vim pelo site do Consultório r22-a/.test(hn) && !/data-demo-tit/.test(hv) && /site da Consultório r22-b/.test(hv));
+  // O arranjo do celular: a foto no alto só quando os outros repetiriam mais os sites recentes
+  const escolhas = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(ch => COMP.escolher({ primeira_dobra: 'dividida', nicho: 'odontologia' }, { chave: ch }));
+  check('sem sites recentes, o celular fica com o meio ou o lado (a foto no alto empurrava o título para o meio da tela)',
+    COMP.FAIXA_PESO > 0 && COMP.FAIXA_PESO < 1 && escolhas.every(e => e.celular !== 'faixa') && new Set(escolhas.map(e => `${e.lado}-${e.celular}`)).size >= 3, JSON.stringify(escolhas));
+  check('o CSS das peças 3: a equipe de 2 nas placas, a localização com os horários ao lado e a abertura editorial com o quadro perto do título',
+    ['.c-eq-placas.n2', '.c-local-lado-horas > .c-local-col', 'html.v3 .c-dobra--editorial { padding-top: clamp(32px, 3.5vw, 56px); }', 'grid-row: 3 / span 3; align-self: start;'].every(x => T.PECAS3.includes(x)));
 }
 
 console.log(`\n${ok} ok, ${falhas} falhas`);

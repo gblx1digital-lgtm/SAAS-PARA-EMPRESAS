@@ -234,9 +234,10 @@
     if (!b || oficial) return;
     e.preventDefault();
     if (b.getAttribute('data-demo') === 'ligar') {
-      abrirDemo({ ligar: true, titulo: 'No site oficial, este botão liga para a ' + nome, nota: 'Telefone: ' + (b.getAttribute('data-tel') || '') + '. Nada foi feito: é só uma demonstração.' });
+      abrirDemo({ ligar: true, titulo: b.getAttribute('data-demo-tit') || ('No site oficial, este botão liga para a ' + nome), nota: 'Telefone: ' + (b.getAttribute('data-tel') || '') + '. Nada foi feito: é só uma demonstração.' });
     } else {
-      abrirDemo({ titulo: 'Assim o cliente fala com a ' + nome + ' pelo WhatsApp', msg: b.getAttribute('data-msg') || ('Olá! Vim pelo site da ' + nome + '.') });
+      // O título com o artigo certo e quem fala com a empresa vem da página (data-demo-tit), quando ela manda
+      abrirDemo({ titulo: b.getAttribute('data-demo-tit') || ('Assim o cliente fala com a ' + nome + ' pelo WhatsApp'), msg: b.getAttribute('data-msg') || ('Olá! Vim pelo site da ' + nome + '.') });
     }
   });
 

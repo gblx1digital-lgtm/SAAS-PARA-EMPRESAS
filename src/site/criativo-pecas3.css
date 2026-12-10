@@ -3,7 +3,8 @@
  * sites com a marca (os montados com as fotos reais a partir desta mudança e os que voltam para o robô pela mudança da
  * composição da primeira dobra). Os sites feitos antes ficam como estavam.
  * - Abertura editorial no computador: os botões ficam embaixo do texto, junto do título, e o quadro dos próximos horários
- *   do outro lado (a avaliação achou os botões soltos à direita, longe do título, com um vazio ao lado do quadro);
+ *   do outro lado, logo abaixo do título (a avaliação achou os botões soltos à direita, longe do título, com um vazio ao
+ *   lado do quadro; depois, o quadro solto embaixo e a foto fora da primeira tela);
  * - títulos longos das seções no celular (c-h2-longo: src/site/criativo/comum.js marcarTitulosLongos) um pouco menores,
  *   para não ocuparem 5 linhas;
  * - os botões da localização no celular na largura toda (empilhados, cada um do tamanho do texto, pareciam desalinhados);
@@ -37,8 +38,14 @@ html.js.v3 .rv-d5 { transition-delay: .16s; }
   html.v3 .c-dobra-txt-ed > .c-dobra-acoes { grid-column: 1; grid-row: 4; align-self: start; justify-content: flex-start; margin-top: 28px; }
   html.v3 .c-dobra-txt-ed > .hero-sub { grid-row: 3; align-self: start; }
   /* (com a força da regra das fotos reais para o quadro no bloco do texto: src/site/criativo-fotos.css) */
-  html.v3 .c-dobra .c-dobra-txt-ed > .c-mini { grid-column: 2; grid-row: 3 / span 2; align-self: end; justify-self: end; width: 100%; max-width: 380px; margin: 0; }
+  html.v3 .c-dobra .c-dobra-txt-ed > .c-mini { grid-column: 2; grid-row: 3 / span 3; align-self: start; justify-self: end; width: 100%; max-width: 380px; margin: 4px 0 0; }
+  /* (a segunda rodada: o quadro ficava solto, longe do título, e a foto caía para fora da primeira tela) o quadro logo
+     abaixo do título, o título um pouco menor e menos espaço em cima e antes da foto */
+  html.v3 .c-dobra--editorial { padding-top: clamp(32px, 3.5vw, 56px); }
+  html.v3 .c-dobra-txt-ed .hero-tit:not(.h-longo):not(.h-extra) { font-size: calc(clamp(2.6rem, 1.5rem + 4.2vw, 5.6rem) * var(--c-tit-escala)); }
+  html.v3 .c-dobra-ed-foto { margin-top: 32px; }
   html.v3 .c-dobra-txt-ed > .od-selos { grid-row: 5; }
+  html.v3 .c-dobra-txt-ed:has(> .c-mini) > .od-selos { grid-column: 1; align-self: start; }
 }
 @media (max-width: 599px) {
   /* Os botões empilhados da localização na largura toda (cada um do tamanho do texto parecia desalinhado) */
@@ -83,4 +90,16 @@ html.v3 .c-conv-div-a > .acoes, html.v3 .c-conv-txt + .acoes { margin-top: 28px;
 /* No tablet, a foto da abertura mais baixa: o título começa na metade de cima da tela */
 @media (min-width: 600px) and (max-width: 959px) {
   html.v3 :is(.c-dobra--dividida .c-dobra-foto, .c-moldura .c-foto, .c-dobra-ass .c-dobra-foto, .c-dobra-let > .c-dobra-foto, .c-dobra-ed-foto > .c-foto, .c-dobra-pan > .c-foto) { max-height: 30svh; }
+}
+/* A localização dividida sem a foto da fachada: os horários embaixo do cartão do endereço, na coluna dele (o cartão
+   esticado até a altura das informações virava um retângulo vazio) */
+@media (min-width: 960px) {
+  html.v3 .c-local-div.c-local-lado-horas { align-items: start; }
+  html.v3 .c-local-lado-horas > .c-local-col { display: grid; gap: 28px; align-content: start; }
+  html.v3 .c-local-lado-horas > .c-local-col > .c-mapa { min-height: 260px; }
+}
+html.v3 .c-local-lado-horas > .c-local-col { display: grid; gap: 24px; }
+/* A equipe de 2 nas placas também na largura toda no computador */
+@media (min-width: 960px) {
+  html.v3 .c-eq-placas.n2 { max-width: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

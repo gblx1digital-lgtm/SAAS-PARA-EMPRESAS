@@ -57,14 +57,15 @@ fs.mkdirSync(SAIDA, { recursive: true });
 // As clínicas fictícias (a ficha de teste com outros nomes, bairros, cidades, horários e categorias)
 const fx = require('../test/fixtures/sites');
 const CLINICAS = [
-  { nome: 'Clínica Ipê Fictícia', bairro: 'Savassi', cidade: 'Belo Horizonte', uf: 'MG', categoria: 'Clínica odontológica', sabado: '08:00 – 12:00' },
-  { nome: 'Consultório Aroeira Fictício', bairro: 'Pinheiros', cidade: 'São Paulo', uf: 'SP', categoria: 'Dentista', sabado: 'Fechado' },
-  { nome: 'Odonto Jacarandá Fictícia', bairro: 'Batel', cidade: 'Curitiba', uf: 'PR', categoria: 'Clínica odontológica', sabado: '09:00 – 13:00' },
-  { nome: 'Clínica Buriti Fictícia', bairro: 'Asa Sul', cidade: 'Brasília', uf: 'DF', categoria: 'Ortodontista', sabado: 'Fechado' },
-  { nome: 'Sorriso Pitanga Fictício', bairro: 'Boa Viagem', cidade: 'Recife', uf: 'PE', categoria: 'Dentista', sabado: '08:00 – 12:00' },
-  { nome: 'Clínica Jabuticaba Fictícia', bairro: 'Centro', cidade: 'Joinville', uf: 'SC', categoria: 'Clínica odontológica', sabado: 'Fechado' },
-  { nome: 'Odonto Manacá Fictícia', bairro: 'Moinhos de Vento', cidade: 'Porto Alegre', uf: 'RS', categoria: 'Implantodontista', sabado: '08:00 – 12:00' },
-  { nome: 'Clínica Ingá Fictícia', bairro: 'Meireles', cidade: 'Fortaleza', uf: 'CE', categoria: 'Clínica odontológica', sabado: 'Fechado' }
+  // O DDD do telefone de cada uma é o da cidade (a avaliação de verdade estranhou o 31 de Belo Horizonte em São Paulo)
+  { nome: 'Clínica Ipê Fictícia', bairro: 'Savassi', cidade: 'Belo Horizonte', uf: 'MG', ddd: '31', categoria: 'Clínica odontológica', sabado: '08:00 – 12:00' },
+  { nome: 'Consultório Aroeira Fictício', bairro: 'Pinheiros', cidade: 'São Paulo', uf: 'SP', ddd: '11', categoria: 'Dentista', sabado: 'Fechado' },
+  { nome: 'Odonto Jacarandá Fictícia', bairro: 'Batel', cidade: 'Curitiba', uf: 'PR', ddd: '41', categoria: 'Clínica odontológica', sabado: '09:00 – 13:00' },
+  { nome: 'Clínica Buriti Fictícia', bairro: 'Asa Sul', cidade: 'Brasília', uf: 'DF', ddd: '61', categoria: 'Ortodontista', sabado: 'Fechado' },
+  { nome: 'Sorriso Pitanga Fictício', bairro: 'Boa Viagem', cidade: 'Recife', uf: 'PE', ddd: '81', categoria: 'Dentista', sabado: '08:00 – 12:00' },
+  { nome: 'Clínica Jabuticaba Fictícia', bairro: 'Centro', cidade: 'Joinville', uf: 'SC', ddd: '47', categoria: 'Clínica odontológica', sabado: 'Fechado' },
+  { nome: 'Odonto Manacá Fictícia', bairro: 'Moinhos de Vento', cidade: 'Porto Alegre', uf: 'RS', ddd: '51', categoria: 'Implantodontista', sabado: '08:00 – 12:00' },
+  { nome: 'Clínica Ingá Fictícia', bairro: 'Meireles', cidade: 'Fortaleza', uf: 'CE', ddd: '85', categoria: 'Clínica odontológica', sabado: 'Fechado' }
 ].slice(0, N);
 const leadsDeTeste = CLINICAS.map((c, i) => {
   const l = JSON.parse(JSON.stringify(fx.CLINICA).replace(/Clínica Sorriso Leve|Sorriso Leve/g, c.nome));
@@ -75,6 +76,7 @@ const leadsDeTeste = CLINICAS.map((c, i) => {
   l.uf = c.uf;
   l.category = c.categoria;
   l.address = `Rua Fictícia, ${100 + i * 37} - ${c.bairro}, ${c.cidade} - ${c.uf}`;
+  l.phone = `(${c.ddd}) 3${String(200 + i * 11).padStart(3, '0')}-${String(4000 + i * 123).slice(0, 4)}`;
   l.hours = (l.hours || []).map(h => (/^sábado/.test(h) ? `sábado: ${c.sabado}` : h));
   l.placeId = `ficticio-${i + 1}`;
   // A ficha com as mesmas 5 fotos da lista do Google simulada abaixo (a avaliação confere a ficha com a página)

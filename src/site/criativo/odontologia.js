@@ -590,7 +590,7 @@ const SECOES = {
       mais: `<div class="faq-mais c-faq-mais rv"><p>Ficou com outra dúvida?</p>${P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' })}</div>`
     }, it.desenho);
   },
-  localizacao(c, m, it) {
+  localizacao(c, m, it, dna) {
     const t = c.t.localizacao;
     const enderecoMapa = c.l.address || [c.n, c.l.bairro, c.l.city, c.l.uf].filter(Boolean).join(', ');
     const embed = `https://www.google.com/maps?q=${encodeURIComponent(enderecoMapa)}&output=embed`;
@@ -602,7 +602,7 @@ const SECOES = {
       : '<p class="c-suave">Consulte o horário com o consultório.</p>';
     const lugar = [c.l.bairro, c.l.city].filter(Boolean).join(', ');
     return C.local(m, {
-      id: 'contato', titId: 'loc-tit', arte: it.arte, tom: it.tom, n: it.n,
+      id: 'contato', titId: 'loc-tit', arte: it.arte, tom: it.tom, n: it.n, horasAoLado: TK.comPecas3(dna),
       cab: { rotulo: t.rotulo || 'Localização', titulo: t.titulo || 'Como chegar' },
       linhas: `<div class="c-local-linha">${icone('local')}<address>${esc(c.endereco || 'Endereço não informado')}</address></div>
           ${c.telefone ? `<div class="c-local-linha">${icone('telefone')}<span>${esc(c.telefone)}</span></div>` : ''}
@@ -654,11 +654,13 @@ function pagina(lead, opts = {}) {
   const plano = new Map((dna.plano || []).map(s => [s.secao, s]));
   const blocos = I.blocosDaArte(c);
   // O desenho de cada seção: o do plano, quando combina com o módulo que a página conseguiu montar
-  const itens = blocos.map((b, i) => {
+  const montados = blocos.map((b, i) => {
     const secao = b.arte.split(':')[0];
     const pedido = (plano.get(secao) || {}).desenho || '';
     return { secao, arte: b.arte, modulo: b.modulo, id: b.id, nav: b.nav, n: i + 1, desenho: desenhoPara(secao, b.modulo, pedido, dna) };
   });
+  // Peças 3: "Para cada momento" e as dúvidas nunca seguidas (a avaliação de verdade: os mesmos assuntos, uma depois da outra)
+  const itens = TK.comPecas3(dna) ? CM.separarVizinhas(montados, 'momentos', 'duvidas') : montados;
   // A primeira dobra: a do DNA quando as fotos permitiram a abertura dela
   const dobra = dobraPara(dna.primeira_dobra, c.od.comp, dna);
   const tomDaDobra = ['ponta', 'revista'].includes(dobra) ? 'foto' : dobra === 'tipografica' ? (DIRECOES_SOBRIAS.includes(dna.direcao) ? 'alt' : 'cor') : 'base';
@@ -784,8 +786,9 @@ ${janelasTr}
 ${janelas}
 </body>
 </html>`;
-  // Peças 3: as frases fixas revistas pela avaliação de verdade (src/site/odontologia-textos.js REVISTAS)
-  return TK.comPecas3(dna) ? CM.revisarTextos(html, TX.REVISTAS) : html;
+  // Peças 3: as frases fixas revistas pela avaliação de verdade (src/site/odontologia-textos.js REVISTAS) e o nome da
+  // clínica com o artigo certo (a janela do WhatsApp com "o paciente")
+  return TK.comPecas3(dna) ? CM.nomeRevisto(CM.revisarTextos(html, TX.REVISTAS), c.n, { quem: 'o paciente' }) : html;
 }
 
 module.exports = {
