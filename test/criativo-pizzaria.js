@@ -285,9 +285,13 @@ const servidor = http.createServer((req, res) => {
     responder(res, body, proxima(body));
   });
 });
-/** A resposta normal da IA (os textos do projeto de exemplo com o nome da pizzaria) com a direção criativa dada. */
+/**
+ * A resposta normal da IA (os textos do projeto de exemplo com o nome da pizzaria) com a direção criativa dada. O
+ * subtítulo sem o bairro, que o rótulo já diz (o bairro duas vezes na abertura é um aviso que pede a reescrita: src/ia.js).
+ */
 function respostaDaIA(lead, criativo, titulos = []) {
   const base = JSON.parse(JSON.stringify(fx.PROJETO_PIZZARIA).split('Pizzaria Dom Bastião').join(lead.name).split('Dom Bastião').join(lead.name));
+  base.textos.abertura.subtitulo = 'Delivery, retirada ou salão. Monte o pedido aqui e mande direto pelo WhatsApp.';
   return { analise: base.analise, criativo, fotos: { capa: 0, foco: 'centro', itens: [] }, textos: base.textos, titulos_secoes: titulos };
 }
 

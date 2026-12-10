@@ -272,13 +272,14 @@ const servidor = http.createServer((req, res) => {
 });
 /**
  * A resposta normal da IA (os textos do projeto de exemplo com o nome da barbearia) com a direção criativa dada. Sem as
- * repetições entre linhas vizinhas do projeto de exemplo (o subtítulo com as palavras do título e o benefício que repete o
- * título), que pedem uma reescrita (src/ia.js); repetida: com elas.
+ * repetições do projeto de exemplo (o subtítulo com as palavras do título, o benefício que repete o título e o bairro
+ * duas vezes no Sobre), que pedem uma reescrita (src/ia.js); repetida: com elas.
  */
 function respostaDaIA(lead, criativo, { repetida = false } = {}) {
   const base = JSON.parse(JSON.stringify(fx.PROJETO_BARBEARIA).split('Barbearia Seu Zeca').join(lead.name));
   if (!repetida) {
-    base.textos.abertura.subtitulo = 'Na Avenida Higienópolis, no Centro de Londrina. Escolha o serviço e agende pelo site em poucos toques.';
+    base.textos.abertura.subtitulo = 'Na Avenida Higienópolis, em Londrina. Escolha o serviço e agende pelo site em poucos toques.';
+    base.textos.sobre.texto = `A ${lead.name} fica na Avenida Higienópolis e atende com hora marcada.`;
     base.textos.beneficios.itens[0] = { ...base.textos.beneficios.itens[0], texto: 'Cada atendimento tem o tempo reservado na agenda, sem fila na porta.' };
   }
   return { analise: base.analise, criativo, fotos: { capa: 0, foco: 'centro', itens: [] }, textos: base.textos, titulos_secoes: [] };

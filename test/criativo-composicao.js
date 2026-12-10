@@ -180,9 +180,10 @@ console.log('\n4. A página');
     JSON.stringify(C.classesDoHtml({ dobra_lado: '', dobra_celular: 'faixa' }, 'moldura')) === JSON.stringify(['dl-esquerda', 'dc-faixa']) &&
     C.classesDoHtml({ dobra_lado: 'direita', dobra_celular: 'meio' }, 'tipografica').length === 0);
   const inf = previa.info({ ...l, previa: { ...l.previa, projeto: comLado(l, 'esquerda', 'lado').previa.projeto } });
-  check('a ficha: a primeira dobra com o lado da foto, o arranjo do celular e o tom do texto, em palavras',
+  check('a ficha: a primeira dobra com o lado da foto, o arranjo do celular, o tom do texto, a peça e o destaque do título, em palavras',
     inf.criativo && inf.criativo.primeiraDobra.startsWith(`${require('../src/site/criativo/familias').NOMES_DOBRA.dividida}: foto à esquerda no computador; no celular, foto ao lado do título; `) &&
-    Object.values(C.NOMES_TOM).some(n => inf.criativo.primeiraDobra.includes(`; ${n}`)) && Object.values(C.NOMES_PECA).some(n => inf.criativo.primeiraDobra.endsWith(n)), inf.criativo && inf.criativo.primeiraDobra);
+    Object.values(C.NOMES_TOM).some(n => inf.criativo.primeiraDobra.includes(`; ${n}`)) && Object.values(C.NOMES_PECA).some(n => inf.criativo.primeiraDobra.includes(`; ${n}`))
+    && Object.values(C.NOMES_DESTAQUE).some(n => inf.criativo.primeiraDobra.endsWith(n)), inf.criativo && inf.criativo.primeiraDobra);
 }
 
 // ─── 5. A correção de um site parecido demais ───────────────────────────────
@@ -1225,6 +1226,48 @@ console.log('\n23. A pizzaria da quinta rodada');
     && Object.keys(fx23).filter(k => /^PROJETO_/.test(k)).every(k => PR23.exemplosComoFato(fx23[k].textos).length === 0), JSON.stringify(av23));
   check('o pedido à IA: os itens de exemplo não viram benefício, destaque nem frase da abertura, do Sobre ou do final',
     /Os itens de exemplo do cardápio ou da lista \(origem "exemplo"/.test(PR23.SISTEMA_V3));
+}
+
+// ─── 24. A última clínica da quinta rodada (peças 3) ─────────────────────────
+console.log('\n24. A última clínica da quinta rodada');
+{
+  const PR24 = require('../src/site/criativo/prompt');
+  const K24 = require('../src/site/criativo/componentes');
+  // O destaque da palavra dos títulos: o menos usado nos sites recentes, de qualquer nicho
+  const r24 = (d, nicho = 'odontologia') => ({ dobra_destaque: d, nicho });
+  const e24 = C.escolherDestaque({}, { recentes: [r24('padrao', 'pizzaria'), r24('reto', 'barbearia'), r24('traco')], chave: 'x' });
+  const l24 = montar('r54-a', 'dividida');
+  const d24 = D.criativoDe(l24.previa.projeto);
+  const l24v = copia(l24);
+  delete l24v.previa.projeto.criativo.dobra_destaque;
+  check('o destaque da palavra dos títulos (peças 3): o menos usado nos sites recentes, de qualquer nicho; o DNA novo ganha o campo, e o site sem ele fica com o da direção',
+    e24 === 'liso' && C.DESTAQUES.includes(d24.dobra_destaque) && C.destaqueDe({}) === 'padrao'
+    && C.classesDoHtml({ primeira_dobra: 'dividida', dobra_lado: 'direita', dobra_celular: 'meio', dobra_destaque: 'traco' }, 'dividida').includes('dd-traco')
+    && !C.classesDoHtml({ primeira_dobra: 'dividida', dobra_lado: 'direita', dobra_celular: 'meio', dobra_destaque: 'padrao' }, 'dividida').some(x => x.startsWith('dd-'))
+    && !/class="[^"]*\bdd-/.test(pagina.pagina(l24v, { base: '' }).slice(0, 600)), `${e24} ${d24.dobra_destaque}`);
+  check('o CSS das peças 3: o destaque reto (só a cor), com traço embaixo ou liso, acima da cor da abertura em cor e escura',
+    T.PECAS3.includes('html.v3.dd-reto.dd-reto :is(h1, .c-h2, .c-final-tit) em { font-style: normal; background: none; }')
+    && T.PECAS3.includes('html.v3.dd-liso.dd-liso :is(h1, .c-h2, .c-final-tit) em { font-style: normal; color: inherit !important; background: none; }')
+    && /html\.v3\.dd-traco\.dd-traco :is\(h1, \.c-h2, \.c-final-tit\) em \{ font-style: normal; color: inherit !important; background: none; text-decoration: underline;/.test(T.PECAS3));
+  // O bairro duas vezes na mesma seção
+  const b24 = PR24.bairroRepetido({ abertura: { rotulo: 'Saúde bucal em Pinheiros', titulo: 'Cada etapa *explicada*', subtitulo: 'Limpeza e outros cuidados em Pinheiros.' },
+    sobre: { titulo: 'A clínica', texto: 'Consultório em Pinheiros. Venha ao Aroeira, em Pinheiros.' }, final: { titulo: 'Agende', texto: 'Perto do metrô.' } }, 'Pinheiros');
+  const b24ok = PR24.bairroRepetido({ abertura: { rotulo: 'Saúde bucal em Pinheiros', titulo: 'Cada etapa *explicada*', subtitulo: 'Limpeza e clareamento com hora marcada.' } }, 'Pinheiros');
+  check('o bairro duas vezes na mesma seção vira aviso (a abertura e o Sobre da clínica da quinta rodada); uma vez em cada seção passa',
+    b24.length === 2 && /duas vezes na abertura/.test(b24[0]) && /duas vezes no Sobre/.test(b24[1]) && b24ok.length === 0, JSON.stringify(b24));
+  // As dúvidas em colunas: duas a duas, fechadas no começo (peças 3)
+  const s24 = (maisDepois) => ({ id: 'duvidas', titId: 'faq-tit', tom: 'base', n: 1, cab: { rotulo: 'Dúvidas', titulo: 'Antes de agendar', texto: '' },
+    itens: [1, 2, 3, 4].map(i => ({ pergunta: `Pergunta ${i}?`, resposta: 'Sim.' })), mais: '', maisDepois });
+  check('as dúvidas em colunas (peças 3): duas a duas na grade, todas fechadas no começo; nos sites de antes, a primeira aberta',
+    !/<details[^>]* open/.test(K24.duvidas({ ic: () => '' }, s24(true), 'colunas')) && /<details[^>]* open/.test(K24.duvidas({ ic: () => '' }, s24(false), 'colunas'))
+    && T.PECAS3.includes('html.v3 .c-faq-colunas { column-count: auto; display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, auto);'));
+  check('o CSS das peças 3: a colagem no tablet da altura toda do texto e os passos do agendamento no celular sem o quadro',
+    T.PECAS3.includes('html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) > .c-colagem { aspect-ratio: auto; min-height: 340px; align-self: stretch; }')
+    && T.PECAS3.includes('html.v3 .c-conv-grade.so-texto .c-conv-passos { padding: 0; border: 0; border-radius: 0; background: none; }'));
+  const mClaro = T.agendaDaMarca({ secoes: {}, botoes: {}, plano: [{ secao: 'rodape', desenho: 'colunas' }] });
+  const mEscuro = T.agendaDaMarca({ secoes: {}, botoes: {}, plano: [{ secao: 'rodape', desenho: 'escuro' }] });
+  check('o rodapé do agendamento e do pedido no tom do rodapé do site (o de colunas e o claro); com o rodapé escuro do site, o de sempre',
+    /:is\(\.pg-agendar,\.pg-pedidos\) \.ag-rodape\{background:var\(--alt\)/.test(mClaro) && !/\.ag-rodape\{background/.test(mEscuro));
 }
 
 console.log(`\n${ok} ok, ${falhas} falhas`);

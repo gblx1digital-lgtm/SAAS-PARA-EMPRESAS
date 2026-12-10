@@ -415,3 +415,28 @@ html.v3 .c-let-trilho { animation-iteration-count: 2; }
   html.v3 .c-dobra-let > .c-dobra-foto { align-self: stretch; aspect-ratio: auto; min-height: clamp(420px, 38vw, 600px); border-radius: 0; }
   html.v3 .c-dobra--letreiro > .c-letreiro.hero-deco { margin-top: 0; }
 }
+/* O destaque da palavra marcada nos títulos (dna.dobra_destaque: src/site/criativo/composicao.js), o menos usado nos
+   sites recentes: reto (só a cor), com um traço embaixo ou liso (o título numa cor só); sem a classe, o da direção.
+   (A classe dobrada passa a regra da cor do título na abertura em cor e escura, que vem antes e tem !important) */
+html.v3.dd-reto.dd-reto :is(h1, .c-h2, .c-final-tit) em { font-style: normal; background: none; }
+html.v3.dd-traco.dd-traco :is(h1, .c-h2, .c-final-tit) em { font-style: normal; color: inherit !important; background: none; text-decoration: underline; text-decoration-color: var(--t-destaque, var(--c-marca-texto)); text-decoration-thickness: .07em; text-underline-offset: .14em; text-decoration-skip-ink: none; }
+html.v3.dd-liso.dd-liso :is(h1, .c-h2, .c-final-tit) em { font-style: normal; color: inherit !important; background: none; }
+/* (a quinta rodada, impacto: "no tablet a colagem ocupa só o meio da coluna, com fundo vazio acima e abaixo") a colagem
+   no tablet da altura toda do texto, do rótulo aos botões */
+@media (min-width: 600px) and (max-width: 959px) {
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) { align-items: stretch; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) > .c-dobra-txt { align-self: center; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) > .c-colagem { aspect-ratio: auto; min-height: 340px; align-self: stretch; }
+}
+/* (a quinta rodada, mobile: "no celular, o cartão com borda dentro do fundo escuro deixa o texto mais estreito") os passos
+   do agendamento no celular sem o quadro: a largura toda, só com as linhas entre eles */
+@media (max-width: 599px) {
+  html.v3 .c-conv-grade.so-texto .c-conv-passos { padding: 0; border: 0; border-radius: 0; background: none; }
+}
+/* As dúvidas em colunas (peças 3): duas a duas, em cada coluna a metade das perguntas (as linhas da grade descem em
+   coluna); com 5 ou 6, três em cada */
+@media (min-width: 960px) {
+  html.v3 .c-faq-colunas { column-count: auto; display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, auto); column-gap: 56px; align-items: start; }
+  html.v3 .c-faq-colunas:has(> details:nth-child(5)) { grid-template-rows: repeat(3, auto); }
+  html.v3 .c-faq-colunas:has(> details:nth-child(7)) { grid-template-rows: repeat(4, auto); }
+}

@@ -576,14 +576,16 @@ const faixaConvite = (m, s) => secao({
  * (na coluna do título, ele vinha antes delas no celular; a quinta rodada: "'Ficou com outra dúvida?' vem antes das
  * perguntas"). No computador, ele fica embaixo das perguntas, na coluna delas (src/site/criativo-pecas3.css).
  */
-const perguntas = (m, s, cls = '') => `<div class="faq c-faq${cls ? ` ${cls}` : ''}">${s.itens.map((q, i) => `<details class="rv" id="duvida-${i + 1}"${i === 0 ? ' open' : ''}><summary><span>${esc(q.pergunta)}</span>${m.ic('mais', 'ico faq-ico')}</summary><div class="faq-resp"><p>${esc(q.resposta)}</p></div></details>`).join('')}</div>`;
+const perguntas = (m, s, cls = '', { semAberta = false } = {}) => `<div class="faq c-faq${cls ? ` ${cls}` : ''}">${s.itens.map((q, i) => `<details class="rv" id="duvida-${i + 1}"${i === 0 && !semAberta ? ' open' : ''}><summary><span>${esc(q.pergunta)}</span>${m.ic('mais', 'ico faq-ico')}</summary><div class="faq-resp"><p>${esc(q.resposta)}</p></div></details>`).join('')}</div>`;
 const DUVIDAS = {
   acordeao: (m, s) => `<div class="c-duv-grade">
         <div class="c-duv-lado">${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n })}${s.maisDepois ? '' : s.mais || ''}</div>
         ${perguntas(m, s)}${s.maisDepois ? s.mais || '' : ''}
       </div>`,
+  // (as peças 3, marcadas pelo maisDepois: as perguntas duas a duas nas colunas, todas fechadas no começo; com a primeira
+  // aberta, a coluna da esquerda ficava só com ela e a da direita com as outras três: a quinta rodada, fluidez)
   colunas: (m, s) => `${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n, cls: 'c-cab-centro' })}
-      ${perguntas(m, s, 'c-faq-colunas')}
+      ${perguntas(m, s, 'c-faq-colunas', { semAberta: Boolean(s.maisDepois) })}
       ${s.mais || ''}`,
   indice: (m, s) => `${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n })}
       <div class="c-duv-indice">

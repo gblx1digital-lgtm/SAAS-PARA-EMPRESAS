@@ -88,6 +88,10 @@ const comPecas3 = (dna) => Boolean(dna && Number(dna.pecas) >= VERSAO_PECAS3);
  * agendamento e retos no site), e o resumo da barra do agendamento em até duas linhas ("Primeiro profissi...").
  */
 function agendaDaMarca(dna) {
+  // O rodapé das páginas de agendamento e de pedido no tom do rodapé do site (o claro e o de colunas; a quinta rodada,
+  // identidade: "o rodapé do agendamento em grafite e o do site em creme")
+  const rodapeDoSite = ((dna.plano || []).find(s => s && s.secao === 'rodape') || {}).desenho || 'escuro';
+  const rodapeClaro = { claro: '--fundo', colunas: '--alt' }[rodapeDoSite];
   const cantos = (dna.secoes || {}).cantos;
   const raio = cantos === 'redondos' ? '50%' : (RAIO[cantos] || RAIO.suaves)[1];
   return `:is(.pg-agendar,.pg-painel,.pg-pedidos) :is(.logo,.od-agq-nome) .logo-marca.od-mono{display:grid;place-items:center;width:42px;height:42px;border:0;border-radius:${raio};background:var(--cor);color:var(--sobre-cor);font:700 .95rem/1 var(--f-tit);font-style:normal;letter-spacing:.02em;text-transform:uppercase}
@@ -103,7 +107,8 @@ html:is(.pg-agendar,.pg-painel,.pg-pedidos){--r-btn:${RAIO_BTN[(dna.botoes || {}
 .pg-agendar .ag-barra-txt span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 @media (max-width:1023px){.pg-painel .pn-abas ul{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent)}.pg-painel .pn-abas ul::after{content:"";flex:0 0 48px}.pg-painel .pn-abas{timeline-scope:--pn-abas}.pg-painel .pn-abas ul{scroll-timeline:--pn-abas inline}.pg-painel .pn-abas::after{content:"›";position:absolute;right:10px;top:50%;width:32px;height:32px;margin-top:-16px;display:grid;place-items:center;padding-bottom:3px;border:1px solid var(--linha);border-radius:50%;background:var(--fundo);box-shadow:0 2px 8px rgba(0,0,0,.12);color:var(--tinta);font:600 22px/1 system-ui,sans-serif;pointer-events:none}@supports (animation-timeline:scroll()){.pg-painel .pn-abas::after{animation:pn-seta linear both;animation-timeline:--pn-abas}}}
 @keyframes pn-seta{0%,80%{opacity:1}100%{opacity:0;visibility:hidden}}
-`;
+${rodapeClaro ? `:is(.pg-agendar,.pg-pedidos) .ag-rodape{background:var(${rodapeClaro});color:var(--tinta-2);border-top:1px solid var(--linha)}:is(.pg-agendar,.pg-pedidos) .ag-rodape :is(.logo,a,.rodape-tit){color:var(--tinta)}:is(.pg-agendar,.pg-pedidos) .ag-rodape .rodape-base{border-top-color:var(--linha);color:var(--suave)}
+` : ''}`;
 }
 // Só fotos reais (dna.reais): as seções sem foto redesenhadas só com tipografia, lidas uma vez
 const REAIS = fs.readFileSync(path.join(__dirname, '..', 'criativo-reais.css'), 'utf8');

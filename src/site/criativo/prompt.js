@@ -461,7 +461,7 @@ function trechoEmComum(a, b, n = 4) {
   return '';
 }
 /** Os avisos de repetição dos textos (o subtítulo e o título, o destaque e o parágrafo, o item e o título dele). */
-function repeticoesNosTextos(textos) {
+function repeticoesNosTextos(textos, { bairro = '' } = {}) {
   const t = textos || {};
   const avisos = [];
   const ab = t.abertura || {};
@@ -484,6 +484,23 @@ function repeticoesNosTextos(textos) {
   const doFinal = trechoEmComum(`${ab.titulo || ''}. ${ab.subtitulo || ''}`, `${fi.titulo || ''}. ${fi.texto || ''}`);
   if (doFinal) avisos.push(`O final repete um trecho da abertura ("${doFinal}"): feche com outra frase, com o ângulo desta empresa.`);
   avisos.push(...exemplosComoFato(t));
+  if (bairro) avisos.push(...bairroRepetido(t, bairro));
+  return avisos;
+}
+/**
+ * O bairro duas vezes na mesma seção (a quinta rodada, textos: "'SAÚDE BUCAL EM PINHEIROS' seguido de 'outros cuidados
+ * em Pinheiros'" e "'consultório em Pinheiros' e 'ao Aroeira, em Pinheiros' no mesmo bloco"). A regra do pedido: no
+ * máximo 2 vezes no site e nunca duas vezes na mesma seção.
+ */
+function bairroRepetido(t, bairro) {
+  const b = palavrasDe(bairro).join(' ');
+  if (b.length < 3) return [];
+  const vezes = (...xs) => (` ${palavrasDe(xs.filter(Boolean).join(' . ')).join(' ')} `.split(` ${b} `).length - 1);
+  const ab = t.abertura || {};
+  const so = t.sobre || {};
+  const fi = t.final || {};
+  const secoes = [['na abertura', vezes(ab.rotulo, ab.titulo, ab.subtitulo)], ['no Sobre', vezes(so.rotulo, so.titulo, so.texto, so.destaque)], ['no final', vezes(fi.titulo, fi.texto)]];
+  const avisos = secoes.filter(([, n]) => n >= 2).map(([onde]) => `O bairro ("${bairro}") aparece duas vezes ${onde}: deixe uma vez só e use o espaço para outra informação da ficha.`);
   return avisos;
 }
 // O que todo negócio do ramo faz (o corte, a barba e o combo da barbearia; a pizza salgada e a bebida da pizzaria; a
@@ -563,7 +580,7 @@ function conferirV3(json, lead = {}, { totalFotos = 0 } = {}) {
   c.projeto.textos.titulos = t.titulos;
   // Os problemas falam dos campos deste pedido (as fotos ficam em fotos.itens)
   const problemas = c.problemas.map(p => p.replace(/direcao\.fotos/g, 'fotos.itens'));
-  return { projeto: c.projeto, bruto: k, problemas, avisos: repeticoesNosTextos(c.projeto.textos), trocas: t.trocas };
+  return { projeto: c.projeto, bruto: k, problemas, avisos: repeticoesNosTextos(c.projeto.textos, { bairro: lead.bairro || '' }), trocas: t.trocas };
 }
 
-module.exports = { SISTEMA_V3, GUIAS_V3, SISTEMA_V3_FOTOS2, GUIAS_V3_FOTOS2, REGRAS_FOTOS2, TITULOS_LIVRES, SCHEMA_V3, sistemaV3, guiaV3, pedidoV3, conferirV3, titulosDasSecoes, repeticoesNosTextos, exemplosComoFato };
+module.exports = { SISTEMA_V3, GUIAS_V3, SISTEMA_V3_FOTOS2, GUIAS_V3_FOTOS2, REGRAS_FOTOS2, TITULOS_LIVRES, SCHEMA_V3, sistemaV3, guiaV3, pedidoV3, conferirV3, titulosDasSecoes, repeticoesNosTextos, exemplosComoFato, bairroRepetido };
