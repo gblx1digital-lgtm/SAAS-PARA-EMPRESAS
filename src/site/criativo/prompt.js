@@ -58,6 +58,10 @@ O site montado é avaliado no navegador, com capturas, testes e medições no ce
 - Abertura com impacto: a primeira tela precisa de uma imagem forte (a melhor foto da empresa, uma imagem ilustrativa onde o nicho tem, ou a composição tipográfica, que ganha uma ilustração do ramo e os grafismos da direção) e de um título com algo desta empresa. Nunca uma abertura só com texto e cartõezinhos.
 - Nome e cidade sem repetição: o nome da empresa já aparece no cabeçalho e no rodapé, e a cidade no endereço e no mapa. Nos seus textos, cada um aparece no máximo 2 vezes: nada de nome ou cidade em todo título e em todo parágrafo.
 - Cada seção diz uma coisa nova: a mesma ideia ou o mesmo convite (por exemplo, "comece pela avaliação") aparece no máximo 2 vezes no site inteiro; o destaque de uma seção não repete o parágrafo dela; o texto do final não copia a frase da abertura.
+- O sistema já explica como agendar ou pedir (os passos e a confirmação): nos seus textos, não repita "escolha o atendimento, o dia e o horário"; convide com palavras próprias, e cada convite diferente do outro.
+- Quem atende: a ficha não diz quem atende nem o gênero dessa pessoa. Não escreva "o dentista", "a dentista" ou "o barbeiro" como a pessoa da casa: escreva "a equipe", "quem atende" ou "na avaliação" ("ir ao dentista", no geral, pode). Com o nome de uma pessoa no nome da empresa, use o gênero dela em todo o site.
+- Releia cada frase: quem faz cada ação, a concordância e a regência (a consulta cabe na rotina; quem atende não "cabe" nela).
+- Parágrafos curtos: o da clínica ou do Sobre com até 3 frases e 320 letras (nos desenhos de letra grande, um texto longo ocupa a tela inteira do celular).
 - O guia do nicho diz o que a conferência de qualidade olha neste tipo de negócio.
 
 ${doSistema('Fontes de informação')}

@@ -4,7 +4,7 @@
  * arranjo do celular, abertas como a conferência do sistema (os blocos neutros no lugar das fotos do Google).
  * npm run test:navegador. Sem o Chromium, o teste é pulado.
  * - Celular (360, 390 e 430 px): a foto e o botão principal na primeira tela; a ordem de cada arranjo (faixa: a foto
- *   antes do título; meio: o título, a foto e depois o texto; lado: a foto ao lado do título, do lado da foto do
+ *   antes do título; meio, com as peças 3: o título, o texto e os botões, e depois a foto; lado: a foto ao lado do título, do lado da foto do
  *   computador, e o texto embaixo); o título sem palavra partida e dentro da coluna; o crédito do Google inteiro na
  *   foto da abertura dos arranjos (sem o modo compacto); o quadro dos próximos horários depois dos botões, também quando
  *   ele fica junto da foto (a capa autorizada); sem rolagem lateral.
@@ -119,7 +119,8 @@ function medir() {
     delete p0.criativo;
     delete p0.arte;
     const criado = motor.criar(lead, p0, { bruto: { ...c0.bruto, primeira_dobra: s.dobra }, ctx, origem: 'ia' });
-    Object.assign(criado.projeto.criativo, { dobra_lado: s.lado, dobra_celular: s.celular });
+    // O quadro junto da foto: a página sem a regra das fotos do Google, com as peças 3 como no robô (a composição vem com elas)
+    Object.assign(criado.projeto.criativo, { dobra_lado: s.lado, dobra_celular: s.celular, ...(s.miniNaFoto ? { pecas: 3 } : {}) });
     lead.previa.projeto = criado.projeto;
     s.montou = D.criativoDe(criado.projeto).primeira_dobra;
   }
@@ -156,8 +157,9 @@ function medir() {
     if (s.celular === 'faixa' || !s.celular) {
       check(`${nome} (celular): a foto antes do título, como era`, !ruins(m => m.foto.t < m.tit.t), ruins(m => m.foto.t < m.tit.t));
     } else if (s.celular === 'meio') {
-      check(`${nome} (celular): o título, a foto e depois o texto (a foto na largura do texto ou de ponta a ponta)`,
-        !ruins(m => m.cls.includes('dc-meio') && m.tit.b <= m.foto.t + 1 && m.foto.b <= m.sub.t + 1 && m.foto.w >= m.vw * 0.6), ruins(m => m.cls.includes('dc-meio') && m.tit.b <= m.foto.t + 1 && m.foto.b <= m.sub.t + 1 && m.foto.w >= m.vw * 0.6));
+      // Peças 3 (a avaliação de verdade: a foto entre o título e o botão cortava a leitura): o texto e os botões antes da foto
+      const emOrdem = (m) => m.cls.includes('dc-meio') && m.tit.b <= m.sub.t + 1 && m.sub.b <= m.btn.t + 1 && m.btn.b <= m.foto.t + 1 && m.foto.w >= m.vw * 0.6;
+      check(`${nome} (celular): o título, o texto e os botões, e depois a foto (na largura do texto ou de ponta a ponta)`, !ruins(emOrdem), ruins(emOrdem));
     } else {
       const ladoFoto = s.lado || 'esquerda';
       const doLado = (m) => (ladoFoto === 'esquerda' ? m.foto.r <= m.tit.l + 1 : m.foto.l >= m.tit.r - 1);

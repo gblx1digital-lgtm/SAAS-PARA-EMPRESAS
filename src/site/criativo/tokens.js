@@ -166,7 +166,7 @@ function css(dna, { r, nicho = '', fotos = [] } = {}) {
 :root{${temas.cssCores(c)};${legado}}
 ${inv}html.v3{${tokens}}
 ${tonsCss}
-${dna.movel === 'foto' ? MOVEL : ''}${comPecas(dna) ? PECAS : ''}${comPecas3(dna) ? PECAS3 : ''}${comFotos(dna) ? `${FOTOS}${focos(fotos)}\n` : ''}${comReais(dna) ? REAIS : ''}${composicao.tem(dna) ? composicao.CSS : ''}${dna.celular ? cssDoCelular(dna.celular, v['tit-escala'], (dna.secoes || {}).respiro, composicao.tem(dna) && dna.dobra_celular === 'lado') : ''}${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
+${dna.movel === 'foto' ? MOVEL : ''}${comPecas(dna) ? PECAS : ''}${comFotos(dna) ? `${FOTOS}${focos(fotos)}\n` : ''}${comReais(dna) ? REAIS : ''}${composicao.tem(dna) ? composicao.CSS : ''}${comPecas3(dna) ? PECAS3 : ''}${dna.celular ? cssDoCelular(dna.celular, v['tit-escala'], (dna.secoes || {}).respiro, composicao.tem(dna) && dna.dobra_celular === 'lado') : ''}${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
 }
 
 module.exports = { css, cssDoCelular, focos, comFotos, comReais, REAIS, FOTOS, RAIO, RAIO_BTN, RESPIRO, LARGURA, MOVIMENTO, FILTRO, MOVEL, PECAS, VERSAO_PECAS, comPecas, PECAS3, VERSAO_PECAS3, comPecas3, CELULAR_TITULO, CELULAR_FOTO, CELULAR_RECORTE, CELULAR_ESPACO, RESPIRO_CELULAR };

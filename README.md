@@ -694,6 +694,23 @@ Numa clínica fictícia montada pelo caminho do robô, com o avaliador de verdad
   - O botão **Hoje** continua voltando para hoje.
   - O painel é o mesmo em todos os sites, então essa mudança vale também para os feitos antes. É a única mudança neles, e a trava de regressão do arquivo do painel foi regravada.
 
+**Na segunda rodada** (primeira clínica: 8,8, menor 8), os motivos de antes não voltaram. Os novos viraram estas correções, também só nos sites novos e nos que voltam para o robô:
+- **Animações:** os blocos aparecem mais rápido ao rolar. No celular lento, levavam 0,59 s em média (o mais lento, 0,82 s); agora levam 0,30 s (o mais lento, 0,42 s). O movimento continua no ritmo da direção.
+- **Textos fixos revistos:**
+  - O convite "Escolha o atendimento, o dia e um horário livre" aparecia em quatro lugares; agora cada lugar diz uma coisa.
+  - A confirmação do agendamento não repete mais "confirmar".
+  - As frases que falavam "o dentista" como quem atende ficaram sem gênero ("na avaliação", "quem vai atender"): numa clínica com uma dentista, o gênero trocava entre os blocos.
+  - A faixa de agendamento ganhou outro rótulo e outra frase: era quase igual à seção do agendamento.
+- **Numeração:** a seção da clínica e a do agendamento também têm o número, e a sequência não pula.
+- **Respiro:** espaço entre o título e o parágrafo da clínica e entre o texto e os botões do agendamento (encostavam).
+- **Fundos:** duas seções seguidas nunca ficam no mesmo fundo claro.
+- **Equipe de 2 pessoas:** no computador, ocupa a largura toda (sobrava um terço vazio).
+- **O parágrafo longo da clínica:** no celular, em letra de texto (ocupava 11 linhas em letra grande).
+- **Celular e tablet:**
+  - No arranjo "meio" do celular, o texto e os botões vêm antes da foto: a foto entre o título e o botão cortava a leitura.
+  - No tablet, a foto da abertura ficou mais baixa: o título começava abaixo da metade da tela.
+- **A IA que cria o site:** recebeu as regras de não falar "o dentista" ou "a dentista" como a pessoa que atende, de reler cada frase, de convidar com palavras próprias e de manter curto o parágrafo da clínica.
+
 **Para ver as notas da IA antes de publicar uma mudança no motor:** `node scripts/avaliar-com-ia.js --sim` monta clínicas fictícias, uma depois da outra, pelo mesmo caminho do robô, com a direção da IA, a conferência, a comparação e o ciclo de qualidade com o avaliador e o corretor. Depois mostra a nota de cada uma, os critérios abaixo de 9 com o motivo e o custo.
 - Gasta créditos da IA, com limite próprio: `--limite 20` (US$), `--n 4` clínicas e `--rodadas 3`. A chave vem da variável `CHAVE_IA_GBL` (ou `ANTHROPIC_API_KEY`). Numa sessão do Claude Code na nuvem, use `CHAVE_IA_GBL` nas variáveis do ambiente: a `ANTHROPIC_API_KEY` é a do próprio Claude Code e não chega às sessões.
 - Tudo fica numa pasta temporária: nada encosta nos dados do sistema, nenhuma mensagem é enviada e o Google não é chamado.
@@ -1241,7 +1258,7 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
   - a demonstração, a versão oficial e o .zip;
   - a IA simulada: resposta normal, recusada, fora do formato e cortada.
 - O `test/criativo-semelhanca.js` confere a comparação com os sites anteriores e a correção do site parecido demais.
-- O `test/criativo-composicao.js` confere também as peças revistas pela avaliação de verdade nos três nichos (a numeração em sequência, a abertura sem o horário de funcionamento, os próximos horários uma vez só, os títulos longos e o CSS só com a marca), a oferta sem foto nos itens (na criação, nos sites que ganharam a marca depois e nos feitos antes dela, nos três nichos), e a composição da primeira dobra: as classes da primeira tela, a escolha sem sorteio e com menos repetição, o lado só com o título que cabe, seis clínicas seguidas com seis primeiras telas diferentes, as classes e o CSS só nos sites novos, a correção do site parecido demais (só a composição quando basta, a primeira dobra quando não), a correção do celular com a foto em pé e a mudança dos sites já montados (só os que o robô pode mandar, com a trava do envio, uma vez só).
+- O `test/criativo-composicao.js` confere também as peças revistas pela avaliação de verdade nos três nichos (a numeração em sequência, a abertura sem o horário de funcionamento, os próximos horários uma vez só, os títulos longos e o CSS só com a marca), a oferta sem foto nos itens (na criação, nos sites que ganharam a marca depois e nos feitos antes dela, nos três nichos), o que a segunda rodada apontou (os fundos alternados, a numeração com a clínica e o agendamento, as frases fixas revistas, a faixa diferente do agendamento, o pedido à IA e o CSS), e a composição da primeira dobra: as classes da primeira tela, a escolha sem sorteio e com menos repetição, o lado só com o título que cabe, seis clínicas seguidas com seis primeiras telas diferentes, as classes e o CSS só nos sites novos, a correção do site parecido demais (só a composição quando basta, a primeira dobra quando não), a correção do celular com a foto em pé e a mudança dos sites já montados (só os que o robô pode mandar, com a trava do envio, uma vez só).
 - O `test/composicao-navegador.js` confere no navegador cada lado e cada arranjo, em 360, 390, 430, 768 e 1440 px: a foto e o botão na primeira tela, a ordem de cada arranjo, o título sem palavra partida, o crédito do Google inteiro, o tablet como era e a foto do lado escolhido no computador.
 - O `test/criativo-refazer.js` confere o robô refazendo os sites feitos antes, nos 3 nichos.
 - O `test/regressao-criativo.js` trava as páginas dos sites da direção criativa (clínicas, barbearias e pizzarias): a mesma empresa dá sempre a mesma página.

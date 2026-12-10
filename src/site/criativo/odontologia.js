@@ -482,7 +482,7 @@ const SECOES = {
     const p = c.od.pessoa;
     const b = c.t.beneficios;
     return C.sobre(m, {
-      id: 'sobre', titId: 'sobre-tit', arte: it.arte, tom: it.tom, n: it.n,
+      id: 'sobre', titId: 'sobre-tit', arte: it.arte, tom: it.tom, n: it.n, numero: TK.comPecas3(dna),
       cab: { rotulo: t.rotulo, titulo: t.titulo }, texto: t.texto,
       destaque: t.destaque ? `<p class="c-fato rv">${icone('check')}<span>${esc(t.destaque)}</span></p>` : '',
       extras: `${I.blocoRt(c)}${p && !c.oficial ? I.nota('Na versão oficial entram o CRO, a formação e as especialidades confirmadas pelo consultório.', 'rv') : ''}`,
@@ -541,7 +541,7 @@ const SECOES = {
       setas: `<div class="od-car-nav c-car-nav" role="group" aria-label="Ver mais fotos" data-car-nav hidden><button type="button" class="od-car-btn" data-car-ir="-1" aria-label="Fotos anteriores">${icone('anterior')}</button><button type="button" class="od-car-btn" data-car-ir="1" aria-label="Próximas fotos">${icone('proxima')}</button></div>`
     }, it.desenho);
   },
-  agende(c, m, it) {
+  agende(c, m, it, dna) {
     const px = I.proximos(c, 8);
     const tipo = I.confirmacoes(c);
     const tt = c.t.titulos || {};
@@ -561,7 +561,7 @@ const SECOES = {
           ${I.nota('Horários de exemplo: a agenda desta demonstração tem consultas fictícias e nenhum horário é reservado de verdade.')}
         </div>` : '';
     return C.convite(m, {
-      id: c.idForm, titId: 'agende-tit', arte: it.arte, tom: it.tom, n: it.n,
+      id: c.idForm, titId: 'agende-tit', arte: it.arte, tom: it.tom, n: it.n, numero: TK.comPecas3(dna),
       cab: { rotulo: c.agenda ? 'Agendamento online' : 'Agendamento', titulo: tt.agende || 'Sua primeira consulta', texto },
       passos, horas,
       acoes: `${I.cta(c, c.t.abertura.cta, 'btn btn-cor btn-lg')}${c.agenda ? `<a class="btn btn-linha btn-lg" href="${esc(`${c.urlAgendar}#consultar`)}"><span>Consultar meu agendamento</span></a>` : ''}`
@@ -569,12 +569,15 @@ const SECOES = {
   },
   faixa_agenda(c, m, it, dna) {
     if (!c.agenda) return '';
-    // Peças revistas pela avaliação de verdade: os próximos horários uma vez só, na abertura (aqui, o convite)
-    const px = TK.comPecas3(dna) ? null : I.proximos(c, 4);
+    // Peças revistas pela avaliação de verdade: os próximos horários uma vez só, na abertura (aqui, o convite), e o rótulo
+    // e a frase diferentes dos do agendamento (eram iguais: "duas seções de agendamento online quase iguais")
+    const p3 = TK.comPecas3(dna);
+    const px = p3 ? null : I.proximos(c, 4);
+    const fx = p3 ? TX.FAIXA_REVISTA : TX.FAIXA;
     return C.faixaConvite(m, {
       id: 'agenda-faixa', titId: 'fagenda-tit', arte: it.arte, tom: it.tom,
-      rotulo: `${icone('calendario')}<span>${esc(TX.FAIXA.rotulo)}</span>`, titulo: (c.t.titulos || {}).faixa_agenda || TX.tituloDaFaixa(c.od.chave),
-      horas: px && px.horarios.length ? `<div class="od-fa-horas c-faixa-horas"><p class="od-fa-sub">${esc(px.servico.nome)} · ${esc(I.quandoDe(px))} <span class="etq etq-ex">exemplo</span></p><ul class="od-mini-horas od-fa-lista">${I.linksDeHora(c, px)}</ul></div>` : `<p class="od-fa-sub od-fa-convite">${esc(TX.FAIXA.texto)}</p>`,
+      rotulo: `${icone('calendario')}<span>${esc(fx.rotulo)}</span>`, titulo: (c.t.titulos || {}).faixa_agenda || TX.tituloDaFaixa(c.od.chave),
+      horas: px && px.horarios.length ? `<div class="od-fa-horas c-faixa-horas"><p class="od-fa-sub">${esc(px.servico.nome)} · ${esc(I.quandoDe(px))} <span class="etq etq-ex">exemplo</span></p><ul class="od-mini-horas od-fa-lista">${I.linksDeHora(c, px)}</ul></div>` : `<p class="od-fa-sub od-fa-convite">${esc(fx.texto)}</p>`,
       acao: I.cta(c, c.t.abertura.cta, 'btn btn-cor btn-lg')
     });
   },
@@ -745,7 +748,7 @@ function pagina(lead, opts = {}) {
   const cssMotor = c.r.criativo || pacotes.rota('criativo.css');
   const jsOd = c.r.odJs || pacotes.rota('odontologia.js');
   const tons = require('./cores').tonsDe(dna.paleta);
-  return `<!doctype html>
+  const html = `<!doctype html>
 <html lang="pt-BR" class="${classesDoHtml(dna, { dobra, cabecalho, barra: barraCel, c, capa })}">
 <head>
 <meta charset="utf-8">
@@ -781,6 +784,8 @@ ${janelasTr}
 ${janelas}
 </body>
 </html>`;
+  // Peças 3: as frases fixas revistas pela avaliação de verdade (src/site/odontologia-textos.js REVISTAS)
+  return TK.comPecas3(dna) ? CM.revisarTextos(html, TX.REVISTAS) : html;
 }
 
 module.exports = {

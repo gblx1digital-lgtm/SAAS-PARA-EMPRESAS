@@ -422,7 +422,7 @@ const SECOES = {
     const b = c.t.beneficios || { itens: [] };
     const foto = x.fotos.sobre;
     return C.sobre(m, {
-      id: 'sobre', titId: 'sobre-tit', arte: it.arte, tom: it.tom, n: it.n,
+      id: 'sobre', titId: 'sobre-tit', arte: it.arte, tom: it.tom, n: it.n, numero: TK.comPecas3(dna),
       cab: { rotulo: t.rotulo, titulo: t.titulo }, texto: t.texto,
       destaque: t.destaque ? `<p class="c-fato rv">${icone('check')}<span>${esc(t.destaque)}</span></p>` : '',
       extras: '', foto: fotoDe(c, foto, { legenda: legendaDe(foto) }), lado: '',
@@ -451,7 +451,7 @@ const SECOES = {
     const a = acaoDe(c);
     if (c.pedidos) {
       return C.convite(m, {
-        id: c.idForm, titId: 'form-tit', arte: it.arte, tom: it.tom, n: it.n,
+        id: c.idForm, titId: 'form-tit', arte: it.arte, tom: it.tom, n: it.n, numero: TK.comPecas3(dna),
         cab: { rotulo: 'Pedido online', titulo: tituloDoPedidoOnline(c), texto: 'Escolha os sabores, monte a pizza do seu jeito e finalize no site, sem aplicativo no meio. A pizzaria recebe o pedido num painel próprio e confirma cada etapa.' },
         // Os passos aparecem uma vez só: no "como pedir", quando a página tem; senão, aqui
         passos: x && x.comComo ? [] : passosDoPedidoOnline(c),
@@ -460,7 +460,7 @@ const SECOES = {
       }, it.desenho);
     }
     return C.convite(m, {
-      id: c.idForm, titId: 'form-tit', arte: it.arte, tom: it.tom, n: it.n,
+      id: c.idForm, titId: 'form-tit', arte: it.arte, tom: it.tom, n: it.n, numero: TK.comPecas3(dna),
       cab: { rotulo: t.rotulo || a.rotulo, titulo: t.titulo || a.titulo, texto: t.texto || '' },
       passos: vantagens(c),
       horas: `<div class="c-pz-form t-base">${formulario(c)}</div>`,

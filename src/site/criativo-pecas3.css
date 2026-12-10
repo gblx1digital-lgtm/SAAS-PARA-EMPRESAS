@@ -10,8 +10,27 @@
  * - o tratamento em destaque sem foto (odontologia) numa faixa larga no computador, com os outros em duas colunas
  *   embaixo, como na barbearia e na pizzaria (o principal ficava numa coluna curta ao lado da lista comprida, com um vão
  *   embaixo dele). Com as peças 3, a oferta sem foto nos itens não usa cartões, mosaico nem carrossel
- *   (src/site/criativo/comum.js ofertaPedeFoto).
+ *   (src/site/criativo/comum.js ofertaPedeFoto);
+ * - a revelação ao rolar mais rápida: a opacidade chega em 0,3 s e os atrasos entre os itens de uma lista caem pela
+ *   metade; o movimento continua no ritmo da direção (no celular lento, os blocos levavam perto de 0,8 s para aparecer
+ *   depois de entrar na tela, e a avaliação viu o espaço vazio antes do conteúdo);
+ * - o número da seção também na clínica (ou no Sobre) e no agendamento (c-num-solto), com o estilo dos outros números;
+ * - o respiro entre o título e o parágrafo da clínica e entre o texto e os botões do agendamento (encostavam);
+ * - o parágrafo longo em letra grande (c-sobre-longo) com a letra de texto no celular (ocupava 11 linhas);
+ * - a equipe com 2 pessoas na largura toda no computador (sobrava um terço vazio à direita);
+ * - no celular, o arranjo "meio" com o texto e os botões antes da foto (a foto entre o título e o botão cortava a
+ *   leitura e empurrava o botão para baixo); no tablet, a foto da abertura mais baixa (o título ficava abaixo da metade
+ *   da tela).
+ * Este arquivo entra depois do CSS das fotos reais e da composição (src/site/criativo/tokens.js), antes do celular que a
+ * correção automática ajusta e do CSS da IA.
  */
+/* (html.js.v3: um pouco mais forte que a regra do motor; o movimento nenhum, a foto que se revela e o movimento
+   reduzido continuam com as regras deles, mais fortes) */
+html.js.v3 .rv { transition: opacity .3s cubic-bezier(.2, .6, .3, 1), transform var(--c-dur) var(--c-mov); }
+html.js.v3 .rv-d2 { transition-delay: .04s; }
+html.js.v3 .rv-d3 { transition-delay: .08s; }
+html.js.v3 .rv-d4 { transition-delay: .12s; }
+html.js.v3 .rv-d5 { transition-delay: .16s; }
 @media (min-width: 960px) {
   /* a linha dos botões fica com a sobra da altura do quadro dos horários: o texto e os botões ficam juntos */
   html.v3 .c-dobra-txt-ed { grid-template-rows: auto auto auto 1fr auto; }
@@ -40,4 +59,28 @@
   html.v3.nicho-odontologia .c-ofd:has(> .c-ofd-principal:not(.com-foto)) > .c-ofd-lista > .c-ofd-item:last-child:nth-child(odd) > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: clamp(24px, 3vw, 48px); align-items: center; }
   html.v3.nicho-odontologia .c-ofd:has(> .c-ofd-principal:not(.com-foto)) > .c-ofd-lista > .c-ofd-item:last-child:nth-child(odd) > div > :not(.od-trat-acoes) { grid-column: 1; }
   html.v3.nicho-odontologia .c-ofd:has(> .c-ofd-principal:not(.com-foto)) > .c-ofd-lista > .c-ofd-item:last-child:nth-child(odd) > div > .od-trat-acoes { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+}
+/* O número da seção solto (o título da clínica e o do agendamento não são o comum): o mesmo estilo dos outros */
+html.v3 .c-num-solto { display: none; }
+html.v3.st-numerado .c-num-solto, html.v3.el-numerais .c-num-solto { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; font: var(--c-tit-peso) clamp(1rem, .9rem + .4vw, 1.25rem)/1 var(--c-f-tit); color: var(--t-acento); }
+html.v3.st-numerado .c-num-solto::after { content: ""; flex: 0 0 56px; height: 1px; background: currentColor; }
+html.v3.el-numerais:not(.st-numerado) .c-num-solto { font-size: clamp(2.6rem, 2rem + 2.6vw, 4.4rem); opacity: .9; margin-bottom: 6px; }
+/* O respiro: o título e o parágrafo da clínica; o texto e os botões do agendamento */
+html.v3 .c-h2 + .c-sobre-p { margin-top: 18px; }
+html.v3 .c-conv-div-a > .acoes, html.v3 .c-conv-txt + .acoes { margin-top: 28px; }
+/* A equipe com 2 pessoas: as duas colunas na largura toda no computador */
+@media (min-width: 960px) {
+  html.v3 .c-eq-retratos.n2 { max-width: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 599px) {
+  /* O parágrafo longo em letra grande: no celular, a letra de texto, um pouco maior */
+  html.v3 .c-sobre-grande.c-sobre-longo { font: 400 1.125rem/1.6 var(--c-f-txt); letter-spacing: 0; }
+  /* O arranjo "meio": o rótulo, o título, o texto e os botões; depois a foto e os horários */
+  html.v3.dc-meio .c-dobra .c-dobra-sub { order: 3; }
+  html.v3.dc-meio .c-dobra .c-dobra-acoes { order: 4; }
+  html.v3.dc-meio :is(.c-dobra-grade > .c-dobra-foto, .c-dobra-mold > .c-moldura, .c-arco > .c-foto, .c-dobra-ed-foto > .c-foto, .c-dobra-pan > .c-foto, .c-dobra-let > .c-dobra-foto) { order: 5; margin: 24px 0 0; }
+}
+/* No tablet, a foto da abertura mais baixa: o título começa na metade de cima da tela */
+@media (min-width: 600px) and (max-width: 959px) {
+  html.v3 :is(.c-dobra--dividida .c-dobra-foto, .c-moldura .c-foto, .c-dobra-ass .c-dobra-foto, .c-dobra-let > .c-dobra-foto, .c-dobra-ed-foto > .c-foto, .c-dobra-pan > .c-foto) { max-height: 30svh; }
 }

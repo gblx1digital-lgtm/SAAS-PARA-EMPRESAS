@@ -53,6 +53,9 @@ const ogReal = (c, capa) => (c.base && !c.oficial && capa && capa.real && c.r.re
 /** O fundo de cada seção pelo ritmo da direção, o tom que o plano pediu e as regras: nunca dois fundos fortes seguidos. */
 function tonsDaPagina(itens, dna, plano, tomDaDobra) {
   const ritmo = dna.secoes.ritmo;
+  // Peças 3 (a avaliação de verdade: "fotos e equipe seguidas no mesmo fundo"): duas seções seguidas nunca no mesmo
+  // fundo claro (base e alt se alternam, também no ritmo contínuo e no tom que a IA pediu)
+  const alternar = Number(dna.pecas) >= 3;
   let anterior = tomDaDobra === 'foto' ? 'base' : tomDaDobra;
   let k = 0;
   const CICLO = ['base', 'alt', 'cor', 'base', 'escuro', 'alt'];
@@ -67,6 +70,7 @@ function tonsDaPagina(itens, dna, plano, tomDaDobra) {
     else if (ritmo === 'blocos') tom = CICLO[k % CICLO.length];
     else if (ritmo === 'contraste') tom = k % 3 === 2 ? 'escuro' : anterior === 'base' ? 'alt' : 'base';
     else tom = anterior === 'base' ? 'alt' : 'base';
+    if (alternar && tom === anterior && (tom === 'base' || tom === 'alt')) tom = tom === 'base' ? 'alt' : 'base';
     if (PESADOS.has(tom) && PESADOS.has(anterior)) tom = it.secao === 'final' || CONVITES.has(it.secao) ? (anterior === 'cor' ? 'escuro' : 'cor') : 'base';
     if (PESADOS.has(tom) && PESADOS.has(anterior)) tom = 'alt';
     it.tom = tom;
@@ -119,11 +123,13 @@ function fatoLinha(c, f, base) {
 /**
  * Peças revistas pela avaliação de verdade (tokens.comPecas3): os números dos títulos das seções em sequência, na ordem da
  * página (01, 02, 03...). Só as seções com o título numerado contam: a faixa de convite, o final e o rodapé não têm
- * número, e a numeração pela posição da seção pulava (03, 06, 08), o que parecia erro.
+ * número, e a numeração pela posição da seção pulava (03, 06, 08), o que parecia erro. Com as peças 3, a seção da
+ * clínica (ou o Sobre) e a do agendamento também têm o número (c-num-solto: o título delas não é o comum): sem ele, a
+ * avaliação via a numeração pular a clínica.
  */
 function renumerar(html) {
   let n = 0;
-  return String(html).replace(/<span class="c-num" aria-hidden="true">\d+<\/span>/g, () => `<span class="c-num" aria-hidden="true">${String(++n).padStart(2, '0')}</span>`);
+  return String(html).replace(/<span class="(c-num(?: c-num-solto)?)" aria-hidden="true">\d+<\/span>/g, (todo, cls) => `<span class="${cls}" aria-hidden="true">${String(++n).padStart(2, '0')}</span>`);
 }
 /**
  * Peças revistas pela avaliação de verdade: a abertura sem o "Aberto agora" / "Fechado agora · abre às..." (o horário de
@@ -147,8 +153,29 @@ function marcarTitulosLongos(html) {
     return letras >= TITULO_LONGO ? `<h2 id="${id}" class="${cls} c-h2-longo">${dentro}</h2>` : todo;
   });
 }
-/** As seções da página com as peças revistas pela avaliação de verdade: a numeração em sequência e os títulos longos. */
-const secoesRevistas = (html) => marcarTitulosLongos(renumerar(html));
+/**
+ * Peças 3: o parágrafo em letra grande (o manifesto e o tipográfico do Sobre) com PARAGRAFO_LONGO letras ou mais ganha a
+ * classe c-sobre-longo (src/site/criativo-pecas3.css: no celular, a letra de texto; um parágrafo assim ocupava 11 linhas
+ * em letra grande, e a avaliação achou cansativo).
+ */
+const PARAGRAFO_LONGO = 260;
+function marcarParagrafosLongos(html) {
+  return String(html).replace(/<p class="(c-sobre-p c-sobre-grande)( rv)?">([\s\S]*?)<\/p>/g, (todo, cls, rv, dentro) => {
+    const letras = dentro.replace(/<[^>]*>/g, '').replace(/&[a-z#0-9]+;/gi, 'x').trim().length;
+    return letras >= PARAGRAFO_LONGO ? `<p class="${cls} c-sobre-longo${rv || ''}">${dentro}</p>` : todo;
+  });
+}
+/**
+ * As seções da página com as peças revistas pela avaliação de verdade: a numeração em sequência, os títulos longos e os
+ * parágrafos longos em letra grande.
+ */
+const secoesRevistas = (html) => marcarParagrafosLongos(marcarTitulosLongos(renumerar(html)));
+
+/**
+ * Peças 3: as frases fixas do nicho trocadas pelas revistas na página pronta (pares [de, para], na ordem: as mais longas
+ * antes das que estão dentro delas). Os sites sem a marca ficam com as frases de sempre.
+ */
+const revisarTextos = (html, pares) => (pares || []).reduce((h, [de, para]) => h.split(de).join(para), String(html));
 
 /**
  * A oferta sem foto (peças 3). Os desenhos da oferta (tratamentos, serviços, cardápio) que pedem uma foto em cada item:
@@ -173,5 +200,6 @@ function desenhoDaOferta(desenho, f, cabe = () => true) {
 
 module.exports = {
   PESADOS, CONVITES, FAIXAS, DIRECOES_SOBRIAS, TEXTO_NA_FOTO, aceitaTexto, ogReal, mapaReal, tonsDaPagina, tomDaDobra, classesDoHtml, miniNoTexto, fatoLinha,
-  renumerar, semAberto, marcarTitulosLongos, secoesRevistas, TITULO_LONGO, OFERTA_COM_FOTO, OFERTA_SEM_FOTO, ofertaPedeFoto, desenhoDaOferta
+  renumerar, semAberto, marcarTitulosLongos, secoesRevistas, TITULO_LONGO, OFERTA_COM_FOTO, OFERTA_SEM_FOTO, ofertaPedeFoto, desenhoDaOferta,
+  PARAGRAFO_LONGO, marcarParagrafosLongos, revisarTextos
 };

@@ -293,7 +293,7 @@ console.log('\n7. Os sites feitos antes da composição');
 console.log('\n8. As peças revistas pela avaliação de verdade');
 {
   const CM = require('../src/site/criativo/comum');
-  const numeros = (html) => [...html.matchAll(/<span class="c-num" aria-hidden="true">(\d+)<\/span>/g)].map(m => Number(m[1]));
+  const numeros = (html) => [...html.matchAll(/<span class="c-num(?: c-num-solto)?" aria-hidden="true">(\d+)<\/span>/g)].map(m => Number(m[1]));
   const abertura = (html) => { const i = html.indexOf('<section class="hero'); return i < 0 ? '' : html.slice(i, html.indexOf('</section>', i)); };
   const novo = montar('p3-a', 'dividida');
   const velho = montar('p3-b', 'dividida', { fotos2: false });
@@ -406,6 +406,77 @@ console.log('\n9. A oferta sem foto nos itens');
     /não têm foto: na seção deles, escolha um desenho feito para texto/.test(PR.SISTEMA_V3_FOTOS2) && !/escolha um desenho feito para texto/.test(PR.SISTEMA_V3));
   check('o CSS das peças 3: o tratamento em destaque sem foto numa faixa larga no computador (só na odontologia)',
     /html\.v3\.nicho-odontologia \.c-ofd:has\(> \.c-ofd-principal:not\(\.com-foto\)\) \{ grid-template-columns: minmax\(0, 1fr\); \}/.test(T.PECAS3));
+  check('o CSS das peças 3: a revelação ao rolar com a opacidade em 0,3 s e os atrasos menores (o movimento no ritmo da direção)',
+    /html\.js\.v3 \.rv \{ transition: opacity \.3s [^;]*, transform var\(--c-dur\) var\(--c-mov\); \}/.test(T.PECAS3) && /html\.js\.v3 \.rv-d5 \{ transition-delay: \.16s; \}/.test(T.PECAS3));
+}
+
+// ─── 10. O que a segunda rodada da avaliação de verdade apontou (peças 3) ────
+console.log('\n10. A segunda rodada da avaliação de verdade');
+{
+  const CM = require('../src/site/criativo/comum');
+  const TX = require('../src/site/odontologia-textos');
+  const PR = require('../src/site/criativo/prompt');
+  const COMP = require('../src/site/criativo/composicao');
+  // As funções puras
+  const tons = (pecas, pedidos) => CM.tonsDaPagina(pedidos.map((tom, i) => ({ secao: `s${i}` })), { pecas, secoes: { ritmo: 'continuo' } }, new Map(pedidos.map((tom, i) => [`s${i}`, { tom }])), 'base').map(x => x.tom).join(',');
+  check('os fundos: com as peças 3, duas seções seguidas nunca no mesmo fundo claro (também no ritmo contínuo); sem a marca, como antes',
+    tons(3, ['base', 'base', '', '']) === 'alt,base,alt,base' && tons(2, ['base', 'base', '', '']) === 'base,base,base,base', `${tons(3, ['base', 'base', '', ''])} / ${tons(2, ['base', 'base', '', ''])}`);
+  check('a numeração conta também os números soltos (a clínica e o agendamento)',
+    CM.renumerar('<span class="c-num" aria-hidden="true">01</span><span class="c-num c-num-solto" aria-hidden="true">05</span><span class="c-num" aria-hidden="true">09</span>') ===
+    '<span class="c-num" aria-hidden="true">01</span><span class="c-num c-num-solto" aria-hidden="true">02</span><span class="c-num" aria-hidden="true">03</span>');
+  const longo = 'x'.repeat(CM.PARAGRAFO_LONGO);
+  check('o parágrafo longo em letra grande ganha a classe; o curto e o de texto, não',
+    CM.marcarParagrafosLongos(`<p class="c-sobre-p c-sobre-grande rv">${longo}</p>`) === `<p class="c-sobre-p c-sobre-grande c-sobre-longo rv">${longo}</p>` &&
+    CM.marcarParagrafosLongos('<p class="c-sobre-p c-sobre-grande rv">curto</p>') === '<p class="c-sobre-p c-sobre-grande rv">curto</p>' &&
+    CM.marcarParagrafosLongos(`<p class="c-sobre-p rv">${longo}</p>`) === `<p class="c-sobre-p rv">${longo}</p>`);
+  check('as frases revistas: troca todas as vezes, na ordem (a longa antes da curta que está dentro dela)',
+    CM.revisarTextos('A b. A b. C', [['A b. C', 'X'], ['A b.', 'Y']]) === 'Y X' && CM.revisarTextos('nada', []) === 'nada');
+  // Cada frase revista existe no código de hoje (a troca acha a frase), e as novas passam pelas regras do nicho (test/odontologia.js)
+  const fontes = [fs.readFileSync(path.join(__dirname, '../src/site/criativo/odontologia.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '../src/site/odontologia-tratamentos.js'), 'utf8'),
+    (t => t.slice(0, t.indexOf('// ─── Peças 3: as frases fixas revistas')))(fs.readFileSync(path.join(__dirname, '../src/site/odontologia-textos.js'), 'utf8'))].join('\n');
+  const semOrigem = TX.REVISTAS.filter(([de]) => !fontes.includes(de));
+  check('cada frase revista existe no código (a página a encontra) e nenhuma nova fala "o dentista" como quem atende',
+    !semOrigem.length && TX.REVISTAS.every(([, para]) => !/\b[oa] dentista (indica|explica|examina|pede|mostra|avalia|confere|confirma)/.test(para)), semOrigem.map(x => x[0]).join(' | '));
+  // A página da odontologia com as peças 3, com a faixa de agendamento no plano
+  const comFaixa = (id, fotos2) => {
+    const bruto = copia(c0.bruto);
+    bruto.plano = [...bruto.plano.slice(0, 2), { secao: 'faixa_agenda', desenho: 'convite', tom: '' }, ...bruto.plano.slice(2)].map(s => (s.secao === 'clinica' ? { ...s, desenho: 'manifesto', tom: 'base' } : s));
+    const { lead } = leadDe({ ...c0, id, base: 'moderna-google', nome: `Clínica ${id}`, bruto });
+    lead.previa.versao = 2;
+    const dados = (lead.previa.fotos || []).map(x => ({ o: FV.orientacao(x.w, x.h), w: x.w, h: x.h, daEmpresa: Boolean(x.daEmpresa), real: false }));
+    const ctx = motor.contexto(lead, { fotos: dados, fotos2, coresMarca: [] });
+    const p0 = { ...lead.previa.projeto };
+    delete p0.criativo;
+    delete p0.arte;
+    lead.previa.projeto = motor.criar(lead, p0, { bruto, ctx, origem: 'ia' }).projeto;
+    return lead;
+  };
+  const novo = comFaixa('r2-a', true);
+  const velho = comFaixa('r2-b', false);
+  const h = pagina.pagina(novo, { base: '' });
+  const hv = pagina.pagina(velho, { base: '' });
+  const secoes = [...h.matchAll(/<section class="c-sec [^"]*?\bt-([a-z]+)\b[^"]*" id="([^"]+)"/g)].map(m => ({ tom: m[1], id: m[2] }));
+  const iguais = secoes.filter((s, i) => i && ['base', 'alt'].includes(s.tom) && s.tom === secoes[i - 1].tom);
+  check('a página: nenhuma seção seguida no mesmo fundo claro', secoes.length >= 6 && !iguais.length, secoes.map(s => `${s.id}:${s.tom}`).join(' '));
+  const nums = [...h.matchAll(/<span class="c-num(?: c-num-solto)?" aria-hidden="true">(\d+)<\/span>/g)].map(m => Number(m[1]));
+  const trecho = (id) => { const i = h.indexOf(`id="${id}"`); return i < 0 ? '' : h.slice(i, h.indexOf('</section>', i)); };
+  check('a página: a clínica e o agendamento também numerados, e a numeração em sequência',
+    /c-num c-num-solto/.test(trecho('sobre')) && /c-num c-num-solto/.test(trecho('agendar')) && nums.every((n, i) => n === i + 1), nums.join(','));
+  check('a faixa de agendamento com outro rótulo e outra frase que os do agendamento; o site de antes, como era',
+    trecho('agenda-faixa').includes(TX.FAIXA_REVISTA.rotulo) && trecho('agenda-faixa').includes(TX.FAIXA_REVISTA.texto) && !trecho('agenda-faixa').includes(TX.FAIXA.rotulo) &&
+    hv.includes(TX.FAIXA.rotulo) && !hv.includes(TX.FAIXA_REVISTA.rotulo));
+  const restam = TX.REVISTAS.filter(([de]) => h.includes(de));
+  check('a página com as peças 3 sem as frases de antes ("Escolha o atendimento, o dia e um horário livre", "o dentista indica"...)',
+    !restam.length && !/Escolha o atendimento, o dia e um horário livre/.test(h), restam.map(x => x[0].slice(0, 50)).join(' | '));
+  check('o site sem a marca: as frases de sempre', /Escolha o atendimento, o dia e um horário livre/.test(hv) && !/c-num-solto/.test(hv));
+  check('o pedido à IA: quem atende sem gênero, a frase relida, o convite com palavras próprias e o parágrafo curto (nas duas versões)',
+    [PR.SISTEMA_V3, PR.SISTEMA_V3_FOTOS2].every(t => /Quem atende: a ficha não diz quem atende/.test(t) && /Releia cada frase/.test(t) && /não repita "escolha o atendimento, o dia e o horário"/.test(t) && /até 3 frases e 320 letras/.test(t)));
+  const dn = D.criativoDe(novo.previa.projeto);
+  const cssN = cssDe(dn);
+  check('o CSS das peças 3: o número solto, os respiros, a equipe de 2, o parágrafo longo, o arranjo "meio" com o texto antes da foto e a foto do tablet mais baixa',
+    ['.c-num-solto', '.c-h2 + .c-sobre-p { margin-top: 18px; }', '.c-eq-retratos.n2', '.c-sobre-grande.c-sobre-longo', 'html.v3.dc-meio .c-dobra .c-dobra-sub { order: 3; }', 'max-height: 30svh'].every(x => T.PECAS3.includes(x)));
+  check('o CSS das peças 3 entra depois do das fotos reais e da composição (e antes do CSS da IA)',
+    !COMP.tem(dn) || (cssN.indexOf(T.PECAS3) > cssN.indexOf(COMP.CSS) && cssN.indexOf(COMP.CSS) >= 0), `${cssN.indexOf(T.PECAS3)} ${cssN.indexOf(COMP.CSS)}`);
 }
 
 console.log(`\n${ok} ok, ${falhas} falhas`);

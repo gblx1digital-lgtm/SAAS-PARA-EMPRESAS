@@ -349,7 +349,7 @@ const SECOES = {
     const b = c.t.beneficios || { itens: [] };
     const foto = x.fotos.sobre;
     return C.sobre(m, {
-      id: 'sobre', titId: 'sobre-tit', arte: it.arte, tom: it.tom, n: it.n,
+      id: 'sobre', titId: 'sobre-tit', arte: it.arte, tom: it.tom, n: it.n, numero: TK.comPecas3(dna),
       cab: { rotulo: t.rotulo, titulo: t.titulo }, texto: t.texto,
       destaque: t.destaque ? `<p class="c-fato rv">${icone('check')}<span>${esc(t.destaque)}</span></p>` : '',
       extras: '', foto: fotoDe(c, foto, { legenda: legendaDe(foto) }), lado: '',
@@ -390,7 +390,7 @@ const SECOES = {
       setas: setasDoCarrossel('fotos')
     }, it.desenho);
   },
-  agende(c, m, it) {
+  agende(c, m, it, dna) {
     const px = I.proximos(c, 8);
     const tt = c.t.titulos || {};
     const texto = c.agenda
@@ -406,7 +406,7 @@ const SECOES = {
           ${I.nota('Horários de exemplo: a agenda desta demonstração tem atendimentos fictícios e nenhum horário é reservado de verdade.')}
         </div>` : '';
     return C.convite(m, {
-      id: c.idForm, titId: 'agende-tit', arte: it.arte, tom: it.tom, n: it.n,
+      id: c.idForm, titId: 'agende-tit', arte: it.arte, tom: it.tom, n: it.n, numero: TK.comPecas3(dna),
       cab: { rotulo: c.agenda ? 'Agendamento online' : 'Agendamento', titulo: tt.agende || 'Agende em poucos toques', texto },
       passos, horas,
       acoes: `${I.cta(c, c.t.abertura.cta, 'btn btn-cor btn-lg')}${c.agenda ? `<a class="btn btn-linha btn-lg" href="${esc(`${c.urlAgendar}#consultar`)}"><span>Consultar meu agendamento</span></a>` : ''}`

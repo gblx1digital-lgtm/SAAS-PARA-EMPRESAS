@@ -388,8 +388,10 @@ function oferta(m, s, desenho) {
  * s: { cab, texto, destaque (html), extras (html: dados legais, notas), foto, lado (o bloco do profissional), valores
  * ({ titulo, itens [{ ico, titulo, texto }] } ou null), cta }.
  */
+// Peças 3 (s.numero): o número da seção também no título da clínica e no do agendamento (o título delas não é o comum)
+const numeroSolto = (s) => (s.numero ? `<span class="c-num c-num-solto" aria-hidden="true">${dois(s.n || 1)}</span>` : '');
 function textoSobre(s, { grande = false } = {}) {
-  return `${s.cab.rotulo ? `<p class="c-rot rv">${esc(s.cab.rotulo)}</p>` : ''}
+  return `${numeroSolto(s)}${s.cab.rotulo ? `<p class="c-rot rv">${esc(s.cab.rotulo)}</p>` : ''}
           <h2 id="${esc(s.titId)}" class="c-h2 rv">${comDestaque(s.cab.titulo)}</h2>
           <p class="c-sobre-p${grande ? ' c-sobre-grande' : ''} rv">${esc(s.texto)}</p>
           ${s.destaque || ''}${s.extras || ''}`;
@@ -448,7 +450,7 @@ const SOBRES = {
       </div>`;
   },
   tipografico: (s) => `<div class="c-sobre-tipo">
-        <div class="c-sobre-tipo-cab">${s.cab.rotulo ? `<p class="c-rot rv">${esc(s.cab.rotulo)}</p>` : ''}<h2 id="${esc(s.titId)}" class="c-h2 c-h2-enorme rv">${comDestaque(s.cab.titulo)}</h2></div>
+        <div class="c-sobre-tipo-cab">${numeroSolto(s)}${s.cab.rotulo ? `<p class="c-rot rv">${esc(s.cab.rotulo)}</p>` : ''}<h2 id="${esc(s.titId)}" class="c-h2 c-h2-enorme rv">${comDestaque(s.cab.titulo)}</h2></div>
         <div class="c-sobre-tipo-corpo"><p class="c-sobre-p c-sobre-grande rv">${esc(s.texto)}</p>${s.destaque || ''}${s.extras || ''}${acoesSobre(s)}</div>
         ${s.foto || s.lado ? `<div class="c-sobre-tipo-lado">${figura(s.foto, { cls: 'c-sobre-foto rv', sizes: '(min-width: 960px) 34vw, 100vw', max: 1200 })}${s.lado || ''}</div>` : ''}
       </div>
@@ -522,7 +524,7 @@ const galeria = (m, s, desenho) => secao({
 // ─── Convite (agendar, pedir, reservar) ───────────────────────────────────────
 /** s: { cab { rotulo, titulo, texto }, passos [[icone, titulo, texto]], horas (html), acoes (html) }. */
 const passosConvite = (m, s) => (s.passos.length ? `<ol class="c-conv-passos">${s.passos.map(([ico, tit, txt], i) => `<li><span class="c-conv-ico${m.reais ? ' c-conv-num' : ''}" aria-hidden="true">${m.reais ? dois(i + 1) : m.ic(ico)}</span><span><strong>${esc(tit)}</strong><small>${esc(txt)}</small></span></li>`).join('')}</ol>` : '');
-const textoConvite = (s, { enorme = false } = {}) => `${s.cab.rotulo ? `<p class="c-rot">${esc(s.cab.rotulo)}</p>` : ''}
+const textoConvite = (s, { enorme = false } = {}) => `${numeroSolto(s)}${s.cab.rotulo ? `<p class="c-rot">${esc(s.cab.rotulo)}</p>` : ''}
           <h2 id="${esc(s.titId)}" class="c-h2${enorme ? ' c-h2-enorme' : ''}">${comDestaque(s.cab.titulo)}</h2>
           ${s.cab.texto ? `<p class="c-conv-txt">${esc(s.cab.texto)}</p>` : ''}`;
 const CONVITES = {
