@@ -116,4 +116,41 @@ function fatoLinha(c, f, base) {
   return c.fotos2 && f.detalhe && /^e\s/i.test(f.detalhe) ? `${f.texto} ${f.detalhe}` : base(f);
 }
 
-module.exports = { PESADOS, CONVITES, FAIXAS, DIRECOES_SOBRIAS, TEXTO_NA_FOTO, aceitaTexto, ogReal, mapaReal, tonsDaPagina, tomDaDobra, classesDoHtml, miniNoTexto, fatoLinha };
+/**
+ * Peças revistas pela avaliação de verdade (tokens.comPecas3): os números dos títulos das seções em sequência, na ordem da
+ * página (01, 02, 03...). Só as seções com o título numerado contam: a faixa de convite, o final e o rodapé não têm
+ * número, e a numeração pela posição da seção pulava (03, 06, 08), o que parecia erro.
+ */
+function renumerar(html) {
+  let n = 0;
+  return String(html).replace(/<span class="c-num" aria-hidden="true">\d+<\/span>/g, () => `<span class="c-num" aria-hidden="true">${String(++n).padStart(2, '0')}</span>`);
+}
+/**
+ * Peças revistas pela avaliação de verdade: a abertura sem o "Aberto agora" / "Fechado agora · abre às..." (o horário de
+ * funcionamento fica só no cartão de localização; repetido na abertura, a avaliação desconta). selos: o HTML da lista.
+ */
+function semAberto(selos) {
+  const r = String(selos || '').replace(/<li class="od-aberto"[\s\S]*?<\/li>/g, '');
+  return /<ul class="od-selos">\s*<\/ul>/.test(r) ? '' : r;
+}
+
+/**
+ * Peças revistas pela avaliação de verdade: os títulos de seção longos (TITULO_LONGO letras ou mais, sem as marcas do
+ * destaque) ganham a classe c-h2-longo (src/site/criativo-pecas3.css: um pouco menores no celular, para não ocuparem 5
+ * linhas).
+ */
+const TITULO_LONGO = 38;
+function marcarTitulosLongos(html) {
+  return String(html).replace(/<h2 id="([^"]*)" class="(c-h2(?: [^"]*)?)">([\s\S]*?)<\/h2>/g, (todo, id, cls, dentro) => {
+    if (/\bc-h2-longo\b/.test(cls)) return todo;
+    const letras = dentro.replace(/<[^>]*>/g, '').replace(/&[a-z#0-9]+;/gi, 'x').trim().length;
+    return letras >= TITULO_LONGO ? `<h2 id="${id}" class="${cls} c-h2-longo">${dentro}</h2>` : todo;
+  });
+}
+/** As seções da página com as peças revistas pela avaliação de verdade: a numeração em sequência e os títulos longos. */
+const secoesRevistas = (html) => marcarTitulosLongos(renumerar(html));
+
+module.exports = {
+  PESADOS, CONVITES, FAIXAS, DIRECOES_SOBRIAS, TEXTO_NA_FOTO, aceitaTexto, ogReal, mapaReal, tonsDaPagina, tomDaDobra, classesDoHtml, miniNoTexto, fatoLinha,
+  renumerar, semAberto, marcarTitulosLongos, secoesRevistas, TITULO_LONGO
+};

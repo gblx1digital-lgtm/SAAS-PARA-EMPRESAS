@@ -1,0 +1,25 @@
+/*
+ * As peças revistas pela avaliação de verdade com a IA (dna.pecas 3: src/site/criativo/tokens.js comPecas3). Vale só nos
+ * sites com a marca (os montados com as fotos reais a partir desta mudança e os que voltam para o robô pela mudança da
+ * composição da primeira dobra). Os sites feitos antes ficam como estavam.
+ * - Abertura editorial no computador: os botões ficam embaixo do texto, junto do título, e o quadro dos próximos horários
+ *   do outro lado (a avaliação achou os botões soltos à direita, longe do título, com um vazio ao lado do quadro);
+ * - títulos longos das seções no celular (c-h2-longo: src/site/criativo/comum.js marcarTitulosLongos) um pouco menores,
+ *   para não ocuparem 5 linhas;
+ * - os botões da localização no celular na largura toda (empilhados, cada um do tamanho do texto, pareciam desalinhados).
+ */
+@media (min-width: 960px) {
+  /* a linha dos botões fica com a sobra da altura do quadro dos horários: o texto e os botões ficam juntos */
+  html.v3 .c-dobra-txt-ed { grid-template-rows: auto auto auto 1fr auto; }
+  html.v3 .c-dobra-txt-ed > .c-dobra-acoes { grid-column: 1; grid-row: 4; align-self: start; justify-content: flex-start; margin-top: 28px; }
+  html.v3 .c-dobra-txt-ed > .hero-sub { grid-row: 3; align-self: start; }
+  /* (com a força da regra das fotos reais para o quadro no bloco do texto: src/site/criativo-fotos.css) */
+  html.v3 .c-dobra .c-dobra-txt-ed > .c-mini { grid-column: 2; grid-row: 3 / span 2; align-self: end; justify-self: end; width: 100%; max-width: 380px; margin: 0; }
+  html.v3 .c-dobra-txt-ed > .od-selos { grid-row: 5; }
+}
+@media (max-width: 599px) {
+  /* Os botões empilhados da localização na largura toda (cada um do tamanho do texto parecia desalinhado) */
+  html.v3 #contato .acoes > .btn { flex: 1 1 100%; justify-content: center; }
+  html.v3 .c-h2.c-h2-longo { font-size: calc(clamp(1.5rem, 1.12rem + 2vw, 1.75rem) * var(--c-tit-escala)); }
+  html.v3.st-gigante .c-cab .c-h2.c-h2-longo { font-size: calc(clamp(1.75rem, 1.25rem + 2.6vw, 2.05rem) * var(--c-tit-escala)); }
+}

@@ -77,14 +77,16 @@ const leadsDeTeste = CLINICAS.map((c, i) => {
   l.address = `Rua Fictícia, ${100 + i * 37} - ${c.bairro}, ${c.cidade} - ${c.uf}`;
   l.hours = (l.hours || []).map(h => (/^sábado/.test(h) ? `sábado: ${c.sabado}` : h));
   l.placeId = `ficticio-${i + 1}`;
-  l.photos = [];
+  // A ficha com as mesmas 5 fotos da lista do Google simulada abaixo (a avaliação confere a ficha com a página)
+  l.photos = [1, 2, 3, 4, 5].map(n => ({ name: `places/${l.placeId}/photos/f${n}`, width: 1600, height: n === 3 ? 2000 : 1067, authorAttributions: [{ displayName: c.nome }] }));
   l.status = 'novo';
   delete l.previa;
   return l;
 });
 fs.writeFileSync(path.join(DATA, 'leads.json'), JSON.stringify(leadsDeTeste));
 // A metodologia nova (o avaliador e o corretor), as rodadas e o limite de gasto desta pasta; o envio automático desligado
-fs.writeFileSync(path.join(DATA, 'settings.json'), JSON.stringify({ metodologiaNova: true, rodadasQualidade: RODADAS, iaLimiteMes: LIMITE, previaLigada: true }));
+// (o nome de quem se apresenta na mensagem: sem ele, a mensagem do WhatsApp não é escrita e a montagem para no fim)
+fs.writeFileSync(path.join(DATA, 'settings.json'), JSON.stringify({ metodologiaNova: true, rodadasQualidade: RODADAS, iaLimiteMes: LIMITE, previaLigada: true, senderName: 'Equipe de teste' }));
 
 (async () => {
   require('../server.js');

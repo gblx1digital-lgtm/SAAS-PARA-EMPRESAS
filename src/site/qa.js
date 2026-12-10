@@ -327,7 +327,9 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
 
   const browser = await puppeteer.launch({
     executablePath: executavel, headless: true,
-    args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--no-first-run', '--no-zygote', '--hide-scrollbars', '--mute-audio', '--font-render-hinting=none', '--disable-extensions']
+    // Em português (--lang): os campos de data do painel e do agendamento aparecem como para quem abre no Brasil
+    // (dia/mês/ano); em inglês, a captura que a avaliação vê mostrava a data no formato americano
+    args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--no-first-run', '--no-zygote', '--hide-scrollbars', '--mute-audio', '--font-render-hinting=none', '--disable-extensions', '--lang=pt-BR', '--accept-lang=pt-BR,pt']
   });
   const tempo = setTimeout(() => { browser.close().catch(() => {}); }, tempoMax);
   try {
@@ -921,7 +923,17 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
       const { page: pg, log: lg } = await abrir(tela, { caminho: '/agendar' });
       try {
         demonstracao.agendamento.push(await pg.evaluate(() => { const a = document.querySelector('.ag-aviso'); return Boolean(a && a.getClientRects().length && getComputedStyle(a).visibility !== 'hidden'); }));
-        const naEtapa = capturas ? async (et) => { if (capturas[et]) await salvar(pg, capturas[et]); } : null;
+        // A escolha do horário: a captura espera a barra de baixo terminar de entrar (no meio da animação ela fica meio
+        // transparente, por cima do calendário) e mostra os horários do dia, como a pessoa vê ao escolher
+        const naEtapa = capturas ? async (et) => {
+          if (!capturas[et]) return;
+          if (et === 'horario') {
+            await espera(450);
+            await pg.evaluate(() => { const h = document.querySelector('#ag-horas') || document.querySelector('.ag-horas'); if (h) h.scrollIntoView({ block: 'center' }); });
+            await espera(250);
+          }
+          await salvar(pg, capturas[et]);
+        } : null;
         await percorrerAgendamento(pg, { naPrimeiraTela: captura ? () => salvar(pg, captura) : null, naEtapa });
         await rolarAteOFim(pg);
         if (medir) await medirExtra(pg, lg, `no agendamento (${nomeDaTela(tela.largura)})`, { criterio: tela.largura < 700 ? 'mobile' : 'fluidez', pequenos: tela.largura === 360 });

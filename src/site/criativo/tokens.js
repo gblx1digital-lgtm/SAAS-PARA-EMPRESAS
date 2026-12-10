@@ -9,7 +9,8 @@
  * 4. nos sites com dna.movel = 'foto' (os feitos a partir dela e os refeitos), a primeira dobra do celular com a foto
  *    antes do texto (src/site/criativo-movel.css; os sites feitos antes ficam como estavam);
  * 5. nos sites com dna.pecas (os novos e os corrigidos pela metodologia nova de qualidade), as peças revistas
- *    (src/site/criativo-pecas.css: a abertura tipográfica com a ilustração e os componentes corrigidos);
+ *    (src/site/criativo-pecas.css: a abertura tipográfica com a ilustração e os componentes corrigidos); com dna.pecas
+ *    3, também as revistas pela avaliação de verdade com a IA (src/site/criativo-pecas3.css);
  * 6. nos sites com dna.celular (só os que o corretor da metodologia nova ajustou: src/site/criativo/correcao.js), as
  *    alavancas do celular, até 599 px: o tamanho do título da abertura, a altura e o recorte da foto da abertura e o
  *    respiro entre as seções;
@@ -49,6 +50,10 @@ const MOVEL = fs.readFileSync(path.join(__dirname, '..', 'criativo-movel.css'), 
 // As peças revistas na metodologia nova (dna.pecas 2 ou mais), lidas uma vez
 const PECAS = fs.readFileSync(path.join(__dirname, '..', 'criativo-pecas.css'), 'utf8');
 const VERSAO_PECAS = 2;
+// As peças revistas pela avaliação de verdade com a IA (dna.pecas 3 ou mais: os sites com as fotos reais a partir desta
+// mudança e os que voltam para o robô pela mudança da composição), lidas uma vez
+const PECAS3 = fs.readFileSync(path.join(__dirname, '..', 'criativo-pecas3.css'), 'utf8');
+const VERSAO_PECAS3 = 3;
 // As fotos reais (dna.fotos = 2), lidas uma vez
 const FOTOS = fs.readFileSync(path.join(__dirname, '..', 'criativo-fotos.css'), 'utf8');
 /** O site tem as fotos reais (a marca dna.fotos): o CSS delas e as regras que só valem para elas. */
@@ -66,6 +71,12 @@ function focos(fotos) {
 }
 /** O site tem as peças revistas (a marca dna.pecas): o CSS deste arquivo e as mudanças no HTML das peças que dependem dele. */
 const comPecas = (dna) => Boolean(dna && Number(dna.pecas) >= VERSAO_PECAS);
+/**
+ * O site tem as peças revistas pela avaliação de verdade (dna.pecas 3): a numeração das seções em sequência, os próximos
+ * horários uma vez só (na abertura), a abertura sem o horário de funcionamento (ele fica só no cartão de localização), os
+ * botões da abertura editorial junto do texto e os títulos longos das seções mais baixos no celular.
+ */
+const comPecas3 = (dna) => Boolean(dna && Number(dna.pecas) >= VERSAO_PECAS3);
 // Só fotos reais (dna.reais): as seções sem foto redesenhadas só com tipografia, lidas uma vez
 const REAIS = fs.readFileSync(path.join(__dirname, '..', 'criativo-reais.css'), 'utf8');
 /**
@@ -155,7 +166,7 @@ function css(dna, { r, nicho = '', fotos = [] } = {}) {
 :root{${temas.cssCores(c)};${legado}}
 ${inv}html.v3{${tokens}}
 ${tonsCss}
-${dna.movel === 'foto' ? MOVEL : ''}${comPecas(dna) ? PECAS : ''}${comFotos(dna) ? `${FOTOS}${focos(fotos)}\n` : ''}${comReais(dna) ? REAIS : ''}${composicao.tem(dna) ? composicao.CSS : ''}${dna.celular ? cssDoCelular(dna.celular, v['tit-escala'], (dna.secoes || {}).respiro, composicao.tem(dna) && dna.dobra_celular === 'lado') : ''}${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
+${dna.movel === 'foto' ? MOVEL : ''}${comPecas(dna) ? PECAS : ''}${comPecas3(dna) ? PECAS3 : ''}${comFotos(dna) ? `${FOTOS}${focos(fotos)}\n` : ''}${comReais(dna) ? REAIS : ''}${composicao.tem(dna) ? composicao.CSS : ''}${dna.celular ? cssDoCelular(dna.celular, v['tit-escala'], (dna.secoes || {}).respiro, composicao.tem(dna) && dna.dobra_celular === 'lado') : ''}${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
 }
 
-module.exports = { css, cssDoCelular, focos, comFotos, comReais, REAIS, FOTOS, RAIO, RAIO_BTN, RESPIRO, LARGURA, MOVIMENTO, FILTRO, MOVEL, PECAS, VERSAO_PECAS, comPecas, CELULAR_TITULO, CELULAR_FOTO, CELULAR_RECORTE, CELULAR_ESPACO, RESPIRO_CELULAR };
+module.exports = { css, cssDoCelular, focos, comFotos, comReais, REAIS, FOTOS, RAIO, RAIO_BTN, RESPIRO, LARGURA, MOVIMENTO, FILTRO, MOVEL, PECAS, VERSAO_PECAS, comPecas, PECAS3, VERSAO_PECAS3, comPecas3, CELULAR_TITULO, CELULAR_FOTO, CELULAR_RECORTE, CELULAR_ESPACO, RESPIRO_CELULAR };

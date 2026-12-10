@@ -671,6 +671,18 @@ Nos 3 nichos (odontologia, barbearia e pizzaria), cada site novo sai com uma **d
 - Esses sites também voltam para o robô, que confere de novo a comparação e a nota antes de qualquer envio, na cota do dia de "refazer". Até lá, não saem sozinhos, e a ficha explica o motivo.
 - Os enviados, os aprovados por você, os que já chegaram ao padrão e os do motor de antes ficam exatamente como estavam (as travas de regressão continuam idênticas).
 
+#### O que a avaliação de verdade apontou (e já foi corrigido)
+
+Numa clínica fictícia montada pelo caminho do robô, com o avaliador de verdade, a nota foi 8,6 (menor 7). Os motivos viraram correções nos sites novos com as fotos reais (a marca `pecas: 3`) e nos que voltam para o robô pela mudança da composição:
+- **A numeração das seções em sequência** (01, 02, 03...): a numeração pela posição pulava (03, 06, 08) quando havia uma faixa de convite ou um final no meio, e parecia erro (fluidez 7).
+- **Os próximos horários uma vez só**, na abertura: a lista aparecia também na faixa de convite e no final (fluidez).
+- **A abertura sem o "Aberto agora / Fechado agora"**: o horário de funcionamento fica só no cartão de localização, como a própria avaliação pede (comercial).
+- **A abertura editorial no computador:** os botões embaixo do texto, junto do título, e o quadro dos horários do lado (os botões ficavam soltos à direita, com um vazio ao lado: impacto 8).
+- **No celular:** os títulos longos das seções um pouco menores (um ocupava 5 linhas) e os botões da localização na largura toda (pareciam desalinhados).
+- **Os textos:** a IA que cria o site recebeu a regra de não repetir a mesma ideia ou o mesmo convite mais de 2 vezes, de o destaque não repetir o parágrafo e de o final não copiar a frase da abertura.
+- **A conferência:** o navegador dela agora roda em português (a data do painel aparecia no formato americano nas capturas) e a captura da escolha do horário espera a barra de baixo terminar de entrar (no meio da animação, ela aparecia meio transparente por cima do calendário).
+- **A avaliação:** os pacientes, clientes, agendamentos e pedidos fictícios marcados no painel e no agendamento da demonstração não descontam, como as etiquetas "exemplo" (o painel mostra como funciona; os dados reais chegam na versão oficial).
+
 **Para ver as notas da IA antes de publicar uma mudança no motor:** `node scripts/avaliar-com-ia.js --sim` monta clínicas fictícias, uma depois da outra, pelo mesmo caminho do robô, com a direção da IA, a conferência, a comparação e o ciclo de qualidade com o avaliador e o corretor. Depois mostra a nota de cada uma, os critérios abaixo de 9 com o motivo e o custo.
 - Gasta créditos da IA, com limite próprio: `--limite 20` (US$), `--n 4` clínicas e `--rodadas 3`. A chave vem da variável `CHAVE_IA_GBL` (ou `ANTHROPIC_API_KEY`). Numa sessão do Claude Code na nuvem, use `CHAVE_IA_GBL` nas variáveis do ambiente: a `ANTHROPIC_API_KEY` é a do próprio Claude Code e não chega às sessões.
 - Tudo fica numa pasta temporária: nada encosta nos dados do sistema, nenhuma mensagem é enviada e o Google não é chamado.
@@ -1218,7 +1230,7 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
   - a demonstração, a versão oficial e o .zip;
   - a IA simulada: resposta normal, recusada, fora do formato e cortada.
 - O `test/criativo-semelhanca.js` confere a comparação com os sites anteriores e a correção do site parecido demais.
-- O `test/criativo-composicao.js` confere a composição da primeira dobra: as classes da primeira tela, a escolha sem sorteio e com menos repetição, o lado só com o título que cabe, seis clínicas seguidas com seis primeiras telas diferentes, as classes e o CSS só nos sites novos, a correção do site parecido demais (só a composição quando basta, a primeira dobra quando não), a correção do celular com a foto em pé e a mudança dos sites já montados (só os que o robô pode mandar, com a trava do envio, uma vez só).
+- O `test/criativo-composicao.js` confere também as peças revistas pela avaliação de verdade nos três nichos (a numeração em sequência, a abertura sem o horário de funcionamento, os próximos horários uma vez só, os títulos longos e o CSS só com a marca), e a composição da primeira dobra: as classes da primeira tela, a escolha sem sorteio e com menos repetição, o lado só com o título que cabe, seis clínicas seguidas com seis primeiras telas diferentes, as classes e o CSS só nos sites novos, a correção do site parecido demais (só a composição quando basta, a primeira dobra quando não), a correção do celular com a foto em pé e a mudança dos sites já montados (só os que o robô pode mandar, com a trava do envio, uma vez só).
 - O `test/composicao-navegador.js` confere no navegador cada lado e cada arranjo, em 360, 390, 430, 768 e 1440 px: a foto e o botão na primeira tela, a ordem de cada arranjo, o título sem palavra partida, o crédito do Google inteiro, o tablet como era e a foto do lado escolhido no computador.
 - O `test/criativo-refazer.js` confere o robô refazendo os sites feitos antes, nos 3 nichos.
 - O `test/regressao-criativo.js` trava as páginas dos sites da direção criativa (clínicas, barbearias e pizzarias): a mesma empresa dá sempre a mesma página.

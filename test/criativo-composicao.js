@@ -13,7 +13,9 @@
  *    dobra troca pela menos repetida (a abertura com foto não vira a tipográfica); os DNAs sem os campos, como sempre;
  * 6. O CSS: cada lado só no computador, cada arranjo só no celular, com as fotos de todas as composições com arranjo;
  * 7. Os sites feitos antes (previa.marcarComposicao): só os que o robô ainda pode mandar ganham a composição, com a marca
- *    reconferir e a trava do envio automático, uma vez só.
+ *    reconferir e a trava do envio automático, uma vez só;
+ * 8. As peças revistas pela avaliação de verdade (dna.pecas 3), nos três nichos: a numeração das seções em sequência, a
+ *    abertura sem o horário de funcionamento, os próximos horários uma vez só, os títulos longos e o CSS só com a marca.
  */
 const fs = require('fs');
 const os = require('os');
@@ -285,6 +287,52 @@ console.log('\n7. Os sites feitos antes da composição');
   check('as quatro clínicas com a mesma primeira dobra ficam com quatro primeiras telas diferentes', new Set(telas).size === 4, telas.join(' '));
   check('a mudança roda uma vez só', previa.marcarComposicao([feito('depois')]) === 0 && (storage.read('settings', {}).migracoes || {})[previa.COMPOSICAO].empresas === 4);
   check('a trava do envio automático: o site com a marca reconferir da composição não sai sozinho', !previa.saiSozinho(a));
+}
+
+// ─── 8. As peças revistas pela avaliação de verdade (dna.pecas 3) ───────────
+console.log('\n8. As peças revistas pela avaliação de verdade');
+{
+  const CM = require('../src/site/criativo/comum');
+  const numeros = (html) => [...html.matchAll(/<span class="c-num" aria-hidden="true">(\d+)<\/span>/g)].map(m => Number(m[1]));
+  const abertura = (html) => { const i = html.indexOf('<section class="hero'); return i < 0 ? '' : html.slice(i, html.indexOf('</section>', i)); };
+  const novo = montar('p3-a', 'dividida');
+  const velho = montar('p3-b', 'dividida', { fotos2: false });
+  const dn = D.criativoDe(novo.previa.projeto);
+  check('a marca: as peças revistas pela avaliação (pecas 3) nos sites com as fotos reais; nos outros, a de sempre (2)', dn.pecas === 3 && D.criativoDe(velho.previa.projeto).pecas === 2 && T.comPecas3(dn) && !T.comPecas3(D.criativoDe(velho.previa.projeto)));
+  const h = pagina.pagina(novo, { base: '' });
+  const ns = numeros(h);
+  check('a numeração dos títulos das seções em sequência (01, 02, 03...), sem pular', ns.length >= 4 && ns.every((n, i) => n === i + 1), ns.join(','));
+  check('a abertura sem o "Aberto agora / Fechado agora" (o horário fica só no cartão de localização)', !/od-aberto/.test(abertura(h)) && /od-selos/.test(abertura(h)) && /Horário de atendimento/i.test(h));
+  const listas = (h.match(/class="od-mini-horas/g) || []).length;
+  check('os próximos horários uma vez só, na abertura (a faixa de convite e o final sem a lista)', listas === 1 && /class="od-mini-horas/.test(abertura(h)), String(listas));
+  const titulos = [...h.matchAll(/<h2 id="[^"]*" class="(c-h2[^"]*)">([\s\S]*?)<\/h2>/g)].map(m => ({ cls: m[1], n: m[2].replace(/<[^>]*>/g, '').trim().length }));
+  check('os títulos de seção longos com a classe do tamanho menor no celular; os curtos, sem ela',
+    titulos.every(t => (t.n >= CM.TITULO_LONGO) === /c-h2-longo/.test(t.cls)), JSON.stringify(titulos));
+  const cssNovo = cssDe(dn);
+  check('o CSS das peças revistas pela avaliação só com a marca', cssNovo.includes(T.PECAS3) && !cssDe(D.criativoDe(velho.previa.projeto)).includes(T.PECAS3));
+  const hv = pagina.pagina(velho, { base: '' });
+  check('o site de antes (sem a marca): a numeração, a abertura e os horários de sempre', /od-aberto/.test(abertura(hv)) && (hv.match(/class="od-mini-horas/g) || []).length >= 2 && !/c-h2-longo/.test(hv));
+  check('a numeração e os títulos: funções puras (sem número, nada muda; título curto, nada muda)',
+    CM.renumerar('<p>x</p>') === '<p>x</p>' && CM.marcarTitulosLongos('<h2 id="a" class="c-h2">Curto</h2>') === '<h2 id="a" class="c-h2">Curto</h2>' && CM.semAberto('') === '');
+  // Barbearia e pizzaria: as mesmas peças
+  const agora = new Date();
+  for (const [nicho, arq, caso] of [['barbearia', 'criativo-casos-barbearia', 'classica-dividida'], ['pizzaria', 'criativo-casos-pizzaria', 'artesanal-dividida']]) {
+    const m = require(`./fixtures/${arq}`);
+    const c = m.CASOS.find(x => x.id === caso);
+    const r = m.leadDe({ ...c, id: `p3-${caso}` }, { agora });
+    const l = r.lead || r;
+    const dados = (l.previa.fotos || []).map(x => ({ o: FV.orientacao(x.w, x.h), w: x.w, h: x.h, daEmpresa: Boolean(x.daEmpresa), real: false }));
+    const ctx = { ...motor.contexto(l, { fotos: dados, fotos2: true, coresMarca: [] }), recentes: [] };
+    const p0 = { ...l.previa.projeto };
+    delete p0.criativo;
+    delete p0.arte;
+    l.previa.projeto = motor.criar(l, p0, { bruto: JSON.parse(JSON.stringify(c.bruto)), ctx, origem: 'ia' }).projeto;
+    const hn = pagina.pagina(l, { base: '' });
+    const nn = numeros(hn);
+    check(`${nicho}: as peças revistas (pecas 3), a numeração em sequência e a abertura sem o horário de funcionamento`,
+      D.criativoDe(l.previa.projeto).pecas === 3 && nn.length >= 3 && nn.every((n, i) => n === i + 1) && !/od-aberto/.test(abertura(hn)), `${nn.join(',')} ${/od-aberto/.test(abertura(hn))}`);
+    if (nicho === 'barbearia') check('barbearia: os próximos horários uma vez só, na abertura', (hn.match(/class="od-mini-horas/g) || []).length === 1);
+  }
 }
 
 console.log(`\n${ok} ok, ${falhas} falhas`);

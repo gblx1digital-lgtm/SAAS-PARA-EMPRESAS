@@ -211,7 +211,9 @@ function normalizar(bruto = {}, ctx = {}) {
     movel: 'foto',
     // As peças revistas na metodologia nova de qualidade (src/site/criativo-pecas.css e a ilustração da abertura
     // tipográfica: src/site/criativo/arte.js; tokens.VERSAO_PECAS). Os sites feitos antes não têm a marca e ficam como estavam
-    pecas: 2,
+    // Com as fotos reais, as peças revistas pela avaliação de verdade com a IA (tokens.comPecas3: a numeração das seções,
+    // os próximos horários uma vez só, a abertura sem o horário de funcionamento e a abertura editorial)
+    pecas: ctx.fotos2 ? 3 : 2,
     // As fotos reais da empresa (src/site/criativo/fotos.js: as autorizadas e as do Google ao vivo, sem imagem de banco
     // e sem texto por cima de foto do Google; src/site/fotos-vivo.js comFotosReais). Só nos sites montados com a escolha
     // nova; os feitos antes não têm a marca e ficam como estavam

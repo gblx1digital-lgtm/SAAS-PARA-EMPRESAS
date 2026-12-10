@@ -57,6 +57,7 @@ O site montado é avaliado no navegador, com capturas, testes e medições no ce
 - Celular primeiro: quase todo dono abre o link no celular. Decida a primeira dobra, os títulos e a ordem das seções pensando numa tela de 360 px: o título da abertura em até 4 linhas, o botão principal inteiro na primeira tela e nada importante só no computador.
 - Abertura com impacto: a primeira tela precisa de uma imagem forte (a melhor foto da empresa, uma imagem ilustrativa onde o nicho tem, ou a composição tipográfica, que ganha uma ilustração do ramo e os grafismos da direção) e de um título com algo desta empresa. Nunca uma abertura só com texto e cartõezinhos.
 - Nome e cidade sem repetição: o nome da empresa já aparece no cabeçalho e no rodapé, e a cidade no endereço e no mapa. Nos seus textos, cada um aparece no máximo 2 vezes: nada de nome ou cidade em todo título e em todo parágrafo.
+- Cada seção diz uma coisa nova: a mesma ideia ou o mesmo convite (por exemplo, "comece pela avaliação") aparece no máximo 2 vezes no site inteiro; o destaque de uma seção não repete o parágrafo dela; o texto do final não copia a frase da abertura.
 - O guia do nicho diz o que a conferência de qualidade olha neste tipo de negócio.
 
 ${doSistema('Fontes de informação')}

@@ -560,9 +560,10 @@ const SECOES = {
       acoes: `${I.cta(c, c.t.abertura.cta, 'btn btn-cor btn-lg')}${c.agenda ? `<a class="btn btn-linha btn-lg" href="${esc(`${c.urlAgendar}#consultar`)}"><span>Consultar meu agendamento</span></a>` : ''}`
     }, it.desenho);
   },
-  faixa_agenda(c, m, it) {
+  faixa_agenda(c, m, it, dna) {
     if (!c.agenda) return '';
-    const px = I.proximos(c, 4);
+    // Peças revistas pela avaliação de verdade: os próximos horários uma vez só, na abertura (aqui, o convite)
+    const px = TK.comPecas3(dna) ? null : I.proximos(c, 4);
     return C.faixaConvite(m, {
       id: 'agenda-faixa', titId: 'fagenda-tit', arte: it.arte, tom: it.tom,
       rotulo: `${icone('calendario')}<span>${esc(TX.FAIXA.rotulo)}</span>`, titulo: (c.t.titulos || {}).faixa_agenda || TX.tituloDaFaixa(c.od.chave),
@@ -612,11 +613,12 @@ const SECOES = {
         </div>`
     }, it.desenho);
   },
-  final(c, m, it) {
+  final(c, m, it, dna) {
     const t = I.textoDoFinal(c);
     const semFoto = SEM_FOTO_FINAL.includes(it.desenho);
     const foto = semFoto ? null : I.fotoDoFinal(c);
-    const px = it.desenho === 'dividido' ? I.proximos(c, 4) : null;
+    // Peças revistas pela avaliação de verdade: os próximos horários uma vez só, na abertura
+    const px = it.desenho === 'dividido' && !TK.comPecas3(dna) ? I.proximos(c, 4) : null;
     const horas = px && px.horarios.length ? `<div class="od-fd-horas c-final-horas rv">
           <p class="od-mini-tit">${icone('relogio')}<span>${esc(TX.MINI.titulo)}</span><span class="etq etq-ex">exemplo</span></p>
           <p class="od-mini-sub">${esc(px.servico.nome)} · ${esc(I.quandoDe(px))}</p>
@@ -664,7 +666,8 @@ function pagina(lead, opts = {}) {
     cta: { href: ctaHref, texto: t.abertura.cta },
     abertura: { rotulo: t.abertura.rotulo, titulo: t.abertura.titulo, subtitulo: t.abertura.subtitulo },
     secundario: secundario(c, dna, { sobreFoto: ['ponta', 'revista'].includes(dobra) }),
-    selos: I.selos(c),
+    // Peças revistas pela avaliação de verdade: o horário de funcionamento só no cartão de localização
+    selos: TK.comPecas3(dna) ? CM.semAberto(I.selos(c)) : I.selos(c),
     topo: {
       nome: c.n, marca: I.logoMono(c.od.mono),
       links: (() => { let l = itens.filter(x => x.nav).map(x => [`#${x.id}`, x.nav]); if (l.length > 5) l = l.filter(([h]) => h !== '#estrutura'); return l; })(),
@@ -688,11 +691,13 @@ function pagina(lead, opts = {}) {
     barra: c.agenda ? { secundario: barraCel === 'icones' ? `${P.botaoLigar(c, { cls: 'btn btn-linha c-barra-ico' })}${P.botaoMapa(c, 'btn btn-linha c-barra-ico')}` : P.botaoWhats(c, { cls: 'btn btn-linha c-barra-sec', texto: 'WhatsApp' }) } : null
   };
   // Cada seção leva o fundo da anterior (de-<tom>): os separadores desenham a borda dela sem cobrir o conteúdo
-  const corpoSecoes = itens.map((it, i) => {
+  const secoesHtml = itens.map((it, i) => {
     const html = SECOES[it.secao] ? SECOES[it.secao](c, m, it, dna) : '';
     const de = i === 0 ? tomDaDobra : itens[i - 1].tom;
     return html.replace('class="c-sec ', `class="c-sec de-${de} `);
   }).filter(Boolean).join('\n  ');
+  // Peças revistas pela avaliação de verdade: a numeração das seções em sequência e os títulos longos menores no celular
+  const corpoSecoes = TK.comPecas3(dna) ? CM.secoesRevistas(secoesHtml) : secoesHtml;
   const corpoDobra = C.dobra(m, dobra);
   const janelasTr = I.janelasDosTratamentos(c);
   const comIlustrativas = /data-ilustrativa="/.test(corpoDobra + corpoSecoes + janelasTr);

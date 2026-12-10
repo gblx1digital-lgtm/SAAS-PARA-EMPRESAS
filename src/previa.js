@@ -1860,7 +1860,9 @@ function marcarSoFotosReais(todas = leads.all()) {
  * primeira dobra na tela (src/site/criativo/composicao.js: o lado da foto no computador e o arranjo do celular) que o
  * robô ainda pode mandar e que não chegaram ao padrão (não enviados, sem a sua aprovação, sem mensagem editada por você,
  * no ar e dentro da validade) ganham o lado e o arranjo: do mais velho ao mais novo, cada um escolhido para repetir menos
- * a primeira tela dos outros, como num site novo. Ganham também a marca reconferir: a avaliação e a comparação guardadas
+ * a primeira tela dos outros, como num site novo, e as peças revistas pela avaliação de verdade (dna.pecas 3: a numeração
+ * das seções, os próximos horários uma vez só, a abertura sem o horário de funcionamento e a abertura editorial). Ganham
+ * também a marca reconferir: a avaliação e a comparação guardadas
  * são da página de antes, e o robô confere de novo (a semelhança e a nota) antes de qualquer envio, na cota do dia. Os
  * enviados, os aprovados por você e os que já chegaram ao padrão ficam como estavam. A marca reconferir que já existe
  * fica. Devolve quantos ganharam a composição.
@@ -1884,9 +1886,11 @@ function marcarComposicao(todas = leads.all()) {
     // Os outros sites do motor novo (os de antes já com a composição, os mais novos ainda sem): a mesma escolha de um site novo
     const outros = motor.recentes(l);
     Object.assign(dna, C.campos(C.escolher(dna, { recentes: outros, nicho: l.segment, chave: l.previa.slug || l.id, titulo: ab.titulo || '' })));
+    // As peças revistas pela avaliação de verdade com a IA (src/site/criativo/tokens.js comPecas3), como nos sites novos
+    if (!(Number(dna.pecas) >= 3)) dna.pecas = 3;
     if (!l.previa.reconferir) l.previa.reconferir = { em, motivo: 'composicao' };
     const desc = C.descricao(dna);
-    evento(l, 'semelhanca', `A primeira dobra ganhou a composição na tela${desc ? ` (${desc})` : ''}, para repetir menos a dos outros sites. O robô confere de novo (a comparação e a nota) antes de qualquer envio.`);
+    evento(l, 'semelhanca', `A primeira dobra ganhou a composição na tela${desc ? ` (${desc})` : ''}, para repetir menos a dos outros sites, e as peças revistas pela avaliação (a numeração das seções, os próximos horários uma vez só e a abertura sem o horário de funcionamento). O robô confere de novo (a comparação e a nota) antes de qualquer envio.`);
   }
   s.migracoes = { ...(s.migracoes || {}), [COMPOSICAO]: { em, empresas: lista.length } };
   storage.save('settings');
