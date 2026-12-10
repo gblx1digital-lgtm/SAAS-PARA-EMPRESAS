@@ -20,6 +20,9 @@ const esc = pagina.esc;
 // O resumo ao lado das etapas (o agendar.js o preenche); na odontologia, dentro do trilho com o quadro do consultório
 const RESUMO = '<aside class="ag-resumo" id="ag-resumo" aria-label="Resumo do agendamento"></aside>';
 
+/** "da <nome>" com a preposição do nome: "do Studio...", "da Barbearia...", "de Dom..." (src/site/criativo/comum.js) */
+const daEmpresa = (nome) => `${require('../site/criativo/comum').artigoDoNome(nome).de} ${esc(nome)}`;
+
 /** Endereços dos arquivos: os do sistema (fontes, estilos) e os desta barbearia (tema e ícone). */
 function rotasOficiais(codigo) {
   return {
@@ -230,7 +233,7 @@ ${cabeca(c, { titulo: `Entrar no painel · ${c.n}` })}
     ${marca(c, `/s/${cod}/agendar`, 'abrir o agendamento online')}
     <p class="rotulo">${od ? 'Painel do consultório' : 'Painel da barbearia'}</p>
     <h1 class="of-h1">Entrar</h1>
-    <p class="of-sub">${od ? 'Agenda, solicitações, pacientes, atendimentos e horários do consultório.' : `Agenda, clientes, serviços e horários da ${esc(c.n)}.`}</p>
+    <p class="of-sub">${od ? 'Agenda, solicitações, pacientes, atendimentos e horários do consultório.' : `Agenda, clientes, serviços e horários ${daEmpresa(c.n)}.`}</p>
     ${msg ? `<p class="ag-alerta" role="alert">${icone('alerta')}<span>${esc(msg)}</span></p>` : ''}
     ${erro === 'saiu' ? `<p class="ag-sucesso" role="status">${icone('check')}<span>Você saiu do painel neste aparelho.</span></p>` : ''}
     <form class="ag-form of-form" method="post" action="/s/${esc(cod)}/entrar">
@@ -286,7 +289,7 @@ ${cabeca(c, { titulo: `Privacidade · ${c.n}` })}
 <main class="of-texto" id="conteudo">
   ${marca(c, `/s/${cod}/agendar`, 'abrir o agendamento online')}
   <h1 class="of-h1">Como seus dados são usados</h1>
-  <p class="of-sub">Agendamento online da ${n}.</p>
+  <p class="of-sub">Agendamento online ${daEmpresa(c.n)}.</p>
   <h2 class="of-h2">O que pedimos</h2>
   <p>Para agendar: seu nome, seu WhatsApp e, se você quiser, uma observação para o atendimento. Nada além disso.</p>
   <h2 class="of-h2">Para que</h2>

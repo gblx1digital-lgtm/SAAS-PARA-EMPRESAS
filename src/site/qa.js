@@ -48,6 +48,12 @@ const SECUNDARIOS = ['botão flutuante', 'filtro do catálogo', 'fotos ampliadas
 const MAX_SECOES = 16; // capturas de seção por largura
 const TEMPO_MAX = 330000; // a conferência inteira (as 5 larguras, os testes e o uso no celular lento)
 
+// O idioma do navegador da conferência (o formato das datas, dos números e do Intl na página)
+const AMBIENTE_PT = { LANG: 'pt_BR.UTF-8', LC_ALL: 'pt_BR.UTF-8', LANGUAGE: 'pt_BR:pt' };
+// O nome que a conferência digita no agendamento, no pedido e no formulário: um nome comum, como o dos clientes
+// fictícios da demonstração (a avaliação de verdade via "Teste da Conferência" nas capturas e pedia nomes comuns)
+const NOME_DO_TESTE = 'Marina Duarte';
+
 function caminhoChromium() {
   const env = String(process.env.CHROMIUM_PATH || '').trim();
   if (env) return fs.existsSync(env) ? env : '';
@@ -89,8 +95,22 @@ async function percorrerAgendamento(pg, { naPrimeiraTela, naEtapa } = {}) {
   if (naPrimeiraTela) await naPrimeiraTela();
   await marcar('servico');
   if (od) {
-    // de preferência um atendimento confirmado na hora (o que o consultório confirma também vale)
-    confirmar(await pg.evaluate(() => { const l = [...document.querySelectorAll('.ag-serv')]; const b = l.find(x => !x.querySelector('.ag-conf.is-consultorio')) || l[0]; if (b) b.click(); return Boolean(b); }), 'não há atendimentos para escolher');
+    // o atendimento dos próximos horários da abertura (o de 30 minutos: src/agenda/exemplo.js proximosHorarios), como
+    // quem clica num horário do quadro; sem ele, de preferência um atendimento confirmado na hora (o que o consultório
+    // confirma também vale). Antes, a captura mostrava os horários de outro atendimento, mais longo, e a avaliação via
+    // o quadro da abertura oferecer um horário "ocupado" no agendamento
+    confirmar(await pg.evaluate(() => {
+      const l = [...document.querySelectorAll('.ag-serv')];
+      let doQuadro = '';
+      try {
+        const db = JSON.parse(document.getElementById('agenda-dados').textContent).base;
+        const ativos = (db.servicos || []).filter(s => s.ativo !== false && !(s.itens || []).length);
+        doQuadro = ((ativos.find(s => s.duracao === 30) || ativos[0]) || {}).id || '';
+      } catch (e) { /* sem os dados: a regra de sempre */ }
+      const b = l.find(x => doQuadro && x.getAttribute('data-id') === doQuadro) || l.find(x => !x.querySelector('.ag-conf.is-consultorio')) || l[0];
+      if (b) b.click();
+      return Boolean(b);
+    }), 'não há atendimentos para escolher');
     await pg.waitForFunction(() => /^(profissional|data)$/.test(document.body.getAttribute('data-etapa') || ''), { timeout: 8000 }).catch(() => { throw new Error('o atendimento escolhido não avançou'); });
     if ((await pg.evaluate(() => document.body.getAttribute('data-etapa'))) === 'profissional') confirmar(await qualquerProfissional(), 'não há profissionais para escolher');
   } else {
@@ -112,7 +132,7 @@ async function percorrerAgendamento(pg, { naPrimeiraTela, naEtapa } = {}) {
   await marcar('horario');
   confirmar(await pg.evaluate(() => { const b = document.querySelector('.ag-hora[data-acao="hora"]'); if (b) b.click(); return Boolean(b); }), 'o dia escolhido não mostrou horários livres');
   await etapa('dados');
-  await pg.type('#ag-nome', 'Teste da Conferência');
+  await pg.type('#ag-nome', NOME_DO_TESTE);
   await pg.type('#ag-whats', '11987654321');
   confirmar(await continuar(), 'não há o botão "Revisar"');
   await etapa('revisao');
@@ -197,7 +217,7 @@ async function percorrerPedido(pg, { naEtapa } = {}) {
   }
   confirmar(await continuar(), 'não há o botão "Continuar"');
   await etapa('dados');
-  await pg.type('#pd-nome', 'Teste da Conferência');
+  await pg.type('#pd-nome', NOME_DO_TESTE);
   await pg.type('#pd-whats', '11987654321');
   confirmar(await continuar(), 'não há o botão "Continuar" nos dados');
   await etapa('pagamento');
@@ -327,14 +347,22 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
 
   const browser = await puppeteer.launch({
     executablePath: executavel, headless: true,
-    args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--no-first-run', '--no-zygote', '--hide-scrollbars', '--mute-audio', '--font-render-hinting=none', '--disable-extensions']
+    // Em português (--lang): os campos de data do painel e do agendamento aparecem como para quem abre no Brasil
+    // (dia/mês/ano); em inglês, a captura que a avaliação vê mostrava a data no formato americano. No Linux, o formato
+    // dos campos de data vem do LANG do processo (só o --lang deixava 12/10/2026 para 10 de dezembro)
+    args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--no-first-run', '--no-zygote', '--hide-scrollbars', '--mute-audio', '--font-render-hinting=none', '--disable-extensions', '--lang=pt-BR', '--accept-lang=pt-BR,pt'],
+    env: { ...process.env, ...AMBIENTE_PT }
   });
   const tempo = setTimeout(() => { browser.close().catch(() => {}); }, tempoMax);
   try {
     // Página nova, presa ao próprio sistema, com o registro de erros. lento: o celular lento do uso real (processador 4x
     // mais lento e rede 4G simulada), com as medições de src/site/qa-uso.js desde o início do carregamento
-    async function abrir(tela, { escala = 1, reduzido = false, caminho = '', lento = false } = {}) {
-      const page = await browser.newPage();
+    // limpo: numa janela anônima, sem o que as outras páginas da conferência guardaram no navegador (o painel do dono
+    // mostra só os dados fictícios da demonstração, sem os agendamentos feitos pelos testes)
+    async function abrir(tela, { escala = 1, reduzido = false, caminho = '', lento = false, limpo = false } = {}) {
+      const contexto = limpo ? await browser.createBrowserContext() : null;
+      const page = await (contexto || browser).newPage();
+      if (contexto) page.once('close', () => { contexto.close().catch(() => {}); });
       const log = [];
       await page.setViewport({ width: tela.largura, height: tela.altura, deviceScaleFactor: escala, isMobile: tela.movel, hasTouch: tela.movel });
       if (reduzido) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
@@ -831,7 +859,7 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
       await espera(250);
       confirmar(await page.evaluate(() => document.querySelectorAll('#form-acao [aria-invalid="true"]').length > 0 && [...document.querySelectorAll('#form-acao .erro')].some(e => !e.hidden)), 'o formulário vazio não mostrou os erros');
       await estado(page, o, 'estado-form-erro.jpg');
-      const nome = 'Teste da Conferência';
+      const nome = NOME_DO_TESTE;
       await page.evaluate((n) => {
         for (const c of document.querySelectorAll('#form-acao [data-obrigatorio]')) {
           if (c.closest('[hidden]')) continue;
@@ -903,10 +931,15 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
         const raiz = document.querySelector('[data-abas]');
         const botoes = [...raiz.querySelectorAll('[data-aba]')];
         if (botoes.length < 2) return { testado: false };
-        raiz.scrollIntoView({ block: 'center' });
+        // A faixa das abas logo abaixo do cabeçalho fixo, como quem toca nela (o bloco inteiro centralizado deixava o
+        // título da aba embaixo do cabeçalho na captura: a avaliação de verdade), e a captura depois da troca
+        const lista = raiz.querySelector('[data-abas-lista]') || botoes[0];
+        const fixos = [...document.querySelectorAll('body *')].filter(e => { const p = getComputedStyle(e).position; if (p !== 'fixed' && p !== 'sticky') return false; const r = e.getBoundingClientRect(); return r.top <= 2 && r.height > 0 && r.height < innerHeight / 2 && r.width > innerWidth / 2; });
+        const topo = Math.max(0, ...fixos.map(e => e.getBoundingClientRect().bottom));
+        window.scrollTo(0, Math.max(0, window.scrollY + lista.getBoundingClientRect().top - topo - 16));
         await new Promise(res => setTimeout(res, 300));
         botoes[1].click();
-        await new Promise(res => setTimeout(res, 400));
+        await new Promise(res => setTimeout(res, 500));
         const p1 = document.getElementById(botoes[0].getAttribute('data-aba'));
         const p2 = document.getElementById(botoes[1].getAttribute('data-aba'));
         return { testado: true, mostrou: Boolean(p2 && !p2.hidden && p2.getClientRects().length), escondeu: Boolean(p1 && p1.hidden), marcada: botoes[1].getAttribute('aria-selected') === 'true' };
@@ -921,7 +954,17 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
       const { page: pg, log: lg } = await abrir(tela, { caminho: '/agendar' });
       try {
         demonstracao.agendamento.push(await pg.evaluate(() => { const a = document.querySelector('.ag-aviso'); return Boolean(a && a.getClientRects().length && getComputedStyle(a).visibility !== 'hidden'); }));
-        const naEtapa = capturas ? async (et) => { if (capturas[et]) await salvar(pg, capturas[et]); } : null;
+        // A escolha do horário: a captura espera a barra de baixo terminar de entrar (no meio da animação ela fica meio
+        // transparente, por cima do calendário) e mostra os horários do dia, como a pessoa vê ao escolher
+        const naEtapa = capturas ? async (et) => {
+          if (!capturas[et]) return;
+          if (et === 'horario') {
+            await espera(450);
+            await pg.evaluate(() => { const h = document.querySelector('#ag-horas') || document.querySelector('.ag-horas'); if (h) h.scrollIntoView({ block: 'center' }); });
+            await espera(250);
+          }
+          await salvar(pg, capturas[et]);
+        } : null;
         await percorrerAgendamento(pg, { naPrimeiraTela: captura ? () => salvar(pg, captura) : null, naEtapa });
         await rolarAteOFim(pg);
         if (medir) await medirExtra(pg, lg, `no agendamento (${nomeDaTela(tela.largura)})`, { criterio: tela.largura < 700 ? 'mobile' : 'fluidez', pequenos: tela.largura === 360 });
@@ -930,7 +973,8 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
     }
     // Painel do dono: o início com os números, a agenda do dia e as outras abas (cada uma com o conteúdo dela)
     async function testePainel(tela, { captura = '', capturas = null, medir = true, abas = false } = {}) {
-      const { page: pg, log: lg } = await abrir(tela, { caminho: '/painel' });
+      // (o painel numa janela limpa: os agendamentos dos testes apareciam na agenda das capturas, a avaliação de verdade)
+      const { page: pg, log: lg } = await abrir(tela, { caminho: '/painel', limpo: true });
       try {
         demonstracao.painel.push(await pg.evaluate(() => [...document.querySelectorAll('.pn-aviso, .pn-selo')].some(a => a.getClientRects().length && getComputedStyle(a).visibility !== 'hidden')));
         await pg.waitForFunction(() => document.body.getAttribute('data-aba') === 'inicio' && document.querySelectorAll('.pn-kpi').length > 0, { timeout: 8000 }).catch(() => { throw new Error('o início do painel não mostrou os números'); });
@@ -975,9 +1019,9 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
         demonstracao.painel.push(await pg.evaluate(() => [...document.querySelectorAll('.pn-aviso, .pn-selo')].some(a => a.getClientRects().length && getComputedStyle(a).visibility !== 'hidden')));
         await pg.waitForFunction(() => document.body.getAttribute('data-aba') === 'inicio' && document.querySelectorAll('.pn-kpi').length > 0, { timeout: 8000 }).catch(() => { throw new Error('o início do painel de pedidos não mostrou os números'); });
         // O pedido feito no teste do cardápio chega no painel: confirmar e iniciar o preparo
-        const avancou = await pg.evaluate(async () => {
+        const avancou = await pg.evaluate(async (nome) => {
           const pausa = (ms) => new Promise(r => setTimeout(r, ms));
-          const achar = () => [...document.querySelectorAll('.pd-pedido')].find(li => /Teste da Conferência/.test(li.textContent));
+          const achar = () => [...document.querySelectorAll('.pd-pedido')].find(li => li.textContent.includes(nome));
           const li = achar();
           if (!li) return 'sem pedido';
           const b = li.querySelector('[data-acao="avancar"]');
@@ -986,9 +1030,11 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
           await pausa(350);
           const depois = achar();
           return depois && /Confirmado|Em preparação/.test(depois.textContent) ? 'ok' : 'não mudou';
-        });
+        }, NOME_DO_TESTE);
         if (avancou === 'sem pedido') throw new Error('o pedido feito no cardápio não apareceu no painel');
         if (avancou !== 'ok') throw new Error('o botão do pedido no painel não avançou a etapa');
+        // As capturas depois que o aviso da etapa sai da tela (ele cobria o primeiro pedido: a avaliação de verdade)
+        await pg.waitForFunction(() => { const t = document.getElementById('pn-toast'); return !t || t.hidden; }, { timeout: 7000 }).catch(() => {});
         if (captura) await salvar(pg, captura);
         if (capturas && capturas.inicio) await salvar(pg, capturas.inicio);
         const como = { criterio: tela.largura < 700 ? 'mobile' : 'fluidez', pequenos: tela.largura === 360 };
@@ -1353,4 +1399,4 @@ function assinaturas(lista, opts = {}) {
   return r;
 }
 
-module.exports = { conferir, assinaturas, disponivel, ehConferencia, cabecalhos, caminhoChromium, percorrerAgendamento, percorrerPedido, marcasQueFaltam, CABECALHO };
+module.exports = { conferir, assinaturas, disponivel, ehConferencia, cabecalhos, caminhoChromium, percorrerAgendamento, percorrerPedido, marcasQueFaltam, CABECALHO, AMBIENTE_PT, NOME_DO_TESTE };

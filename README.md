@@ -637,17 +637,207 @@ Nos 3 nichos (odontologia, barbearia e pizzaria), cada site novo sai com uma **d
 5. **Conferência no navegador:** as medições de sempre e as do padrão premium (espaço vazio, laterais vazias, trecho longo sem foto, convites longe, primeira dobra sem botão, foto esticada). O que dá para corrigir sem IA é corrigido sozinho, por exemplo trocar o desenho de uma seção, pôr uma seção com foto no meio do trecho ou trocar o desenho da primeira dobra quando o botão não aparece na primeira tela.
    - **Sem correção possível:** quando não há outra estrutura com o conteúdo da empresa (ou a ajustada não mede melhor), o trecho sem foto, os convites longe e a primeira dobra sem botão deixam de travar a nota em 8: a revisão decide pelas capturas, e o histórico explica. Espaço vazio, laterais vazias e foto esticada continuam limitando a nota.
 6. **Comparação com os sites anteriores:** o sistema compara a "assinatura" do site com a dos últimos 20 sites e dos últimos 10 do mesmo nicho. A assinatura junta o desenho das duas primeiras telas, a sequência da página, a direção, a imagem da primeira dobra e os títulos.
-   - **Parecido demais:** o sistema troca sozinho o que mais pesa, dentro da direção.
+   - **Parecido demais:** o sistema troca sozinho o que mais pesa, dentro da direção. Primeiro, o lado da foto e o arranjo do celular (veja [A composição da primeira dobra](#a-composição-da-primeira-dobra-lado-da-foto-e-arranjo-do-celular)); se isso não deixar a primeira tela diferente de todos os sites recentes, troca a primeira dobra.
    - Se não bastar, a IA refaz sabendo com qual site ficou parecido e em quê.
 7. **Revisão:** a mesma nota de 0 a 10 nos 10 critérios, com a mesma régua (9 em todos). A IA também recebe o resumo da direção e as primeiras dobras dos 2 sites anteriores mais parecidos.
    - **Personalização:** a IA compara a composição: a primeira dobra e a ordem e o desenho das seções. Cores, fotos e textos diferentes não bastam se a composição for a mesma. As peças que todo site da GBL tem não descontam: o cabeçalho, os botões, o rodapé, o cartão de localização, a faixa de demonstração e a barra de agendar ou de pedir.
    - **Medições:** onde o navegador limitou a nota, o limite já vale sozinho; a IA não desconta de novo pelo mesmo problema. Os avisos sem limite só contam se aparecerem nas capturas.
 8. **Correção:** a lista do que a IA corrige leva primeiro o que a revisão pediu (em todos os nichos) e depois as medições. Com personalização abaixo de 9, a IA recebe a direção dos 2 sites anteriores mais parecidos e muda a composição em relação a eles. Quem fica com 8 depois de 2 rodadas ganha a 3ª.
 
-**Primeira tela no celular:** nos sites novos e nos refeitos, a abertura mostra a foto antes do texto no celular e no tablet, num recorte mais baixo, com o título e o botão principal ainda na primeira tela.
+**Primeira tela no celular:** nos sites novos e nos refeitos, a abertura mostra a foto na primeira tela do celular e do tablet, com o título e o botão principal ainda nela.
+- No tablet, a foto vem antes do texto, num recorte mais baixo. No celular, o arranjo varia de site para site (veja abaixo).
 - Os sites feitos antes desta mudança continuam como estavam; só mudam se forem refeitos (**Refazer site**).
 - A abertura tipográfica não tem foto.
 - Na colagem, o cartão dos próximos horários fica de fora no celular, para não tomar a primeira tela.
+
+#### A composição da primeira dobra (lado da foto e arranjo do celular)
+
+**Por quê:** com as fotos do Google, que não aceitam texto por cima, quatro das oito primeiras dobras possíveis punham o texto à esquerda e a foto à direita no computador. No celular, todas abriam com a foto no alto e o texto embaixo. A régua de semelhança compara justamente o desenho da primeira tela no computador e no celular, metade cada. Por isso, duas clínicas com a mesma primeira dobra passavam do limite (75%) mesmo com cores, fontes e direções diferentes. Era o caso dos sites marcados com "81% parecido".
+
+**O que mudou** (nos sites montados com as fotos reais a partir desta mudança):
+- **Lado da foto no computador:** na dividida, na moldura, no arco, no letreiro e na colagem, a foto pode ficar à direita ou à esquerda, e o texto vai para o outro lado.
+- **Arranjo do celular** (até 599 px), na dividida, na moldura, no arco, na editorial, na panorâmica e no letreiro. A foto e o botão principal continuam na primeira tela nos três:
+  - **faixa:** a foto no alto e o texto embaixo, como era;
+  - **meio:** o rótulo e o título, a foto, e depois o texto e os botões;
+  - **lado:** a foto em pé ao lado do rótulo e do título, do mesmo lado da foto no computador, e o resto embaixo. O título fica do tamanho em que a maior palavra cabe na coluna, sem partir palavra. Com uma palavra de mais de 11 letras no título, o sistema não escolhe o lado; se o título mudar depois, a página mostra o meio.
+- **A escolha:** a primeira dobra continua sendo a que a IA escolheu. O sistema escolhe o lado e o arranjo que menos repetem a primeira tela dos sites recentes (os do mesmo nicho pesam mais), sem sorteio.
+- **Na correção do site parecido demais:** primeiro troca o lado e o arranjo. Se nenhuma combinação deixar a primeira tela diferente de todos os sites recentes, troca a primeira dobra pela que menos repete, de preferência da mesma direção. Uma abertura com foto nunca vira tipográfica nessa troca.
+- **Na ficha da empresa**, a primeira dobra aparece com o lado da foto e o arranjo do celular.
+
+**Medido com a mesma régua do sistema:** numa simulação com 12 clínicas montadas em sequência, todas com fotos do Google e as primeiras dobras que a IA mais pede, 5 terminavam parecidas demais antes da mudança, mesmo depois da correção automática. Com a mudança, nenhuma terminou parecida demais, e só 2 precisaram da correção. A simulação não usa a IA: as escolhas dela foram simuladas.
+
+**Sites já montados:**
+- Os que o robô ainda pode mandar e que não chegaram ao padrão ganham o lado e o arranjo uma vez, quando o sistema reinicia depois desta mudança. Isso vale para os sites com as fotos reais, não enviados, sem a sua aprovação, sem mensagem editada por você e no ar, como os parados em **Aprovar** com "parecido demais". Do mais velho ao mais novo, cada um fica com a composição que menos repete a dos outros.
+- Esses sites também voltam para o robô, que confere de novo a comparação e a nota antes de qualquer envio, na cota do dia de "refazer". Até lá, não saem sozinhos, e a ficha explica o motivo.
+- Os enviados, os aprovados por você, os que já chegaram ao padrão e os do motor de antes ficam exatamente como estavam (as travas de regressão continuam idênticas).
+
+#### O que a avaliação de verdade apontou (e já foi corrigido)
+
+Numa clínica fictícia montada pelo caminho do robô, com o avaliador de verdade, a nota foi 8,6 (menor 7). Os motivos viraram correções nos sites novos com as fotos reais (a marca `pecas: 3`) e nos que voltam para o robô pela mudança da composição:
+- **A numeração das seções em sequência** (01, 02, 03...): a numeração pela posição pulava (03, 06, 08) quando havia uma faixa de convite ou um final no meio, e parecia erro (fluidez 7).
+- **Os próximos horários uma vez só**, na abertura: a lista aparecia também na faixa de convite e no final (fluidez).
+- **A abertura sem o "Aberto agora / Fechado agora"**: o horário de funcionamento fica só no cartão de localização, como a própria avaliação pede (comercial).
+- **A abertura editorial no computador:** os botões embaixo do texto, junto do título, e o quadro dos horários do lado (os botões ficavam soltos à direita, com um vazio ao lado: impacto 8).
+- **No celular:** os títulos longos das seções um pouco menores (um ocupava 5 linhas) e os botões da localização na largura toda (pareciam desalinhados).
+- **Tratamentos, serviços e cardápio sem "três cartões iguais"** (apontado também na avaliação de um site no ar):
+  - Com as fotos reais, esses itens não têm foto. Os desenhos feitos para uma foto em cada item (cartões, mosaico e carrossel) viravam caixas de texto iguais lado a lado; no carrossel, eram exatamente três cartões iguais na tela.
+  - Agora a seção usa um desenho feito para texto: lista, tabela, índice, abas ou destaque.
+  - A IA que cria o site já recebe essa regra. Se pedir um desses três, o sistema troca pelo que a direção prefere e os sites recentes usaram menos.
+  - Nos sites que voltam para o robô, a página usa o desenho para texto mais próximo do pedido.
+  - O tratamento em destaque sem foto ficou numa faixa larga no computador, com os outros em duas colunas embaixo: antes, ele ficava numa coluna curta ao lado da lista comprida, com um vão embaixo.
+  - Os sites feitos antes ficam como estavam.
+- **Os textos:** a IA que cria o site recebeu a regra de não repetir a mesma ideia ou o mesmo convite mais de 2 vezes, de o destaque não repetir o parágrafo e de o final não copiar a frase da abertura.
+- **A conferência:** o navegador dela agora roda em português (a data do painel aparecia no formato americano nas capturas) e a captura da escolha do horário espera a barra de baixo terminar de entrar (no meio da animação, ela aparecia meio transparente por cima do calendário).
+- **A avaliação:** os pacientes, clientes, agendamentos e pedidos fictícios marcados no painel e no agendamento da demonstração não descontam, como as etiquetas "exemplo" (o painel mostra como funciona; os dados reais chegam na versão oficial).
+- **O painel de agendamento:** a **Agenda** abre no mesmo dia do **Início**.
+  - Depois do horário de atendimento, o Início mostra o próximo dia de atendimento e avisa isso, mas a Agenda abria no dia de hoje. Os números das duas telas pareciam não bater (comercial).
+  - O botão **Hoje** continua voltando para hoje.
+  - O painel é o mesmo em todos os sites, então essa mudança vale também para os feitos antes. É a única mudança neles, e a trava de regressão do arquivo do painel foi regravada.
+
+**Na segunda rodada** (primeira clínica: 8,8, menor 8), os motivos de antes não voltaram. Os novos viraram estas correções, também só nos sites novos e nos que voltam para o robô:
+- **Animações:** os blocos aparecem mais rápido ao rolar. No celular lento, levavam 0,59 s em média (o mais lento, 0,82 s); agora levam 0,30 s (o mais lento, 0,42 s). O movimento continua no ritmo da direção.
+- **Textos fixos revistos:**
+  - O convite "Escolha o atendimento, o dia e um horário livre" aparecia em quatro lugares; agora cada lugar diz uma coisa.
+  - A confirmação do agendamento não repete mais "confirmar".
+  - As frases que falavam "o dentista" como quem atende ficaram sem gênero ("na avaliação", "quem vai atender"): numa clínica com uma dentista, o gênero trocava entre os blocos.
+  - A faixa de agendamento ganhou outro rótulo e outra frase: era quase igual à seção do agendamento.
+- **Numeração:** a seção da clínica e a do agendamento também têm o número, e a sequência não pula.
+- **Respiro:** espaço entre o título e o parágrafo da clínica e entre o texto e os botões do agendamento (encostavam).
+- **Fundos:** duas seções seguidas nunca ficam no mesmo fundo claro.
+- **Equipe de 2 pessoas:** no computador, ocupa a largura toda (sobrava um terço vazio).
+- **O parágrafo longo da clínica:** no celular, em letra de texto (ocupava 11 linhas em letra grande).
+- **Celular e tablet:**
+  - No arranjo "meio" do celular, o texto e os botões vêm antes da foto: a foto entre o título e o botão cortava a leitura.
+  - No tablet, a foto da abertura ficou mais baixa: o título começava abaixo da metade da tela.
+- **A IA que cria o site:** recebeu as regras de não falar "o dentista" ou "a dentista" como a pessoa que atende, de reler cada frase, de convidar com palavras próprias e de manter curto o parágrafo da clínica.
+
+A segunda clínica (8,8, menor 8) trouxe mais estas, também só nos sites novos e nos que voltam para o robô:
+- **O nome com o artigo certo:** a janela do WhatsApp dizia "a Consultório" e "da Consultório", e "o cliente" numa clínica. Agora o artigo sai da primeira palavra do nome ("do Consultório", "da Clínica", "do Studio"; sem saber, "de Sorriso Leve"), e a janela fala em "o paciente" na odontologia.
+  - O título da janela vem da página. O script comum dos sites (`site.js`) passou a aceitar esse título; sem ele, faz o de sempre. Por isso as travas do `site.js` e do .zip de 4 sites de antes foram regravadas: as páginas continuam iguais.
+- **"Para cada momento" e as dúvidas** nunca ficam seguidas (falavam dos mesmos assuntos, uma depois da outra), e a IA não repete nas dúvidas os assuntos dos momentos.
+- **A abertura editorial no computador:** o quadro dos horários fica logo abaixo do título, ao lado do texto, e a foto aparece na primeira tela (começa em 629 px; antes, em 752).
+- **No celular, a foto no alto só quando precisa:** o arranjo com a foto no topo empurrava o título para o meio da tela. A escolha passa a preferir o texto antes da foto ou a foto ao lado do título, e usa a foto no alto só quando os outros arranjos repetiriam mais os sites recentes.
+- **A localização sem a foto da fachada:** o cartão do endereço deixou de esticar até virar um retângulo vazio; os horários vão embaixo dele.
+- **A equipe de 2 nas placas** também ocupa a largura toda no computador.
+- **O texto do final**, quando o da IA falava em WhatsApp, não repete mais "Escolha o dia" do título.
+- **O script de avaliação:** cada clínica fictícia tem o telefone com o DDD da cidade dela (aparecia o 31 de Belo Horizonte numa clínica de São Paulo).
+
+A terceira clínica (8,6, menor 8) trouxe mais estas:
+- **A lista e o índice de tratamentos sem foto, no computador:** deixavam metade da tela vazia por várias telas. A lista passa para duas colunas, e o índice mostra o nome grande de um lado e o texto e os botões do outro.
+- **A seção do agendamento sem a lista de horários:** os horários ficam só na abertura. Eram três blocos de agendamento parecidos, e os horários desta seção ficavam sem cara de botão no fundo claro.
+- **A faixa de agendamento não promete horários:** quando o título da IA fala em horários livres, a faixa usa um título dela.
+- **A abertura panorâmica no computador:** o título sobe para o alto, ao lado do texto. Antes, ele flutuava no pé da coluna, num vazio. A foto aparece mais na primeira tela.
+- **No celular, o arranjo preferido é o meio** (o texto e os botões antes da foto na largura toda). Ao lado do título, a foto ficava uma fatia estreita. O lado e a foto no alto continuam sendo usados quando os sites recentes já usaram o meio.
+- **A equipe de exemplo:** as duas descrições não começam mais igual.
+- **A IA que cria o site:** o rótulo da abertura sem a fórmula "Odontologia no bairro" de sempre, e os títulos das seções sem descrever o desenho ("por área" numa lista sem áreas).
+
+A quarta clínica (8,6, menor 8) trouxe mais estas:
+- **A marca igual no site, no agendamento e no painel:** antes, a marca era um quadrado no site, um círculo vazado no agendamento e um ícone de dente no painel.
+  - Nos sites novos, o monograma aparece cheio, na cor da marca e com o canto da direção, nas três páginas.
+  - As cores dos profissionais no painel saem da paleta; antes, havia um verde fixo fora dela.
+  - Vale na odontologia, na barbearia e nas páginas dos pedidos da pizzaria (cardápio, finalizar, acompanhar e painel). As páginas de agendamento, do painel e dos pedidos dos sites de antes continuam iguais.
+- **As aberturas das seções em dois ritmos:** todas abriam com o mesmo molde (o número grande, o traço, o rótulo e o título ao lado). Agora, nas seções de fundo alternado, o número fica pequeno e o rótulo vai em cima do título.
+- **A galeria em faixa no celular:** a foto seguinte aparece pela metade, em vez de uma fatia estreita na borda.
+
+**Antes da terceira rodada**, a bateria completa de testes achou um defeito grave, já corrigido:
+- **O agendamento das barbearias novas derrubava o sistema:** a página de agendamento de uma barbearia com a marca nova chamava uma função com o nome errado. O erro derrubava o servidor inteiro, e a prospecção junto.
+  - A página monta de novo, com o monograma do site.
+  - Se algo der errado ao montar a página de agendamento, ela responde com erro, como a página do site: o sistema continua de pé.
+- **O artigo do nome nas páginas da barbearia e da pizzaria** (como no site):
+  - o aviso do agendamento dizia "na <nome>" mesmo para "Studio..." e agora diz "no Studio...";
+  - a mensagem de exemplo do painel de pedidos dizia "Aqui é da Forno da Nonna" e agora diz "Aqui é do Forno da Nonna". Sem o nome, dizia "Aqui é da a pizzaria";
+  - na versão oficial da barbearia, a página de entrar no painel e a de privacidade ("horários do Studio...", "Agendamento online do Studio...").
+
+Também antes da terceira rodada, na abertura dos sites novos (clínicas e barbearias):
+- **As etiquetas sem repetir a abertura:** o sobretítulo já dizia o bairro ("Odontologia na Savassi, BH") e a etiqueta logo abaixo repetia "Savassi, Belo Horizonte"; a etiqueta "Agendamento online" repetia o quadro dos próximos horários. Cada etiqueta sai quando repete o que a abertura já diz; o CRO fica. Era uma das "mesmas peças, na mesma ordem" que a avaliação via em todo site.
+- **O gesto da direção também na abertura com foto:** os fios e os traços da direção apareciam só nas seções. Nos sites com linhas, o texto da abertura começa com o mesmo fio das aberturas das seções, e o rótulo ganha um traço; nas diagonais, o traço inclinado dos rótulos.
+- **O tom da abertura com foto:** o lado do texto era sempre o fundo claro, e a avaliação via "um arranjo padrão" e "a mesma composição do site anterior em espelho". Agora cada site novo escolhe o tom do texto da abertura: o claro de sempre, a cor da marca ou o escuro da paleta.
+  - A escolha fica com o tom menos usado nos sites recentes (os de cor um pouco na frente do claro), então dois sites seguidos não abrem no mesmo fundo.
+  - As direções sóbrias não usam a cor chapada; a paleta escura, que já abre no escuro, alterna o escuro com a cor.
+  - O rótulo, o título, o destaque, o texto, as etiquetas e o quadro dos horários seguem as cores do tom, mesmo quando o estilo da IA pediu outra cor (ela escreve pensando no fundo claro). Na cor da marca, o quadro dos horários fica no claro da página, como sobre a foto: no tom dele, o título do quadro ficava abaixo do contraste mínimo.
+  - O teste no navegador mede o contraste de cada peça da abertura nos tons de cor e escuro, com um estilo da IA que pinta o rótulo na cor da marca.
+  - Vale também na correção de um site parecido demais (o tom troca junto com a composição, diferente do site parecido) e nos sites parados em **Aprovar** que ganham a composição nova. A ficha da empresa mostra o tom em **Primeira dobra**.
+- **As etiquetas olham também o título:** "Limpeza e clareamento em Pinheiros" não ganha mais a etiqueta "Pinheiros, São Paulo" logo abaixo.
+- **A moldura no computador** com menos respiro no alto: a foto passava da primeira tela.
+
+**Na terceira rodada**, a primeira clínica chegou a **9,2, com menor nota 9**: nenhum critério abaixo de 9 (antes, 8,8 com menor 8). Para a média 9,5, três critérios precisam de 10 ("excepcional, nada a melhorar"). As evidências dos critérios em 9 viraram estas correções:
+- **A numeração das seções no celular, pequena e com o fio, em todas:** os numerais grandes de 01 a 08 em todas as seções pareciam marcadores repetidos (fluidez). No computador, os dois ritmos continuam.
+- **A IA que cria o site:** o bairro no máximo 2 vezes no site e nunca duas vezes na mesma seção ("Savassi" aparecia no título, no parágrafo e no destaque da mesma seção), e cada título de seção único ("Da limpeza ao clareamento" e "Da limpeza de rotina ao clareamento" no mesmo site).
+- **As etiquetas olham também o texto da abertura, e a pizzaria segue a mesma regra:** com "Delivery ou salão na Vila Mariana" no texto e "Forno a lenha · Vila Mariana" no sobretítulo, a etiqueta "Vila Mariana, São Paulo" repetia o bairro pela terceira vez. O atendimento (delivery, retirada) continua nas etiquetas.
+- **A IA não fala do Google nos títulos e nos textos:** a galeria de uma clínica se chamava "O consultório no Google Maps" (cada foto do Google já traz o crédito).
+- **O ciclo de qualidade sabe o que falta para 10:** com tudo em 9, o corretor só recebia "suba a média para 9,5", sem saber o quê (as evidências das notas 9 são o que está bom). Agora o avaliador diz, em cada critério com 9, o que falta para 10, e o corretor segue isso sem mexer nos pontos fortes. Vale também para o robô, nos sites de verdade.
+
+A segunda clínica da terceira rodada (8,8, menor 8) trouxe estas:
+- **No celular, a foto ao lado do título saiu da escolha:** foi a terceira avaliação a ver "a foto estreita ao lado de um título espremido". Ficam a foto no alto e o texto antes da foto (o preferido). Os sites que já têm o arranjo continuam com ele.
+- **A abertura editorial no computador:** com o quadro dos horários, o título fica na primeira coluna e o quadro no alto da segunda, ao lado dele. Antes, havia um vazio à direita do título, acima do quadro, e a foto começava quase fora da primeira tela (agora começa uns 50 px mais alto).
+- **Os cabeçalhos das seções num ritmo só:** o número pequeno com o fio em todas as seções e larguras. Os dois ritmos (um por fundo), feitos na segunda rodada, pareciam alternar "sem critério". A linha do tempo e as dúvidas em colunas deixaram de centralizar o cabeçalho (só a direção de títulos centralizados centraliza todos), e a galeria larga ficou na largura das outras seções.
+- **A faixa de convite longe do fim:** perto do final, a página terminava com três convites seguidos (a faixa, a localização com o botão e o final). Com menos de 3 seções até o final, a faixa vai para o meio da página, sem encostar no convite; numa página curta, colada no convite, ela sai (o convite continua).
+- **Os acentos no lugar:** todo texto da página sai na forma composta. Um acento separado da letra, que às vezes vem da IA ou da ficha do Google, ficava fora do lugar em algumas fontes (o avaliador viu "o circunflexo de 'convênio'" deslocado). Os sites de antes não mudam (as travas continuam iguais).
+- **A IA que cria o site:** nada de processo ou ordem de atendimento que a ficha não diz ("sempre começamos pela avaliação e só então...", com um botão de agendar a limpeza logo ao lado) e o mesmo diferencial no máximo uma vez ("organizado" aparecia três vezes), sem a mesma palavra em frases vizinhas ("hora marcada" e logo depois "o horário escolhido na hora").
+
+A terceira clínica da terceira rodada (8,8, menor 8) trouxe estas (a foto ao lado do título e os numerais grandes que ela também apontou já tinham saído):
+- **A data do painel no formato brasileiro nas capturas:** a conferência já abria o navegador com `--lang=pt-BR`, mas no Linux o formato dos campos de data vem do idioma do processo (`LANG`). O navegador da conferência agora sobe também com o idioma do processo em português: o campo mostrava 12/10/2026 para 10 de dezembro (para quem abre no Brasil, o site sempre mostrou certo).
+- **O arco no tablet em duas colunas**, como no computador: o arco em pé ao lado do texto. Empilhado, ele era "um arco pequeno acima do texto, com um grande círculo decorativo vazio". Até 959 px, sem o círculo decorativo.
+- **"Primeira consulta da criança" só quando a ficha confirma o atendimento infantil** (o Google marca "Bom para crianças", um tratamento infantil da ficha ou o nome e a categoria falam de criança). Antes, a identidade visual "familiar" bastava, e a avaliação viu um atendimento que a ficha não confirma.
+- **"Para cada momento" longe dos tratamentos e das dúvidas:** duas listas só de texto seguidas deixavam o começo da página repetitivo. Os cartões dos momentos ficaram sem número (são situações, não passos).
+- **O menu do celular com respiro abaixo do cabeçalho:** a lista começava sem contar a faixa da demonstração em cima do cabeçalho, e o primeiro item ficava colado no logo.
+- **O script de avaliação:** cada empresa fictícia tem as próprias avaliações de clientes. Com as mesmas em todas, a IA tirava o mesmo conceito para todas, e a avaliação via um site repetir o anterior.
+
+**Na quarta rodada** (a versão com o tom da abertura e o que falta para 10), a primeira clínica ficou com 9,2 e menor 9, e o avaliador disse o que faltava para 10 em cada critério. Viraram estas correções:
+- **Comercial:** o quadro dos próximos horários da abertura mostra os horários da avaliação (30 minutos), e quem clica num deles chega ao agendamento com ela escolhida. A conferência, porém, percorria o agendamento com outro atendimento (mais longo), e a captura mostrava ocupados os horários que o quadro oferecia. Agora a conferência agenda o mesmo atendimento do quadro, como quem clica nele.
+- **Animações:** os blocos aparecem em média em 136 ms depois de entrar na tela no celular lento (eram 299 ms; o avaliador pedia menos de 200). A revelação começa um pouco antes de o bloco entrar na tela, e a transição ficou mais curta nos sites novos. O script comum dos sites mudou (os sites de antes também revelam um pouco antes, com o mesmo desenho), e as travas do `site.js` e dos .zip de 4 sites de antes foram regravadas.
+- **Identidade:** os botões secundários no tom claro da própria marca, e não mais num cinza frio.
+- **Celular:** o rótulo da abertura cabe numa linha em 360 px.
+- **Impacto, no tablet:** o quadro dos horários fica deitado na largura toda, com os horários à direita (em pé, ele deixava a metade direita da abertura vazia).
+- **Personalização:** os tratamentos, serviços e sabores de verdade (da ficha) ficam em destaque, na cor da marca, diante dos de exemplo, e na odontologia vêm antes deles.
+- **Fluidez:** com a seção do agendamento na página, a faixa de convite fica na outra metade da página, longe dela (eram dois blocos de convite parecidos na segunda metade). Sem lugar assim, a faixa sai: a seção do agendamento e o final já convidam.
+- **Textos (a IA que cria o site):** a lista de uma seção não repete o que o parágrafo dela já disse (o estacionamento no parágrafo e de novo como facilidade), e a mesma expressão ("dia a dia") aparece uma vez só.
+
+**A última clínica da terceira rodada** ficou com 8,7 e menor 8. Ela foi avaliada antes das correções acima. O menu do celular já estava corrigido; o resto virou estas correções (só nos sites novos, com as peças 3):
+- **Impacto e celular (a abertura em colagem):** no celular, as três fotos ficavam no alto e empurravam o título para o meio da tela, e os créditos das duas fotos menores apareciam cortados ("Google Maps · Fot..."). Agora vêm antes o rótulo, o título, o texto e os botões, e a colagem vem depois, quadrada, com as fotos menores do tamanho certo para o crédito inteiro, em duas linhas. No tablet, o texto e a colagem ficam lado a lado, como no computador. No computador, a colagem fica no alto da coluna dela, e as três fotos e o quadro dos horários cabem na primeira tela.
+- **Fluidez (o agendamento):** no desenho em destaque sem os próximos horários (que nos sites novos ficam só na abertura), todo o conteúdo ficava na metade esquerda. Agora os passos ficam num quadro ao lado do texto e dos botões.
+- **Fluidez (a localização):** sem a foto da fachada, o cartão do mapa ocupava dois terços ou a largura toda, numa caixa alta, só com o endereço e o botão "Ver mapa". Agora ele é uma faixa baixa, com o bairro e a cidade de um lado e o botão do outro. O endereço inteiro já está ao lado: eram três vezes o mesmo endereço na seção. No desenho em cartão, os horários vão para baixo do mapa, como no dividido.
+- **Fluidez ("Para cada momento"):** os quatro cartões levavam para destinos já oferecidos. Agora nenhum link sobe para uma seção que já passou, e o agendamento aparece uma vez só: com o botão da seção, nenhum cartão leva a ele. O agendamento da urgência ou da consulta infantil, quando a clínica tem esse atendimento, fica.
+- **Textos:** a IA repetia em cinco seções a mesma frase sobre a primeira consulta ("examina, mostra as opções e responde às dúvidas"), que o cartão do receio já explica. Agora ela sabe disso e escreve isso uma vez só. O título do agendamento falava do exame e do plano, mas a seção mostra os passos para marcar. Agora o título do sistema é "Marque em três passos", e a conferência tira os títulos da IA que falam da consulta por dentro. A conferência também tira os títulos de seção com dois-pontos ou longos demais ("Dente incomodando, receio ou agenda apertada: começar na Buriti").
+
+**A barbearia da quarta rodada** ficou com 9,1 e menor 8. Viraram estas correções:
+- **Textos:** o avaliador viu "Ficticia", sem acento, no agendamento e no rodapé. O texto da página está certo: o nome e o endereço vêm da ficha, com os acentos dela. Mas em letra pequena o acento do "í" some na captura comprimida. O avaliador agora sabe disso e só desconta o acento que falta também nos textos.
+- **Comercial:** os agendamentos que a conferência faz nos testes ("Teste da Conferência") apareciam na agenda das capturas do painel. Agora o painel é aberto numa janela limpa, só com os dados fictícios da demonstração, e os testes usam um nome comum.
+- **Identidade:** nas seções na cor da marca, o botão secundário tinha um fundo claro por baixo do texto (de 3,3 a 3,8:1 sobre o terracota). Agora ele fica só com o contorno, e os cartões dessas seções também ficam sem o fundo mais claro: o texto tem o contraste do texto da seção, que a paleta garante (só nos sites novos).
+- **Celular:** no painel, a faixa das abas se apaga num degradê na borda direita, mostrando que ela rola de lado ("Profissionais" aparecia cortado como "Pr...").
+- **Fluidez:** a equipe em cartões deitados com 3 pessoas fica em três colunas no computador (eram 2 + 1, com a vaga vazia ao lado da terceira).
+- **Animações:** a revelação mais rápida da quarta rodada já atende (136 ms).
+- **Impacto (a abertura editorial no computador):** a foto começava em 617 px e só aparecia uma faixa no pé da primeira tela. Com o quadro ao lado do título, o título ficou um pouco menor (também o longo) e com menos espaço antes da foto: ela começa em 496 px e ocupa quase metade da primeira tela em 1440 × 900.
+
+**A pizzaria da quarta rodada** ficou com 8,7 e menor 8. A colagem do celular (as fotos miúdas, com os créditos cortados e o título no meio da tela) e o menu do celular já estão corrigidos acima. O resto virou estas correções (só nos sites novos, menos a conferência):
+- **Textos:** depois dos dois-pontos, a frase continua em minúscula ("Retirada no local: peça antes e retire"). A IA cita os sabores em no máximo 2 seções e não repete o pagamento nem as formas de receber, que o sistema já mostra.
+- **Fluidez:** com o pedido online, a seção do pedido já mostra os passos e as etapas, e o "como pedir" sai (o passo a passo aparecia duas vezes). A faixa do pedido fica longe da seção do pedido (a regra da quarta rodada) e sem o "aberto agora": o horário só aparece no cartão de localização.
+- **Celular e animações (as abas do cardápio):** a troca de aba é curta, só na opacidade, e os itens do painel não passam pela revelação da rolagem (apareciam borrados e desbotados). A conferência toca nas abas com a faixa delas logo abaixo do cabeçalho fixo, como quem usa (o título da aba ficava embaixo do cabeçalho na captura).
+- **Comercial:** as capturas do painel de pedidos esperam o aviso da etapa sair da tela (ele cobria o primeiro pedido).
+- **A colagem no computador:** o texto e as fotos alinhados pelo alto (com o texto curto, ele ficava solto no meio da abertura).
+
+**A última clínica da quarta rodada** ficou com 8,8 e menor 8. O arco no tablet, o agendamento e o mapa com vazio, a coluna de texto igual à do site anterior e a revelação lenta já estão corrigidos acima. O resto virou estas correções (só nos sites novos):
+- **Textos:** o nome mudava de gênero ("Primeira vez no Aroeira?" e "Na Aroeira, a consulta começa"). Quando a página mistura os dois, o nome sem o tipo fica com o artigo do tipo ("no Aroeira", de "o Consultório"). O cartão do receio dizia que o paciente "entende cada etapa antes de qualquer procedimento", o que a ficha não diz; agora diz o que o site deixa fazer: contar o que preocupa ao agendar. A IA não descreve nem promete como a consulta acontece, e a descrição de um item não começa repetindo o nome dele ("Clareamento — Clareamento dos dentes").
+- **Fluidez:** números grandes só onde há ordem (os passos): os diferenciais e a equipe em placas ficam sem o número (quase toda seção repetia a lista com números grandes).
+- **Impacto, no celular:** o arco depois dos botões fica na largura do texto e quadrado, um arco de verdade com a foto (era uma cúpula baixa e pequena, solta embaixo dos botões).
+- **Identidade:** os botões do agendamento e do painel com a forma dos do site (eram cápsulas no agendamento e retos no site).
+- **Celular:** "Como chegar" numa linha e o Google Maps e o Waze lado a lado embaixo; o resumo da barra do agendamento em até duas linhas ("Primeiro profissi...").
+- **Comercial:** nas dúvidas, o "Agendar avaliação" ao lado do "Chamar no WhatsApp".
+- **Identidade (a pizzaria, para 10):** os créditos das fotos do Google na fonte do texto do site, com o selo, o tamanho e o fundo de sempre (pareciam de outro sistema).
+
+**Na quinta rodada**, a primeira clínica subiu para 9,3 (menor 9), com as animações em 10. O avaliador disse o que faltava para 10 nos outros critérios, e cada ponto virou uma correção (só nos sites novos):
+- **Impacto:** a peça dos serviços da casa ficou discreta, numa linha de links embaixo dos botões ("Agende direto: Limpeza → Clareamento →"), no tom da abertura. O quadro competia com o botão principal.
+- **Identidade:** a faixa final sem o círculo fino e o ponto soltos.
+- **Celular:** as fileiras que rolam de lado (os filtros e as abas dos tratamentos e do cardápio) se apagam num degradê na borda direita, mostrando que continuam.
+- **Textos:** a seção do agendamento sem o texto que repetia o passo da confirmação. A IA escreve cada resposta das dúvidas só sobre o assunto dela (a do convênio repetia as formas de pagamento).
+- **Fluidez:** a faixa de convite do meio com outro fundo que o da faixa final de cor (pareciam o mesmo bloco repetido).
+- **Comercial:** em "Para cada momento", cada cartão tem o link dele ("Ver horários", "Ver dúvidas comuns", "Ver os tratamentos" e "Agendar"), e a seção fica sem o botão a mais. A página de agendamento fica sem o horário de funcionamento no rodapé: ele aparece só no cartão de localização do site.
+- **Personalização:** a IA escreve o final com o ângulo desta empresa, com um fato da ficha, e nunca uma frase que serviria para qualquer uma ("aquela consulta adiada já tem lugar na agenda").
+- **Personalização (a peça da abertura):** o quadro "Próximos horários" ao lado do texto da abertura repetia o do site anterior. O avaliador pediu uma peça própria, com os serviços da casa e o agendar de cada um, e a última clínica da terceira rodada já tinha apontado a mesma coluna de texto em sites seguidos. Agora, nos sites novos de odontologia e barbearia, essa peça alterna entre os próximos horários e os serviços da casa: "Agende direto", com 2 ou 3 serviços de verdade da ficha (nunca os de exemplo), cada um com o link que abre o agendamento já com ele escolhido. Vale a menos usada nos sites recentes, como o tom. Sem 2 serviços de verdade que se agendam, ficam os horários. A ficha da empresa mostra a peça em **Direção criativa**.
+
+**Para ver as notas da IA antes de publicar uma mudança no motor:** `node scripts/avaliar-com-ia.js --sim` monta clínicas fictícias, uma depois da outra, pelo mesmo caminho do robô, com a direção da IA, a conferência, a comparação e o ciclo de qualidade com o avaliador e o corretor. Depois mostra a nota de cada uma, os critérios abaixo de 9 com o motivo e o custo.
+- Gasta créditos da IA, com limite próprio: `--limite 20` (US$), `--n 4` clínicas e `--rodadas 3`. Com `--nicho barbearia`, `--nicho pizzaria` ou `--nicho misto` (uma clínica, uma barbearia e uma pizzaria, em sequência), avalia também os outros nichos. Nos critérios com 9, mostra o que falta para 10. A chave vem da variável `CHAVE_IA_GBL` (ou `ANTHROPIC_API_KEY`). Numa sessão do Claude Code na nuvem, use `CHAVE_IA_GBL` nas variáveis do ambiente: a `ANTHROPIC_API_KEY` é a do próprio Claude Code e não chega às sessões.
+- Tudo fica numa pasta temporária: nada encosta nos dados do sistema, nenhuma mensagem é enviada e o Google não é chamado.
 
 **Na ficha da empresa**, em **Direção criativa**: o conceito, por que combina, a paleta, as fontes, a primeira dobra, a ordem das seções e **Mais parecido com: X (N%)**.
 
@@ -1192,6 +1382,8 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
   - a demonstração, a versão oficial e o .zip;
   - a IA simulada: resposta normal, recusada, fora do formato e cortada.
 - O `test/criativo-semelhanca.js` confere a comparação com os sites anteriores e a correção do site parecido demais.
+- O `test/criativo-composicao.js` confere também as peças revistas pela avaliação de verdade nos três nichos (a numeração em sequência, a abertura sem o horário de funcionamento, os próximos horários uma vez só, os títulos longos e o CSS só com a marca), a oferta sem foto nos itens (na criação, nos sites que ganharam a marca depois e nos feitos antes dela, nos três nichos), o que a segunda rodada apontou (os fundos alternados, a numeração com a clínica e o agendamento, as frases fixas revistas, a faixa diferente do agendamento, o pedido à IA e o CSS), e a composição da primeira dobra: as classes da primeira tela, a escolha sem sorteio e com menos repetição, o lado só com o título que cabe, seis clínicas seguidas com seis primeiras telas diferentes, as classes e o CSS só nos sites novos, a correção do site parecido demais (só a composição quando basta, a primeira dobra quando não), a correção do celular com a foto em pé e a mudança dos sites já montados (só os que o robô pode mandar, com a trava do envio, uma vez só).
+- O `test/composicao-navegador.js` confere no navegador cada lado e cada arranjo, em 360, 390, 430, 768 e 1440 px: a foto e o botão na primeira tela, a ordem de cada arranjo, o título sem palavra partida, o crédito do Google inteiro, o tablet como era e a foto do lado escolhido no computador.
 - O `test/criativo-refazer.js` confere o robô refazendo os sites feitos antes, nos 3 nichos.
 - O `test/regressao-criativo.js` trava as páginas dos sites da direção criativa (clínicas, barbearias e pizzarias): a mesma empresa dá sempre a mesma página.
 - A metodologia nova de qualidade (veja [Qualidade dos sites](#qualidade-dos-sites)):

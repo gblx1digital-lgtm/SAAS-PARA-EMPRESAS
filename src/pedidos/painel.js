@@ -210,11 +210,12 @@
       '<div class="ag-dlg-acoes"><button type="button" class="btn btn-linha" data-fechar>Voltar</button><button type="submit" class="btn ag-btn-perigo-cheio">' + ico('fechar') + '<span>' + (recusar ? 'Recusar pedido' : 'Cancelar pedido') + '</span></button></div></form>');
   }
   function mensagemCliente(p) {
-    var nome = (db.empresa && db.empresa.nome) || 'a pizzaria';
+    var nome = (db.empresa && db.empresa.nome) || 'pizzaria';
+    var de = (document.body && document.body.getAttribute('data-de')) || 'da';
     var s = p.status;
     var txt = s === 'aguardando' ? 'recebemos o seu pedido nº ' + p.numero + ' e já vamos confirmar.' : s === 'confirmado' ? 'o seu pedido nº ' + p.numero + ' foi confirmado.' : s === 'preparo' ? 'o seu pedido nº ' + p.numero + ' já está sendo preparado.' :
       s === 'saiu' ? 'o seu pedido nº ' + p.numero + ' saiu para entrega.' : s === 'pronto' ? 'o seu pedido nº ' + p.numero + (p.recebimento === 'local' ? ' está pronto.' : ' está pronto para retirada.') : s === 'cancelado' ? 'infelizmente o pedido nº ' + p.numero + ' foi cancelado' + (p.motivo ? ' (' + p.motivo.toLowerCase() + ')' : '') + '.' : 'obrigado pelo pedido nº ' + p.numero + '!';
-    return 'Olá, ' + String(p.cliente.nome).split(' ')[0] + '! Aqui é da ' + nome + ': ' + txt + ' Total: ' + moeda(p.total) + '.';
+    return 'Olá, ' + String(p.cliente.nome).split(' ')[0] + '! Aqui é ' + de + ' ' + nome + ': ' + txt + ' Total: ' + moeda(p.total) + '.';
   }
 
   // ─── Cardápio ─────────────────────────────────────────────────────────────

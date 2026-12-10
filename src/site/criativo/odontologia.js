@@ -166,8 +166,9 @@ function fatos(lead, opts = {}) {
     capaDeitada: Boolean(capa && capa.w >= capa.h * 1.15),
     extrasGoogle: extras,
     nPerguntas: (t.perguntas && (t.perguntas.itens || []).length) || 0,
-    // Os sites com as fotos reais: o texto por cima da capa só numa autorizada com o lado calmo
-    ...(c.fotos2 ? { fotos2: true, capaTexto: CM.aceitaTexto(true, capa) } : {})
+    // Os sites com as fotos reais: o texto por cima da capa só numa autorizada com o lado calmo. Eles saem com as peças
+    // 3 (dna.js), que não usam na oferta os desenhos que pedem uma foto em cada tratamento quando nenhum tem foto
+    ...(c.fotos2 ? { fotos2: true, capaTexto: CM.aceitaTexto(true, capa), pecas3: true, fotosNaOferta: c.vitrine.filter(x => x.foto).length } : {})
   };
 }
 
@@ -214,6 +215,9 @@ function presentes(f) {
 function motivoNaoCabe(secao, desenho, f) {
   const n = f.nTrat || 0;
   if (secao === 'tratamentos') {
+    // Peças 3: sem foto nos tratamentos, os cartões, o mosaico e o carrossel viram caixas de texto iguais
+    const semFoto = CM.ofertaPedeFoto(desenho, f);
+    if (semFoto) return semFoto;
     if (desenho === 'abas') return n >= 5 && f.grupos >= 2 && f.grupos <= 6 ? '' : 'pede 5 tratamentos em 2 áreas ou mais';
     if (desenho === 'carrossel') return n >= 4 ? '' : 'pede 4 tratamentos ou mais';
     if (desenho === 'destaque' || desenho === 'mosaico') return n >= 3 ? '' : 'pede 3 tratamentos ou mais';
@@ -434,7 +438,7 @@ function veuDaFoto(c, f) {
   return `veu-${I.veuDe(luz)}`;
 }
 // O fundo de cada seção e da primeira dobra e as classes do <html>: iguais em todos os nichos (src/site/criativo/comum.js)
-const { DIRECOES_SOBRIAS, tonsDaPagina } = CM;
+const { tonsDaPagina } = CM;
 
 /** O convite secundário da primeira dobra (a estratégia comercial do DNA); o principal é sempre agendar. */
 function secundario(c, dna, { sobreFoto = false } = {}) {
@@ -452,11 +456,29 @@ function secundario(c, dna, { sobreFoto = false } = {}) {
 }
 
 /** As peças de cada seção, com o conteúdo da clínica. */
+/**
+ * A ficha confirma o atendimento infantil? O Google marca "Bom para crianças", um tratamento infantil que veio da ficha
+ * (não o de exemplo) ou o nome e a categoria falam de criança (odontopediatria, infantil, kids).
+ */
+function criancasNaFicha(c) {
+  const sem = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return (c.l.services || []).some(x => x && /crianc/.test(sem(x.label)) && x.value === true) ||
+    c.vitrine.some(x => x.info.id === 'infantil' && x.i.origem !== 'exemplo') ||
+    /odontopediatr|infantil|\bkids?\b|crianc/.test(sem(`${c.l.name} ${c.l.category || ''}`));
+}
+
+const RECEIO_P3 = 'Muita gente sente o mesmo. Ao agendar, conte o que preocupa você.';
 const SECOES = {
   tratamentos(c, m, it, dna) {
     const t = c.t.catalogo;
-    const d = it.desenho === 'destaque' ? I.destaqueDe(c, c.vitrine) : null;
-    const itens = c.vitrine.map(x => ({
+    // Peças 3: o desenho que pede uma foto em cada tratamento, sem nenhum com foto, vira o mais próximo feito para texto
+    const fo = { nTrat: c.vitrine.length, grupos: new Set(c.vitrine.map(x => x.grupo)).size };
+    const desenho = CM.desenhoDaOferta(it.desenho, { pecas3: TK.comPecas3(dna), fotosNaOferta: c.vitrine.filter(x => x.foto).length }, (o) => !motivoNaoCabe('tratamentos', o, fo));
+    const d = desenho === 'destaque' ? I.destaqueDe(c, c.vitrine) : null;
+    // Peças 3: os tratamentos de verdade (da ficha) antes dos de exemplo (a quarta rodada, para 10 na personalização:
+    // os reais se perdiam entre os exemplos); o destaque continua o mesmo
+    const vitrine = TK.comPecas3(dna) ? [...c.vitrine.filter(x => x.i.origem !== 'exemplo'), ...c.vitrine.filter(x => x.i.origem === 'exemplo')] : c.vitrine;
+    const itens = vitrine.map(x => ({
       nome: x.i.nome, etq: I.comEtiqueta(c, x), desc: x.i.descricao, ico: I.iconeDo(x), foto: fotoDe(c, x.foto), acoes: I.acoesDoItem(c, x),
       cat: x.grupo, destaque: x === d, mais: x.info.reconhecido && x.info.oQueE !== x.i.descricao ? x.info.oQueE : ''
     }));
@@ -468,14 +490,14 @@ const SECOES = {
       itens, filtro: I.filtroDe(c.vitrine), nota, setas: I.setasDoCarrossel(), rotuloCarrossel: 'Tratamentos: role para o lado para ver todos',
       cta: I.cta(c, c.t.abertura.cta, 'btn btn-cor btn-lg'),
       pecas: TK.comPecas(dna)
-    }, it.desenho);
+    }, desenho);
   },
   clinica(c, m, it, dna) {
     const t = c.t.sobre;
     const p = c.od.pessoa;
     const b = c.t.beneficios;
     return C.sobre(m, {
-      id: 'sobre', titId: 'sobre-tit', arte: it.arte, tom: it.tom, n: it.n,
+      id: 'sobre', titId: 'sobre-tit', arte: it.arte, tom: it.tom, n: it.n, numero: TK.comPecas3(dna),
       cab: { rotulo: t.rotulo, titulo: t.titulo }, texto: t.texto,
       destaque: t.destaque ? `<p class="c-fato rv">${icone('check')}<span>${esc(t.destaque)}</span></p>` : '',
       extras: `${I.blocoRt(c)}${p && !c.oficial ? I.nota('Na versão oficial entram o CRO, a formação e as especialidades confirmadas pelo consultório.', 'rv') : ''}`,
@@ -489,15 +511,27 @@ const SECOES = {
   },
   momentos(c, m, it, dna) {
     const cab = TX.cabecaDaExperiencia(c.od.chave, c.od.id);
+    // Peças 3: a primeira consulta da criança só quando a ficha confirma o atendimento infantil (a avaliação de verdade:
+    // "oferece consulta infantil, que a ficha não confirma"), e os cartões sem número (são situações, não passos)
+    const p3 = TK.comPecas3(dna);
+    const situacoes = I.situacoesDaPagina(c, p3 ? { criancas: criancasNaFicha(c) } : {});
     const foto = LEGADO.momentos[it.desenho] === 'cartoes' && c.od.banco ? c.od.banco.experiencia : null;
     // O título na voz da marca (titulos_secoes da IA, já conferido), ou o do sistema
     const tt = c.t.titulos || {};
+    // Peças 3: cada cartão com o link dele e a seção sem o botão a mais (a quinta rodada: "os cartões 'Quer entender um
+    // tratamento?' e 'Rotina corrida?' não têm link"; com o botão, eram cinco convites na mesma seção)
+    const cta = it.desenho === 'cartoes' || p3 ? '' : I.cta(c, c.t.abertura.cta, 'btn btn-cor');
+    // Peças 3: o receio sem descrever a consulta por dentro (a avaliação de verdade: "'entende cada etapa antes de
+    // qualquer procedimento' promete o que a ficha não diz"): o que o site deixa fazer, contar o receio ao agendar
+    const textoDe = (s) => (p3 && s.id === 'receio' ? RECEIO_P3 : s.texto);
+    const itens = situacoes.map(s => ({ id: s.id, ico: icone(s.icone), titulo: s.titulo, texto: textoDe(s), href: s.href, rotulo: p3 && s.id === 'rotina' && c.agenda ? 'Agendar' : s.rotulo }));
     return C.processo(m, {
       id: 'experiencia', titId: 'exp-tit', arte: it.arte, tom: it.tom, n: it.n,
       cab: { rotulo: cab.rotulo, titulo: tt.momentos || cab.titulo, texto: cab.texto },
-      itens: I.situacoesDaPagina(c).map(s => ({ ico: icone(s.icone), titulo: s.titulo, texto: s.texto, href: s.href, rotulo: s.rotulo })),
+      itens,
       foto: fotoDe(c, foto), paralaxe: dna.movimento.estilo === 'nenhum' ? 0 : 0.06,
-      cta: it.desenho === 'cartoes' ? '' : I.cta(c, c.t.abertura.cta, 'btn btn-cor')
+      cta,
+      semNumero: p3
     }, it.desenho);
   },
   equipe(c, m, it) {
@@ -534,11 +568,14 @@ const SECOES = {
       setas: `<div class="od-car-nav c-car-nav" role="group" aria-label="Ver mais fotos" data-car-nav hidden><button type="button" class="od-car-btn" data-car-ir="-1" aria-label="Fotos anteriores">${icone('anterior')}</button><button type="button" class="od-car-btn" data-car-ir="1" aria-label="Próximas fotos">${icone('proxima')}</button></div>`
     }, it.desenho);
   },
-  agende(c, m, it) {
-    const px = I.proximos(c, 8);
+  agende(c, m, it, dna) {
+    // Peças 3: os próximos horários só na abertura (a avaliação de verdade: três blocos de agendamento parecidos, e
+    // os horários desta seção sem cara de botão no fundo claro): aqui, o texto, os passos e os botões
+    const px = TK.comPecas3(dna) ? null : I.proximos(c, 8);
     const tipo = I.confirmacoes(c);
     const tt = c.t.titulos || {};
-    const texto = tipo === 'mista' ? 'Escolha o atendimento, o dia e um horário livre. Alguns atendimentos são confirmados na hora; outros, depois que o consultório confirma.'
+    // Peças 3: sem o texto, que repetia o passo da confirmação (a quinta rodada: "T3 repete o passo 02")
+    const texto = TK.comPecas3(dna) ? '' : tipo === 'mista' ? 'Escolha o atendimento, o dia e um horário livre. Alguns atendimentos são confirmados na hora; outros, depois que o consultório confirma.'
       : tipo === 'consultorio' ? 'Escolha o atendimento, o dia e um horário livre. O consultório confirma o seu horário.'
       : c.agenda ? 'Escolha o atendimento, o dia e um horário livre. A confirmação aparece na hora.'
       : 'Fale com o consultório para escolher o melhor dia e horário.';
@@ -554,32 +591,41 @@ const SECOES = {
           ${I.nota('Horários de exemplo: a agenda desta demonstração tem consultas fictícias e nenhum horário é reservado de verdade.')}
         </div>` : '';
     return C.convite(m, {
-      id: c.idForm, titId: 'agende-tit', arte: it.arte, tom: it.tom, n: it.n,
-      cab: { rotulo: c.agenda ? 'Agendamento online' : 'Agendamento', titulo: tt.agende || 'Sua primeira consulta', texto },
+      id: c.idForm, titId: 'agende-tit', arte: it.arte, tom: it.tom, n: it.n, numero: TK.comPecas3(dna),
+      // Peças 3: o título do sistema sobre o que a seção mostra, os passos para marcar ("Sua primeira consulta" levava a
+      // IA a escrever sobre o exame e o plano, que a seção não mostra)
+      cab: { rotulo: c.agenda ? 'Agendamento online' : 'Agendamento', titulo: tt.agende || (TK.comPecas3(dna) ? (c.agenda ? 'Marque em três passos' : 'Como marcar a consulta') : 'Sua primeira consulta'), texto },
       passos, horas,
       acoes: `${I.cta(c, c.t.abertura.cta, 'btn btn-cor btn-lg')}${c.agenda ? `<a class="btn btn-linha btn-lg" href="${esc(`${c.urlAgendar}#consultar`)}"><span>Consultar meu agendamento</span></a>` : ''}`
     }, it.desenho);
   },
-  faixa_agenda(c, m, it) {
+  faixa_agenda(c, m, it, dna) {
     if (!c.agenda) return '';
-    const px = I.proximos(c, 4);
+    // Peças revistas pela avaliação de verdade: os próximos horários uma vez só, na abertura (aqui, o convite), e o rótulo
+    // e a frase diferentes dos do agendamento (eram iguais: "duas seções de agendamento online quase iguais")
+    const p3 = TK.comPecas3(dna);
+    const px = p3 ? null : I.proximos(c, 4);
+    const fx = p3 ? TX.FAIXA_REVISTA : TX.FAIXA;
     return C.faixaConvite(m, {
       id: 'agenda-faixa', titId: 'fagenda-tit', arte: it.arte, tom: it.tom,
-      rotulo: `${icone('calendario')}<span>${esc(TX.FAIXA.rotulo)}</span>`, titulo: (c.t.titulos || {}).faixa_agenda || TX.tituloDaFaixa(c.od.chave),
-      horas: px && px.horarios.length ? `<div class="od-fa-horas c-faixa-horas"><p class="od-fa-sub">${esc(px.servico.nome)} · ${esc(I.quandoDe(px))} <span class="etq etq-ex">exemplo</span></p><ul class="od-mini-horas od-fa-lista">${I.linksDeHora(c, px)}</ul></div>` : `<p class="od-fa-sub od-fa-convite">${esc(TX.FAIXA.texto)}</p>`,
+      rotulo: `${icone('calendario')}<span>${esc(fx.rotulo)}</span>`,
+      titulo: p3 ? TX.tituloDaFaixaRevista(c.od.chave, (c.t.titulos || {}).faixa_agenda) : (c.t.titulos || {}).faixa_agenda || TX.tituloDaFaixa(c.od.chave),
+      horas: px && px.horarios.length ? `<div class="od-fa-horas c-faixa-horas"><p class="od-fa-sub">${esc(px.servico.nome)} · ${esc(I.quandoDe(px))} <span class="etq etq-ex">exemplo</span></p><ul class="od-mini-horas od-fa-lista">${I.linksDeHora(c, px)}</ul></div>` : `<p class="od-fa-sub od-fa-convite">${esc(fx.texto)}</p>`,
       acao: I.cta(c, c.t.abertura.cta, 'btn btn-cor btn-lg')
     });
   },
-  duvidas(c, m, it) {
+  duvidas(c, m, it, dna) {
     const t = c.t.perguntas;
+    // Peças 3: o agendar ao lado do WhatsApp (a avaliação de verdade: "3,1 telas sem convite para agendar")
+    const agendar = TK.comPecas3(dna) && c.agenda ? I.cta(c, c.t.abertura.cta, 'btn btn-cor') : '';
     return C.duvidas(m, {
       id: 'duvidas', titId: 'faq-tit', arte: it.arte, tom: it.tom, n: it.n,
       cab: { rotulo: t.rotulo || 'Dúvidas', titulo: t.titulo || 'Perguntas frequentes', texto: t.texto || '' },
       itens: t.itens,
-      mais: `<div class="faq-mais c-faq-mais rv"><p>Ficou com outra dúvida?</p>${P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' })}</div>`
+      mais: `<div class="faq-mais c-faq-mais rv"><p>Ficou com outra dúvida?</p>${agendar ? `<div class="acoes">${agendar}${P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' })}</div>` : P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' })}</div>`
     }, it.desenho);
   },
-  localizacao(c, m, it) {
+  localizacao(c, m, it, dna) {
     const t = c.t.localizacao;
     const enderecoMapa = c.l.address || [c.n, c.l.bairro, c.l.city, c.l.uf].filter(Boolean).join(', ');
     const embed = `https://www.google.com/maps?q=${encodeURIComponent(enderecoMapa)}&output=embed`;
@@ -591,7 +637,7 @@ const SECOES = {
       : '<p class="c-suave">Consulte o horário com o consultório.</p>';
     const lugar = [c.l.bairro, c.l.city].filter(Boolean).join(', ');
     return C.local(m, {
-      id: 'contato', titId: 'loc-tit', arte: it.arte, tom: it.tom, n: it.n,
+      id: 'contato', titId: 'loc-tit', arte: it.arte, tom: it.tom, n: it.n, horasAoLado: TK.comPecas3(dna),
       cab: { rotulo: t.rotulo || 'Localização', titulo: t.titulo || 'Como chegar' },
       linhas: `<div class="c-local-linha">${icone('local')}<address>${esc(c.endereco || 'Endereço não informado')}</address></div>
           ${c.telefone ? `<div class="c-local-linha">${icone('telefone')}<span>${esc(c.telefone)}</span></div>` : ''}
@@ -599,7 +645,7 @@ const SECOES = {
       horas,
       acoes: `${c.agenda ? I.cta(c, c.t.abertura.cta, 'btn btn-cor') : ''}${P.botaoWhats(c, { cls: 'btn btn-linha', texto: c.agenda ? 'Dúvidas no WhatsApp' : 'Conversar no WhatsApp' })}${P.botaoLigar(c, { cls: 'btn btn-linha' })}`,
       rotas: `<div class="od-rotas c-rotas"><span class="od-rotas-tit">${icone('navegar')}Como chegar</span><a class="od-rota" href="${esc(google)}" target="_blank" rel="noopener">Google Maps</a><a class="od-rota" href="${esc(waze)}" target="_blank" rel="noopener">Waze</a></div>`,
-      mapa: c.fotos2 ? CM.mapaReal(c, { embed, lugar }) : `<div class="mapa c-mapa rv" id="mapa" data-src="${esc(embed)}" data-titulo="Mapa de ${esc(c.n)}">
+      mapa: c.fotos2 ? CM.mapaReal(c, { embed, lugar, curto: TK.comPecas3(dna) }) : `<div class="mapa c-mapa rv" id="mapa" data-src="${esc(embed)}" data-titulo="Mapa de ${esc(c.n)}">
           <div class="mapa-ph c-mapa-ph">
             ${I.mapaIlustrado(c)}
             <span class="od-pino c-pino" aria-hidden="true">${icone('local')}</span>
@@ -612,11 +658,12 @@ const SECOES = {
         </div>`
     }, it.desenho);
   },
-  final(c, m, it) {
+  final(c, m, it, dna) {
     const t = I.textoDoFinal(c);
     const semFoto = SEM_FOTO_FINAL.includes(it.desenho);
     const foto = semFoto ? null : I.fotoDoFinal(c);
-    const px = it.desenho === 'dividido' ? I.proximos(c, 4) : null;
+    // Peças revistas pela avaliação de verdade: os próximos horários uma vez só, na abertura
+    const px = it.desenho === 'dividido' && !TK.comPecas3(dna) ? I.proximos(c, 4) : null;
     const horas = px && px.horarios.length ? `<div class="od-fd-horas c-final-horas rv">
           <p class="od-mini-tit">${icone('relogio')}<span>${esc(TX.MINI.titulo)}</span><span class="etq etq-ex">exemplo</span></p>
           <p class="od-mini-sub">${esc(px.servico.nome)} · ${esc(I.quandoDe(px))}</p>
@@ -642,15 +689,25 @@ function pagina(lead, opts = {}) {
   const plano = new Map((dna.plano || []).map(s => [s.secao, s]));
   const blocos = I.blocosDaArte(c);
   // O desenho de cada seção: o do plano, quando combina com o módulo que a página conseguiu montar
-  const itens = blocos.map((b, i) => {
+  const montados = blocos.map((b, i) => {
     const secao = b.arte.split(':')[0];
     const pedido = (plano.get(secao) || {}).desenho || '';
     return { secao, arte: b.arte, modulo: b.modulo, id: b.id, nav: b.nav, n: i + 1, desenho: desenhoPara(secao, b.modulo, pedido, dna) };
   });
+  // Peças 3: "Para cada momento" e as dúvidas nunca seguidas (a avaliação de verdade: os mesmos assuntos, uma depois da outra)
+  // Peças 3: momentos e dúvidas nunca seguidos (os mesmos assuntos), nem momentos e tratamentos (duas listas só de texto
+  // em sequência, que a avaliação viu como o meio repetitivo), e a faixa de convite longe do fim
+  const itens = TK.comPecas3(dna) ? CM.afastar(CM.faixaLongeDoFinal(montados), 'momentos', ['duvidas', 'tratamentos']) : montados;
   // A primeira dobra: a do DNA quando as fotos permitiram a abertura dela
   const dobra = dobraPara(dna.primeira_dobra, c.od.comp, dna);
-  const tomDaDobra = ['ponta', 'revista'].includes(dobra) ? 'foto' : dobra === 'tipografica' ? (DIRECOES_SOBRIAS.includes(dna.direcao) ? 'alt' : 'cor') : 'base';
+  const tomDaDobra = CM.tomDaDobra(dobra, dna);
+  // A peça ao lado do texto da abertura: os tratamentos de verdade da ficha que se agendam (nunca os de exemplo)
+  const pecaServicos = TK.comPecas3(dna) && dna.dobra_peca === 'servicos';
+  const servicosDaPeca = pecaServicos ? c.vitrine.filter(x => x.i.origem !== 'exemplo' && x.agendavel && x.servico).map(x => ({ nome: x.i.nome, href: I.agendarDe(c, `?servico=${x.servico}`) })) : [];
   tonsDaPagina(itens, dna, plano, tomDaDobra);
+  // Peças 3: a faixa de convite do meio com outro fundo que o da faixa final da mesma cor (a quinta rodada: "a faixa
+  // 'Agenda aberta' e a faixa final usam o mesmo verde e o mesmo desenho, e parecem o mesmo bloco repetido")
+  if (TK.comPecas3(dna)) CM.faixaDiferenteDoFinal(itens, 'faixa_agenda', tomDaDobra);
   const cabecalho = dna.cabecalho === 'transparente' && !SOBRE_FOTO.includes(dobra) ? 'barra' : dna.cabecalho;
   const barraCel = dna.barra_celular;
   const ctaHref = I.destino(c);
@@ -664,7 +721,8 @@ function pagina(lead, opts = {}) {
     cta: { href: ctaHref, texto: t.abertura.cta },
     abertura: { rotulo: t.abertura.rotulo, titulo: t.abertura.titulo, subtitulo: t.abertura.subtitulo },
     secundario: secundario(c, dna, { sobreFoto: ['ponta', 'revista'].includes(dobra) }),
-    selos: I.selos(c),
+    // Peças revistas pela avaliação de verdade: o horário de funcionamento só no cartão de localização
+    selos: TK.comPecas3(dna) ? CM.selosDaAbertura(c, { rotulo: t.abertura.rotulo, titulo: t.abertura.titulo, subtitulo: t.abertura.subtitulo, comQuadro: Boolean(c.agenda) }) : I.selos(c),
     topo: {
       nome: c.n, marca: I.logoMono(c.od.mono),
       links: (() => { let l = itens.filter(x => x.nav).map(x => [`#${x.id}`, x.nav]); if (l.length > 5) l = l.filter(([h]) => h !== '#estrutura'); return l; })(),
@@ -675,7 +733,9 @@ function pagina(lead, opts = {}) {
       capa: fotoDe(c, dobra === 'tipografica' ? null : capa), extras: (c.od.extrasTopo || []).map(f => fotoDe(c, f)),
       veu: veuDaFoto(c, capa), tom: tomDaDobra === 'foto' ? 'base' : tomDaDobra,
       fotos2: Boolean(c.fotos2),
-      mini: (onde) => (c.agenda ? I.miniAgenda(c, onde).replace('class="od-mini', 'class="c-mini od-mini') : ''),
+      // Peças 3: os serviços da casa no lugar dos próximos horários quando o DNA pede (dna.dobra_peca) e a ficha tem 2
+      // tratamentos de verdade que se agendam
+      mini: (onde) => (c.agenda ? (pecaServicos && CM.pecaDosServicos(servicosDaPeca, { onde, sub: 'Escolha o atendimento e veja os horários livres.' })) || I.miniAgenda(c, onde).replace('class="od-mini', 'class="c-mini od-mini') : ''),
       // Com as fotos reais, o quadro dos horários sai de cima da foto do Google (vai para o bloco do texto)
       miniNoTexto: CM.miniNoTexto(c, dobra, dobra === 'tipografica' ? null : capa, c.od.extrasTopo || []),
       nome: c.n, lugar, info: infoDobra,
@@ -688,11 +748,13 @@ function pagina(lead, opts = {}) {
     barra: c.agenda ? { secundario: barraCel === 'icones' ? `${P.botaoLigar(c, { cls: 'btn btn-linha c-barra-ico' })}${P.botaoMapa(c, 'btn btn-linha c-barra-ico')}` : P.botaoWhats(c, { cls: 'btn btn-linha c-barra-sec', texto: 'WhatsApp' }) } : null
   };
   // Cada seção leva o fundo da anterior (de-<tom>): os separadores desenham a borda dela sem cobrir o conteúdo
-  const corpoSecoes = itens.map((it, i) => {
+  const secoesHtml = itens.map((it, i) => {
     const html = SECOES[it.secao] ? SECOES[it.secao](c, m, it, dna) : '';
     const de = i === 0 ? tomDaDobra : itens[i - 1].tom;
     return html.replace('class="c-sec ', `class="c-sec de-${de} `);
   }).filter(Boolean).join('\n  ');
+  // Peças revistas pela avaliação de verdade: a numeração das seções em sequência e os títulos longos menores no celular
+  const corpoSecoes = TK.comPecas3(dna) ? CM.secoesRevistas(secoesHtml) : secoesHtml;
   const corpoDobra = C.dobra(m, dobra);
   const janelasTr = I.janelasDosTratamentos(c);
   const comIlustrativas = /data-ilustrativa="/.test(corpoDobra + corpoSecoes + janelasTr);
@@ -733,7 +795,7 @@ function pagina(lead, opts = {}) {
   const cssMotor = c.r.criativo || pacotes.rota('criativo.css');
   const jsOd = c.r.odJs || pacotes.rota('odontologia.js');
   const tons = require('./cores').tonsDe(dna.paleta);
-  return `<!doctype html>
+  const html = `<!doctype html>
 <html lang="pt-BR" class="${classesDoHtml(dna, { dobra, cabecalho, barra: barraCel, c, capa })}">
 <head>
 <meta charset="utf-8">
@@ -769,6 +831,9 @@ ${janelasTr}
 ${janelas}
 </body>
 </html>`;
+  // Peças 3: as frases fixas revistas pela avaliação de verdade (src/site/odontologia-textos.js REVISTAS) e o nome da
+  // clínica com o artigo certo (a janela do WhatsApp com "o paciente")
+  return TK.comPecas3(dna) ? CM.nomeRevisto(CM.revisarTextos(html, TX.REVISTAS), c.n, { quem: 'o paciente' }) : html;
 }
 
 module.exports = {

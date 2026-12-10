@@ -97,6 +97,26 @@ function iconesPara(db) {
 }
 /** Consultório de odontologia? (as páginas falam em consulta, paciente e consultório) */
 const ehOd = (c) => c.seg.site === 'odontologia';
+/**
+ * Peças 3 (src/site/criativo/tokens.js comPecas3): o monograma do site também no logo do painel, o da barbearia no
+ * agendamento e no painel, e o da pizzaria nas páginas dos pedidos (src/pedidos/paginas.js), como no site; o tema desses
+ * sites desenha o monograma cheio na cor da marca. Os outros sites ficam com o logo de sempre: ''.
+ */
+const pecas3De = (lead) => require('../site/criativo/tokens').comPecas3(require('../site/criativo/dna').criativoDe(lead.previa.projeto));
+function logoComoNoSite(lead, c) {
+  if (!pecas3De(lead)) return '';
+  const od = require('../site/odontologia');
+  if (ehOd(c)) return od.agendamento(lead, c).logo;
+  if (c.seg.site === 'barbearia') return od.interno.logoMono(require('../site/barbearia').monograma(c.n));
+  if (lead.segment === 'pizzaria') return od.interno.logoMono(require('../site/criativo/pizzaria').monograma(c.n));
+  return '';
+}
+/** "na <nome>", como sempre; com as peças 3, com o artigo do nome ("no Studio X", "em Dom Barber"; src/site/criativo/comum.js) */
+function naEmpresa(lead, c) {
+  if (!pecas3De(lead)) return `na ${esc(c.n)}`;
+  const ar = require('../site/criativo/comum').artigoDoNome(c.n);
+  return `${ar.a === 'o' ? 'no' : ar.a === 'a' ? 'na' : 'em'} ${esc(c.n)}`;
+}
 
 /** Dados que a página entrega para a tela: o banco inicial da demonstração, os ícones e os endereços. */
 function dadosDaPagina(lead, { agora = new Date() } = {}) {
@@ -143,13 +163,15 @@ function classes(c, extra) {
 function marca(c, href, logo = '') {
   return `<a class="logo${c.n.length > 26 ? ' logo-longo' : ''}" href="${esc(href)}" aria-label="${esc(c.n)}, voltar ao site">${logo || `<span class="logo-marca">${icone(c.seg.icone)}</span>`}<span class="logo-nome">${esc(c.n)}</span></a>`;
 }
-function rodape(c, logo = '') {
+// semHorario (o agendamento dos sites com as peças 3): o horário de funcionamento fica só no cartão de localização do
+// site (a quinta rodada, para 10 no comercial: "tirar o horário do rodapé do agendamento")
+function rodape(c, logo = '', { semHorario = false } = {}) {
   const ano = new Date().getUTCFullYear();
   return `<footer class="rodape ag-rodape">
   <div class="wrap">
     <div class="rodape-in">
       <div class="rodape-marca">${marca(c, `/p/${c.pv.slug}`, logo)}<p>${esc(c.endereco)}</p></div>
-      <div><h2 class="rodape-tit">Horário</h2>${c.horario.length ? c.horario.map(h => `<p>${esc(h.dia.charAt(0).toUpperCase() + h.dia.slice(1))}: ${esc(h.horas)}</p>`).join('') : '<p>Horário de exemplo nesta demonstração.</p>'}</div>
+      ${semHorario ? '' : `<div><h2 class="rodape-tit">Horário</h2>${c.horario.length ? c.horario.map(h => `<p>${esc(h.dia.charAt(0).toUpperCase() + h.dia.slice(1))}: ${esc(h.horas)}</p>`).join('') : '<p>Horário de exemplo nesta demonstração.</p>'}</div>`}
     </div>
     <div class="rodape-base"><p>© ${ano} ${esc(pj.comPonto(c.n))} Demonstração não oficial criada pela GBL, ainda não publicada pela empresa.</p></div>
   </div>
@@ -163,7 +185,7 @@ function paginaAgendar(lead, { agora = new Date() } = {}) {
   const dados = dadosDaPagina(lead, { agora });
   const od = ehOd(c);
   // Odontologia: o monograma da clínica no logo e o quadro ao lado das etapas (src/site/odontologia.js e odontologia-agenda.css)
-  const ag = od ? require('../site/odontologia').agendamento(lead, c) : { classes: '', logo: '', quadro: '' };
+  const ag = od ? require('../site/odontologia').agendamento(lead, c) : { classes: '', logo: logoComoNoSite(lead, c), quadro: '' };
   const extra = od ? `\n<link rel="stylesheet" href="${esc(rota('odontologia-agenda.css'))}">` : '';
   return `<!doctype html>
 <html lang="pt-BR" class="${classes(c, od ? `pg-agendar ${ag.classes}` : 'pg-agendar')}">
@@ -179,7 +201,7 @@ ${pagina.faixaGbl(c)}
     </nav>
   </div>
 </header>
-<div class="ag-aviso" role="note"><div class="wrap">${icone('info')}<p><strong>Demonstração:</strong> o agendamento funciona de verdade, mas nenhum horário é reservado ${od ? 'no consultório' : `na ${esc(c.n)}`} e nada é enviado. Os dados ficam só neste aparelho.</p></div></div>
+<div class="ag-aviso" role="note"><div class="wrap">${icone('info')}<p><strong>Demonstração:</strong> o agendamento funciona de verdade, mas nenhum horário é reservado ${od ? 'no consultório' : naEmpresa(lead, c)} e nada é enviado. Os dados ficam só neste aparelho.</p></div></div>
 <main id="conteudo" class="ag">
   <div class="wrap ag-grade">
     <div class="ag-principal">
@@ -199,7 +221,7 @@ ${pagina.faixaGbl(c)}
 </main>
 <div class="ag-barra" id="ag-barra" hidden></div>
 <p class="sr" id="ag-anuncio" aria-live="polite"></p>
-${rodape(c, ag.logo)}
+${rodape(c, ag.logo, { semHorario: pecas3De(lead) })}
 <dialog class="ag-dialogo" id="ag-dialogo" aria-labelledby="ag-dialogo-tit"></dialog>
 <script type="application/json" id="agenda-dados">${jsonSeguro(dados)}</script>
 </body>
@@ -224,7 +246,7 @@ ${cabeca(c, { titulo: `${casa} · ${c.n}`, script: 'painel.js', tema: '?pg=paine
 ${pagina.faixaGbl(c)}
 <header class="pn-topo" id="topo">
   <div class="pn-topo-in">
-    ${marca(c, `/p/${slug}`)}
+    ${marca(c, `/p/${slug}`, logoComoNoSite(lead, c))}
     <p class="pn-titulo"><span>${casa}</span><span class="pn-selo">Demonstração</span></p>
     <div class="pn-topo-acoes">
       <a class="btn btn-linha btn-sm" href="/p/${esc(slug)}/agendar" target="_blank" rel="noopener">${icone('olho')}<span>${od ? 'Ver como paciente' : 'Ver como cliente'}</span></a>
@@ -250,4 +272,4 @@ ${pagina.faixaGbl(c)}
 </html>`;
 }
 
-module.exports = { paginaAgendar, paginaPainel, pacote, rota, dadosDaPagina, PACOTES, jsonSeguro, iconesPara, fonteDoTitulo, cabeca, classes, marca, rodape };
+module.exports = { paginaAgendar, paginaPainel, pacote, rota, dadosDaPagina, PACOTES, jsonSeguro, iconesPara, fonteDoTitulo, cabeca, classes, marca, rodape, logoComoNoSite };

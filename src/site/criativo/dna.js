@@ -12,12 +12,15 @@
  *   menos usada nos sites recentes (sem sorteio: a mesma empresa dá sempre o mesmo resultado);
  * - paraDirecao(dna): a direção de hoje (paleta, cor da marca, fontes, cantos, abertura e identidade mais próximas),
  *   que as páginas de agendamento e do painel e o .zip continuam usando;
- * - distancia e mutar: a comparação com os sites anteriores e a troca do que mais pesa na semelhança.
+ * - distancia e mutar: a comparação com os sites anteriores e a troca do que mais pesa na semelhança;
+ * - nos sites com as fotos reais, a composição da primeira dobra na tela (o lado da foto no computador e o arranjo do
+ *   celular: src/site/criativo/composicao.js), a menos repetida nos sites recentes, escolhida aqui e trocada em mutar.
  */
 const F = require('./familias');
 const fontes = require('./fontes');
 const cores = require('./cores');
 const cssIA = require('./css-ia');
+const composicao = require('./composicao');
 
 const VERSAO = 1;
 const semAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -132,7 +135,8 @@ const dobraCabeDe = (ctx = {}) => (ctx.adaptador && ctx.adaptador.dobraCabe ? (v
  * O DNA conferido. bruto: a resposta da IA (campos simples, como no pedido); ctx: { nicho, chave, curta (a lista curta
  * de sinais.js), permitidas (as direções que a empresa comporta), recentes, fotos, adaptador (o do nicho: o plano de
  * navegação), fatos (o que o adaptador precisa saber da empresa), origem, fotos2 (o site foi montado com as fotos reais:
- * src/site/criativo/fotos.js; ganha a marca fotos: 2) }.
+ * src/site/criativo/fotos.js; ganha a marca fotos: 2 e a composição da primeira dobra na tela), titulo (o da abertura:
+ * a composição só põe a foto ao lado dele no celular quando a maior palavra cabe) }.
  * Devolve { dna, trocas } (cada troca: o que veio, o que ficou e por quê).
  */
 function normalizar(bruto = {}, ctx = {}) {
@@ -192,19 +196,34 @@ function normalizar(bruto = {}, ctx = {}) {
     resumo: texto(b.resumo, 240) || d.resumo,
     porque: texto(b.porque, 320) || ((curta.find(x => x.id === direcao) || {}).motivos || []).join('; ')
   };
+  // A composição da primeira dobra na tela: o lado da foto no computador e o arranjo do celular, os menos repetidos nos
+  // sites recentes (src/site/criativo/composicao.js). Só nos sites com as fotos reais; os outros ficam como estavam
+  const comp = ctx.fotos2 ? composicao.campos(composicao.escolher({ primeira_dobra: escolha.primeira_dobra, nicho: ctx.nicho || '' }, { recentes: ctx.recentes || [], nicho: ctx.nicho || '', chave: ctx.chave || '', titulo: ctx.titulo || '' })) : {};
+  // E o tom do lado do texto (o claro, a cor da marca ou o escuro), o menos usado nos sites recentes: a primeira tela de
+  // um site deixa de parecer a do outro (a avaliação de verdade: "a mesma composição em espelho")
+  if (ctx.fotos2) {
+    const tom = composicao.escolherTom({ primeira_dobra: escolha.primeira_dobra, paleta, direcao, nicho: ctx.nicho || '' }, { recentes: ctx.recentes || [], nicho: ctx.nicho || '', chave: ctx.chave || '' });
+    if (tom) comp.dobra_tom = tom;
+    // E a peça ao lado do texto (os próximos horários ou os serviços da casa), a menos usada nos sites recentes: a coluna
+    // do texto deixa de repetir a do site anterior (a avaliação de verdade: "o mesmo cartão de próximos horários")
+    const peca = composicao.escolherPeca({ nicho: ctx.nicho || '' }, { recentes: ctx.recentes || [], nicho: ctx.nicho || '', chave: ctx.chave || '' });
+    if (peca) comp.dobra_peca = peca;
+  }
   const dna = {
     versao: VERSAO, nicho: ctx.nicho || '', direcao, origem: ctx.origem || 'ia',
     conceito, personalidade: texto(b.personalidade, 140), sensacao: texto(b.sensacao, 140),
     paleta, tipografia, detalhe,
     foto: { tratamento: escolha.foto_tratamento, enquadramento: escolha.foto_enquadramento },
     elementos,
-    primeira_dobra: escolha.primeira_dobra, cabecalho: escolha.cabecalho, barra_celular: escolha.barra_celular, titulos: escolha.titulos,
+    primeira_dobra: escolha.primeira_dobra, ...comp, cabecalho: escolha.cabecalho, barra_celular: escolha.barra_celular, titulos: escolha.titulos,
     // No celular, a foto da primeira dobra antes do texto (src/site/criativo-movel.css). Os sites feitos antes não têm a
     // marca e ficam como estavam
     movel: 'foto',
     // As peças revistas na metodologia nova de qualidade (src/site/criativo-pecas.css e a ilustração da abertura
     // tipográfica: src/site/criativo/arte.js; tokens.VERSAO_PECAS). Os sites feitos antes não têm a marca e ficam como estavam
-    pecas: 2,
+    // Com as fotos reais, as peças revistas pela avaliação de verdade com a IA (tokens.comPecas3: a numeração das seções,
+    // os próximos horários uma vez só, a abertura sem o horário de funcionamento e a abertura editorial)
+    pecas: ctx.fotos2 ? 3 : 2,
     // As fotos reais da empresa (src/site/criativo/fotos.js: as autorizadas e as do Google ao vivo, sem imagem de banco
     // e sem texto por cima de foto do Google; src/site/fotos-vivo.js comFotosReais). Só nos sites montados com a escolha
     // nova; os feitos antes não têm a marca e ficam como estavam
@@ -374,6 +393,12 @@ function iguaisEm(a, b) {
  * sempre diferente da atual e da do site parecido, e a menos usada nos recentes. campos: nomes de CAMPOS e
  * 'tipografia', 'paleta' (gira a cor da marca para o destaque e troca o modo quando a direção tem outro), 'elementos'
  * e 'plano' (o adaptador troca o desenho das seções iguais). parecido: o DNA do site parecido.
+ * Nos DNAs com a composição da primeira dobra na tela (src/site/criativo/composicao.js), 'composicao' olha primeiro o
+ * lado da foto no computador e o arranjo do celular: quando eles repetiam os do site parecido e outros deixam a primeira
+ * tela diferente nas duas larguras, sem repetir a de outro site recente, só eles trocam e a primeira dobra escolhida
+ * fica (a troca dela no mesmo pedido é pulada). Senão, a primeira dobra troca pela que deixa a primeira tela menos
+ * repetida nos sites recentes (as da direção primeiro; as outras que ela aceita só quando repetem bem menos), e a
+ * composição é escolhida de novo para ela.
  * Devolve { dna, trocas }.
  */
 function mutar(dna, campos, { parecido = null, recentes = [], adaptador = null, ctx = {} } = {}) {
@@ -381,7 +406,41 @@ function mutar(dna, campos, { parecido = null, recentes = [], adaptador = null, 
   const trocas = [];
   const op = { recentes, nicho: dna.nicho, chave: `${ctx.chave || ''}|mutar` };
   const d = F.DIRECOES[dna.direcao];
+  const comComp = composicao.tem(novo);
+  const daComp = { recentes, nicho: dna.nicho, chave: `${ctx.chave || ''}|mutar`, evitar: parecido, titulo: ctx.titulo || '' };
+  // O tom da abertura junto com a composição (os sites com as peças 3): o menos usado, diferente do site parecido quando dá
+  const comTom = comComp && Number(novo.pecas) >= 3;
+  const tomNovo = (alvo) => {
+    if (!comTom) return alvo;
+    const tom = composicao.escolherTom(alvo, { recentes, nicho: dna.nicho, chave: `${ctx.chave || ''}|mutar`, evitar: parecido });
+    if (tom) alvo.dobra_tom = tom;
+    else delete alvo.dobra_tom;
+    // A peça ao lado do texto também (só nos DNAs que já têm o campo: os sites de antes ficam com os horários)
+    if ('dobra_peca' in dna) {
+      const peca = composicao.escolherPeca(alvo, { recentes, nicho: dna.nicho, chave: `${ctx.chave || ''}|mutar`, evitar: parecido });
+      if (peca) alvo.dobra_peca = peca;
+    }
+    return alvo;
+  };
+  // A composição na tela primeiro: ela repetia a do site parecido e a troca deixa as duas larguras diferentes, então só
+  // ela troca e a primeira dobra fica
+  let compResolveu = false;
+  if (comComp && campos.includes('composicao') && parecido) {
+    const m = composicao.melhor(novo, daComp);
+    const escolha = composicao.campos(m);
+    const dele = composicao.classes(parecido);
+    compResolveu = composicao.colisao(composicao.classes(novo), dele) > 0 && composicao.colisao(composicao.classes({ ...novo, ...escolha }), dele) === 0 && m.repetidas === 0;
+    if (compResolveu) {
+      const depois = tomNovo({ ...novo, ...escolha });
+      const t = composicao.troca(novo, depois, novo.primeira_dobra);
+      Object.assign(novo, depois);
+      if (!('dobra_tom' in depois)) delete novo.dobra_tom;
+      if (t) trocas.push(t);
+    }
+  }
+  let dobraMudou = false;
   for (const campo of campos) {
+    if (campo === 'composicao' || (campo === 'primeira_dobra' && compResolveu)) continue;
     if (CAMPOS.includes(campo)) {
       const atual = valorDe(novo, campo);
       const { padrao, todas } = opcoesDaDirecao(dna.direcao, campo);
@@ -390,10 +449,12 @@ function mutar(dna, campos, { parecido = null, recentes = [], adaptador = null, 
       const cabe = (v) => campo !== 'primeira_dobra' || !adaptador || adaptador.dobraCabe(v, ctx);
       const daDirecao = padrao.filter(v => cabe(v) && !evitar.includes(v));
       const outras = todas.filter(v => cabe(v) && !evitar.includes(v));
-      const v = daDirecao.length ? menosUsada(daDirecao, campo, op) : outras.length ? menosUsada(outras, campo, op) : null;
+      const v = comComp && campo === 'primeira_dobra' ? dobraMenosRepetida(novo, daDirecao, outras, daComp, () => menosUsada(daDirecao.length ? daDirecao : outras, campo, op))
+        : daDirecao.length ? menosUsada(daDirecao, campo, op) : outras.length ? menosUsada(outras, campo, op) : null;
       if (!v || v === atual) continue;
       aplicar(novo, campo, v);
       trocas.push(`${NOMES_CAMPO[campo] || campo}: ${atual} → ${v}`);
+      if (campo === 'primeira_dobra') dobraMudou = true;
     } else if (campo === 'tipografia') {
       const opcoes = Object.keys(fontes.TIPOGRAFIAS).filter(t => (fontes.TIPOGRAFIAS[t].estilos.includes(dna.direcao) || d.padrao.tipografia.includes(t)) && F.permitido(dna.direcao, 'tipografia', t));
       const tit = (t) => fontes.TIPOGRAFIAS[t].tit[0];
@@ -424,7 +485,35 @@ function mutar(dna, campos, { parecido = null, recentes = [], adaptador = null, 
       trocas.push(...r.trocas);
     }
   }
+  // A primeira dobra nova (ou a composição pedida sem resolver sozinha): o lado e o arranjo escolhidos de novo para ela
+  if (comComp && !compResolveu && (dobraMudou || campos.includes('composicao'))) {
+    const antes = { ...novo };
+    Object.assign(novo, composicao.campos(composicao.escolher(novo, daComp)));
+    tomNovo(novo);
+    const t = composicao.troca(antes, novo, novo.primeira_dobra);
+    if (t) trocas.push(t);
+  }
   return { dna: novo, trocas };
+}
+/**
+ * Com a composição da primeira dobra no DNA: entre as primeiras dobras possíveis, a que, com o melhor lado e arranjo,
+ * deixa a primeira tela menos repetida nos sites recentes (composicao.melhor). As da direção primeiro; uma das outras
+ * que a direção aceita só quando repete pelo menos meio site a menos. A abertura com foto não vira a tipográfica
+ * enquanto houver outra com foto (a regra das fotos reais: com foto da empresa, a abertura usa a foto). Empate: a de
+ * sempre (a menos usada, preferida()).
+ */
+const OUTRA_DIRECAO = 0.5;
+function dobraMenosRepetida(dna, daDirecao, outras, opts, preferida) {
+  let lista = [...daDirecao.map(v => ({ v, extra: 0 })), ...outras.filter(v => !daDirecao.includes(v)).map(v => ({ v, extra: OUTRA_DIRECAO }))];
+  const comFoto = lista.filter(x => x.v !== 'tipografica');
+  if (dna.primeira_dobra !== 'tipografica' && comFoto.length) lista = comFoto;
+  if (!lista.length) return null;
+  const pref = preferida();
+  const conta = lista.map((x) => {
+    const m = composicao.melhor({ ...dna, primeira_dobra: x.v }, opts);
+    return { ...x, p: m.repetidas + 0.2 * m.pontos + x.extra, pref: x.v === pref ? 0 : 1 };
+  });
+  return conta.sort((a, b) => a.p - b.p || a.pref - b.pref)[0].v;
 }
 function aplicar(dna, campo, v) {
   switch (campo) {

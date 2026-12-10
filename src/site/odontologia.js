@@ -672,8 +672,9 @@ function sobre(c, tom) {
  * criança) com o primeiro passo de cada uma. Orientação, não afirmação sobre o consultório (textos do repertório).
  */
 /** As situações de "Para cada momento", cada uma com o link do primeiro passo (as mesmas nos dois desenhos). */
-function situacoesDaPagina(c) {
-  const criancas = ['infantil', 'familiar'].includes(c.od.id) || c.vitrine.some(x => x.info.id === 'infantil');
+function situacoesDaPagina(c, { criancas: daFicha } = {}) {
+  // (o motor novo, com as peças 3, decide pela ficha: src/site/criativo/odontologia.js criancasNaFicha)
+  const criancas = typeof daFicha === 'boolean' ? daFicha : ['infantil', 'familiar'].includes(c.od.id) || c.vitrine.some(x => x.info.id === 'infantil');
   const duvidas = Boolean(c.t.perguntas && (c.t.perguntas.itens || []).length >= 2);
   const servicoDe = (ids) => { const x = ids.map(id => c.vitrine.find(v => v.info.id === id && v.agendavel)).find(Boolean); return x ? `?servico=${x.servico}` : ''; };
   const ACOES = {

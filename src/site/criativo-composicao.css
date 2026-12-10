@@ -1,0 +1,101 @@
+/*
+ * A composição da primeira dobra (src/site/criativo/composicao.js): o lado da foto no computador (dl-) e o arranjo do
+ * celular (dc-). Vale só nos sites com os campos no DNA (os montados com as fotos reais a partir desta mudança):
+ * src/site/criativo/tokens.js junta este arquivo ao CSS próprio do site só com eles. Os sites feitos antes não têm as
+ * classes e ficam como estavam.
+ * - Computador (960 px ou mais): a foto à esquerda (dl-esquerda) na dividida, no arco, no letreiro e na colagem; à
+ *   direita (dl-direita) na moldura. O texto vai para o outro lado, com as mesmas medidas.
+ * - Celular (até 599 px; o tablet continua como era: src/site/criativo-movel.css). Na faixa (dc-faixa), nada muda.
+ *   Meio (dc-meio): o rótulo e o título, a foto, e depois o texto, os botões, os horários e os selos. Lado (dc-lado): a
+ *   foto em pé ao lado do rótulo e do título, do lado da foto no computador, e o resto embaixo; o título do tamanho que
+ *   faz a maior palavra dele caber na coluna (tl-7 a tl-11: as letras dela), sem partir palavra. A foto e o botão
+ *   principal ficam na primeira tela nos dois.
+ * O recorte da foto do celular usa a mesma força das regras de src/site/criativo-movel.css e vem depois delas: a correção
+ * do celular (tokens.cssDoCelular), que vem depois deste arquivo, continua valendo.
+ */
+@media (min-width: 960px) {
+  /* Dividida: a foto à esquerda, até a borda da tela; o texto à direita, alinhado ao conteúdo da página */
+  html.v3.dl-esquerda .c-dobra--dividida .c-dobra-lado { grid-column: 2; padding: 64px max(var(--g), calc((100vw - var(--c-largura)) / 2 + var(--g))) 64px clamp(32px, 4vw, 72px); }
+  html.v3.dl-esquerda .c-dobra--dividida .c-dobra-foto { grid-column: 1; }
+  html.v3.dl-esquerda .c-dobra--dividida .c-dobra-grade > .c-mini { grid-column: 1; justify-self: end; margin: 0 -48px 40px 0; }
+  html.v3.dl-esquerda.grade-assimetrica .c-dobra-grade { grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); }
+
+  /* Moldura: a foto à direita */
+  html.v3.dl-direita .c-dobra-mold { grid-template-columns: minmax(0, 1fr) minmax(0, .95fr); }
+  html.v3.dl-direita .c-dobra-mold > .hero-txt { order: -1; }
+
+  /* Arco: o arco à esquerda; a forma de cor atrás dele e o círculo de contorno trocam de lado */
+  html.v3.dl-esquerda .c-dobra-arco { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
+  html.v3.dl-esquerda .c-dobra-arco > .c-arco { order: -1; justify-self: start; }
+  html.v3.dl-esquerda .c-arco .c-mini { left: auto; right: -64px; }
+  html.v3.dl-esquerda .c-deco-arco .c-deco-1 { right: auto; left: -10%; }
+  html.v3.dl-esquerda .c-deco-arco .c-deco-2 { left: auto; right: -60px; }
+
+  /* Letreiro: a foto à esquerda */
+  html.v3.dl-esquerda .c-dobra-let { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); }
+  html.v3.dl-esquerda .c-dobra-let > .c-dobra-foto { order: -1; }
+
+  /* Colagem: as fotos à esquerda */
+  html.v3.dl-esquerda .c-dobra-col { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+  html.v3.dl-esquerda .c-dobra-col > .c-colagem { order: -1; }
+}
+
+@media (max-width: 599px) {
+  /* ── Meio e lado: o bloco do texto se abre, e os filhos dele entram na ordem da composição ── */
+  html.v3:is(.dc-meio, .dc-lado) .c-dobra .c-dobra-txt { display: contents; }
+  html.v3:is(.dc-meio, .dc-lado) :is(.c-dobra-grade, .c-dobra-mold, .c-dobra-arco, .c-dobra-let) { gap: 0; }
+  html.v3:is(.dc-meio, .dc-lado) .c-dobra .c-dobra-rot { margin: 0 0 14px; }
+  html.v3:is(.dc-meio, .dc-lado) .c-dobra .c-dobra-tit { margin: 0 0 20px; }
+  html.v3:is(.dc-meio, .dc-lado) .c-dobra .c-dobra-sub { margin: 0 0 22px; }
+  html.v3:is(.dc-meio, .dc-lado) .c-dobra .c-dobra-acoes { margin: 0; }
+  html.v3:is(.dc-meio, .dc-lado) .c-dobra .c-dobra-txt > .c-mini { margin: 24px 0 0; }
+  /* Dividida e panorâmica: o texto perde a caixa que dava a margem dos lados; a foto continua de ponta a ponta */
+  html.v3:is(.dc-meio, .dc-lado) .c-dobra--dividida .c-dobra-lado, html.v3:is(.dc-meio, .dc-lado) .c-dobra--panoramica > .c-wrap { display: contents; }
+  html.v3:is(.dc-meio, .dc-lado) .c-dobra--dividida .c-dobra-grade { padding: 28px 0 32px; }
+  html.v3:is(.dc-meio, .dc-lado) .c-dobra--panoramica { padding-top: 28px; }
+  html.v3:is(.dc-meio, .dc-lado) :is(.c-dobra--dividida, .c-dobra--panoramica) .c-dobra-txt > * { margin-inline: var(--g); }
+  html.v3:is(.dc-meio, .dc-lado) :is(.c-dobra--dividida, .c-dobra--panoramica) .c-dobra-txt > .c-mini { width: auto; max-width: none; }
+  /* O quadro do nicho (os próximos horários) que fica com a foto (a capa autorizada pela empresa, sem ele no texto):
+     depois dos botões, na largura toda, sem avançar sobre a foto */
+  html.v3:is(.dc-meio, .dc-lado) .c-dobra :is(.c-dobra-grade, .c-arco, .c-dobra-ed-foto, .c-dobra-pan) > .c-mini { position: static; order: 6; grid-column: 1 / -1; width: auto; max-width: none; margin: 24px 0 0; justify-self: stretch; align-self: auto; }
+  html.v3:is(.dc-meio, .dc-lado) :is(.c-dobra--dividida, .c-dobra--panoramica) :is(.c-dobra-grade, .c-dobra-pan) > .c-mini { margin-inline: var(--g); }
+
+  /* ── Meio: o rótulo e o título, a foto, e depois o texto, os botões, os horários e os selos ── */
+  html.v3.dc-meio .c-dobra .c-dobra-rot { order: 1; }
+  html.v3.dc-meio .c-dobra .c-dobra-tit { order: 2; }
+  html.v3.dc-meio :is(.c-dobra-grade > .c-dobra-foto, .c-dobra-mold > .c-moldura, .c-arco > .c-foto, .c-dobra-ed-foto > .c-foto, .c-dobra-pan > .c-foto, .c-dobra-let > .c-dobra-foto) { order: 3; margin: 0 0 24px; }
+  html.v3.dc-meio .c-dobra .c-dobra-sub { order: 4; }
+  html.v3.dc-meio .c-dobra .c-dobra-acoes { order: 5; }
+  html.v3.dc-meio .c-dobra .c-dobra-txt > .c-mini { order: 6; }
+  html.v3.dc-meio .c-dobra .c-dobra-txt > :not(.c-dobra-rot, .c-dobra-tit, .c-dobra-sub, .c-dobra-acoes, .c-mini) { order: 7; }
+  /* o arco no meio do texto, centrado e mais baixo */
+  html.v3.dc-meio .c-arco > .c-foto { justify-self: center; }
+  /* o recorte deitado da foto entre o título e o texto */
+  html.v3.dc-meio .c-dobra-foto, html.dc-meio .c-moldura .c-foto { aspect-ratio: 16 / 10; max-height: 36svh; }
+
+  /* ── Lado: a foto em pé ao lado do rótulo e do título, e o resto embaixo ── */
+  html.v3.dc-lado :is(.c-dobra-grade, .c-dobra-mold, .c-dobra-arco, .c-dobra-let), html.v3.dc-lado .c-dobra--editorial > .c-wrap, html.v3.dc-lado .c-dobra--panoramica { display: grid; grid-template-columns: minmax(0, 48fr) minmax(0, 52fr); grid-template-rows: auto auto; column-gap: 16px; align-items: start; }
+  html.v3.dc-lado :is(.c-dobra-grade > .c-dobra-foto, .c-dobra-mold > .c-moldura, .c-arco > .c-foto, .c-dobra-ed-foto > .c-foto, .c-dobra-pan > .c-foto, .c-dobra-let > .c-dobra-foto) { grid-column: 1; grid-row: 1 / span 2; width: 100%; margin: 0 0 24px; justify-self: stretch; align-self: start; }
+  html.v3.dc-lado .c-dobra .c-dobra-rot { grid-column: 2; grid-row: 1; align-self: end; margin-bottom: 10px; }
+  html.v3.dc-lado .c-dobra .c-dobra-tit { grid-column: 2; grid-row: 2; align-self: start; margin-bottom: 24px; hyphens: manual; overflow-wrap: normal; word-break: normal; }
+  html.v3.dc-lado .c-dobra .c-dobra-txt > :not(.c-dobra-rot, .c-dobra-tit) { grid-column: 1 / -1; }
+  /* a foto do lado direito quando a do computador também está à direita */
+  html.v3.dc-lado.dl-direita :is(.c-dobra-grade, .c-dobra-mold, .c-dobra-arco, .c-dobra-let) { grid-template-columns: minmax(0, 52fr) minmax(0, 48fr); }
+  html.v3.dc-lado.dl-direita :is(.c-dobra-grade > .c-dobra-foto, .c-dobra-mold > .c-moldura, .c-arco > .c-foto, .c-dobra-let > .c-dobra-foto) { grid-column: 2; }
+  html.v3.dc-lado.dl-direita :is(.c-dobra--dividida, .c-dobra--moldura, .c-dobra--arco, .c-dobra--letreiro) :is(.c-dobra-rot, .c-dobra-tit) { grid-column: 1; }
+  /* Dividida e panorâmica: a foto encosta na borda da tela do lado dela; o rótulo e o título ficam dentro da margem */
+  html.v3.dc-lado :is(.c-dobra--dividida, .c-dobra--panoramica) :is(.c-dobra-rot, .c-dobra-tit) { margin-inline: 0 var(--g); }
+  html.v3.dc-lado.dl-direita .c-dobra--dividida :is(.c-dobra-rot, .c-dobra-tit) { margin-inline: var(--g) 0; }
+  /* a moldura e o arco mais justos na coluna estreita */
+  html.v3.dc-lado .c-dobra-mold > .c-moldura { padding: 4px; }
+  html.v3.dc-lado .c-arco > .c-foto { border-radius: 999px 999px var(--c-raio-foto) var(--c-raio-foto); }
+  /* o recorte em pé da foto */
+  html.v3.dc-lado .c-dobra-foto, html.dc-lado .c-moldura .c-foto { aspect-ratio: 3 / 4; max-height: 40svh; }
+  /* o título do tamanho em que a maior palavra cabe na coluna (no máximo o de sempre da coluna): a largura da coluna
+     dividida pelas letras da maior palavra vezes a largura média de uma letra (.64 do tamanho) */
+  html.v3.dc-lado .c-dobra .c-dobra-tit { font-size: min(calc(1.75rem * var(--c-tit-escala)), calc((100vw - 2 * var(--g) - 16px) * .52 / 7.04)); }
+  html.v3.dc-lado.tl-7 .c-dobra .c-dobra-tit { font-size: min(calc(1.75rem * var(--c-tit-escala)), calc((100vw - 2 * var(--g) - 16px) * .52 / 4.48)); }
+  html.v3.dc-lado.tl-8 .c-dobra .c-dobra-tit { font-size: min(calc(1.75rem * var(--c-tit-escala)), calc((100vw - 2 * var(--g) - 16px) * .52 / 5.12)); }
+  html.v3.dc-lado.tl-9 .c-dobra .c-dobra-tit { font-size: min(calc(1.75rem * var(--c-tit-escala)), calc((100vw - 2 * var(--g) - 16px) * .52 / 5.76)); }
+  html.v3.dc-lado.tl-10 .c-dobra .c-dobra-tit { font-size: min(calc(1.75rem * var(--c-tit-escala)), calc((100vw - 2 * var(--g) - 16px) * .52 / 6.4)); }
+}

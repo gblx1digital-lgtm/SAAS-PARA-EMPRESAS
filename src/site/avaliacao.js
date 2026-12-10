@@ -71,9 +71,11 @@ Como dar cada nota:
 - 10: excepcional, nada a melhorar. 9: nível de agência, pronto para mostrar ao dono. 7 a 8: bom, mas com problema visível. 5 a 6: fraco. Abaixo de 5: ruim.
 - Toda nota precisa de "justificativa" concreta e de "evidencias": os rótulos do que você viu, cada um com o que mostra (ex.: "C2: o título ocupa 5 linhas na primeira tela", "C9: a seção de serviços só tem texto", "M4: 38% dos quadros atrasados na rolagem", "T3: 'atendimento de qualidade' serve para qualquer empresa"). Nota 9 ou 10 sem evidência não conta: o sistema limita a 8.
 - Abaixo de 9: "problema" (o que está errado, numa frase que um corretor entenda: diga o que está errado, não só que pode melhorar) e "onde" (o rótulo e a parte: a seção, o texto, a largura).
+- Com 9: "para10" (o que falta para 10, numa frase concreta que um corretor possa fazer: o que mudar e onde, com o rótulo). Com 10 ou abaixo de 9, deixe vazio.
 - Seja exigente, justo e consistente: o mesmo site com os mesmos problemas recebe as mesmas notas. Só aponte o que aparece nas capturas, nas medições ou nos textos.
 - As medições são confiáveis: não as contradiga. Os tetos das medições já limitam celular, fluidez e animações: não desconte de novo pelo mesmo problema medido.
-- Não desconte: as etiquetas "exemplo" no cardápio ou nos serviços (o dono troca pelos dele), os preços de exemplo marcados no cardápio do pedido online da pizzaria (são da demonstração), a faixa "Demonstração não oficial GBL", a falta de preços e de logo (o Google não traz), o modo demonstração dos botões (é proposital), fotos tiradas por clientes (são as que existem), a falta de avaliações, nota, estrelas e depoimentos (regra da GBL: o site não fala de avaliações) e o horário de funcionamento só no cartão de localização (proposital).
+- Não desconte: as etiquetas "exemplo" no cardápio ou nos serviços (o dono troca pelos dele), os preços de exemplo marcados no cardápio do pedido online da pizzaria (são da demonstração), os pacientes, clientes, agendamentos e pedidos fictícios marcados no painel e no agendamento da demonstração (o painel mostra como funciona; os dados reais chegam na versão oficial), a faixa "Demonstração não oficial GBL", a falta de preços e de logo (o Google não traz), o modo demonstração dos botões (é proposital), fotos tiradas por clientes (são as que existem), a falta de avaliações, nota, estrelas e depoimentos (regra da GBL: o site não fala de avaliações) e o horário de funcionamento só no cartão de localização (proposital).
+- Acentos: as capturas são reduzidas e comprimidas, e em letra pequena o acento de "í" ou "ú" pode sumir nelas. O nome e o endereço da empresa vêm da ficha, com os acentos dela, em todas as páginas (o site, o rodapé, o agendamento e o painel): só desconte acento faltando quando ele falta também nos textos (T).
 - Desconte: título genérico, textos que serviriam para qualquer empresa, foto ruim em destaque, contraste fraco, seções repetitivas, muito espaço vazio, visual de modelo pronto, botão principal escondido, o que aparece no computador e some no celular, informação inventada, qualquer menção a avaliações, nota ou elogios de clientes, e o horário repetido fora do cartão de localização.
 - "comparacao": da 2ª rodada em diante, comece com "melhorou", "piorou" ou "igual" em relação à avaliação anterior e diga a evidência; na primeira avaliação, deixe vazio. Avalie pelas capturas novas: não repita a nota anterior por costume.
 
@@ -87,7 +89,7 @@ Além das notas:
 const obj = (props) => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false });
 const str = { type: 'string' };
 const lista = (items) => ({ type: 'array', items });
-const NOTA = obj({ nota: { type: 'integer' }, justificativa: str, evidencias: lista(str), problema: str, onde: str, comparacao: str });
+const NOTA = obj({ nota: { type: 'integer' }, justificativa: str, evidencias: lista(str), problema: str, onde: str, para10: str, comparacao: str });
 const SCHEMA = obj({
   notas: obj(Object.fromEntries(DA_IA.map(id => [id, NOTA]))),
   pontosFortes: lista(str),
@@ -347,6 +349,8 @@ function combinar(json, conf, { validos = null } = {}) {
     notas[id] = {
       nota, ia, teto, medido: false, semEvidencia, justificativa, evidencias, problema: nota !== null && nota < META ? problema : '',
       onde: n ? limpa(n.onde, 160) : '', comparacao: n ? limpa(n.comparacao, 240) : '',
+      // Com 9: o que falta para 10 (o corretor sobe a média para 9,5 por aqui quando nenhum critério está abaixo de 9)
+      para10: n && nota === META ? limpa(n.para10, 240) : '',
       motivo: nota !== null && nota < META ? problema : justificativa, correcao: ''
     };
   }

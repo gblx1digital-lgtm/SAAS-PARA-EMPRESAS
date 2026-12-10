@@ -235,6 +235,7 @@ async function principal() {
     const extras = await Promise.all([get(`/s/${A}/privacidade`), get(`/s/${A}/tema.css`), get(`/s/${A}/icone.svg`)]);
     check('privacidade, tema e ícone da barbearia abrem', extras[0].status === 200 && /Seus direitos/.test(extras[0].texto) && extras[1].status === 200 && /text\/css/.test(extras[1].h.get('content-type')) &&
       extras[2].status === 200 && /svg/.test(extras[2].h.get('content-type')), extras.map(x => x.status).join(','));
+    check('privacidade e entrar: o nome com a preposição dele ("da Barbearia ...")', /Agendamento online da Barbearia Seu Zeca\./.test(extras[0].texto) && /horários da Barbearia Seu Zeca\./.test(r.texto), (extras[0].texto.match(/Agendamento online[^<]*/) || [''])[0]);
 
     // ─── 4. Entrar no painel ───────────────────────────────────────────────────
     r = await pedir('POST', `/s/${A}/entrar`, { form: { senha: 'senha-errada-123' }, ip: '10.2.0.1' });

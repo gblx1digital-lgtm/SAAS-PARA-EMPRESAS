@@ -19,7 +19,8 @@
   if ('IntersectionObserver' in window && !reduzido) {
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('visivel'); io.unobserve(e.target); } });
-    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.06 });
+    // (um pouco antes de entrar na tela: o bloco aparece logo ao entrar, sem o vazio de esperar ele subir 6%)
+    }, { rootMargin: '0px 0px 8% 0px', threshold: 0 });
     rvs.forEach(function (el) { if (!el.classList.contains('visivel')) io.observe(el); });
   } else {
     rvs.forEach(function (el) { el.classList.add('visivel'); });
@@ -234,9 +235,10 @@
     if (!b || oficial) return;
     e.preventDefault();
     if (b.getAttribute('data-demo') === 'ligar') {
-      abrirDemo({ ligar: true, titulo: 'No site oficial, este botão liga para a ' + nome, nota: 'Telefone: ' + (b.getAttribute('data-tel') || '') + '. Nada foi feito: é só uma demonstração.' });
+      abrirDemo({ ligar: true, titulo: b.getAttribute('data-demo-tit') || ('No site oficial, este botão liga para a ' + nome), nota: 'Telefone: ' + (b.getAttribute('data-tel') || '') + '. Nada foi feito: é só uma demonstração.' });
     } else {
-      abrirDemo({ titulo: 'Assim o cliente fala com a ' + nome + ' pelo WhatsApp', msg: b.getAttribute('data-msg') || ('Olá! Vim pelo site da ' + nome + '.') });
+      // O título com o artigo certo e quem fala com a empresa vem da página (data-demo-tit), quando ela manda
+      abrirDemo({ titulo: b.getAttribute('data-demo-tit') || ('Assim o cliente fala com a ' + nome + ' pelo WhatsApp'), msg: b.getAttribute('data-msg') || ('Olá! Vim pelo site da ' + nome + '.') });
     }
   });
 

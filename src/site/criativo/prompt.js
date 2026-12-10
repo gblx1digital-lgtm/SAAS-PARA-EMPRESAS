@@ -56,7 +56,19 @@ Trabalhe nesta ordem: 1) analise a empresa pela ficha e pelas fotos; 2) a identi
 O site montado é avaliado no navegador, com capturas, testes e medições no celular (360, 390 e 430 px), no tablet e no computador, por 10 critérios: ${CRITERIOS_TEXTO}. Só sai sozinho com média 9,5 ou mais e nenhum critério abaixo de 9. Projete para isso desde o começo:
 - Celular primeiro: quase todo dono abre o link no celular. Decida a primeira dobra, os títulos e a ordem das seções pensando numa tela de 360 px: o título da abertura em até 4 linhas, o botão principal inteiro na primeira tela e nada importante só no computador.
 - Abertura com impacto: a primeira tela precisa de uma imagem forte (a melhor foto da empresa, uma imagem ilustrativa onde o nicho tem, ou a composição tipográfica, que ganha uma ilustração do ramo e os grafismos da direção) e de um título com algo desta empresa. Nunca uma abertura só com texto e cartõezinhos.
-- Nome e cidade sem repetição: o nome da empresa já aparece no cabeçalho e no rodapé, e a cidade no endereço e no mapa. Nos seus textos, cada um aparece no máximo 2 vezes: nada de nome ou cidade em todo título e em todo parágrafo.
+- Nome e cidade sem repetição: o nome da empresa já aparece no cabeçalho e no rodapé, e a cidade no endereço e no mapa. Nos seus textos, cada um aparece no máximo 2 vezes: nada de nome ou cidade em todo título e em todo parágrafo. O bairro também: no máximo 2 vezes no site e nunca duas vezes na mesma seção (no título, no parágrafo e no destaque dela, uma vez só).
+- A descrição de cada item (tratamento, serviço, sabor) não começa repetindo o nome dele: o nome já é o título do item ("Clareamento" e logo depois "Clareamento dos dentes..." repete a palavra).
+- O final (titulo e texto) traz o ângulo desta empresa, com um fato da ficha (o que ela faz, para quem, onde): nada de frase que serviria para qualquer empresa do ramo ("aquela consulta adiada já tem lugar na agenda").
+- Cada resposta das dúvidas fala só do assunto da pergunta: a do convênio não repete as formas de pagamento, que têm a pergunta delas.
+- Cada título é único: nenhum título de seção repete as palavras de outro (por exemplo, "Da limpeza ao clareamento" e "Da limpeza de rotina ao clareamento" no mesmo site).
+- Sem processo inventado: não descreva uma ordem de atendimento ou um procedimento que a ficha não diz (por exemplo, "sempre começamos pela avaliação e só então..."): no site, cada serviço tem o próprio botão de agendar ou de pedir.
+- Um diferencial, uma vez: o mesmo adjetivo, diferencial ou expressão (por exemplo, "organizado", "pontual", "acolhedor", "dia a dia") aparece no máximo uma vez no site, e frases que serviriam para qualquer empresa do ramo ("da recepção à cadeira, tudo em ordem") não entram.
+- Numa seção, a lista (as facilidades, os itens, os destaques) não repete o que o parágrafo dela já disse (por exemplo, o estacionamento no parágrafo e de novo como a primeira facilidade): cada item traz uma informação nova da ficha.
+- Cada seção diz uma coisa nova: a mesma ideia ou o mesmo convite (por exemplo, "comece pela avaliação") aparece no máximo 2 vezes no site inteiro; o destaque de uma seção não repete o parágrafo dela; o texto do final não copia a frase da abertura.
+- O sistema já explica como agendar ou pedir (os passos e a confirmação): nos seus textos, não repita "escolha o atendimento, o dia e o horário"; convide com palavras próprias, e cada convite diferente do outro.
+- Quem atende: a ficha não diz quem atende nem o gênero dessa pessoa. Não escreva "o dentista", "a dentista" ou "o barbeiro" como a pessoa da casa: escreva "a equipe", "quem atende" ou "na avaliação" ("ir ao dentista", no geral, pode). Com o nome de uma pessoa no nome da empresa, use o gênero dela em todo o site.
+- Releia cada frase: quem faz cada ação, a concordância e a regência (a consulta cabe na rotina; quem atende não "cabe" nela), e a mesma palavra (ou da mesma família) não se repete em frases vizinhas ("hora marcada" e logo depois "o horário escolhido na hora").
+- Parágrafos curtos: o da clínica ou do Sobre com até 3 frases e 320 letras (nos desenhos de letra grande, um texto longo ocupa a tela inteira do celular).
 - O guia do nicho diz o que a conferência de qualidade olha neste tipo de negócio.
 
 ${doSistema('Fontes de informação')}
@@ -138,7 +150,8 @@ Nos campos de opção (acao, direcao, modo, tipografia, detalhe, elementos, prim
 // a estrutura de hoje dão lugar à direção criativa e ao plano de navegação
 const GUIA_ODONTOLOGIA = `## Guia deste nicho (odontologia, com agendamento de consultas)
 - O site de demonstração tem agendamento próprio: o paciente escolhe o tipo de atendimento, o dia e um horário livre. Alguns atendimentos são confirmados na hora e outros ficam aguardando a confirmação do consultório, que acompanha tudo num painel separado.
-- O sistema monta sozinho os botões de agendar, os próximos horários livres, o conteúdo das seções agende (a primeira consulta), momentos (dor, receio, dúvidas e pouco tempo) e equipe, o texto educativo de cada tratamento, as imagens ilustrativas e o mapa.
+- O sistema monta sozinho os botões de agendar, os próximos horários livres, o conteúdo das seções agende (como marcar pelo site, em 3 passos: escolher o atendimento e o horário, receber a confirmação e ir ao consultório no dia), momentos (dor, receio, entender um tratamento e pouco tempo, cada um com o primeiro passo) e equipe, o texto educativo de cada tratamento, as imagens ilustrativas e o mapa.
+- Como a primeira consulta acontece por dentro (o exame, as opções, as etapas, as dúvidas respondidas) a ficha não diz: não descreva nem prometa (a avaliação desconta como promessa sem base), e nunca vire a frase de toda seção (na abertura, na clínica, nas dúvidas e no final). Fale dos fatos da ficha.
 - Nos seus textos, fale em agendar a avaliação ou a consulta sem dizer por onde: não escreva "pelo WhatsApp", "online" nem "pelo site" junto de agendar, e não escreva que o horário é confirmado pelo WhatsApp. O WhatsApp pode aparecer só para dúvidas.
 - cta: "Agendar avaliação" (é o botão que abre o agendamento).
 - Sem foto boa do consultório, o sistema usa imagens ilustrativas de um banco licenciado, sempre com o selo "Imagem ilustrativa" e nunca no lugar do dentista, da equipe ou do consultório.
@@ -149,13 +162,16 @@ ${doGuia('odontologia', 'Antes de escrever')}
 ${doGuia('odontologia', 'Textos (saúde')}
 
 ${doGuia('odontologia', 'Tamanhos:')}
+- O título da abertura marca, não só informa: o tipo de cuidado e o bairro já vão no rótulo (abertura.rotulo). Em vez de somar o serviço e o bairro, o título traz uma ideia desta clínica, tirada do conceito da direção, do nome ou do que as avaliações elogiam, numa frase que o dono reconheça como dele (sem promessa de resultado).
+- O rótulo da abertura não segue sempre a fórmula "Odontologia no <bairro>", que todo site repetiria: escreva com algo desta clínica (o bairro dito de outro jeito, o público, um fato da ficha).
+- Os títulos e os textos das seções não descrevem o desenho delas ("por área", "em abas", "nesta lista"): o sistema pode trocar o desenho para caber no conteúdo.
 
 Fotos (campo fotos.itens):
 - O uso de cada foto é um destes: "ambiente" (recepção, sala de espera, consultório, cadeira, equipamentos, fachada, detalhes), "sobre" (uma foto do consultório para a seção da clínica) ou "nao_usar".
 - "nao_usar" para fotos com rosto de pessoa (paciente, dentista ou equipe), boca, dentes de perto, procedimento, "antes e depois", raio-x, documentos e telas.
 - O site não repete foto: se duas fotos mostram a mesma cena, marque a pior como "nao_usar".
 
-Títulos das seções que o sistema monta (campo titulos_secoes): momentos (hoje "Para cada momento"), equipe (hoje "Quem atende"), agende (hoje "Sua primeira consulta") e faixa_agenda (a faixa estreita com os próximos horários). As mesmas regras dos outros títulos (nada de promessa, preço, "sem dor" nem frase pronta).
+Títulos das seções que o sistema monta (campo titulos_secoes), cada um sobre o que a seção mostra, numa frase completa e curta (até 8 palavras, sem dois-pontos e sem listar os assuntos): momentos (hoje "Para cada momento": situações comuns, cada uma com o primeiro passo), equipe (hoje "Quem atende": os profissionais), agende (hoje "Marque em três passos": como marcar pelo site; o título fala de marcar o horário, não do que acontece na consulta, como o exame ou o plano) e faixa_agenda (a faixa estreita com os próximos horários). As mesmas regras dos outros títulos (nada de promessa, preço, "sem dor" nem frase pronta).
 
 Plano de navegação (campo criativo.plano):
 - Seções e desenhos:
@@ -172,6 +188,7 @@ Plano de navegação (campo criativo.plano):
   - rodape: "escuro", "claro", "gigante" (com o nome em letra gigante) ou "colunas".
 - Primeira dobra: "ponta", "cartao" e "revista" pedem uma foto deitada forte; "colagem" pede 3 fotos boas. Sem foto boa do consultório, o sistema abre com uma imagem ilustrativa na composição pedida, ou escolha "tipografica".
 - Monte a ordem pela jornada deste paciente: o que ele precisa ver primeiro para confiar e agendar. A ordem da lista acima não é a ordem do site: parta da jornada da direção escolhida (no catálogo de direções) e ajuste aos dados desta clínica. Em geral, os tratamentos ficam entre as 3 primeiras seções, as dúvidas depois dos tratamentos e a localização perto do fim. faixa_agenda ajuda quando o agende fica longe do começo.
+- As dúvidas (perguntas) não repetem os assuntos de "Para cada momento", que o sistema já escreve: dor, receio de ir ao dentista, entender um tratamento, rotina corrida e a primeira consulta da criança. Pergunte sobre outras coisas que a ficha sugere (pagamento, convênio, estacionamento, quanto tempo leva, um tratamento citado nas avaliações). E não ponha as duas seções uma logo depois da outra.
 - O sistema confere: troca o desenho que não cabe no conteúdo e completa as seções que você não citar.
 - Os textos continuam nos mesmos campos: catalogo (tratamentos), sobre e beneficios (clinica), galeria (estrutura), perguntas (duvidas), localizacao e final. passos e formulario não aparecem neste site: deixe os textos deles vazios.`;
 
@@ -224,6 +241,8 @@ Tamanhos e conteúdo:
 - abertura.titulo: curto e específico, de 2 a 6 palavras, com algo desta pizzaria que a ficha ou as fotos mostram.
 - abertura.subtitulo: até 130 letras.
 - catalogo.itens: de 6 a 10 itens com nomes curtos (ex.: "Margherita", "Calabresa", "Quatro queijos", "Chocolate") e descrição de uma frase com os ingredientes comuns do sabor; categorias curtas, como "Salgadas", "Doces" e "Bebidas". Sem preço, sem tamanho (broto, média, grande) e sem número de fatias: o cardápio do site não mostra preço.
+- Os sabores que a ficha cita aparecem em no máximo 2 seções (por exemplo, a abertura e o cardápio); nas outras, fale de outra coisa desta pizzaria (o forno, a massa, o salão, um fato da ficha).
+- O pagamento (cartão, Pix) e as formas de receber (entrega, retirada, salão) o sistema já mostra na localização, na faixa do pedido e no pedido online: não os repita nos seus textos, nas listas e nas dúvidas.
 - passos: os 3 passos do pedido por este site (escolher no cardápio, montar a pizza do seu jeito e finalizar com entrega, retirada ou salão), sem prazo de entrega. passos.rotulo e passos.titulo dão nome à seção (ex.: "Como pedir").
 - formulario: rotulo, titulo e texto da seção do pedido online (o título aparece na seção; ex.: "Monte o seu pedido em poucos toques") e o texto do botão (ex.: "Fazer meu pedido"). Sem falar em WhatsApp.
 
@@ -238,7 +257,7 @@ Plano de navegação (campo criativo.plano):
 - Seções e desenhos:
   - cardapio (obrigatória; usa os textos de catalogo): "lista" (lista editorial), "cartoes" (cartões), "destaque" (um sabor em destaque e os outros ao lado: pede 3 ou mais), "abas" (os itens por categoria, uma por vez: pede 5 ou mais em 2 a 6 categorias), "carrossel" (cartões altos que rolam de lado: pede 4 ou mais), "mosaico" (blocos de tamanhos diferentes: pede 3 ou mais), "tabela" (linhas finas, como um cardápio impresso) ou "indice" (lista numerada em letra grande).
   - sobre (obrigatória; usa os textos de sobre e de beneficios): "lado" (texto e foto lado a lado), "faixa" (foto de ponta a ponta com o texto num cartão: pede uma boa foto deitada), "manifesto" (o texto em letra grande e os diferenciais numerados), "colagem" (fotos sobrepostas), "valores" (os diferenciais em destaque) ou "tipografico" (só texto, em letra grande).
-  - como (como pedir; usa os textos de passos): "numerado", "linha_tempo", "cartoes" ou "faixa".
+  - como (como pedir; usa os textos de passos): "numerado", "linha_tempo", "cartoes" ou "faixa". Só na pizzaria da reserva: com o pedido online, a seção pedido já mostra os passos e as etapas, e o sistema tira o "como pedir" (o passo a passo apareceria duas vezes).
   - galeria (as fotos da pizzaria: só com 3 ou mais fotos boas além da capa): "mosaico", "carrossel", "tira" ou "grade".
   - pedido (obrigatória; o pedido online: os passos, as etapas que o cliente acompanha e o botão do cardápio, com o título de formulario): "destaque" (o texto e as etapas lado a lado), "cartao" (tudo num cartão), "dividido" (o texto de um lado; os passos e as etapas do outro) ou "tipografico" (o título grande e os passos embaixo).
   - faixa_pedido (faixa estreita no meio da página, com entrega, retirada, o "Aberto agora" e o botão): "convite".
@@ -269,10 +288,12 @@ function trocar(texto, trocas, onde) {
 const REGRAS_FOTOS2 = `## Fotos reais da empresa
 - O site usa só fotos da própria empresa, cada uma uma vez só: as autorizadas pela empresa (você vê cada uma, e o pedido diz o que se vê nela) e as do Google (você não vê: só o tamanho, a orientação e quem publicou). Nada de imagem ilustrativa, foto de banco, foto gerada, desenho (de dente, tesoura, pizza ou outro) ou foto de pessoa que não é da empresa.
 - Onde faltar foto, nada fica no lugar dela: nem ilustração, nem ícone grande, nem quadro reservado. A seção é desenhada só com tipografia, cor, filetes e espaço; ícones só pequenos, em botões e contatos. Não é preciso uma foto para cada serviço ou produto: com 3 fotos boas, use as 3 onde elas mais valem (a melhor na primeira dobra), e o resto da página vive da tipografia.
+- Os tratamentos, os serviços e os itens do cardápio não têm foto: na seção deles, escolha um desenho feito para texto ("lista", "tabela", "indice", "abas" ou "destaque"). "cartoes", "mosaico" e "carrossel" pedem uma foto em cada item e, sem ela, viram caixas de texto iguais lado a lado (o sistema troca).
 - O sistema põe cada foto no lugar dela pela função que a empresa deu (o pedido diz qual): a capa na primeira dobra, a equipe no Sobre, a fachada na localização e o logotipo só nas cores, nunca como foto.
 - Texto por cima de foto só numa foto autorizada com um lado calmo: a primeira dobra "ponta", "cartao", "revista" ou "assimetrica", a seção com a foto de ponta a ponta e o texto num cartão ("faixa") e o final "foto" ou "cartao". Nunca sobre uma foto do Google: com a capa do Google, escolha uma primeira dobra com a foto ao lado do texto ("dividida", "moldura", "arco", "editorial", "panoramica", "letreiro" ou "colagem"). O sistema troca o desenho que não cabe.
 - Localização: no lugar do mapa desenhado, a foto da fachada autorizada; sem ela, o endereço em destaque e o botão que abre o mapa do Google.
 - O texto de uma seção com foto fala só do que se vê nas fotos autorizadas dela e dos fatos da ficha. Não invente serviços, características, equipamentos, prêmios ou benefícios a partir de uma foto, e não diga quem são as pessoas das fotos.
+- Os títulos e os textos não falam do Google nem do Google Maps (por exemplo, "O consultório no Google Maps"): cada foto do Google já traz o crédito dela. Na galeria, o título fala do lugar ou do que a empresa faz.
 - Com as cores do logotipo no pedido, a paleta parte delas: cor_marca é a cor mais forte do logotipo (o sistema confere o contraste e ajusta o tom quando precisa).`;
 const SISTEMA_V3_FOTOS2 = `${trocar(SISTEMA_V3, [
   ['(a melhor foto da empresa, uma imagem ilustrativa onde o nicho tem, ou a composição tipográfica, que ganha uma ilustração do ramo e os grafismos da direção) e de um título com algo desta empresa. Nunca uma abertura só com texto e cartõezinhos.',
@@ -285,6 +306,8 @@ const SISTEMA_V3_FOTOS2 = `${trocar(SISTEMA_V3, [
 const GUIAS_V3_FOTOS2 = {
   odontologia: trocar(GUIA_ODONTOLOGIA, [
     ['o texto educativo de cada tratamento, as imagens ilustrativas e o mapa.', 'o texto educativo de cada tratamento e a localização.'],
+    // Com as peças 3, os próximos horários aparecem só na abertura: a faixa convida a agendar, sem a lista
+    ['faixa_agenda (a faixa estreita com os próximos horários)', 'faixa_agenda (a faixa estreita que convida a agendar pelo site; ela não mostra horários, então o título não fala em horários livres)'],
     ['- Sem foto boa do consultório, o sistema usa imagens ilustrativas de um banco licenciado, sempre com o selo "Imagem ilustrativa" e nunca no lugar do dentista, da equipe ou do consultório.',
       '- O site usa só as fotos do próprio consultório: nenhuma imagem ilustrativa nem foto de banco. Sem foto, a seção fica só com tipografia e cor: nada desenhado no lugar da foto (os momentos e os tratamentos ficam com o texto, numerados quando são passos).'],
     ['o selo "Imagem ilustrativa" em toda imagem do banco', 'só fotos da própria clínica, sem imagem de banco'],
@@ -393,6 +416,12 @@ function titulosDasSecoes(bruto, lead, nicho) {
     if (!livres.includes(secao) || !titulo || titulos[secao]) continue;
     let motivo = '';
     if (titulo.length > LIM.titulo) motivo = 'longo';
+    // Frase completa e curta (a quarta clínica da terceira rodada: "Dente incomodando, receio ou agenda apertada:
+    // começar na Buriti" soava incompleto e ocupava 4 linhas)
+    else if (/:/.test(titulo) || titulo.split(' ').length > 9) motivo = 'dois-pontos ou palavras demais';
+    // O agendamento mostra como marcar, não a consulta por dentro ("Sua primeira consulta, do exame ao plano" não
+    // combinava com os passos de escolher o horário e receber a confirmação)
+    else if (nicho === 'odontologia' && secao === 'agende' && /\b(exame|examin\w*|plano|diagn[óo]stic\w*|tratamentos?)\b/i.test(titulo)) motivo = 'fala da consulta, não de marcar';
     else if (pj.regraQuebrada(titulo)) motivo = 'fala de avaliação ou de horário';
     else if (/https?:|www\.|\d{4,}|r\$/i.test(titulo) || regras.contaEmojis(titulo) > 0) motivo = 'link, número ou emoji';
     else if (nicho === 'odontologia' && (pj.regrasOdontoQuebradas(titulo).length || pj.chavoesOdonto(titulo).length)) motivo = 'regra do CFO ou frase pronta';

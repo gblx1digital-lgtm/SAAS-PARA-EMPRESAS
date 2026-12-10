@@ -1,0 +1,357 @@
+/*
+ * As peças revistas pela avaliação de verdade com a IA (dna.pecas 3: src/site/criativo/tokens.js comPecas3). Vale só nos
+ * sites com a marca (os montados com as fotos reais a partir desta mudança e os que voltam para o robô pela mudança da
+ * composição da primeira dobra). Os sites feitos antes ficam como estavam.
+ * - Abertura editorial no computador: os botões ficam embaixo do texto, junto do título, e o quadro dos próximos horários
+ *   do outro lado, logo abaixo do título (a avaliação achou os botões soltos à direita, longe do título, com um vazio ao
+ *   lado do quadro; depois, o quadro solto embaixo e a foto fora da primeira tela);
+ * - títulos longos das seções no celular (c-h2-longo: src/site/criativo/comum.js marcarTitulosLongos) um pouco menores,
+ *   para não ocuparem 5 linhas;
+ * - os botões da localização no celular na largura toda (empilhados, cada um do tamanho do texto, pareciam desalinhados);
+ * - o tratamento em destaque sem foto (odontologia) numa faixa larga no computador, com os outros em duas colunas
+ *   embaixo, como na barbearia e na pizzaria (o principal ficava numa coluna curta ao lado da lista comprida, com um vão
+ *   embaixo dele). Com as peças 3, a oferta sem foto nos itens não usa cartões, mosaico nem carrossel
+ *   (src/site/criativo/comum.js ofertaPedeFoto);
+ * - a revelação ao rolar mais rápida: a opacidade chega em 0,3 s e os atrasos entre os itens de uma lista caem pela
+ *   metade; o movimento continua no ritmo da direção (no celular lento, os blocos levavam perto de 0,8 s para aparecer
+ *   depois de entrar na tela, e a avaliação viu o espaço vazio antes do conteúdo);
+ * - o número da seção também na clínica (ou no Sobre) e no agendamento (c-num-solto), com o estilo dos outros números;
+ * - o respiro entre o título e o parágrafo da clínica e entre o texto e os botões do agendamento (encostavam);
+ * - o parágrafo longo em letra grande (c-sobre-longo) com a letra de texto no celular (ocupava 11 linhas);
+ * - a equipe com 2 pessoas na largura toda no computador (sobrava um terço vazio à direita);
+ * - no celular, o arranjo "meio" com o texto e os botões antes da foto (a foto entre o título e o botão cortava a
+ *   leitura e empurrava o botão para baixo); no tablet, a foto da abertura mais baixa (o título ficava abaixo da metade
+ *   da tela).
+ * Este arquivo entra depois do CSS das fotos reais e da composição (src/site/criativo/tokens.js), antes do celular que a
+ * correção automática ajusta e do CSS da IA.
+ */
+/* (html.js.v3: um pouco mais forte que a regra do motor; o movimento nenhum, a foto que se revela e o movimento
+   reduzido continuam com as regras deles, mais fortes) */
+html.js.v3 .rv { transition: opacity .18s cubic-bezier(.2, .6, .3, 1), transform var(--c-dur) var(--c-mov); }
+html.js.v3 .rv-d2 { transition-delay: .03s; }
+html.js.v3 .rv-d3 { transition-delay: .06s; }
+html.js.v3 .rv-d4 { transition-delay: .09s; }
+html.js.v3 .rv-d5 { transition-delay: .12s; }
+@media (min-width: 960px) {
+  /* a linha dos botões fica com a sobra da altura do quadro dos horários: o texto e os botões ficam juntos */
+  html.v3 .c-dobra-txt-ed { grid-template-rows: auto auto auto 1fr auto; }
+  html.v3 .c-dobra-txt-ed > .c-dobra-acoes { grid-column: 1; grid-row: 4; align-self: start; justify-content: flex-start; margin-top: 28px; }
+  html.v3 .c-dobra-txt-ed > .hero-sub { grid-row: 3; align-self: start; }
+  /* (com a força da regra das fotos reais para o quadro no bloco do texto: src/site/criativo-fotos.css) */
+  html.v3 .c-dobra .c-dobra-txt-ed > .c-mini { grid-column: 2; grid-row: 3 / span 3; align-self: start; justify-self: end; width: 100%; max-width: 380px; margin: 4px 0 0; }
+  /* (a segunda rodada: o quadro ficava solto, longe do título, e a foto caía para fora da primeira tela) o quadro logo
+     abaixo do título, o título um pouco menor e menos espaço em cima e antes da foto */
+  html.v3 .c-dobra--editorial { padding-top: clamp(32px, 3.5vw, 56px); }
+  html.v3 .c-dobra-txt-ed .hero-tit:not(.h-longo):not(.h-extra) { font-size: calc(clamp(2.6rem, 1.5rem + 4.2vw, 5.6rem) * var(--c-tit-escala)); }
+  html.v3 .c-dobra-ed-foto { margin-top: 32px; }
+  html.v3 .c-dobra-txt-ed > .od-selos { grid-row: 5; }
+  html.v3 .c-dobra-txt-ed:has(> .c-mini) > .od-selos { grid-column: 1; align-self: start; }
+  /* (a terceira rodada: um vazio à direita do título, acima do quadro, e a foto quase fora da primeira tela) com o
+     quadro dos horários, o título fica na primeira coluna e o quadro no alto da segunda, ao lado dele: o texto e os
+     botões vêm embaixo do título, e a foto sobe */
+  html.v3 .c-dobra-txt-ed:has(> .c-mini) { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); column-gap: clamp(40px, 5vw, 80px); }
+  html.v3 .c-dobra-txt-ed:has(> .c-mini) > .hero-tit { grid-column: 1; grid-row: 2; max-width: none; }
+  html.v3 .c-dobra .c-dobra-txt-ed:has(> .c-mini) > .c-mini { grid-row: 2 / span 3; margin-top: 10px; }
+  /* (a quarta rodada, para 10 no impacto: "a foto começa em 600 px e só mostra uma faixa no pé da primeira tela") com o
+     quadro ao lado, o título um pouco menor e menos espaço antes da foto: mais foto na primeira tela */
+  html.v3 .c-dobra-txt-ed:has(> .c-mini) > .hero-tit:not(.h-longo):not(.h-extra) { font-size: calc(clamp(2.6rem, 1.4rem + 3.4vw, 4.6rem) * var(--c-tit-escala)); }
+  html.v3 .c-dobra-txt-ed:has(> .c-mini) > .hero-tit:is(.h-longo, .h-extra) { font-size: calc(clamp(2.1rem, 1.2rem + 3vw, 4rem) * var(--c-tit-escala)); }
+  html.v3 .c-dobra--editorial:has(.c-dobra-txt-ed > .c-mini) { padding-top: clamp(28px, 2.8vw, 44px); }
+  html.v3 .c-dobra-txt-ed:has(> .c-mini) + .c-dobra-ed-foto { margin-top: 24px; }
+}
+@media (max-width: 599px) {
+  /* Os botões empilhados da localização na largura toda (cada um do tamanho do texto parecia desalinhado) */
+  html.v3 #contato .acoes > .btn { flex: 1 1 100%; justify-content: center; }
+  html.v3 .c-h2.c-h2-longo { font-size: calc(clamp(1.5rem, 1.12rem + 2vw, 1.75rem) * var(--c-tit-escala)); }
+  html.v3.st-gigante .c-cab .c-h2.c-h2-longo { font-size: calc(clamp(1.75rem, 1.25rem + 2.6vw, 2.05rem) * var(--c-tit-escala)); }
+}
+/* O tratamento em destaque sem foto: o principal numa faixa larga (o texto de um lado, as ações do outro) e os outros
+   tratamentos em duas colunas embaixo; o último sozinho na linha ocupa as duas */
+@media (min-width: 960px) {
+  html.v3.nicho-odontologia .c-ofd:has(> .c-ofd-principal:not(.com-foto)) { grid-template-columns: minmax(0, 1fr); }
+  html.v3.nicho-odontologia .c-ofd-principal:not(.com-foto) .c-ofd-corpo { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: clamp(24px, 3vw, 48px); align-items: center; }
+  html.v3.nicho-odontologia .c-ofd-principal:not(.com-foto) .c-ofd-corpo > :not(.od-trat-acoes) { grid-column: 1; }
+  html.v3.nicho-odontologia .c-ofd-principal:not(.com-foto) .c-ofd-corpo > .od-trat-acoes { grid-column: 2; grid-row: 1 / span 4; margin: 0; }
+  html.v3.nicho-odontologia .c-ofd:has(> .c-ofd-principal:not(.com-foto)) > .c-ofd-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(36px, 4vw, 72px); border-top: 0; }
+  html.v3.nicho-odontologia .c-ofd:has(> .c-ofd-principal:not(.com-foto)) > .c-ofd-lista > .c-ofd-item:nth-child(-n + 2) { border-top: 1px solid var(--t-linha); }
+  html.v3.nicho-odontologia .c-ofd:has(> .c-ofd-principal:not(.com-foto)) > .c-ofd-lista > .c-ofd-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  html.v3.nicho-odontologia .c-ofd:has(> .c-ofd-principal:not(.com-foto)) > .c-ofd-lista > .c-ofd-item:last-child:nth-child(odd) > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: clamp(24px, 3vw, 48px); align-items: center; }
+  html.v3.nicho-odontologia .c-ofd:has(> .c-ofd-principal:not(.com-foto)) > .c-ofd-lista > .c-ofd-item:last-child:nth-child(odd) > div > :not(.od-trat-acoes) { grid-column: 1; }
+  html.v3.nicho-odontologia .c-ofd:has(> .c-ofd-principal:not(.com-foto)) > .c-ofd-lista > .c-ofd-item:last-child:nth-child(odd) > div > .od-trat-acoes { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+}
+/* O número da seção solto (o título da clínica e o do agendamento não são o comum): o mesmo estilo dos outros */
+html.v3 .c-num-solto { display: none; }
+html.v3.st-numerado .c-num-solto, html.v3.el-numerais .c-num-solto { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; font: var(--c-tit-peso) clamp(1rem, .9rem + .4vw, 1.25rem)/1 var(--c-f-tit); color: var(--t-acento); }
+html.v3.st-numerado .c-num-solto::after { content: ""; flex: 0 0 56px; height: 1px; background: currentColor; }
+html.v3.el-numerais:not(.st-numerado) .c-num-solto { font-size: clamp(2.6rem, 2rem + 2.6vw, 4.4rem); opacity: .9; margin-bottom: 6px; }
+/* O respiro: o título e o parágrafo da clínica; o texto e os botões do agendamento */
+html.v3 .c-h2 + .c-sobre-p { margin-top: 18px; }
+html.v3 .c-conv-div-a > .acoes, html.v3 .c-conv-txt + .acoes { margin-top: 28px; }
+/* A equipe com 2 pessoas: as duas colunas na largura toda no computador */
+@media (min-width: 960px) {
+  html.v3 .c-eq-retratos.n2 { max-width: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 599px) {
+  /* O parágrafo longo em letra grande: no celular, a letra de texto, um pouco maior */
+  html.v3 .c-sobre-grande.c-sobre-longo { font: 400 1.125rem/1.6 var(--c-f-txt); letter-spacing: 0; }
+  /* O arranjo "meio": o rótulo, o título, o texto e os botões; depois a foto e os horários */
+  html.v3.dc-meio .c-dobra .c-dobra-sub { order: 3; }
+  html.v3.dc-meio .c-dobra .c-dobra-acoes { order: 4; }
+  html.v3.dc-meio :is(.c-dobra-grade > .c-dobra-foto, .c-dobra-mold > .c-moldura, .c-arco > .c-foto, .c-dobra-ed-foto > .c-foto, .c-dobra-pan > .c-foto, .c-dobra-let > .c-dobra-foto) { order: 5; margin: 24px 0 0; }
+}
+/* No tablet, a foto da abertura mais baixa: o título começa na metade de cima da tela */
+@media (min-width: 600px) and (max-width: 959px) {
+  html.v3 :is(.c-dobra--dividida .c-dobra-foto, .c-moldura .c-foto, .c-dobra-ass .c-dobra-foto, .c-dobra-let > .c-dobra-foto, .c-dobra-ed-foto > .c-foto, .c-dobra-pan > .c-foto) { max-height: 30svh; }
+}
+/* A localização dividida sem a foto da fachada: os horários embaixo do cartão do endereço, na coluna dele (o cartão
+   esticado até a altura das informações virava um retângulo vazio) */
+@media (min-width: 960px) {
+  html.v3 .c-local-div.c-local-lado-horas { align-items: start; }
+  html.v3 .c-local-lado-horas > .c-local-col { display: grid; gap: 28px; align-content: start; }
+  html.v3 .c-local-lado-horas > .c-local-col > .c-mapa { min-height: 260px; }
+}
+html.v3 .c-local-lado-horas > .c-local-col { display: grid; gap: 24px; }
+/* A equipe de 2 nas placas também na largura toda no computador */
+@media (min-width: 960px) {
+  html.v3 .c-eq-placas.n2 { max-width: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* A lista e o índice de tratamentos (serviços, cardápio) sem foto no computador: na largura toda (a avaliação viu metade
+   da tela vazia por várias telas). A lista em duas colunas; o índice com o nome grande de um lado e o texto e as ações
+   do outro */
+@media (min-width: 960px) {
+  html.v3 .c-ofl:not(:has(.c-ofl-foto, .c-ofl-ico)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(40px, 5vw, 80px); border-top: 0; }
+  html.v3 .c-ofl:not(:has(.c-ofl-foto, .c-ofl-ico)) > .c-ofl-item { grid-template-columns: 64px minmax(0, 1fr); }
+  html.v3 .c-ofl:not(:has(.c-ofl-foto, .c-ofl-ico)) > .c-ofl-item:nth-child(-n + 2) { border-top: 1px solid var(--t-linha); }
+  html.v3 .c-ofi:not(.com-visor) .c-ofi-item { grid-template-columns: 52px minmax(0, 1.15fr) minmax(0, 1fr); column-gap: clamp(24px, 3vw, 48px); row-gap: 6px; align-items: center; }
+  html.v3 .c-ofi:not(.com-visor) .c-ofi-corpo { display: contents; }
+  html.v3 .c-ofi:not(.com-visor) .c-ofi-n { grid-row: 1 / span 2; align-self: center; padding-top: 0; }
+  html.v3 .c-ofi:not(.com-visor) .c-ofi-corpo > .c-item-tit { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+  html.v3 .c-ofi:not(.com-visor) .c-ofi-corpo > :not(.c-item-tit) { grid-column: 3; margin-top: 0; }
+}
+/* A abertura panorâmica no computador (a avaliação: o título flutuava num vazio e a foto ficava abaixo da primeira
+   tela): o título no alto, ao lado do texto; sem os selos (o bairro já está no rótulo e o agendamento no botão) quando o
+   quadro dos horários vai no bloco do texto; menos espaço em cima e antes da foto */
+@media (min-width: 960px) {
+  html.v3 .c-dobra--panoramica { padding-top: clamp(32px, 3.5vw, 56px); }
+  html.v3 .c-dobra-txt-pan { align-items: start; }
+  html.v3 .c-dobra-txt-pan > .hero-tit { grid-row: 2 / span 4; align-self: start; }
+  html.v3 .c-dobra-txt-pan:has(> .c-mini) > .od-selos { display: none; }
+  html.v3 .c-dobra-pan { margin-top: 32px; }
+}
+/* As aberturas das seções num ritmo só: o número pequeno com o fio em todas, em todas as larguras. Os numerais grandes
+   em todas as seções pareciam marcadores repetidos, e dois ritmos (um por fundo) pareciam alternar sem critério (a
+   avaliação de verdade). O resto do cabeçalho segue a direção (o título lateral, centralizado...) em todas as seções */
+html.v3.el-numerais:not(.st-numerado) .c-sec :is(.c-cab > .c-num, .c-num-solto) { font-size: clamp(1rem, .9rem + .4vw, 1.25rem); opacity: 1; margin-bottom: 18px; }
+html.v3.el-numerais:not(.st-numerado) .c-sec :is(.c-cab > .c-num, .c-num-solto)::after { content: ""; flex: 0 0 56px; height: 1px; background: currentColor; }
+/* A galeria larga (a faixa e o mosaico) na largura das outras seções: no computador, ela começava na margem de 32 px e
+   as outras em 122 px (a avaliação viu o acabamento inconsistente) */
+html.v3 .c-wrap-larga { max-width: var(--c-largura); }
+/* A galeria em faixa no celular: a foto seguinte aparece pela metade, um convite claro para deslizar (a avaliação viu
+   uma "fatia estreita" de foto na borda) */
+@media (max-width: 959px) {
+  html.v3 .c-gal-tira .c-gal-item { flex-basis: calc((100% - 12px) * .62); }
+}
+/* O gesto da abertura: o elemento gráfico da direção também na primeira dobra com foto (a avaliação de verdade: "a
+   abertura não tem um gesto visual próprio"; os fios e os traços apareciam só nas seções). Linhas: o bloco do texto abre
+   com o fio do alto, como as aberturas das seções, e o rótulo com um traço. Diagonais: o traço inclinado dos rótulos */
+html.v3.el-linhas .c-dobra:not(.hero-imersiva):not(.c-dobra--tipografica) .c-dobra-txt { padding-top: 22px; border-top: 1px solid var(--t-linha); }
+html.v3:is(.el-linhas, .el-diagonais) .c-dobra .c-dobra-rot { display: flex; align-items: center; gap: 12px; }
+html.v3.el-linhas .c-dobra .c-dobra-rot::before { content: ""; flex: 0 0 24px; height: 1px; background: currentColor; }
+html.v3.el-diagonais:not(.el-linhas) .c-dobra .c-dobra-rot::before { content: ""; flex: 0 0 16px; height: 2px; background: currentColor; transform: rotate(-45deg); }
+@media (min-width: 960px) {
+  html.v3.el-linhas .c-dobra .c-dobra-rot::before { flex-basis: 40px; }
+}
+/* O tom da abertura com foto (dna.dobra_tom: a cor da marca ou o escuro da paleta; src/site/criativo/composicao.js). As
+   peças do texto e do quadro dos horários seguem as cores do tom: as cores fixas que o estilo da IA der a elas dão lugar
+   às do tom (a IA escreve o estilo pensando no fundo claro: um rótulo na cor da marca sumia sobre a própria cor) */
+html.v3 .c-dobra:is(.t-cor, .t-escuro) .c-dobra-rot { color: var(--t-destaque) !important; }
+html.v3 .c-dobra:is(.t-cor, .t-escuro) .c-dobra-tit { color: var(--t-tinta) !important; }
+html.v3 .c-dobra:is(.t-cor, .t-escuro) .c-dobra-tit em { color: var(--t-destaque) !important; }
+html.v3 .c-dobra:is(.t-cor, .t-escuro) .c-dobra-sub, html.v3 .c-dobra:is(.t-cor, .t-escuro) .od-mini-sub { color: var(--t-tinta2) !important; }
+html.v3 .c-dobra:is(.t-cor, .t-escuro) :is(.od-selos li, .od-selos .ico) { color: var(--t-tinta2) !important; }
+html.v3 .c-dobra:is(.t-cor, .t-escuro) :is(.od-mini-tit, .od-mini-horas a:not(:hover)) { color: var(--t-tinta) !important; }
+html.v3 .c-dobra:is(.t-cor, .t-escuro) .od-mini-todos { color: var(--t-destaque) !important; }
+/* Na cor da marca, o quadro dos horários no claro da página, como sobre a foto: no tom dele, o título ficava abaixo do
+   contraste mínimo (o fundo do quadro é a própria cor um pouco mais clara) */
+html.v3 .c-dobra.t-cor .c-mini { --t-fundo: var(--c-fundo); --t-tinta: var(--c-tinta); --t-tinta2: var(--c-tinta2); --t-suave: var(--c-suave); --t-linha: var(--c-linha);
+  --t-btn: var(--c-marca); --t-sobre-btn: var(--c-sobre-marca); --t-destaque: var(--c-marca-texto); --t-acento: var(--c-acento-texto); --t-cartao: var(--c-superficie); }
+/* A moldura no computador com menos respiro no alto, como a editorial e a panorâmica: com o cabeçalho centralizado e o
+   quadro dos horários no texto, a foto passava da primeira tela */
+@media (min-width: 960px) {
+  html.v3 .c-dobra--moldura { padding-top: clamp(32px, 3.5vw, 56px); }
+}
+/* No celular, o fio da numeração mais curto e menos espaço embaixo dela */
+@media (max-width: 599px) {
+  html.v3.el-numerais:not(.st-numerado) .c-sec :is(.c-cab > .c-num, .c-num-solto) { margin-bottom: 14px; }
+  html.v3.el-numerais:not(.st-numerado) .c-sec :is(.c-cab > .c-num, .c-num-solto)::after { flex-basis: 40px; }
+}
+/* O arco no tablet em duas colunas, como no computador: o arco em pé ao lado do texto. Empilhado, ele virava "um arco
+   pequeno acima do texto, com um grande círculo decorativo vazio à direita" (a terceira rodada). Até 959 px, sem o
+   círculo decorativo (ele só aparecia como uma mancha vazia ao lado da foto) */
+@media (min-width: 600px) and (max-width: 959px) {
+  html.v3 .c-dobra-arco { grid-template-columns: minmax(0, 1fr) minmax(0, .82fr); column-gap: 32px; align-items: center; }
+  html.v3 .c-dobra-arco > .c-arco { display: block; width: 100%; order: 2; }
+  html.v3 .c-arco > .c-foto { width: 100%; aspect-ratio: 4 / 5; max-height: 60svh; }
+  html.v3.dl-esquerda .c-dobra-arco { grid-template-columns: minmax(0, .82fr) minmax(0, 1fr); }
+  html.v3.dl-esquerda .c-dobra-arco > .c-arco { order: -1; }
+}
+@media (max-width: 959px) {
+  html.v3 .c-deco-arco { display: none; }
+}
+/* O menu aberto no celular com respiro abaixo do cabeçalho: a lista começava na altura do cabeçalho sem contar a faixa
+   da demonstração em cima dele (e a margem do cabeçalho flutuante), e o primeiro item ficava colado no logo */
+@media (max-width: 959px) {
+  html.v3.demo .c-nav { padding-top: calc(var(--topo-h) + 34px + 32px); }
+  html.v3.demo.cab-flutuante .c-nav { padding-top: calc(var(--topo-h) + 34px + 11px + 32px); }
+  html.v3.oficial.cab-flutuante .c-nav { padding-top: calc(var(--topo-h) + 11px + 32px); }
+}
+/* Os botões secundários na cor da marca: o fundo e o contorno saíam da cor do texto, um cinza frio que destoava da
+   paleta (a quarta rodada, para 10 na identidade: "um tom creme ou verde-claro da própria paleta") */
+html.v3 .btn-linha { border-color: color-mix(in srgb, var(--t-btn, var(--c-marca)) 45%, transparent); }
+html.v3 .btn-linha:hover { border-color: var(--t-btn, var(--c-marca)); background-color: color-mix(in srgb, var(--t-btn, var(--c-marca)) 8%, transparent); }
+html.v3.bp-solido .btn-linha { border-color: transparent; background-color: color-mix(in srgb, var(--t-btn, var(--c-marca)) 12%, transparent); }
+html.v3.bp-solido .btn-linha:hover { background-color: color-mix(in srgb, var(--t-btn, var(--c-marca)) 20%, transparent); }
+/* O rótulo da abertura numa linha no celular estreito (em 360 px, "CLÍNICA ODONTOLÓGICA DA SAVASSI" quebrava em duas) */
+@media (max-width: 420px) {
+  html.v3:not(.det-manual) .c-dobra .c-dobra-rot { font-size: .72rem; letter-spacing: .07em; }
+  html.v3.el-linhas .c-dobra .c-dobra-rot::before { flex-basis: 16px; }
+}
+/* No tablet, o quadro dos horários na largura toda, deitado (o título à esquerda, os horários no meio e o "ver todos" à
+   direita): em pé, ele deixava a metade direita da abertura vazia (a quarta rodada, para 10 no impacto). O arco e a
+   colagem têm as duas colunas deles */
+@media (min-width: 600px) and (max-width: 959px) {
+  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini:not(.od-mini-servicos) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: 24px; row-gap: 10px; width: 100%; max-width: none; }
+  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini:not(.od-mini-servicos) .od-mini-tit { grid-column: 1; grid-row: 1; margin: 0; }
+  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini:not(.od-mini-servicos) .od-mini-sub { grid-column: 1; grid-row: 2; margin: 0; }
+  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini:not(.od-mini-servicos) .od-mini-horas { grid-column: 2; grid-row: 1; flex-wrap: nowrap; justify-content: flex-end; margin: 0; }
+  html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini:not(.od-mini-servicos) .od-mini-todos { grid-column: 2; grid-row: 2; justify-self: end; }
+}
+/* Os tratamentos, serviços e sabores de verdade (da ficha) em destaque diante dos de exemplo: com o mesmo peso, os reais
+   se perdiam entre os exemplos (a quarta rodada, para 10 na personalização). Só nas listas que misturam os dois */
+html.v3 .c-oferta:has(.etq-ex) .c-item-tit:not(:has(.etq-ex)) { color: var(--t-destaque); }
+html.v3 .c-oferta:has(.etq-ex) .c-item-tit:has(.etq-ex) { color: var(--t-tinta2); }
+/* A colagem (a quarta clínica da terceira rodada: no celular, ela empurrava o título para o meio da tela e os créditos
+   das fotos menores apareciam cortados; no tablet, ocupava mais da metade da altura; no computador, a terceira foto
+   passava da borda da primeira tela). No celular, o rótulo, o título, o texto e os botões antes, e a colagem depois,
+   quadrada: as fotos menores com altura para o crédito inteiro, em duas linhas. No tablet, o texto e a colagem lado a
+   lado, como no computador. No computador, o texto e a colagem alinhados pelo alto (com o texto longo, a colagem não
+   desce além da primeira tela; com o curto, o texto não fica solto no meio) e a abertura com menos respiro em cima. Com o quadro dos horários na colagem (a capa autorizada), o
+   celular e o tablet ficam como eram */
+@media (max-width: 599px) {
+  html.v3 .c-dobra--colagem:not(:has(.c-colagem > .c-mini)) { padding-top: 28px; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) { gap: 0; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) > .c-dobra-txt { display: contents; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) .c-dobra-rot { order: 1; margin: 0 0 14px; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) .c-dobra-tit { order: 2; margin: 0 0 20px; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) .c-dobra-sub { order: 3; margin: 0 0 22px; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) .c-dobra-acoes { order: 4; margin: 0; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) > .c-colagem { order: 5; margin: 28px 0 0; aspect-ratio: 1 / 1; max-height: none; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) .c-dobra-txt > .c-mini { order: 6; margin: 28px 0 0; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) .c-dobra-txt > :not(.c-dobra-rot, .c-dobra-tit, .c-dobra-sub, .c-dobra-acoes, .c-mini) { order: 7; }
+}
+@media (min-width: 600px) and (max-width: 959px) {
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) { grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); column-gap: 32px; align-items: center; }
+  html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) > .c-colagem { order: 2; aspect-ratio: 1 / 1; max-width: none; max-height: none; }
+  html.v3.dl-esquerda .c-dobra-col:not(:has(> .c-colagem > .c-mini)) { grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); }
+  html.v3.dl-esquerda .c-dobra-col:not(:has(> .c-colagem > .c-mini)) > .c-colagem { order: -1; }
+}
+@media (min-width: 960px) {
+  html.v3 .c-dobra--colagem { padding-block: clamp(32px, 4vw, 64px); }
+  html.v3 .c-dobra-col { align-items: start; min-height: 0; }
+}
+/* O agendamento em destaque sem os horários (peças 3: os horários só na abertura): no computador, o texto e os botões de
+   um lado e os passos do outro, num quadro (a quarta clínica da terceira rodada: "todo o conteúdo fica na metade
+   esquerda e a direita fica vazia"). Os passos em quadro também no celular */
+html.v3 .c-conv-grade.so-texto .c-conv-passos { gap: 0; padding: 4px clamp(20px, 3vw, 36px); border: 1px solid var(--t-linha); border-radius: var(--c-raio); background: color-mix(in srgb, var(--t-tinta) 5%, transparent); }
+html.v3 .c-conv-grade.so-texto .c-conv-passos li { padding: 18px 0; }
+html.v3 .c-conv-grade.so-texto .c-conv-passos li + li { border-top: 1px solid var(--t-linha); }
+@media (min-width: 960px) {
+  html.v3 .c-conv-grade.so-texto > .c-conv-corpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(5, auto) 1fr; column-gap: clamp(48px, 6vw, 96px); align-items: start; }
+  html.v3 .c-conv-grade.so-texto > .c-conv-corpo > * { grid-column: 1; }
+  html.v3 .c-conv-grade.so-texto > .c-conv-corpo > .c-conv-passos { grid-column: 2; grid-row: 1 / -1; align-self: center; margin: 0; }
+  html.v3 .c-conv-grade.so-texto > .c-conv-corpo > .acoes { margin-top: 32px; }
+}
+/* A localização sem a foto da fachada (a quarta clínica da terceira rodada: o cartão do mapa ocupava dois terços ou a
+   largura toda, numa caixa alta, só com o endereço e o botão). Em cartão: os horários embaixo do cartão do mapa, na
+   coluna dele (como na dividida). Em cartão, dividida, de ponta a ponta e compacta: o cartão do mapa numa faixa baixa,
+   o lugar de um lado e o botão do outro */
+@media (min-width: 960px) {
+  html.v3 .c-local-cartao.c-local-lado-horas { align-items: start; }
+  html.v3 :is(.c-local-ponta, .c-local-comp).c-local-sem > .c-mapa, html.v3 .c-local-lado-horas > .c-local-col > .c-mapa.c-mapa { min-height: 0; }
+  html.v3 :is(.c-local-ponta.c-local-sem, .c-local-comp.c-local-sem, .c-local-lado-horas) .c-mapa-ph { flex-direction: row; justify-content: space-between; gap: 28px; padding: 24px clamp(24px, 2.6vw, 36px); }
+  html.v3 :is(.c-local-ponta.c-local-sem, .c-local-comp.c-local-sem, .c-local-lado-horas) .c-mapa-end { flex: 1 1 auto; min-width: 0; flex-direction: row; justify-content: flex-start; gap: 16px; text-align: left; }
+  html.v3 :is(.c-local-ponta.c-local-sem, .c-local-comp.c-local-sem, .c-local-lado-horas) .c-mapa-end-ico { flex: none; width: 48px; height: 48px; }
+  html.v3 :is(.c-local-ponta.c-local-sem, .c-local-comp.c-local-sem, .c-local-lado-horas) .c-mapa-end p { max-width: 46ch; font-size: clamp(1rem, .92rem + .3vw, 1.15rem); text-wrap: pretty; }
+  html.v3 :is(.c-local-ponta.c-local-sem, .c-local-comp.c-local-sem, .c-local-lado-horas) .c-mapa-acao { flex: 0 1 auto; width: auto; max-width: 320px; justify-content: flex-end; text-align: right; }
+}
+/* Nas seções na cor da marca, o botão secundário só com o contorno, sem fundo: o fundo claro por baixo do texto tirava
+   o contraste (a quarta rodada, para 10 na identidade: "Chamar no WhatsApp" e "Como chegar" em 3,3 a 3,8:1 sobre o
+   terracota). Sem fundo, o texto fica no contraste do texto da seção, que a paleta garante */
+html.v3 .t-cor .btn-linha, html.v3.bp-solido .t-cor .btn-linha { background-color: transparent; border-color: color-mix(in srgb, var(--t-tinta) 72%, transparent); color: var(--t-tinta); }
+html.v3 .t-cor .btn-linha:hover, html.v3.bp-solido .t-cor .btn-linha:hover { background-color: transparent; border-color: var(--t-tinta); }
+/* Pelo mesmo motivo, os cartões nas seções na cor da marca só com o contorno: o fundo deles, mais claro que o da seção,
+   deixava o texto dos cartões abaixo de 4,5:1 ("Agendar com ..." na equipe, em 3,9:1) */
+html.v3 :is(.c-sec, .c-dobra).t-cor { --t-cartao: transparent; }
+/* A equipe em cartões deitados com 3 pessoas: no computador, três colunas (eram 2 + 1, com a vaga vazia ao lado da
+   terceira: a quarta rodada, "os 3 cartões ocupam 3/4 da largura e deixam um vão vazio"). Com foto, ou com 5 pessoas,
+   o último cartão na largura toda */
+@media (min-width: 960px) {
+  html.v3 .c-eq-horiz:has(> .c-membro:nth-child(3):last-child):not(:has(.c-membro-foto)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html.v3 .c-eq-horiz:has(> .c-membro:nth-child(5):last-child) > .c-membro:last-child,
+  html.v3 .c-eq-horiz:has(> .c-membro:nth-child(3):last-child):has(.c-membro-foto) > .c-membro:last-child { grid-column: 1 / -1; }
+}
+/* A peça dos serviços da casa ao lado do texto da abertura (dna.dobra_peca 'servicos': src/site/criativo/composicao.js
+   escolherPeca), no lugar dos próximos horários: cada serviço de verdade numa linha, com o agendar dele */
+html.v3 .od-ms-lista { display: grid; margin: 4px 0 10px; padding: 0; list-style: none; }
+html.v3 .od-ms-lista li + li { border-top: 1px solid var(--t-linha); }
+html.v3 .od-ms-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 46px; padding: 6px 0; color: var(--t-tinta); font-weight: 600; text-decoration: none; }
+html.v3 .od-ms-nome { min-width: 0; overflow-wrap: anywhere; }
+html.v3 .od-ms-acao { display: inline-flex; flex: none; align-items: center; gap: 6px; color: var(--t-destaque); font-size: .875rem; font-weight: 700; }
+html.v3 .od-ms-acao .ico { width: 16px; height: 16px; transition: transform .2s; }
+html.v3 .od-ms-item:hover .od-ms-acao .ico { transform: translateX(3px); }
+html.v3 .od-ms-item:focus-visible { outline: 2px solid var(--t-destaque); outline-offset: 2px; }
+html.v3 .c-dobra:is(.t-cor, .t-escuro) .od-ms-item { color: var(--t-tinta) !important; }
+html.v3 .c-dobra:is(.t-cor, .t-escuro) .od-ms-acao { color: var(--t-destaque) !important; }
+/* As abas (do cardápio e dos tratamentos): a troca curta, só na opacidade, e os itens do painel sem a revelação da
+   rolagem por cima dela (a avaliação de verdade: "ao trocar de aba, os sabores aparecem borrados e desbotados") */
+html.v3 .od-aba-in { animation: c-aba-troca .16s ease-out; }
+@keyframes c-aba-troca { from { opacity: .35; } to { opacity: 1; } }
+html.js.v3 [role="tabpanel"] .rv { opacity: 1 !important; transform: none !important; clip-path: none !important; transition: none !important; }
+/* Números grandes só onde há ordem (os passos do agendamento, do pedido e do "como funciona"): os diferenciais e a
+   equipe em placas sem o número (a avaliação de verdade: "quase toda seção repete o mesmo desenho de lista com números
+   grandes em serifa: tratamentos, passos, benefícios, momentos, equipe") */
+html.v3 .c-eq-placas .c-membro-n, html.v3 .c-valores-n .c-valor-marca { display: none; }
+/* No celular, "Como chegar" numa linha e o Google Maps e o Waze lado a lado embaixo (o Waze ficava sozinho na linha) */
+@media (max-width: 599px) {
+  html.v3 .c-rotas .od-rotas-tit { flex-basis: 100%; }
+}
+/* O arco no celular, depois dos botões (o arranjo do meio): na largura do texto e quadrado, um arco de verdade com a foto
+   (era uma cúpula baixa e pequena, solta embaixo dos botões: a avaliação de verdade, "meio arco cortado sob os
+   botões") */
+@media (max-width: 599px) {
+  html.v3.dc-meio .c-arco > .c-foto { width: 100%; max-width: none; aspect-ratio: 1 / 1; max-height: none; justify-self: stretch; }
+}
+/* Os créditos das fotos do Google na fonte do texto do site, com o selo, o tamanho e o fundo de sempre (a quarta rodada,
+   para 10 na identidade: "as etiquetas de crédito usam outra fonte e parecem de outro sistema") */
+html.v3 .gbl-gm { font-family: var(--c-f-txt), system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+/* A peça dos serviços da casa discreta, uma linha de links embaixo dos botões: o quadro competia com o botão principal
+   (a quinta rodada, para 10 no impacto: "reduzir a uma linha de links discretos, para o 'Agendar avaliação' ser o único
+   convite em destaque"). No tom da abertura (sem o claro do quadro dos horários) */
+html.v3 .c-mini.od-mini-servicos { width: 100%; max-width: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html.v3 .c-dobra.t-cor .c-mini.od-mini-servicos { --t-fundo: inherit; --t-tinta: inherit; --t-tinta2: inherit; --t-suave: inherit; --t-linha: inherit; --t-btn: inherit; --t-sobre-btn: inherit; --t-destaque: inherit; --t-acento: inherit; --t-cartao: inherit; }
+html.v3 .od-mini-servicos .od-mini-sub, html.v3 .od-mini-servicos .od-mini-tit .ico { display: none; }
+html.v3 .od-mini-servicos .od-mini-tit { margin: 0 0 4px; font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--t-tinta2); }
+html.v3 .od-mini-servicos .od-ms-lista { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 0; }
+html.v3 .od-mini-servicos .od-ms-lista li + li { border-top: 0; }
+html.v3 .od-mini-servicos .od-ms-item { justify-content: flex-start; gap: 6px; min-height: 40px; padding: 0; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 4px; }
+html.v3 .od-mini-servicos .od-ms-acao { font-size: 0; }
+html.v3 .od-mini-servicos .od-ms-acao .ico { width: 16px; height: 16px; }
+/* A faixa final sem o círculo fino e o ponto soltos (a quinta rodada, para 10 na identidade: "um elemento solto") */
+html.v3 .c-deco-final { display: none; }
+/* As fileiras que rolam de lado no celular (os filtros e as abas dos tratamentos e do cardápio) se apagam num degradê
+   na borda direita: o último item cortado parece continuar (a quinta rodada: "'Restauração e canal' cortado como
+   'Restauraçã' na borda") */
+@media (max-width: 959px) {
+  html.v3 :is(.filtro, .c-abas-lista) { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
+  html.v3 :is(.filtro, .c-abas-lista)::after { content: ""; flex: 0 0 36px; }
+}

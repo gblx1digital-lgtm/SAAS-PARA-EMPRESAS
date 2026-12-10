@@ -388,8 +388,10 @@ function oferta(m, s, desenho) {
  * s: { cab, texto, destaque (html), extras (html: dados legais, notas), foto, lado (o bloco do profissional), valores
  * ({ titulo, itens [{ ico, titulo, texto }] } ou null), cta }.
  */
+// Peças 3 (s.numero): o número da seção também no título da clínica e no do agendamento (o título delas não é o comum)
+const numeroSolto = (s) => (s.numero ? `<span class="c-num c-num-solto" aria-hidden="true">${dois(s.n || 1)}</span>` : '');
 function textoSobre(s, { grande = false } = {}) {
-  return `${s.cab.rotulo ? `<p class="c-rot rv">${esc(s.cab.rotulo)}</p>` : ''}
+  return `${numeroSolto(s)}${s.cab.rotulo ? `<p class="c-rot rv">${esc(s.cab.rotulo)}</p>` : ''}
           <h2 id="${esc(s.titId)}" class="c-h2 rv">${comDestaque(s.cab.titulo)}</h2>
           <p class="c-sobre-p${grande ? ' c-sobre-grande' : ''} rv">${esc(s.texto)}</p>
           ${s.destaque || ''}${s.extras || ''}`;
@@ -448,7 +450,7 @@ const SOBRES = {
       </div>`;
   },
   tipografico: (s) => `<div class="c-sobre-tipo">
-        <div class="c-sobre-tipo-cab">${s.cab.rotulo ? `<p class="c-rot rv">${esc(s.cab.rotulo)}</p>` : ''}<h2 id="${esc(s.titId)}" class="c-h2 c-h2-enorme rv">${comDestaque(s.cab.titulo)}</h2></div>
+        <div class="c-sobre-tipo-cab">${numeroSolto(s)}${s.cab.rotulo ? `<p class="c-rot rv">${esc(s.cab.rotulo)}</p>` : ''}<h2 id="${esc(s.titId)}" class="c-h2 c-h2-enorme rv">${comDestaque(s.cab.titulo)}</h2></div>
         <div class="c-sobre-tipo-corpo"><p class="c-sobre-p c-sobre-grande rv">${esc(s.texto)}</p>${s.destaque || ''}${s.extras || ''}${acoesSobre(s)}</div>
         ${s.foto || s.lado ? `<div class="c-sobre-tipo-lado">${figura(s.foto, { cls: 'c-sobre-foto rv', sizes: '(min-width: 960px) 34vw, 100vw', max: 1200 })}${s.lado || ''}</div>` : ''}
       </div>
@@ -465,19 +467,19 @@ const PROCESSOS = {
         <ol class="c-proc-lista">${s.itens.map((x, i) => `<li class="${rvd(i, 4)}"><span class="c-proc-n" aria-hidden="true">${dois(i + 1)}</span><div><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</div></li>`).join('')}</ol>
       </div>`,
   linha_tempo: (m, s) => `${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n, cls: 'c-cab-centro' })}
-      <ol class="c-tempo">${s.itens.map((x, i) => `<li class="${rvd(i, 2)}"><span class="c-tempo-marca" aria-hidden="true">${s.reais ? `<span class="c-marca-n">${dois(i + 1)}</span>` : x.ico}</span><div class="c-tempo-corpo"><span class="c-tempo-n" aria-hidden="true">${dois(i + 1)}</span><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</div></li>`).join('')}</ol>
+      <ol class="c-tempo">${s.itens.map((x, i) => `<li class="${rvd(i, 2)}"><span class="c-tempo-marca" aria-hidden="true">${s.reais ? (s.semNumero ? '' : `<span class="c-marca-n">${dois(i + 1)}</span>`) : x.ico}</span><div class="c-tempo-corpo"><span class="c-tempo-n" aria-hidden="true">${dois(i + 1)}</span><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</div></li>`).join('')}</ol>
       ${s.cta ? `<div class="acoes c-sec-acoes rv">${s.cta}</div>` : ''}`,
   cartoes: (m, s) => `<div class="c-proc-cart${s.foto ? ' com-foto' : ''}">
         ${s.foto ? figura(s.foto, { cls: 'c-proc-foto rv', sizes: '(min-width: 960px) 40vw, 100vw', max: 1200, paralaxe: s.paralaxe }) : ''}
         <div class="c-proc-corpo">
           ${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n })}
-          <ul class="c-proc-cartoes n${s.itens.length}">${s.itens.map((x, i) => `<li class="${rvd(i, 4)}"><span class="c-proc-ico${s.reais ? ' c-proc-num' : ''}" aria-hidden="true">${s.reais ? dois(i + 1) : x.ico}</span><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</li>`).join('')}</ul>
+          <ul class="c-proc-cartoes n${s.itens.length}">${s.itens.map((x, i) => `<li class="${rvd(i, 4)}">${s.reais && s.semNumero ? '' : `<span class="c-proc-ico${s.reais ? ' c-proc-num' : ''}" aria-hidden="true">${s.reais ? dois(i + 1) : x.ico}</span>`}<h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</li>`).join('')}</ul>
         </div>
       </div>`,
   faixa: (m, s) => `${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n })}
       <div class="c-proc-faixa${s.foto ? ' com-foto' : ''}">
         ${s.foto ? figura(s.foto, { cls: 'c-proc-foto rv', sizes: '(min-width: 960px) 34vw, 100vw', max: 1200 }) : ''}
-        <ol class="c-proc-passos n${s.itens.length}">${s.itens.map((x, i) => `<li class="${rvd(i, 4)}"><span class="c-proc-ico${s.reais ? ' c-proc-num' : ''}" aria-hidden="true">${s.reais ? dois(i + 1) : x.ico}</span><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</li>`).join('')}</ol>
+        <ol class="c-proc-passos n${s.itens.length}">${s.itens.map((x, i) => `<li class="${rvd(i, 4)}">${s.reais && s.semNumero ? '' : `<span class="c-proc-ico${s.reais ? ' c-proc-num' : ''}" aria-hidden="true">${s.reais ? dois(i + 1) : x.ico}</span>`}<h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${linkItem(m, x)}</li>`).join('')}</ol>
       </div>
       ${s.cta ? `<div class="acoes c-sec-acoes rv">${s.cta}</div>` : ''}`
 };
@@ -522,7 +524,7 @@ const galeria = (m, s, desenho) => secao({
 // ─── Convite (agendar, pedir, reservar) ───────────────────────────────────────
 /** s: { cab { rotulo, titulo, texto }, passos [[icone, titulo, texto]], horas (html), acoes (html) }. */
 const passosConvite = (m, s) => (s.passos.length ? `<ol class="c-conv-passos">${s.passos.map(([ico, tit, txt], i) => `<li><span class="c-conv-ico${m.reais ? ' c-conv-num' : ''}" aria-hidden="true">${m.reais ? dois(i + 1) : m.ic(ico)}</span><span><strong>${esc(tit)}</strong><small>${esc(txt)}</small></span></li>`).join('')}</ol>` : '');
-const textoConvite = (s, { enorme = false } = {}) => `${s.cab.rotulo ? `<p class="c-rot">${esc(s.cab.rotulo)}</p>` : ''}
+const textoConvite = (s, { enorme = false } = {}) => `${numeroSolto(s)}${s.cab.rotulo ? `<p class="c-rot">${esc(s.cab.rotulo)}</p>` : ''}
           <h2 id="${esc(s.titId)}" class="c-h2${enorme ? ' c-h2-enorme' : ''}">${comDestaque(s.cab.titulo)}</h2>
           ${s.cab.texto ? `<p class="c-conv-txt">${esc(s.cab.texto)}</p>` : ''}`;
 const CONVITES = {
@@ -586,9 +588,17 @@ const infoLocal = (s) => `<div class="c-local-info rv">${s.linhas}${s.horas}<div
 // lado das informações (src/site/criativo-fotos.css). Nos outros sites, a classe não aparece e nada muda
 const semMapa = (s) => (/\bc-mapa-sem\b/.test(s.mapa || '') ? ' c-local-sem' : '');
 const LOCAIS = {
-  cartao: (s) => `<div class="c-local-cartao${semMapa(s)}">${s.mapa}${infoLocal(s)}</div>`,
+  // Peças 3 sem a foto da fachada: como na dividida, os horários na coluna do cartão do endereço (o cartão do mapa,
+  // esticado até a altura das informações, ocupava dois terços da largura só com o endereço e o botão)
+  cartao: (s) => (s.horasAoLado && semMapa(s)
+    ? `<div class="c-local-cartao c-local-sem c-local-lado-horas"><div class="c-local-info rv">${s.linhas}<div class="acoes">${s.acoes}</div>${s.rotas || ''}</div><div class="c-local-col">${s.mapa}${s.horas}</div></div>`
+    : `<div class="c-local-cartao${semMapa(s)}">${s.mapa}${infoLocal(s)}</div>`),
   ponta: (s) => `<div class="c-local-ponta${semMapa(s)}">${s.mapa}${infoLocal(s)}</div>`,
-  dividido: (s) => `<div class="c-local-div${semMapa(s)}">${infoLocal(s)}${s.mapa}</div>`,
+  // Peças 3 (s.horasAoLado): sem a foto da fachada, os horários vão para a coluna do cartão do endereço, embaixo dele (no
+  // computador, o cartão esticava até a altura das informações e virava um retângulo vazio)
+  dividido: (s) => (s.horasAoLado && semMapa(s)
+    ? `<div class="c-local-div c-local-sem c-local-lado-horas"><div class="c-local-info rv">${s.linhas}<div class="acoes">${s.acoes}</div>${s.rotas || ''}</div><div class="c-local-col">${s.mapa}${s.horas}</div></div>`
+    : `<div class="c-local-div${semMapa(s)}">${infoLocal(s)}${s.mapa}</div>`),
   compacta: (s) => `<div class="c-local-comp${semMapa(s)}">${infoLocal(s)}${s.mapa}</div>`
 };
 const local = (m, s, desenho) => secao({

@@ -479,7 +479,8 @@
   }
   TELAS.agenda = function () {
     var a = agora();
-    if (!ag.data) ag.data = a.data;
+    // Abre no mesmo dia do Início: hoje ou, com o dia de hoje encerrado, o próximo dia de atendimento ("Hoje" volta a hoje)
+    if (!ag.data) ag.data = diaDeReferencia(a).data;
     var data = ag.data;
     var corpo = ag.visao === 'dia' ? visaoDia(data, a) : ag.visao === 'semana' ? visaoSemana(data, a) : visaoMes(data, a);
     var extra = ag.visao === 'dia' ? ' data-data="' + data + '"' + (ag.prof ? ' data-prof="' + esc(ag.prof) + '"' : '') : '';

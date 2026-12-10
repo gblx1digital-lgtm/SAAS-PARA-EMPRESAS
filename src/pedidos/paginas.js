@@ -117,11 +117,11 @@ function cabeca(c, titulo, script, tema = '') {
   return AP.cabeca(c, { titulo, script, tema, extra: `\n<link rel="stylesheet" href="${esc(AP.rota('pedidos.css'))}">` });
 }
 const botaoCarrinho = (slug) => `<a class="btn btn-cor btn-sm pd-topo-carrinho" href="/p/${esc(slug)}/cardapio#carrinho" id="pd-topo-carrinho">${icone('carrinho')}<span>Carrinho</span><b class="pd-qtd" id="pd-qtd" hidden>0</b></a>`;
-function topo(c, { carrinho = true, meus = true } = {}) {
+function topo(c, { carrinho = true, meus = true, logo = '' } = {}) {
   const slug = c.pv.slug;
   return `<header class="topo topo-solido ag-topo pd-topo" id="topo">
   <div class="wrap topo-in">
-    ${AP.marca(c, `/p/${slug}`)}
+    ${AP.marca(c, `/p/${slug}`, logo)}
     <nav class="ag-nav pd-nav" aria-label="Pedido">
       ${meus ? `<a class="btn btn-linha btn-sm" href="/p/${esc(slug)}/acompanhar">${icone('recibo')}<span>Meus pedidos</span></a>` : ''}
       ${carrinho ? botaoCarrinho(slug) : ''}
@@ -154,6 +154,7 @@ function selos(db) {
 // ─── /p/<código>/cardapio ────────────────────────────────────────────────────
 function paginaCardapio(lead, { agora = new Date() } = {}) {
   const c = pagina.contexto(lead, { modo: 'demo', agora });
+  const logo = AP.logoComoNoSite(lead, c);
   const dados = dadosDaPagina(lead, { agora });
   const t = (c.t && c.t.catalogo) || {};
   return `<!doctype html>
@@ -162,7 +163,7 @@ ${cabeca(c, `Cardápio e pedido online · ${c.n}`, 'pedidos.js')}
 <body ${corpo(c, 'cardapio')}>
 <a class="pular" href="#pd-menu">Pular para o cardápio</a>
 ${pagina.faixaGbl(c)}
-${topo(c, { carrinho: true })}
+${topo(c, { carrinho: true, logo })}
 ${aviso(c, AVISO_DEMO(c))}
 <main id="conteudo" class="pd pd-cardapio">
   <header class="pd-cab">
@@ -192,7 +193,7 @@ ${aviso(c, AVISO_DEMO(c))}
 <div class="ag-barra pd-barra" id="pd-barra" hidden></div>
 <p class="sr" id="pd-anuncio" aria-live="polite"></p>
 <div class="pn-aviso-flutuante pd-toast" id="pd-toast" role="status" aria-live="polite" hidden></div>
-${AP.rodape(c)}
+${AP.rodape(c, logo)}
 <dialog class="ag-dialogo pd-dialogo" id="pd-dialogo" aria-labelledby="pd-dlg-tit"></dialog>
 ${dadosJson(dados)}
 </body>
@@ -202,6 +203,7 @@ ${dadosJson(dados)}
 // ─── /p/<código>/finalizar ───────────────────────────────────────────────────
 function paginaFinalizar(lead, { agora = new Date() } = {}) {
   const c = pagina.contexto(lead, { modo: 'demo', agora });
+  const logo = AP.logoComoNoSite(lead, c);
   const dados = dadosDaPagina(lead, { agora });
   return `<!doctype html>
 <html lang="pt-BR" class="${AP.classes(c, 'pg-pedidos pg-finalizar')}">
@@ -209,7 +211,7 @@ ${cabeca(c, `Finalizar pedido · ${c.n}`, 'pedidos.js')}
 <body ${corpo(c, 'finalizar')}>
 <a class="pular" href="#pd-tela">Pular para a finalização</a>
 ${pagina.faixaGbl(c)}
-${topo(c, { carrinho: false })}
+${topo(c, { carrinho: false, logo })}
 ${aviso(c, '<strong>Demonstração:</strong> ao enviar, o pedido aparece no painel da pizzaria neste aparelho. Nada é enviado à pizzaria, nada é cobrado e nenhuma mensagem sai.')}
 <main id="conteudo" class="ag pd pd-finalizar">
   <div class="wrap ag-grade">
@@ -232,7 +234,7 @@ ${aviso(c, '<strong>Demonstração:</strong> ao enviar, o pedido aparece no pain
 <div class="ag-barra pd-barra" id="pd-barra" hidden></div>
 <p class="sr" id="pd-anuncio" aria-live="polite"></p>
 <div class="pn-aviso-flutuante pd-toast" id="pd-toast" role="status" aria-live="polite" hidden></div>
-${AP.rodape(c)}
+${AP.rodape(c, logo)}
 <dialog class="ag-dialogo pd-dialogo" id="pd-dialogo" aria-labelledby="pd-dlg-tit"></dialog>
 ${dadosJson(dados)}
 </body>
@@ -242,6 +244,7 @@ ${dadosJson(dados)}
 // ─── /p/<código>/acompanhar ──────────────────────────────────────────────────
 function paginaAcompanhar(lead, { agora = new Date() } = {}) {
   const c = pagina.contexto(lead, { modo: 'demo', agora });
+  const logo = AP.logoComoNoSite(lead, c);
   const dados = dadosDaPagina(lead, { agora });
   return `<!doctype html>
 <html lang="pt-BR" class="${AP.classes(c, 'pg-pedidos pg-acompanhar')}">
@@ -249,7 +252,7 @@ ${cabeca(c, `Acompanhar pedido · ${c.n}`, 'pedidos.js')}
 <body ${corpo(c, 'acompanhar')}>
 <a class="pular" href="#pd-tela">Pular para o pedido</a>
 ${pagina.faixaGbl(c)}
-${topo(c, { carrinho: true, meus: false })}
+${topo(c, { carrinho: true, meus: false, logo })}
 ${aviso(c, '<strong>Demonstração:</strong> a situação do pedido muda quando a pizzaria atualiza no painel (abra o painel de demonstração neste aparelho para testar). Nada é enviado à pizzaria.')}
 <main id="conteudo" class="ag pd pd-acompanhar">
   <div class="wrap pd-acomp-wrap">
@@ -261,7 +264,7 @@ ${aviso(c, '<strong>Demonstração:</strong> a situação do pedido muda quando 
 </main>
 <p class="sr" id="pd-anuncio" aria-live="polite"></p>
 <div class="pn-aviso-flutuante pd-toast" id="pd-toast" role="status" aria-live="polite" hidden></div>
-${AP.rodape(c)}
+${AP.rodape(c, logo)}
 <dialog class="ag-dialogo pd-dialogo" id="pd-dialogo" aria-labelledby="pd-dlg-tit"></dialog>
 ${dadosJson(dados)}
 </body>
@@ -269,21 +272,30 @@ ${dadosJson(dados)}
 }
 
 // ─── /p/<código>/painel ──────────────────────────────────────────────────────
+/**
+ * A mensagem de exemplo do painel diz "Aqui é da <nome>": o nome que não pede "da" ("Forno da Vila", "Dom Forno") leva a
+ * preposição certa em data-de (src/site/criativo/comum.js artigoDoNome); com "da" (Pizzaria ...), a página de sempre.
+ */
+function deDoNome(nome) {
+  const de = require('../site/criativo/comum').artigoDoNome(nome).de;
+  return de === 'da' ? '' : ` data-de="${de}"`;
+}
 const ABAS = [['inicio', 'Início', 'grafico'], ['pedidos', 'Pedidos', 'recibo'], ['cardapio', 'Cardápio', 'pizza'], ['opcoes', 'Tamanhos e opções', 'ajustes'],
   ['promocoes', 'Combos e cupons', 'cupom'], ['atendimento', 'Entrega e pagamento', 'moto'], ['horarios', 'Horários', 'relogio'], ['vendas', 'Vendas', 'lista']];
 function paginaPainel(lead, { agora = new Date() } = {}) {
   const c = pagina.contexto(lead, { modo: 'demo', agora });
+  const logo = AP.logoComoNoSite(lead, c);
   const slug = c.pv.slug;
   const dados = dadosDaPagina(lead, { agora });
   return `<!doctype html>
 <html lang="pt-BR" class="${AP.classes(c, 'pg-painel pg-pedidos-painel')}">
 ${cabeca(c, `Painel de pedidos · ${c.n}`, 'pedidos-painel.js', '?pg=painel')}
-<body class="pn-corpo pd-painel" data-modo="demo" data-previa="${esc(slug)}" data-pagina="painel" data-nome="${esc(c.n)}" data-nicho="pizzaria">
+<body class="pn-corpo pd-painel" data-modo="demo" data-previa="${esc(slug)}" data-pagina="painel" data-nome="${esc(c.n)}" data-nicho="pizzaria"${deDoNome(c.n)}>
 <a class="pular" href="#pn-conteudo">Pular para o conteúdo</a>
 ${pagina.faixaGbl(c)}
 <header class="pn-topo" id="topo">
   <div class="pn-topo-in">
-    ${AP.marca(c, `/p/${slug}`)}
+    ${AP.marca(c, `/p/${slug}`, logo)}
     <p class="pn-titulo"><span>Painel de pedidos</span><span class="pn-selo">Demonstração</span></p>
     <div class="pn-topo-acoes">
       <a class="btn btn-linha btn-sm" href="/p/${esc(slug)}/cardapio" target="_blank" rel="noopener">${icone('olho')}<span>Ver como cliente</span></a>

@@ -78,6 +78,8 @@ function contexto(lead, { fotos = [], fotos2 = false, coresMarca = [], evitar = 
 }
 
 const comProjeto = (lead, projeto) => ({ ...lead, previa: { ...lead.previa, projeto } });
+/** O título da abertura do projeto ('' sem ele): a composição da primeira dobra confere se ele cabe ao lado da foto. */
+const tituloDe = (projeto) => (projeto && projeto.textos && projeto.textos.abertura && projeto.textos.abertura.titulo) || '';
 
 /**
  * A estrutura de hoje montada pelo plano do DNA (adaptador.estrutura) e o DNA reconciliado com ela (o desenho de cada
@@ -122,7 +124,7 @@ function trocarDobra(lead, projeto, evitar, A) {
   if (!dna || !A || !A.dobraCabe || !Array.isArray(evitar) || !evitar.includes(dna.primeira_dobra)) return null;
   const fatos = A.fatos(comProjeto(lead, projeto));
   const cabe = { dobraCabe: (v, ctx) => !evitar.includes(v) && A.dobraCabe(v, ctx) };
-  const { dna: novo, trocas } = D.mutar(dna, ['primeira_dobra'], { recentes: recentes(lead), adaptador: cabe, ctx: { chave: lead.previa.slug || lead.id, fatos } });
+  const { dna: novo, trocas } = D.mutar(dna, ['primeira_dobra'], { recentes: recentes(lead), adaptador: cabe, ctx: { chave: lead.previa.slug || lead.id, fatos, titulo: tituloDe(projeto) } });
   if (!trocas.length) return null;
   const d = projeto.direcao || {};
   return {
@@ -152,7 +154,7 @@ function criar(lead, projeto, { bruto = {}, ctx, origem = 'ia', restricoes = {} 
   const fatos = A.fatos(comProjeto(lead, p), fotos2 ? { fotos2 } : {});
   const { dna, trocas } = D.normalizar(b, {
     nicho, adaptador: A, fatos, curta, permitidas: curta.permitidas, recentes: ctx.recentes, fotos: curta.fotos,
-    chave: lead.previa.slug || lead.id, origem, fotos2
+    chave: lead.previa.slug || lead.id, origem, fotos2, titulo: tituloDe(p)
   });
   if (COM_BANCO.includes(nicho) && !fotos2) dna.banco_recentes = (ctx.banco || []).slice(0, 60);
   const d = p.direcao;
@@ -182,7 +184,7 @@ function variar(lead, projeto, m, { restricoes = {} } = {}) {
   const semArte = { ...projeto };
   delete semArte.arte;
   const fatos = A.fatos(comProjeto(lead, semArte));
-  const { dna, trocas } = D.mutar(dna0, campos, { parecido: m.dnaDele || null, recentes: recentes(lead), adaptador: A, ctx: { chave: lead.previa.slug || lead.id, fatos } });
+  const { dna, trocas } = D.mutar(dna0, campos, { parecido: m.dnaDele || null, recentes: recentes(lead), adaptador: A, ctx: { chave: lead.previa.slug || lead.id, fatos, titulo: tituloDe(semArte) } });
   if (!trocas.length) return null;
   const d = semArte.direcao;
   const p = { ...semArte, criativo: dna, direcao: { ...d, ...D.paraDirecao(dna, lead.segment, { capa: d.capa, foco: d.foco, fotos: d.fotos, lead }) } };

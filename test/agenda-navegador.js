@@ -370,6 +370,13 @@ async function painel(browser, url) {
   const pr = exemplo.previaDoPainel(base, { agora: new Date() });
   const kpi = async (i) => (await page.$$eval('.pn-kpi .pn-kpi-v', (l, k) => l[k].innerText, i)).trim();
   check(`${pre}: início: agendamentos e concluídos iguais aos da prévia no site`, Number(await kpi(0)) === pr.agendamentos && Number(await kpi(2)) === pr.concluidos, `${await kpi(0)}/${pr.agendamentos} ${await kpi(2)}/${pr.concluidos}`);
+  // A agenda abre no mesmo dia do início (hoje ou, com o dia de hoje encerrado, o próximo dia de atendimento)
+  const diaDoTexto = (s) => ((String(s).match(/(\d{1,2}) de ([a-zç]+)/i) || []).slice(1).join(' ')).toLowerCase();
+  const diaInicio = diaDoTexto(await t.texto('.pn-h1'));
+  await aba('agenda');
+  const diaAgenda = diaDoTexto(await t.texto('#pn-periodo'));
+  check(`${pre}: a agenda abre no mesmo dia do início`, Boolean(diaInicio) && diaInicio === diaAgenda, `${diaInicio} / ${diaAgenda}`);
+  await aba('inicio');
   check(`${pre}: início: "Dados fictícios para exemplificar o painel."`, /Dados fictícios para exemplificar o painel\./.test(await t.texto('#pn-conteudo')));
   check(`${pre}: início: gráfico e tabela da semana (7 dias)`, (await t.qtd('.pn-col')) === 7 && (await t.qtd('.pn-tabela tbody tr')) === 7);
   check(`${pre}: início: faturamento marcado como fictício`, /fictício/i.test(await page.$$eval('.pn-kpi', l => l[3].innerText)));
@@ -783,7 +790,7 @@ async function conferenciaDoSistema(browser, url) {
   let erro = '';
   try { await qa.percorrerAgendamento(page); } catch (e) { erro = e.message || String(e); }
   const db = await page.evaluate(k => JSON.parse(localStorage.getItem(k)), `gbl-agenda:${SLUG}`);
-  const feito = db && db.agendamentos.find(a => a.cliente && a.cliente.nome === 'Teste da Conferência');
+  const feito = db && db.agendamentos.find(a => a.cliente && a.cliente.nome === qa.NOME_DO_TESTE);
   check(`${pre}: agenda as 7 etapas até "confirmado com sucesso"`, !erro && feito && feito.status === 'confirmado', erro || JSON.stringify(feito));
   check(`${pre}: sem erros no console`, !v.erros.length, v.erros.join('\n'));
   await ctx.close();

@@ -9,13 +9,17 @@
  * 4. nos sites com dna.movel = 'foto' (os feitos a partir dela e os refeitos), a primeira dobra do celular com a foto
  *    antes do texto (src/site/criativo-movel.css; os sites feitos antes ficam como estavam);
  * 5. nos sites com dna.pecas (os novos e os corrigidos pela metodologia nova de qualidade), as peças revistas
- *    (src/site/criativo-pecas.css: a abertura tipográfica com a ilustração e os componentes corrigidos);
+ *    (src/site/criativo-pecas.css: a abertura tipográfica com a ilustração e os componentes corrigidos); com dna.pecas
+ *    3, também as revistas pela avaliação de verdade com a IA (src/site/criativo-pecas3.css);
  * 6. nos sites com dna.celular (só os que o corretor da metodologia nova ajustou: src/site/criativo/correcao.js), as
  *    alavancas do celular, até 599 px: o tamanho do título da abertura, a altura e o recorte da foto da abertura e o
  *    respiro entre as seções;
  * 7. nos sites com as fotos reais (dna.fotos = 2: src/site/criativo/fotos.js), o estilo delas
  *    (src/site/criativo-fotos.css: o texto do lado calmo da capa e a fachada no lugar do mapa) e o ponto de foco de
  *    cada foto autorizada (o corte nunca tira o que importa);
+ *    com a composição da primeira dobra no DNA (dna.dobra_lado e dna.dobra_celular: src/site/criativo/composicao.js),
+ *    o lado da foto no computador e o arranjo do celular (src/site/criativo-composicao.css), antes das alavancas do
+ *    celular (o item 6 continua valendo por cima dele);
  * 8. o estilo exclusivo da IA, já conferido (src/site/criativo/css-ia.js), por último.
  * O desenho de cada peça está no CSS fixo do motor (src/site/criativo.css): aqui só os valores.
  */
@@ -24,6 +28,7 @@ const path = require('path');
 const temas = require('../temas');
 const fontes = require('./fontes');
 const cores = require('./cores');
+const composicao = require('./composicao');
 
 const RAIO = { retos: ['0px', '2px', '0px'], suaves: ['10px', '6px', '14px'], redondos: ['22px', '14px', '28px'] };
 const RAIO_BTN = { pilula: '999px', reto: '0px', suave: '10px', chanfrado: '0px' };
@@ -45,6 +50,10 @@ const MOVEL = fs.readFileSync(path.join(__dirname, '..', 'criativo-movel.css'), 
 // As peças revistas na metodologia nova (dna.pecas 2 ou mais), lidas uma vez
 const PECAS = fs.readFileSync(path.join(__dirname, '..', 'criativo-pecas.css'), 'utf8');
 const VERSAO_PECAS = 2;
+// As peças revistas pela avaliação de verdade com a IA (dna.pecas 3 ou mais: os sites com as fotos reais a partir desta
+// mudança e os que voltam para o robô pela mudança da composição), lidas uma vez
+const PECAS3 = fs.readFileSync(path.join(__dirname, '..', 'criativo-pecas3.css'), 'utf8');
+const VERSAO_PECAS3 = 3;
 // As fotos reais (dna.fotos = 2), lidas uma vez
 const FOTOS = fs.readFileSync(path.join(__dirname, '..', 'criativo-fotos.css'), 'utf8');
 /** O site tem as fotos reais (a marca dna.fotos): o CSS delas e as regras que só valem para elas. */
@@ -62,6 +71,38 @@ function focos(fotos) {
 }
 /** O site tem as peças revistas (a marca dna.pecas): o CSS deste arquivo e as mudanças no HTML das peças que dependem dele. */
 const comPecas = (dna) => Boolean(dna && Number(dna.pecas) >= VERSAO_PECAS);
+/**
+ * O site tem as peças revistas pela avaliação de verdade (dna.pecas 3): a numeração das seções em sequência, os próximos
+ * horários uma vez só (na abertura), a abertura sem o horário de funcionamento (ele fica só no cartão de localização), os
+ * botões da abertura editorial junto do texto e os títulos longos das seções mais baixos no celular.
+ */
+const comPecas3 = (dna) => Boolean(dna && Number(dna.pecas) >= VERSAO_PECAS3);
+/**
+ * Peças 3: as páginas de agendamento e do painel (o mesmo tema do site, sem o html.v3) com a marca como no site: o
+ * monograma cheio na cor da marca, com o canto da direção, e as cores dos profissionais tiradas da paleta (a avaliação
+ * de verdade: "a marca muda de forma entre o site, o agendamento e o painel", e um verde fora da paleta no painel).
+ * src/agenda/paginas.js põe o monograma no painel dos sites com a marca. No celular, a faixa das abas do painel se
+ * apaga num degradê na borda direita: a aba cortada parece continuar (a quarta rodada: "Profissionais" aparecia
+ * cortado como "Pr...", sem sinal de que a faixa rola de lado). Os botões com a forma dos do site (eram cápsulas no
+ * agendamento e retos no site), e o resumo da barra do agendamento em até duas linhas ("Primeiro profissi...").
+ */
+function agendaDaMarca(dna) {
+  const cantos = (dna.secoes || {}).cantos;
+  const raio = cantos === 'redondos' ? '50%' : (RAIO[cantos] || RAIO.suaves)[1];
+  return `:is(.pg-agendar,.pg-painel,.pg-pedidos) :is(.logo,.od-agq-nome) .logo-marca.od-mono{display:grid;place-items:center;width:42px;height:42px;border:0;border-radius:${raio};background:var(--cor);color:var(--sobre-cor);font:700 .95rem/1 var(--f-tit);font-style:normal;letter-spacing:.02em;text-transform:uppercase}
+:is(.pg-agendar,.pg-painel,.pg-pedidos) :is(.logo,.od-agq-nome) .logo-marca.od-mono.mono-n3{font-size:.8rem}
+:is(.pg-agendar,.pg-painel,.pg-pedidos) :is(.logo,.od-agq-nome) .logo-marca.od-mono.mono-n4{font-size:.7rem}
+.ag-av.cor-1{background:var(--cor);color:var(--sobre-cor)}
+.ag-av.cor-2{background:color-mix(in srgb,var(--cor) 60%,var(--escuro));color:#fff}
+.ag-av.cor-3{background:color-mix(in srgb,var(--acento) 45%,var(--escuro));color:#fff}
+.ag-av.cor-4{background:color-mix(in srgb,var(--cor) 35%,var(--escuro));color:#fff}
+.ag-av.cor-5{background:color-mix(in srgb,var(--acento) 70%,var(--escuro));color:#fff}
+.ag-av.cor-6{background:var(--escuro);color:var(--sobre-escuro)}
+html:is(.pg-agendar,.pg-painel,.pg-pedidos){--r-btn:${RAIO_BTN[(dna.botoes || {}).forma] || RAIO_BTN.suave}}
+.pg-agendar .ag-barra-txt span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+@media (max-width:1023px){.pg-painel .pn-abas ul{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 56px),transparent)}.pg-painel .pn-abas ul::after{content:"";flex:0 0 40px}}
+`;
+}
 // Só fotos reais (dna.reais): as seções sem foto redesenhadas só com tipografia, lidas uma vez
 const REAIS = fs.readFileSync(path.join(__dirname, '..', 'criativo-reais.css'), 'utf8');
 /**
@@ -72,9 +113,10 @@ const comReais = (dna) => Boolean(dna && Number(dna.reais) >= 1);
 
 // As alavancas do celular (dna.celular): "padrao" não entra no DNA (fica o de sempre)
 const CELULAR_TITULO = { menor: 0.86, maior: 1.12 };
+// (lado: a foto em pé ao lado do título, no arranjo 'lado' da composição da primeira dobra: src/site/criativo/composicao.js)
 const CELULAR_FOTO = {
-  baixa: { proporcao: '21 / 9', max: '30svh', arco: '16 / 9', cheia: 'clamp(440px, 70svh, 640px)', cartao: 'min(30svh, 220px)', colagem: 'min(calc((100vw - 2 * var(--g)) / 12), 5.6svh)' },
-  alta: { proporcao: '4 / 3', max: '52svh', arco: '1 / 1', cheia: 'clamp(600px, 96svh, 980px)', cartao: 'min(52svh, 400px)', colagem: 'min(calc((100vw - 2 * var(--g)) / 7.6), 9.4svh)' }
+  baixa: { proporcao: '21 / 9', max: '30svh', arco: '16 / 9', cheia: 'clamp(440px, 70svh, 640px)', cartao: 'min(30svh, 220px)', colagem: 'min(calc((100vw - 2 * var(--g)) / 12), 5.6svh)', lado: '1 / 1', ladoMax: '34svh' },
+  alta: { proporcao: '4 / 3', max: '52svh', arco: '1 / 1', cheia: 'clamp(600px, 96svh, 980px)', cartao: 'min(52svh, 400px)', colagem: 'min(calc((100vw - 2 * var(--g)) / 7.6), 9.4svh)', lado: '2 / 3', ladoMax: '46svh' }
 };
 const CELULAR_RECORTE = { topo: 'center top', centro: 'center center', baixo: 'center bottom' };
 // O espaçamento muda em proporção ao respiro do próprio site no celular (o mínimo de cada RESPIRO, o que vale até
@@ -88,9 +130,10 @@ const FOTOS_DA_DOBRA = ['.c-dobra--dividida .c-dobra-foto', '.c-moldura .c-foto'
 
 /**
  * O CSS das alavancas do celular (até 599 px), ou '' sem nenhuma. cel: dna.celular; escala: a dos títulos da
- * tipografia; respiro: o do DNA (dna.secoes.respiro).
+ * tipografia; respiro: o do DNA (dna.secoes.respiro); lado: o site tem o arranjo 'lado' da composição da primeira
+ * dobra (a foto em pé ao lado do título: a altura da foto continua em pé, mais baixa ou mais alta).
  */
-function cssDoCelular(cel, escala, respiro) {
+function cssDoCelular(cel, escala, respiro, lado = false) {
   if (!cel || typeof cel !== 'object') return '';
   const r = [];
   if (CELULAR_TITULO[cel.titulo]) r.push(`html.v3 .c-dobra .hero-tit { --c-tit-escala: ${Math.round(Number(escala || 1) * CELULAR_TITULO[cel.titulo] * 1000) / 1000}; }`);
@@ -102,6 +145,7 @@ function cssDoCelular(cel, escala, respiro) {
     r.push(`html.v3 .c-dobra-col:has(> .c-colagem > .c-mini) { grid-template-rows: repeat(6, ${f.colagem}) auto auto; }`);
     r.push(`html.v3 .c-dobra--ponta, html.v3 .c-dobra--revista { min-height: ${f.cheia}; }`);
     r.push(`html.v3 .c-dobra--cartao .c-dobra-midia { height: ${f.cartao}; }`);
+    if (lado) r.push(`html.v3.dc-lado .c-dobra-foto, html.dc-lado .c-moldura .c-foto { aspect-ratio: ${f.lado}; max-height: ${f.ladoMax}; }`);
   }
   if (CELULAR_RECORTE[cel.recorte]) r.push(`html.v3 .c-dobra .c-foto img, html.v3 .c-dobra .c-dobra-foto img, html.v3 .c-dobra .c-dobra-midia img, html.v3 .c-dobra .c-colagem img { object-position: ${CELULAR_RECORTE[cel.recorte]}; }`);
   if (CELULAR_ESPACO[cel.espaco]) r.push(`html.v3 { --c-respiro: ${respiroDoCelular(cel.espaco, respiro)}px; }`);
@@ -148,7 +192,7 @@ function css(dna, { r, nicho = '', fotos = [] } = {}) {
 :root{${temas.cssCores(c)};${legado}}
 ${inv}html.v3{${tokens}}
 ${tonsCss}
-${dna.movel === 'foto' ? MOVEL : ''}${comPecas(dna) ? PECAS : ''}${comFotos(dna) ? `${FOTOS}${focos(fotos)}\n` : ''}${comReais(dna) ? REAIS : ''}${dna.celular ? cssDoCelular(dna.celular, v['tit-escala'], (dna.secoes || {}).respiro) : ''}${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
+${dna.movel === 'foto' ? MOVEL : ''}${comPecas(dna) ? PECAS : ''}${comFotos(dna) ? `${FOTOS}${focos(fotos)}\n` : ''}${comReais(dna) ? REAIS : ''}${composicao.tem(dna) ? composicao.CSS : ''}${comPecas3(dna) ? `${PECAS3}${agendaDaMarca(dna)}` : ''}${dna.celular ? cssDoCelular(dna.celular, v['tit-escala'], (dna.secoes || {}).respiro, composicao.tem(dna) && dna.dobra_celular === 'lado') : ''}${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
 }
 
-module.exports = { css, cssDoCelular, focos, comFotos, comReais, REAIS, FOTOS, RAIO, RAIO_BTN, RESPIRO, LARGURA, MOVIMENTO, FILTRO, MOVEL, PECAS, VERSAO_PECAS, comPecas, CELULAR_TITULO, CELULAR_FOTO, CELULAR_RECORTE, CELULAR_ESPACO, RESPIRO_CELULAR };
+module.exports = { css, cssDoCelular, focos, comFotos, comReais, REAIS, FOTOS, RAIO, RAIO_BTN, RESPIRO, LARGURA, MOVIMENTO, FILTRO, MOVEL, PECAS, VERSAO_PECAS, comPecas, PECAS3, VERSAO_PECAS3, comPecas3, agendaDaMarca, CELULAR_TITULO, CELULAR_FOTO, CELULAR_RECORTE, CELULAR_ESPACO, RESPIRO_CELULAR };

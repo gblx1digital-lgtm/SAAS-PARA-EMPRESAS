@@ -125,8 +125,9 @@ function fatosDe(c) {
       colagem: BB.resumoDasFotos(BB.fotosPara(c, 'colagem'), c.fotos2),
       tipografica: BB.resumoDasFotos(BB.fotosPara(c, 'tipografica'), c.fotos2)
     },
-    // Os sites com as fotos reais: o texto por cima da capa só numa autorizada com o lado calmo
-    ...(c.fotos2 ? { fotos2: true, capaTexto: CM.aceitaTexto(true, capa) } : {})
+    // Os sites com as fotos reais: o texto por cima da capa só numa autorizada com o lado calmo. Eles saem com as peças
+    // 3 (dna.js), que não usam na oferta os desenhos que pedem uma foto em cada item do cardápio (nenhum tem foto)
+    ...(c.fotos2 ? { fotos2: true, capaTexto: CM.aceitaTexto(true, capa), pecas3: true, fotosNaOferta: 0 } : {})
   };
   return { ...f, ...f.fotos.padrao };
 }
@@ -151,6 +152,9 @@ function presentes(f) {
 function motivoNaoCabe(secao, desenho, f) {
   const n = f.nItens || 0;
   if (secao === 'cardapio') {
+    // Peças 3: sem foto nos itens, os cartões, o mosaico e o carrossel viram caixas de texto iguais
+    const semFoto = CM.ofertaPedeFoto(desenho, f);
+    if (semFoto) return semFoto;
     if (desenho === 'abas') return n >= 5 && f.categorias >= 2 && f.categorias <= 6 ? '' : 'pede 5 itens em 2 categorias ou mais';
     if (desenho === 'carrossel') return n >= 4 ? '' : 'pede 4 itens ou mais';
     if (desenho === 'destaque' || desenho === 'mosaico') return n >= 3 ? '' : 'pede 3 itens ou mais';
@@ -418,7 +422,7 @@ const SECOES = {
     const b = c.t.beneficios || { itens: [] };
     const foto = x.fotos.sobre;
     return C.sobre(m, {
-      id: 'sobre', titId: 'sobre-tit', arte: it.arte, tom: it.tom, n: it.n,
+      id: 'sobre', titId: 'sobre-tit', arte: it.arte, tom: it.tom, n: it.n, numero: TK.comPecas3(dna),
       cab: { rotulo: t.rotulo, titulo: t.titulo }, texto: t.texto,
       destaque: t.destaque ? `<p class="c-fato rv">${icone('check')}<span>${esc(t.destaque)}</span></p>` : '',
       extras: '', foto: fotoDe(c, foto, { legenda: legendaDe(foto) }), lado: '',
@@ -447,7 +451,7 @@ const SECOES = {
     const a = acaoDe(c);
     if (c.pedidos) {
       return C.convite(m, {
-        id: c.idForm, titId: 'form-tit', arte: it.arte, tom: it.tom, n: it.n,
+        id: c.idForm, titId: 'form-tit', arte: it.arte, tom: it.tom, n: it.n, numero: TK.comPecas3(dna),
         cab: { rotulo: 'Pedido online', titulo: tituloDoPedidoOnline(c), texto: 'Escolha os sabores, monte a pizza do seu jeito e finalize no site, sem aplicativo no meio. A pizzaria recebe o pedido num painel próprio e confirma cada etapa.' },
         // Os passos aparecem uma vez só: no "como pedir", quando a página tem; senão, aqui
         passos: x && x.comComo ? [] : passosDoPedidoOnline(c),
@@ -456,16 +460,17 @@ const SECOES = {
       }, it.desenho);
     }
     return C.convite(m, {
-      id: c.idForm, titId: 'form-tit', arte: it.arte, tom: it.tom, n: it.n,
+      id: c.idForm, titId: 'form-tit', arte: it.arte, tom: it.tom, n: it.n, numero: TK.comPecas3(dna),
       cab: { rotulo: t.rotulo || a.rotulo, titulo: t.titulo || a.titulo, texto: t.texto || '' },
       passos: vantagens(c),
       horas: `<div class="c-pz-form t-base">${formulario(c)}</div>`,
       acoes: P.botaoLigar(c, { cls: 'btn btn-linha btn-lg' })
     }, it.desenho);
   },
-  faixa_pedido(c, m, it) {
+  faixa_pedido(c, m, it, dna) {
     const a = acaoDe(c);
-    const chips = [...atendimentos(c).map(f => `<li>${icone(f.icone)}<span>${esc(f.texto)}</span></li>`), aberto(c)].filter(Boolean);
+    // (peças 3: sem o "aberto agora": o horário só no cartão de localização)
+    const chips = [...atendimentos(c).map(f => `<li>${icone(f.icone)}<span>${esc(f.texto)}</span></li>`), TK.comPecas3(dna) ? '' : aberto(c)].filter(Boolean);
     const tituloFaixa = (c.t.titulos || {}).faixa_pedido || a.titulo;
     return C.faixaConvite(m, {
       id: 'pedido-faixa', titId: 'fpedido-tit', arte: it.arte, tom: it.tom,
@@ -484,7 +489,7 @@ const SECOES = {
       mais: `<div class="faq-mais c-faq-mais rv"><p>Ficou com outra dúvida?</p>${P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' })}</div>`
     }, it.desenho);
   },
-  localizacao(c, m, it) {
+  localizacao(c, m, it, dna) {
     const t = c.t.localizacao;
     const enderecoMapa = c.l.address || [c.n, c.l.bairro, c.l.city, c.l.uf].filter(Boolean).join(', ');
     const embed = `https://www.google.com/maps?q=${encodeURIComponent(enderecoMapa)}&output=embed`;
@@ -497,7 +502,7 @@ const SECOES = {
       : '<p class="c-suave">Consulte o horário com a pizzaria.</p>';
     const lugar = [c.l.bairro, c.l.city].filter(Boolean).join(', ');
     return C.local(m, {
-      id: 'contato', titId: 'loc-tit', arte: it.arte, tom: it.tom, n: it.n,
+      id: 'contato', titId: 'loc-tit', arte: it.arte, tom: it.tom, n: it.n, horasAoLado: TK.comPecas3(dna),
       cab: { rotulo: t.rotulo || 'Localização', titulo: t.titulo || 'Como chegar' },
       linhas: `<div class="c-local-linha">${icone('local')}<address>${esc(c.endereco || 'Endereço não informado')}</address></div>
           ${c.telefone ? `<div class="c-local-linha">${icone('telefone')}<span>${esc(c.telefone)}</span></div>` : ''}
@@ -505,7 +510,7 @@ const SECOES = {
       horas,
       acoes: `${convite(c, c.t.abertura.cta, 'btn btn-cor')}${P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Dúvidas no WhatsApp' })}${P.botaoLigar(c, { cls: 'btn btn-linha' })}`,
       rotas: `<div class="od-rotas c-rotas"><span class="od-rotas-tit">${icone('navegar')}Como chegar</span><a class="od-rota" href="${esc(google)}" target="_blank" rel="noopener">Google Maps</a><a class="od-rota" href="${esc(waze)}" target="_blank" rel="noopener">Waze</a></div>`,
-      mapa: c.fotos2 ? CM.mapaReal(c, { embed, lugar }) : `<div class="mapa c-mapa rv" id="mapa" data-src="${esc(embed)}" data-titulo="Mapa de ${esc(c.n)}">
+      mapa: c.fotos2 ? CM.mapaReal(c, { embed, lugar, curto: TK.comPecas3(dna) }) : `<div class="mapa c-mapa rv" id="mapa" data-src="${esc(embed)}" data-titulo="Mapa de ${esc(c.n)}">
           <div class="mapa-ph c-mapa-ph">
             ${I.mapaIlustrado(c)}
             <span class="od-pino c-pino" aria-hidden="true">${icone('local')}</span>
@@ -545,20 +550,25 @@ function pagina(lead, opts = {}) {
   const dobra = dobraDaPagina(dna, f0);
   const fotos = BB.fotosPara(c, dobra, { comGaleria: plan.has('galeria') });
   const cardapio = cardapioDe(c);
-  // Os fatos desta página: o desenho que não couber vira a reserva
-  const fp = { ...f0, ...BB.resumoDasFotos(fotos, c.fotos2) };
+  // Os fatos desta página: o desenho que não couber vira a reserva (as peças 3 pelo DNA: os sites
+  // feitos antes da marca continuam com a oferta de sempre)
+  const fp = { ...f0, ...BB.resumoDasFotos(fotos, c.fotos2), pecas3: TK.comPecas3(dna) };
   const x = { fotos, cardapio, comComo: false };
   // Só as seções com conteúdo nesta página
   const vai = {
     cardapio: () => cardapio.length > 0,
-    como: () => ((t.passos && t.passos.itens) || []).length > 0,
+    // Peças 3: com o pedido online, a seção do pedido já mostra os passos e as etapas; o "como pedir" repetia o passo a
+    // passo (a avaliação de verdade: "o passo a passo do pedido é explicado duas vezes")
+    como: () => ((t.passos && t.passos.itens) || []).length > 0 && !(TK.comPecas3(dna) && c.pedidos),
     galeria: () => fotos.galeria.length >= 3,
     duvidas: () => ((t.perguntas && t.perguntas.itens) || []).length > 0
   };
-  const itens = (dna.plano || []).filter(s => s.secao !== 'rodape' && FAMILIA[s.secao] && (!vai[s.secao] || vai[s.secao]())).map((s, i) => {
+  const doPlano = (dna.plano || []).filter(s => s.secao !== 'rodape' && FAMILIA[s.secao] && (!vai[s.secao] || vai[s.secao]())).map((s, i) => {
     const desenho = plano.cabeDesenho(s.secao, s.desenho, fp) ? s.desenho : plano.reservaDesenho(s.secao, fp, dna, { chave: c.pv.slug || c.l.id });
     return { secao: s.secao, desenho, arte: `${s.secao}:${desenho}`, id: s.secao === 'pedido' ? c.idForm : ID[s.secao], nav: NAV[s.secao] ? NAV[s.secao](c) : '', n: i + 1 };
   });
+  // Peças 3: a faixa de convite longe do fim (src/site/criativo/comum.js)
+  const itens = TK.comPecas3(dna) ? CM.faixaLongeDoFinal(doPlano) : doPlano;
   x.comComo = itens.some(i => i.secao === 'como');
   const tomDaDobra = CM.tomDaDobra(dobra, dna);
   CM.tonsDaPagina(itens, dna, plan, tomDaDobra);
@@ -571,7 +581,10 @@ function pagina(lead, opts = {}) {
   const atende = atendimentos(c);
   const comoAtende = atende.map((f, i) => (i ? f.texto.toLowerCase() : f.texto)).join(', ').replace(/, ([^,]*)$/, ' e $1');
   const infoDobra = [lugar ? `${icone('local')}<span>${esc(lugar)}</span>` : '', c.telefone ? `${icone('telefone')}<span>${esc(c.telefone)}</span>` : '', comoAtende ? `${icone(a.ico)}<span>${esc(comoAtende)}</span>` : ''].filter(Boolean);
-  const selos = [lugar ? `<li>${icone('local')}<span>${esc(lugar)}</span></li>` : '', ...atende.slice(0, 2).map(f => `<li>${icone(f.icone)}<span>${esc(f.texto)}</span></li>`), aberto(c)].filter(Boolean);
+  // Peças revistas pela avaliação de verdade: o horário de funcionamento só no cartão de localização (sem o "Aberto agora")
+  // Peças 3: sem a etiqueta do lugar quando a abertura já fala do bairro ou da cidade (src/site/criativo/comum.js)
+  const lugarNoSelo = lugar && !(TK.comPecas3(dna) && CM.aberturaFalaDoLugar(c, t.abertura));
+  const selos = [lugarNoSelo ? `<li>${icone('local')}<span>${esc(lugar)}</span></li>` : '', ...atende.slice(0, 2).map(f => `<li>${icone(f.icone)}<span>${esc(f.texto)}</span></li>`), TK.comPecas3(dna) ? '' : aberto(c)].filter(Boolean);
   const m = {
     ic: icone,
     // A regra das fotos reais (dna.reais): nada desenhado no lugar de foto nas peças (src/site/criativo/componentes.js)
@@ -597,7 +610,9 @@ function pagina(lead, opts = {}) {
   };
   // Cada seção leva o fundo da anterior (de-<tom>): os separadores desenham a borda dela sem cobrir o conteúdo
   const feitos = itens.map(it => ({ it, html: SECOES[it.secao] ? SECOES[it.secao](c, m, it, dna, x) : '' })).filter(s => s.html);
-  const corpoSecoes = feitos.map(({ html }, i) => html.replace('class="c-sec ', `class="c-sec de-${i === 0 ? tomDaDobra : feitos[i - 1].it.tom} `)).join('\n  ');
+  const secoesHtml = feitos.map(({ html }, i) => html.replace('class="c-sec ', `class="c-sec de-${i === 0 ? tomDaDobra : feitos[i - 1].it.tom} `)).join('\n  ');
+  // Peças revistas pela avaliação de verdade: a numeração das seções em sequência e os títulos longos menores no celular
+  const corpoSecoes = TK.comPecas3(dna) ? CM.secoesRevistas(secoesHtml) : secoesHtml;
   m.topo.links = feitos.filter(s => s.it.nav).map(s => [`#${s.it.id}`, s.it.nav]).slice(0, 5);
   const corpoDobra = C.dobra(m, dobra);
   // As fotos que aparecem (os créditos citam só elas)
@@ -635,7 +650,7 @@ function pagina(lead, opts = {}) {
   const cssPedidos = c.pedidos ? pacotes.rota('criativo-pedidos.css') : '';
   const jsMotor = c.r.criativoJs || pacotes.rota('criativo.js');
   const tons = require('./cores').tonsDe(dna.paleta);
-  return `<!doctype html>
+  const html = `<!doctype html>
 <html lang="pt-BR" class="${CM.classesDoHtml(dna, { nicho: 'pizzaria', dobra, cabecalho, barra: barraCel, c, capa })}">
 <head>
 <meta charset="utf-8">
@@ -672,10 +687,15 @@ ${C.barra(m, barraCel)}
 ${janelas}
 </body>
 </html>`;
+  // Peças 3: o nome com o artigo certo ("do Studio", "da Barbearia"; a janela do WhatsApp usava sempre "a")
+  return TK.comPecas3(dna) ? CM.nomeRevisto(html, c.n) : html;
 }
 
+/** O monograma do logo do site (o agendamento e os pedidos usam o mesmo: src/agenda/paginas.js logoComoNoSite) */
+const monograma = (nome) => bb.monograma(nome, { fora: FORA_DO_MONOGRAMA, reserva: 'P' });
+
 module.exports = {
-  FAMILIA, NOME, APELIDOS, SEM_FOTO_FINAL, desenhosDe: plano.desenhosDe, jornada: plano.jornada, cabeDesenho: plano.cabeDesenho,
+  FAMILIA, NOME, APELIDOS, SEM_FOTO_FINAL, monograma, desenhosDe: plano.desenhosDe, jornada: plano.jornada, cabeDesenho: plano.cabeDesenho,
   reservaDesenho: plano.reservaDesenho, correcoes: plano.correcoes, diferencas: plano.diferencas,
   fatos, fatosDe, fatosDaDobra, cardapioDe, dobraCabe, presentes, motivoNaoCabe, temFoto, convida,
   partesComFoto, normalizarPlano, variarPlano, estrutura, pagina, textosDoPedidoOnline, pedePeloWhats
