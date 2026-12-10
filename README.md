@@ -672,7 +672,7 @@ Nos 3 nichos (odontologia, barbearia e pizzaria), cada site novo sai com uma **d
 - Os enviados, os aprovados por você, os que já chegaram ao padrão e os do motor de antes ficam exatamente como estavam (as travas de regressão continuam idênticas).
 
 **Para ver as notas da IA antes de publicar uma mudança no motor:** `node scripts/avaliar-com-ia.js --sim` monta clínicas fictícias, uma depois da outra, pelo mesmo caminho do robô, com a direção da IA, a conferência, a comparação e o ciclo de qualidade com o avaliador e o corretor. Depois mostra a nota de cada uma, os critérios abaixo de 9 com o motivo e o custo.
-- Gasta créditos da IA (a chave `ANTHROPIC_API_KEY` do ambiente), com limite próprio: `--limite 20` (US$), `--n 4` clínicas e `--rodadas 3`.
+- Gasta créditos da IA, com limite próprio: `--limite 20` (US$), `--n 4` clínicas e `--rodadas 3`. A chave vem da variável `CHAVE_IA_GBL` (ou `ANTHROPIC_API_KEY`). Numa sessão do Claude Code na nuvem, use `CHAVE_IA_GBL` nas variáveis do ambiente: a `ANTHROPIC_API_KEY` é a do próprio Claude Code e não chega às sessões.
 - Tudo fica numa pasta temporária: nada encosta nos dados do sistema, nenhuma mensagem é enviada e o Google não é chamado.
 
 **Na ficha da empresa**, em **Direção criativa**: o conceito, por que combina, a paleta, as fontes, a primeira dobra, a ordem das seções e **Mais parecido com: X (N%)**.

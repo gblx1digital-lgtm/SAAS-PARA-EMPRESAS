@@ -5,7 +5,9 @@
  * anteriores e o ciclo de qualidade da metodologia nova, com o avaliador e o corretor). Serve para ver as notas que a IA
  * dá aos sites do motor de agora antes de publicar uma mudança.
  *
- * Gasta créditos da IA (a chave ANTHROPIC_API_KEY do ambiente): só roda com --sim. Tudo fica numa pasta temporária, com
+ * Gasta créditos da IA: só roda com --sim. A chave vem de CHAVE_IA_GBL ou de ANTHROPIC_API_KEY (nas sessões do Claude
+ * Code na nuvem, use CHAVE_IA_GBL: a variável ANTHROPIC_API_KEY é a do próprio Claude Code e não chega às sessões; o
+ * script passa a chave para o sistema só no processo dele). Tudo fica numa pasta temporária, com
  * o próprio limite de gasto (--limite, em US$): nada encosta nos dados do sistema, nenhuma mensagem é enviada (WhatsApp
  * falso), o envio automático fica desligado e o Google não é chamado (a lista das fotos do Google é simulada, e a
  * conferência mostra os blocos neutros no lugar delas, como no robô). As clínicas são fictícias.
@@ -32,10 +34,12 @@ if (!process.argv.includes('--sim')) {
   console.log(`Este script chama a IA de verdade e gasta créditos (até US$ ${LIMITE}). Rode de novo com --sim para confirmar.`);
   process.exit(1);
 }
-if (String(process.env.ANTHROPIC_API_KEY || '').trim().length <= 10) {
-  console.log('Falta a chave da IA (ANTHROPIC_API_KEY) neste ambiente.');
+const CHAVE = String(process.env.CHAVE_IA_GBL || process.env.ANTHROPIC_API_KEY || '').trim();
+if (CHAVE.length <= 10) {
+  console.log('Falta a chave da IA neste ambiente (CHAVE_IA_GBL ou ANTHROPIC_API_KEY).');
   process.exit(1);
 }
+process.env.ANTHROPIC_API_KEY = CHAVE; // só neste processo (o sistema lê daqui)
 
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'avaliar-com-ia-dados-'));
 const PORTA = 7700 + Math.floor(Math.random() * 200);
