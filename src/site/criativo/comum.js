@@ -78,6 +78,25 @@ function tonsDaPagina(itens, dna, plano, tomDaDobra) {
     anterior = tom;
     k++;
   }
+  if (alternar) primeiraDiferenteDaDobra(itens, dna, tomDaDobra);
+  return itens;
+}
+/**
+ * Peças 3: a primeira seção com um fundo que se vê diferente do da abertura. Nos temas escuros, a base e o tom alternado
+ * são dois quase-pretos (a quinta rodada, fluidez: "a abertura e o cardápio no mesmo quase-preto, separados só pela
+ * faixa rolante"): com os dois escuros e quase iguais, a seção vai para o tom que mais se diferencia e combina com a
+ * seção seguinte. Os convites, as faixas e o final ficam com o tom deles.
+ */
+function primeiraDiferenteDaDobra(itens, dna, tomDaDobra) {
+  const a = itens[0];
+  if (!a || tomDaDobra === 'foto' || FAIXAS.has(a.secao) || CONVITES.has(a.secao) || a.secao === 'final' || !dna.paleta) return itens;
+  const tons = require('./cores').tonsDe(dna.paleta);
+  const lum = (tom) => require('./cores').luminancia((tons[tom] || tons.base).fundo);
+  const razao = (x, y) => (Math.max(lum(x), lum(y)) + 0.05) / (Math.min(lum(x), lum(y)) + 0.05);
+  if (lum(tomDaDobra) >= 0.05 || lum(a.tom) >= 0.05 || razao(tomDaDobra, a.tom) >= 1.3) return itens;
+  const prox = itens[1] ? itens[1].tom : '';
+  const novo = ['escuro', 'alt', 'base', 'cor'].find(t => t !== a.tom && t !== prox && !(PESADOS.has(t) && PESADOS.has(prox)) && razao(tomDaDobra, t) >= 1.5);
+  if (novo) a.tom = novo;
   return itens;
 }
 
@@ -167,11 +186,13 @@ function aberturaFalaDoLugar(c, { rotulo = '', titulo = '', subtitulo = '' } = {
  * site ("sobretítulo com bairro", "etiquetas de local"). O lugar sai quando o rótulo, o título ou o texto da abertura já
  * falam do bairro ou da cidade; o "Agendamento online", quando o quadro dos próximos horários está na abertura
  * (comQuadro). O CRO fica. Sem o horário de funcionamento (só no cartão de localização). Sem nada para mostrar: ''.
+ * noTopo: o cabeçalho com a faixa de informações (faixa_info) já mostra o bairro e a cidade em cima, em todo tamanho de
+ * tela; repetido embaixo dos botões, o lugar só empurrava a foto para baixo (a quinta rodada: "a foto começa em 590 px").
  */
-function selosDaAbertura(c, { rotulo = '', titulo = '', subtitulo = '', comQuadro = false } = {}) {
+function selosDaAbertura(c, { rotulo = '', titulo = '', subtitulo = '', comQuadro = false, noTopo = false } = {}) {
   const lugar = [c.l.bairro, c.l.city].filter(Boolean);
   const itens = [];
-  if (lugar.length && !aberturaFalaDoLugar(c, { rotulo, titulo, subtitulo })) itens.push(`<li>${icone('local')}<span>${P.esc(lugar.join(', '))}</span></li>`);
+  if (lugar.length && !noTopo && !aberturaFalaDoLugar(c, { rotulo, titulo, subtitulo })) itens.push(`<li>${icone('local')}<span>${P.esc(lugar.join(', '))}</span></li>`);
   if (c.agenda && !comQuadro) itens.push(`<li>${icone('calendario')}<span>Agendamento online</span></li>`);
   if (c.rt && c.rt.cro) itens.push(`<li>${icone('escudo')}<span>${P.esc(c.rt.cro)}</span></li>`);
   return itens.length ? `<ul class="od-selos">${itens.join('')}</ul>` : '';
@@ -418,5 +439,5 @@ module.exports = {
   PESADOS, CONVITES, FAIXAS, DIRECOES_SOBRIAS, TEXTO_NA_FOTO, aceitaTexto, ogReal, mapaReal, tonsDaPagina, tomDaDobra, classesDoHtml, miniNoTexto, fatoLinha,
   renumerar, semAberto, marcarTitulosLongos, secoesRevistas, TITULO_LONGO, OFERTA_COM_FOTO, OFERTA_SEM_FOTO, ofertaPedeFoto, desenhoDaOferta,
   PARAGRAFO_LONGO, marcarParagrafosLongos, revisarTextos, artigoDoNome, artigoDoTipo, nomeRevisto, separarVizinhas, selosDaAbertura, aberturaFalaDoLugar,
-  faixaLongeDoFinal, cabecalhosAlinhados, afastar, pecaDosServicos, faixaDiferenteDoFinal
+  faixaLongeDoFinal, cabecalhosAlinhados, afastar, pecaDosServicos, faixaDiferenteDoFinal, primeiraDiferenteDaDobra
 };

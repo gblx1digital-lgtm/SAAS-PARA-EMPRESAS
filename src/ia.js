@@ -408,8 +408,9 @@ async function projetarSiteV3(lead, { fotos = [], imagens = [], contexto = {}, a
     let custo = r.custo;
     let c = pv3.conferirV3(r.json, lead, { totalFotos: fotos.length });
     let tentativas = 1;
-    if (c.problemas.length) {
-      r = await pedir({ resposta: r.json, problemas: c.problemas });
+    // Os avisos (as repetições entre linhas vizinhas) pedem a mesma reescrita, mas o que sobrar deles não barra o site
+    if (c.problemas.length || (c.avisos || []).length) {
+      r = await pedir({ resposta: r.json, problemas: [...c.problemas, ...(c.avisos || [])] });
       custo += r.custo;
       tentativas++;
       c = pv3.conferirV3(r.json, lead, { totalFotos: fotos.length });

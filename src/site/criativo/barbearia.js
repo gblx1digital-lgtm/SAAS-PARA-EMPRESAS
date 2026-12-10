@@ -356,7 +356,7 @@ const SECOES = {
       valores: b.itens.length ? { titulo: b.titulo, itens: b.itens.map(v => ({ ico: icone(v.icone), titulo: v.titulo, texto: v.texto })) } : null,
       cta: I.cta(c, c.t.abertura.cta, 'btn btn-cor'),
       paralaxe: dna.movimento.estilo === 'nenhum' ? 0 : 0.06,
-      pecas: TK.comPecas(dna)
+      pecas: TK.comPecas(dna), ctaNoFim: TK.comPecas3(dna)
     }, it.desenho);
   },
   equipe(c, m, it) {
@@ -387,7 +387,8 @@ const SECOES = {
       cab: { rotulo: c.t.galeria.rotulo || 'Galeria', titulo: c.t.galeria.titulo || 'Fotos da barbearia' },
       fotos: fotos.map((f, i) => ({ botao: botao(f, i) })),
       creditos: autores.length ? `<p class="creditos c-creditos">Fotos do Google Maps, publicadas por: ${esc(autores.join(', '))}.</p>` : '',
-      setas: setasDoCarrossel('fotos')
+      setas: setasDoCarrossel('fotos'),
+      acao: TK.comPecas3(dna) && c.agenda ? I.cta(c, c.t.abertura.cta, 'btn btn-linha') : ''
     }, it.desenho);
   },
   agende(c, m, it, dna) {
@@ -427,14 +428,18 @@ const SECOES = {
       acao: I.cta(c, c.t.abertura.cta, 'btn btn-cor btn-lg')
     });
   },
-  duvidas(c, m, it) {
+  duvidas(c, m, it, dna) {
     const t = c.t.perguntas;
     if (!t || !(t.itens || []).length) return '';
+    // Peças 3: o agendar ao lado do WhatsApp, como na odontologia (a dúvida que sobrou pode virar o horário marcado)
+    const agendar = TK.comPecas3(dna) && c.agenda ? I.cta(c, c.t.abertura.cta, 'btn btn-cor') : '';
+    const whats = P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' });
     return C.duvidas(m, {
       id: 'duvidas', titId: 'faq-tit', arte: it.arte, tom: it.tom, n: it.n,
       cab: { rotulo: t.rotulo || 'Dúvidas', titulo: t.titulo || 'Perguntas frequentes', texto: t.texto || '' },
       itens: t.itens,
-      mais: `<div class="faq-mais c-faq-mais rv"><p>Ficou com outra dúvida?</p>${P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' })}</div>`
+      mais: `<div class="faq-mais c-faq-mais rv"><p>Ficou com outra dúvida?</p>${agendar ? `<div class="acoes">${agendar}${whats}</div>` : whats}</div>`,
+      maisDepois: TK.comPecas3(dna)
     }, it.desenho);
   },
   localizacao(c, m, it, dna) {
@@ -538,7 +543,7 @@ function pagina(lead, opts = {}) {
     abertura: { rotulo: t.abertura.rotulo, titulo: t.abertura.titulo, subtitulo: t.abertura.subtitulo },
     secundario: secundario(c, dna, { sobreFoto: ['ponta', 'revista'].includes(dobra), servicos: servicos.itens.length }),
     // Peças revistas pela avaliação de verdade: o horário de funcionamento só no cartão de localização
-    selos: TK.comPecas3(dna) ? CM.selosDaAbertura(c, { rotulo: t.abertura.rotulo, titulo: t.abertura.titulo, subtitulo: t.abertura.subtitulo, comQuadro: Boolean(c.agenda) }) : I.selos(c),
+    selos: TK.comPecas3(dna) ? CM.selosDaAbertura(c, { rotulo: t.abertura.rotulo, titulo: t.abertura.titulo, subtitulo: t.abertura.subtitulo, comQuadro: Boolean(c.agenda), noTopo: cabecalho === 'faixa_info' }) : I.selos(c),
     topo: { nome: c.n, marca: I.logoMono(mono), links: [], info: [lugar ? `${icone('local')}${esc(lugar)}` : '', c.telefone ? `${icone('telefone')}${esc(c.telefone)}` : '', c.agenda ? `${icone('calendario')}Agendamento online` : ''].filter(Boolean), contato: c.telefone ? `${icone('telefone')}<span>${esc(c.telefone)}</span>` : '' },
     dobra: {
       capa: fotoDe(c, capa), extras: fotos.extras.map(f => fotoDe(c, f)), veu: veuDaFoto(c, capa), tom: tomDaDobra === 'foto' ? 'base' : tomDaDobra,

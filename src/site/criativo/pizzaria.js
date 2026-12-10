@@ -247,6 +247,11 @@ function dobraDaPagina(dna, f) {
  */
 const destinoDoPedido = (c) => (c.pedidos ? c.urlCardapio : `#${c.idForm}`);
 const convite = (c, texto, cls) => `<a class="${cls}" href="${esc(destinoDoPedido(c))}" ${MARCA}><span>${esc(textoDoConvite(c, texto || c.t.abertura.cta))}</span>${icone('seta')}</a>`;
+/**
+ * Peças 3: o rótulo da barra do celular curto, numa linha só ao lado do WhatsApp (a quinta rodada, mobile: "'VER O
+ * CARDÁPIO E PEDIR' quebra em duas linhas"). Até 13 letras, o do convite.
+ */
+const textoDaBarra = (c, texto) => (String(texto || '').length <= 13 ? texto : c.pedidos ? 'Ver cardápio' : c.acao === 'reserva' ? 'Reservar mesa' : 'Fazer pedido');
 /** Com os pedidos online, o botão não fala em WhatsApp (o pedido é feito no site; o WhatsApp fica para dúvidas). */
 function textoDoConvite(c, texto) {
   if (!c.pedidos || !/whats|zap/i.test(String(texto || ''))) return texto;
@@ -429,7 +434,7 @@ const SECOES = {
       valores: b.itens.length ? { titulo: b.titulo, itens: b.itens.map(v => ({ ico: icone(v.icone), titulo: v.titulo, texto: v.texto })) } : null,
       cta: convite(c, c.t.abertura.cta, 'btn btn-cor'),
       paralaxe: dna.movimento.estilo === 'nenhum' ? 0 : 0.06,
-      pecas: TK.comPecas(dna)
+      pecas: TK.comPecas(dna), ctaNoFim: TK.comPecas3(dna)
     }, it.desenho);
   },
   galeria(c, m, it, dna, x) {
@@ -443,7 +448,8 @@ const SECOES = {
       cab: { rotulo: c.t.galeria.rotulo || 'Galeria', titulo: c.t.galeria.titulo || 'Fotos da pizzaria' },
       fotos: fotos.map((f, i) => ({ botao: botao(f, i) })),
       creditos: autores.length ? `<p class="creditos c-creditos">Fotos do Google Maps, publicadas por: ${esc(autores.join(', '))}.</p>` : '',
-      setas: setasDoCarrossel('fotos')
+      setas: setasDoCarrossel('fotos'),
+      acao: TK.comPecas3(dna) ? convite(c, c.t.abertura.cta, 'btn btn-linha') : ''
     }, it.desenho);
   },
   pedido(c, m, it, dna, x) {
@@ -479,14 +485,15 @@ const SECOES = {
       acao: convite(c, c.t.abertura.cta, 'btn btn-cor btn-lg')
     });
   },
-  duvidas(c, m, it) {
+  duvidas(c, m, it, dna) {
     const t = c.t.perguntas;
     if (!t || !(t.itens || []).length) return '';
     return C.duvidas(m, {
       id: 'duvidas', titId: 'faq-tit', arte: it.arte, tom: it.tom, n: it.n,
       cab: { rotulo: t.rotulo || 'Dúvidas', titulo: t.titulo || 'Perguntas frequentes', texto: t.texto || '' },
       itens: t.itens,
-      mais: `<div class="faq-mais c-faq-mais rv"><p>Ficou com outra dúvida?</p>${P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' })}</div>`
+      mais: `<div class="faq-mais c-faq-mais rv"><p>Ficou com outra dúvida?</p>${P.botaoWhats(c, { cls: 'btn btn-linha', texto: 'Chamar no WhatsApp' })}</div>`,
+      maisDepois: TK.comPecas3(dna)
     }, it.desenho);
   },
   localizacao(c, m, it, dna) {
@@ -528,7 +535,11 @@ const SECOES = {
     const semFoto = SEM_FOTO_FINAL.includes(it.desenho);
     const foto = semFoto ? null : x.fotos.final;
     const sobreFoto = it.desenho === 'foto';
-    const segundo = it.desenho === 'cartao' ? P.botaoWhats(c, { cls: 'btn btn-linha btn-lg', texto: 'Chamar no WhatsApp' }) : P.botaoMapa(c, `btn btn-linha btn-lg${sobreFoto ? ' c-btn-foto' : ''}`);
+    // Peças 3, na pizzaria que entrega: o WhatsApp no lugar do "Como chegar" (a quinta rodada, comercial: "o atendimento
+    // pelo WhatsApp é elogiado na ficha e o forte da casa é o delivery"; o caminho continua na localização)
+    const segundo = it.desenho === 'cartao' ? P.botaoWhats(c, { cls: 'btn btn-linha btn-lg', texto: 'Chamar no WhatsApp' })
+      : TK.comPecas3(dna) && entrega(c) ? P.botaoWhats(c, { cls: `btn btn-linha btn-lg${sobreFoto ? ' c-btn-foto' : ''}`, texto: 'Chamar no WhatsApp' })
+        : P.botaoMapa(c, `btn btn-linha btn-lg${sobreFoto ? ' c-btn-foto' : ''}`);
     return C.final(m, {
       arte: it.arte, tom: it.tom, titulo: t.titulo, texto: t.texto, foto: fotoDe(c, foto), veu: veuDaFoto(c, foto), horas: '',
       acoes: `${convite(c, t.botao, 'btn btn-cor btn-lg')}${segundo}`
@@ -583,7 +594,8 @@ function pagina(lead, opts = {}) {
   const infoDobra = [lugar ? `${icone('local')}<span>${esc(lugar)}</span>` : '', c.telefone ? `${icone('telefone')}<span>${esc(c.telefone)}</span>` : '', comoAtende ? `${icone(a.ico)}<span>${esc(comoAtende)}</span>` : ''].filter(Boolean);
   // Peças revistas pela avaliação de verdade: o horário de funcionamento só no cartão de localização (sem o "Aberto agora")
   // Peças 3: sem a etiqueta do lugar quando a abertura já fala do bairro ou da cidade (src/site/criativo/comum.js)
-  const lugarNoSelo = lugar && !(TK.comPecas3(dna) && CM.aberturaFalaDoLugar(c, t.abertura));
+  // (peças 3: sem o lugar quando a abertura já fala dele ou quando a faixa de cima do cabeçalho já o mostra)
+  const lugarNoSelo = lugar && !(TK.comPecas3(dna) && (cabecalho === 'faixa_info' || CM.aberturaFalaDoLugar(c, t.abertura)));
   const selos = [lugarNoSelo ? `<li>${icone('local')}<span>${esc(lugar)}</span></li>` : '', ...atende.slice(0, 2).map(f => `<li>${icone(f.icone)}<span>${esc(f.texto)}</span></li>`), TK.comPecas3(dna) ? '' : aberto(c)].filter(Boolean);
   const m = {
     ic: icone,
@@ -606,7 +618,7 @@ function pagina(lead, opts = {}) {
       arte: AR.daDobra(dna, c.pv.slug || c.l.id, dobra)
     },
     // A barra do celular sempre (o pedido é o caminho principal): o convite e, conforme o DNA, o WhatsApp ou ligar e mapa
-    barra: { secundario: barraCel === 'icones' ? `${P.botaoLigar(c, { cls: 'btn btn-linha c-barra-ico' })}${P.botaoMapa(c, 'btn btn-linha c-barra-ico')}` : P.botaoWhats(c, { cls: 'btn btn-linha c-barra-sec', texto: 'WhatsApp' }) }
+    barra: { texto: TK.comPecas3(dna) ? textoDaBarra(c, textoDoConvite(c, t.abertura.cta)) : '', secundario: barraCel === 'icones' ? `${P.botaoLigar(c, { cls: 'btn btn-linha c-barra-ico' })}${P.botaoMapa(c, 'btn btn-linha c-barra-ico')}` : P.botaoWhats(c, { cls: 'btn btn-linha c-barra-sec', texto: 'WhatsApp' }) }
   };
   // Cada seção leva o fundo da anterior (de-<tom>): os separadores desenham a borda dela sem cobrir o conteúdo
   const feitos = itens.map(it => ({ it, html: SECOES[it.secao] ? SECOES[it.secao](c, m, it, dna, x) : '' })).filter(s => s.html);

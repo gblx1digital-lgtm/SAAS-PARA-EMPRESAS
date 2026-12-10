@@ -270,9 +270,18 @@ const servidor = http.createServer((req, res) => {
     responder(res, body, proxima(body));
   });
 });
-/** A resposta normal da IA (os textos do projeto de exemplo com o nome da barbearia) com a direção criativa dada. */
-function respostaDaIA(lead, criativo) {
+/**
+ * A resposta normal da IA (os textos do projeto de exemplo com o nome da barbearia) com a direção criativa dada. Sem as
+ * repetições do projeto de exemplo (o subtítulo com as palavras do título, o benefício que repete o título e o bairro
+ * duas vezes no Sobre), que pedem uma reescrita (src/ia.js); repetida: com elas.
+ */
+function respostaDaIA(lead, criativo, { repetida = false } = {}) {
   const base = JSON.parse(JSON.stringify(fx.PROJETO_BARBEARIA).split('Barbearia Seu Zeca').join(lead.name));
+  if (!repetida) {
+    base.textos.abertura.subtitulo = 'Na Avenida Higienópolis, em Londrina. Escolha o serviço e agende pelo site em poucos toques.';
+    base.textos.sobre.texto = `A ${lead.name} fica na Avenida Higienópolis e atende com hora marcada.`;
+    base.textos.beneficios.itens[0] = { ...base.textos.beneficios.itens[0], texto: 'Cada atendimento tem o tempo reservado na agenda, sem fila na porta.' };
+  }
   return { analise: base.analise, criativo, fotos: { capa: 0, foco: 'centro', itens: [] }, textos: base.textos, titulos_secoes: [] };
 }
 
@@ -766,6 +775,23 @@ function respostaDaIA(lead, criativo) {
         dnaOk && dnaOk.direcao === escolhida && dnaOk.origem === 'ia' && dnaOk.conceito.nome === 'Corte de bairro' && planoOk.includes('servicos:tabela') && planoOk.includes('equipe:lista') && planoOk.indexOf('servicos:tabela') < planoOk.indexOf('equipe:lista') && planoOk[planoOk.length - 2] === 'final:tipografico' && planoOk.length >= 8 && /\.c-h2/.test(dnaOk.css) && /^Direção criativa: /.test(rc.eventos[0][1]) && IA.pedidos.length - n0 === 1,
         dnaOk ? `${dnaOk.direcao}/${escolhida} ${dnaOk.origem} "${dnaOk.css}" ${planoOk.join(' > ')}` : rc.eventos.map(e => e.join(' ')).join(' / '));
     }
+    // A repetição entre linhas vizinhas (o subtítulo com as palavras do título): uma reescrita com o aviso; repetida de
+    // novo, o site sai assim mesmo (o aviso não barra, como os problemas)
+    {
+      const lRep = novaIA('ia-bb-repetida', 'Barbearia Pedra Fictícia');
+      lRep.previa = { ...lOk.previa, slug: 'ia-bb-repetida-teste' };
+      const ctxRep = motor.contexto(lRep, { fotos: [] });
+      IA.respostas.push(() => ({ json: respostaDaIA(lRep, criativoIA, { repetida: true }) }));
+      IA.respostas.push(() => ({ json: respostaDaIA(lRep, criativoIA, { repetida: true }) }));
+      const n1 = IA.pedidos.length;
+      let rRep = null;
+      let eRep = null;
+      try { rRep = await ia.projetarSiteV3(lRep, { fotos: [], imagens: [], contexto: ctxRep, motivo: 'teste' }); } catch (e) { eRep = e; }
+      const segundo = JSON.stringify(((IA.pedidos[n1 + 1] || {}).body || {}).messages || '');
+      check('7. o subtítulo que repete o título: uma reescrita pedida com o aviso, e com a repetição de novo o site sai assim mesmo (o aviso não barra)',
+        !eRep && IA.pedidos.length - n1 === 2 && rRep.tentativas === 2 && segundo.includes('O subtítulo da abertura repete as palavras do título') && segundo.includes('Atendimento no horário'),
+        eRep ? eRep.message : `${IA.pedidos.length - n1} chamadas, ${rRep && rRep.tentativas} tentativas`);
+    }
     // Recusada, fora do formato e cortada: a chamada falha como problema da empresa (não pausa o robô) e o site sai sem
     // IA, com a primeira direção da lista curta, sem chamar a IA de novo
     const RUINS = [
@@ -809,7 +835,7 @@ function respostaDaIA(lead, criativo) {
     process.env.ANTHROPIC_API_KEY = '';
     delete process.env.ANTHROPIC_BASE_URL;
   }
-  check('7. ao todo, 7 chamadas à IA simulada (1 normal e 2 para cada resposta ruim) e nenhuma resposta programada sobrando', IA.pedidos.length === 7 && !IA.respostas.length, `${IA.pedidos.length} chamadas, ${IA.respostas.length} sobrando`);
+  check('7. ao todo, 9 chamadas à IA simulada (1 normal, 2 com a repetição e 2 para cada resposta ruim) e nenhuma resposta programada sobrando', IA.pedidos.length === 9 && !IA.respostas.length, `${IA.pedidos.length} chamadas, ${IA.respostas.length} sobrando`);
 
   servidor.close();
   console.log(`\nTempo: ${((Date.now() - inicio) / 1000).toFixed(1)} s`);

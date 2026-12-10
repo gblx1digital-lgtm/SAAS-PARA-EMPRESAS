@@ -143,7 +143,7 @@ function escolher(lead, { reais = [], google = [] } = {}) {
   }
   const itens = fotos.map((f, k) => (f.real
     ? { n: k + 1, uso: usoDe(f.papel, nicho), alt: String(autorizadas[k].alt || '').slice(0, 125) }
-    : { n: k + 1, uso: 'galeria', alt: fotosVivo.altNeutro(k + 1, nome) }));
+    : { n: k + 1, uso: fotosVivo.pareceArte(dados[k]) ? 'nao_usar' : 'galeria', alt: fotosVivo.altNeutro(k + 1, nome) }));
   // A capa nunca fica fora da página (a fachada ou o logotipo não vão para a abertura: pontuarCapa já tira)
   if (capa && itens[capa - 1].uso === 'nao_usar') itens[capa - 1].uso = 'galeria';
   return { fotos, dados, capa, itens, reais: nR, google: doGoogle.length, coresMarca: coresDaMarca(candidatas) };

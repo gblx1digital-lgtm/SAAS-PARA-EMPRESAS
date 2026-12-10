@@ -208,6 +208,9 @@ function normalizar(bruto = {}, ctx = {}) {
     // do texto deixa de repetir a do site anterior (a avaliação de verdade: "o mesmo cartão de próximos horários")
     const peca = composicao.escolherPeca({ nicho: ctx.nicho || '' }, { recentes: ctx.recentes || [], nicho: ctx.nicho || '', chave: ctx.chave || '' });
     if (peca) comp.dobra_peca = peca;
+    // E o destaque da palavra dos títulos (o da direção, reto, com traço ou liso), o menos usado nos sites recentes: o
+    // itálico colorido deixa de se repetir em todo site (a avaliação de verdade, a quinta rodada)
+    comp.dobra_destaque = composicao.escolherDestaque({ nicho: ctx.nicho || '' }, { recentes: ctx.recentes || [], chave: ctx.chave || '' });
   }
   const dna = {
     versao: VERSAO, nicho: ctx.nicho || '', direcao, origem: ctx.origem || 'ia',
@@ -420,6 +423,8 @@ function mutar(dna, campos, { parecido = null, recentes = [], adaptador = null, 
       const peca = composicao.escolherPeca(alvo, { recentes, nicho: dna.nicho, chave: `${ctx.chave || ''}|mutar`, evitar: parecido });
       if (peca) alvo.dobra_peca = peca;
     }
+    // E o destaque da palavra dos títulos (só nos DNAs que já têm o campo)
+    if ('dobra_destaque' in dna) alvo.dobra_destaque = composicao.escolherDestaque(alvo, { recentes, chave: `${ctx.chave || ''}|mutar`, evitar: parecido });
     return alvo;
   };
   // A composição na tela primeiro: ela repetia a do site parecido e a troca deixa as duas larguras diferentes, então só

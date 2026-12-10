@@ -456,7 +456,15 @@ const SOBRES = {
       </div>
       ${valoresSobre(s)}`
 };
-const sobre = (m, s, desenho) => secao({ familia: 'sobre', desenho, tom: s.tom, id: s.id, arte: s.arte, titId: s.titId, corpo: (SOBRES[desenho] || SOBRES.lado)(m && m.reais ? { ...s, reais: true } : s), larga: desenho === 'faixa' });
+// s.ctaNoFim (as peças 3): com a lista dos valores, o convite sai da coluna do texto e fecha a seção, depois da lista (a
+// quinta rodada, fluidez: "'Agendar horário' aparece antes da lista 'Horário marcado, Pix e entrada acessível', que fica
+// pendurada embaixo")
+const sobre = (m, s, desenho) => {
+  const fim = Boolean(s.ctaNoFim && s.cta && s.valores && s.valores.itens.length);
+  const s2 = { ...s, ...(fim ? { cta: '' } : {}), ...(m && m.reais ? { reais: true } : {}) };
+  const corpo = (SOBRES[desenho] || SOBRES.lado)(s2) + (fim ? `\n      <div class="acoes c-sobre-fim rv">${s.cta}</div>` : '');
+  return secao({ familia: 'sobre', desenho, tom: s.tom, id: s.id, arte: s.arte, titId: s.titId, corpo, larga: desenho === 'faixa' });
+};
 
 // ─── Como funciona (processo) ─────────────────────────────────────────────────
 /** s: { cab, itens [{ ico, titulo, texto, href, rotulo }], foto, cta }. */
@@ -514,11 +522,13 @@ const GALERIAS = {
   tira: (s) => `<div class="galeria-carrossel c-gal-tira-rolo rv"><ul class="c-gal-tira n${s.fotos.length}">${s.fotos.map(f => `<li class="c-gal-item">${f.botao('(min-width: 960px) 24vw, 70vw')}</li>`).join('')}</ul></div>`,
   grade: (s) => `<ul class="c-gal-grade n${s.fotos.length}">${s.fotos.map((f, i) => `<li class="c-gal-item ${rvd(i)}">${f.botao('(min-width: 960px) 33vw, 50vw')}</li>`).join('')}</ul>`
 };
+// s.acao (as peças 3): o convite logo embaixo das fotos, na linha dos créditos, do outro lado (a quinta rodada,
+// comercial: "2,4 telas sem convite" depois da galeria)
 const galeria = (m, s, desenho) => secao({
   familia: 'galeria', desenho, tom: s.tom, id: s.id, arte: s.arte, titId: s.titId, larga: desenho === 'tira' || desenho === 'mosaico',
   corpo: `${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n, lado: desenho === 'carrossel' ? s.setas || '' : '' })}
       ${(GALERIAS[desenho] || GALERIAS.grade)(s)}
-      ${s.creditos || ''}`
+      ${s.acao ? `<div class="c-gal-pe">${s.creditos || ''}<div class="acoes c-gal-acao rv">${s.acao}</div></div>` : s.creditos || ''}`
 });
 
 // ─── Convite (agendar, pedir, reservar) ───────────────────────────────────────
@@ -560,20 +570,27 @@ const faixaConvite = (m, s) => secao({
 });
 
 // ─── Dúvidas ──────────────────────────────────────────────────────────────────
-/** s: { cab, itens [{ pergunta, resposta }], mais (html: "Ficou com outra dúvida?") }. Sempre .faq com <details>. */
-const perguntas = (m, s, cls = '') => `<div class="faq c-faq${cls ? ` ${cls}` : ''}">${s.itens.map((q, i) => `<details class="rv" id="duvida-${i + 1}"${i === 0 ? ' open' : ''}><summary><span>${esc(q.pergunta)}</span>${m.ic('mais', 'ico faq-ico')}</summary><div class="faq-resp"><p>${esc(q.resposta)}</p></div></details>`).join('')}</div>`;
+/**
+ * s: { cab, itens [{ pergunta, resposta }], mais (html: "Ficou com outra dúvida?"), maisDepois }. Sempre .faq com
+ * <details>. maisDepois (as peças 3): o "Ficou com outra dúvida?" depois das perguntas, também no acordeão e no índice
+ * (na coluna do título, ele vinha antes delas no celular; a quinta rodada: "'Ficou com outra dúvida?' vem antes das
+ * perguntas"). No computador, ele fica embaixo das perguntas, na coluna delas (src/site/criativo-pecas3.css).
+ */
+const perguntas = (m, s, cls = '', { semAberta = false } = {}) => `<div class="faq c-faq${cls ? ` ${cls}` : ''}">${s.itens.map((q, i) => `<details class="rv" id="duvida-${i + 1}"${i === 0 && !semAberta ? ' open' : ''}><summary><span>${esc(q.pergunta)}</span>${m.ic('mais', 'ico faq-ico')}</summary><div class="faq-resp"><p>${esc(q.resposta)}</p></div></details>`).join('')}</div>`;
 const DUVIDAS = {
   acordeao: (m, s) => `<div class="c-duv-grade">
-        <div class="c-duv-lado">${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n })}${s.mais || ''}</div>
-        ${perguntas(m, s)}
+        <div class="c-duv-lado">${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n })}${s.maisDepois ? '' : s.mais || ''}</div>
+        ${perguntas(m, s)}${s.maisDepois ? s.mais || '' : ''}
       </div>`,
+  // (as peças 3, marcadas pelo maisDepois: as perguntas duas a duas nas colunas, todas fechadas no começo; com a primeira
+  // aberta, a coluna da esquerda ficava só com ela e a da direita com as outras três: a quinta rodada, fluidez)
   colunas: (m, s) => `${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n, cls: 'c-cab-centro' })}
-      ${perguntas(m, s, 'c-faq-colunas')}
+      ${perguntas(m, s, 'c-faq-colunas', { semAberta: Boolean(s.maisDepois) })}
       ${s.mais || ''}`,
   indice: (m, s) => `${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n })}
       <div class="c-duv-indice">
-        <nav class="c-duv-nav" aria-label="Perguntas"><ol>${s.itens.map((q, i) => `<li><a href="#duvida-${i + 1}">${esc(q.pergunta)}</a></li>`).join('')}</ol>${s.mais || ''}</nav>
-        ${perguntas(m, s)}
+        <nav class="c-duv-nav" aria-label="Perguntas"><ol>${s.itens.map((q, i) => `<li><a href="#duvida-${i + 1}">${esc(q.pergunta)}</a></li>`).join('')}</ol>${s.maisDepois ? '' : s.mais || ''}</nav>
+        ${perguntas(m, s)}${s.maisDepois ? s.mais || '' : ''}
       </div>`,
   cartoes: (m, s) => `${cabeca({ id: s.titId, rotulo: s.cab.rotulo, titulo: s.cab.titulo, texto: s.cab.texto, n: s.n })}
       ${perguntas(m, s, 'c-faq-cartoes')}
@@ -665,7 +682,8 @@ function barra(m, desenho) {
   if (!m.barra) return '';
   const b = m.barra;
   const sec = desenho === 'dupla' || desenho === 'icones' ? b.secundario || '' : '';
-  return `<div class="barra-agendar c-barra c-barra--${desenho} t-base" id="barra-agendar">${botao(m, { href: m.cta.href, texto: m.cta.texto, ico: m.cta.ico || 'calendario', seta: false, cls: 'c-barra-btn', marca: m.cta.marca })}${sec}</div>`;
+  // b.texto: o rótulo curto da barra, quando o do convite quebraria em duas linhas (a pizzaria, peças 3)
+  return `<div class="barra-agendar c-barra c-barra--${desenho} t-base" id="barra-agendar">${botao(m, { href: m.cta.href, texto: b.texto || m.cta.texto, ico: m.cta.ico || 'calendario', seta: false, cls: 'c-barra-btn', marca: m.cta.marca })}${sec}</div>`;
 }
 
 module.exports = {

@@ -135,12 +135,15 @@ function hidratar(lead, lista, { conferencia = false, aprovadas = null } = {}) {
       ...(f.luz == null ? { luz: LUZ_DESCONHECIDA } : {})
     };
   });
-  // Saem: as do Google que não estão mais lá (ou todas, sem a lista e fora da conferência) e as autorizadas que
-  // deixaram de estar aprovadas
+  // Saem: as do Google que não estão mais lá (ou todas, sem a lista e fora da conferência), as da própria empresa com o
+  // formato de arte (pareceArte: também nos sites montados antes da regra; a capa passa para a próxima foto boa ou a
+  // abertura fica tipográfica, em semFotos) e as autorizadas que deixaram de estar aprovadas
   const fora = doSite.map((f, k) => {
     if (ehReal(f)) return aprovadas && !aprovadas.has(f.real) ? k : -1;
     if (!vivas) return conferencia ? -1 : k;
-    return mapa[k] < 0 ? k : -1;
+    if (mapa[k] < 0) return k;
+    const g = vivas[mapa[k]];
+    return pareceArte({ w: g.w, h: g.h, daEmpresa: daEmpresa(g, lead) }) ? k : -1;
   }).filter(k => k >= 0);
   const copia = { ...lead, previa: { ...pv, fotos } };
   const sair = new Set(fora);
@@ -156,13 +159,28 @@ function daLista(lista, lead) {
 }
 
 /**
- * A capa pela regra fixa (a IA não vê as fotos do Google): a primeira foto publicada pela própria empresa, deitada e com
- * 1200 px ou mais de largura; depois, deitada com 1000 px ou mais; depois, quase quadrada com 1200 px ou mais. Foto de
- * cliente nunca vai para a capa. fotos: [{ o, w, h, daEmpresa }] na ordem do site. Devolve o número (1 a n) ou 0.
+ * A capa pela regra fixa (a IA não vê as fotos do Google, e a regra do Google não deixa analisar a foto): a primeira foto
+ * publicada pela própria empresa no formato de foto de câmera ou de celular, deitada de 4:3 a 3:2 (FORMATO_DE_FOTO), com
+ * 1600 px ou mais de largura; depois, no mesmo formato, com 1200 px ou mais. O quadrado (o logotipo, o post de rede
+ * social) e o muito largo (16:9 ou mais: a arte de divulgação, a capa de rede social, o banner) não vão para a capa: um
+ * site de verdade abriu com a arte de divulgação do consultório (o nome, o telefone e o CRO escritos nela), cortada.
+ * Foto de cliente nunca vai para a capa. Sem nenhuma, a abertura fica só tipográfica. fotos: [{ o, w, h, daEmpresa }] na
+ * ordem do site. Devolve o número (1 a n) ou 0.
  */
+const FORMATO_DE_FOTO = [1.28, 1.6];
+/**
+ * A foto do Google publicada pela própria empresa com o formato de arte, não de foto: 16:9 ou mais larga (a arte de
+ * divulgação, a capa de rede social, o banner) ou um tamanho exato de post ou de capa de rede social (1080 x 1080,
+ * 1080 x 1350, 1200 x 628...). Ela fica fora do site inteiro (o mesmo caso da capa: a arte de divulgação com o nome, o
+ * telefone e o CRO escritos). A foto de cliente fica: quem visita publica foto do lugar, não arte.
+ */
+const TAMANHOS_DE_ARTE = new Set(['1080x1080', '1080x1350', '1080x1920', '1200x628', '1200x630', '1080x566', '940x788', '1640x924', '1640x856', '820x312',
+  '851x315', '1584x396', '1500x500', '1280x720', '1920x1080', '2560x1440', '1366x768', '1200x1200', '1024x1024', '1000x1000', '800x800', '500x500']);
+const pareceArte = (f) => Boolean(f && f.daEmpresa && f.w && f.h) && (f.w / f.h >= 1.7 || TAMANHOS_DE_ARTE.has(`${f.w}x${f.h}`));
+const formatoDeFoto = (f) => Boolean(f && f.w && f.h) && f.w / f.h >= FORMATO_DE_FOTO[0] && f.w / f.h <= FORMATO_DE_FOTO[1];
 function capaPelaRegra(fotos) {
   const lista = Array.isArray(fotos) ? fotos : [];
-  const passos = [(f) => f.o === 'h' && f.w >= 1200, (f) => f.o === 'h' && f.w >= 1000, (f) => f.o === 'q' && f.w >= 1200];
+  const passos = [(f) => formatoDeFoto(f) && f.w >= 1600, (f) => formatoDeFoto(f) && f.w >= 1200];
   for (const passo of passos) {
     const k = lista.findIndex(f => f && f.daEmpresa && passo(f));
     if (k >= 0) return k + 1;
@@ -182,7 +200,8 @@ function fotosNaRegra(projeto, lead, fotos) {
   const lista = Array.isArray(fotos) ? fotos : [];
   const nome = regras.nomeCurto(lead && lead.name);
   const capa = d.capa ? capaPelaRegra(lista) : 0;
-  const direcao = { ...d, capa, fotos: lista.map((_, k) => ({ n: k + 1, uso: 'galeria', alt: altNeutro(k + 1, nome) })) };
+  // (as da empresa com o formato de arte ficam fora: pareceArte)
+  const direcao = { ...d, capa, fotos: lista.map((f, k) => ({ n: k + 1, uso: pareceArte(f) ? 'nao_usar' : 'galeria', alt: altNeutro(k + 1, nome) })) };
   if (!capa && direcao.abertura && direcao.abertura !== 'tipografica') direcao.abertura = 'tipografica';
   return { ...projeto, direcao };
 }
@@ -206,6 +225,6 @@ const doSite = (lead) => (lead && lead.previa && Array.isArray(lead.previa.fotos
 const temGoogle = (lead) => doSite(lead).some(f => !ehReal(f));
 
 module.exports = {
-  resolver, semFotos, hidratar, daLista, daEmpresa, svgEspera, doSite, temGoogle, orientacao, capaPelaRegra, fotosNaRegra, altNeutro,
+  resolver, semFotos, hidratar, daLista, daEmpresa, svgEspera, doSite, temGoogle, orientacao, capaPelaRegra, FORMATO_DE_FOTO, formatoDeFoto, TAMANHOS_DE_ARTE, pareceArte, fotosNaRegra, altNeutro,
   ehReal, comFotosReais, REAL, LUZ_DESCONHECIDA, RESERVA, AUTOR_NA_CONFERENCIA
 };

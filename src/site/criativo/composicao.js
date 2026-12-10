@@ -49,6 +49,9 @@ const MEIA = 0.25;
 
 const NOMES_LADO = { direita: 'foto à direita', esquerda: 'foto à esquerda' };
 const NOMES_ARRANJO = { faixa: 'foto no alto', meio: 'foto entre o título e o texto', lado: 'foto ao lado do título' };
+// Com as peças 3, o "meio" põe o texto e os botões antes da foto (src/site/criativo-pecas3.css): a descrição que a
+// avaliação lê diz o que a página mostra
+const nomeDoArranjo = (arr, dna) => (arr === 'meio' && dna && Number(dna.pecas) >= 3 ? 'foto depois do texto e dos botões' : NOMES_ARRANJO[arr]);
 
 const temLado = (dobra) => Boolean(LADO_PADRAO[dobra]);
 const temArranjo = (dobra) => COM_ARRANJO.includes(dobra);
@@ -227,19 +230,46 @@ function escolherPeca(dna, { recentes = [], nicho = (dna && dna.nicho) || '', ch
   })).sort((a, b) => a.p - b.p || a.o - b.o)[0].t;
 }
 
+/**
+ * O destaque da palavra marcada nos títulos (dna.dobra_destaque, nos sites com as peças 3): 'padrao' (o da direção: o
+ * itálico ou o marca-texto, na cor de destaque), 'reto' (só a cor, sem itálico), 'traco' (a tinta do título com um traço
+ * na cor de destaque embaixo) ou 'liso' (o título numa cor só). A avaliação de verdade (a quinta rodada, personalização
+ * 8: "a palavra em itálico colorido no título e o cartão logo abaixo dos botões, o mesmo par do site anterior"): o mesmo
+ * itálico colorido em todo site. O menos usado nos sites recentes, de qualquer nicho (a avaliação compara com os mais
+ * parecidos, de qualquer um), os mais novos pesando mais; empate: a ordem girada pela empresa. Sem o campo (os sites
+ * feitos antes), o da direção.
+ */
+const DESTAQUES = ['padrao', 'reto', 'traco', 'liso'];
+const NOMES_DESTAQUE = {
+  padrao: 'a palavra destacada do título no estilo da direção', reto: 'a palavra destacada do título só na cor, sem itálico',
+  traco: 'a palavra destacada do título com um traço embaixo', liso: 'o título numa cor só, sem palavra destacada'
+};
+const destaqueDe = (dna) => (dna && DESTAQUES.includes(dna.dobra_destaque) ? dna.dobra_destaque : 'padrao');
+function escolherDestaque(dna, { recentes = [], chave = '', evitar = null } = {}) {
+  const outros = (recentes || []).filter(Boolean).slice(0, RECENTES_TOM).map((r, i) => ({ t: destaqueDe(r), p: 0.8 ** i }));
+  if (evitar) outros.unshift({ t: destaqueDe(evitar), p: 2 });
+  const giro = hash(`${chave}|destaque`) % DESTAQUES.length;
+  return DESTAQUES.map((t, i) => ({
+    t, o: (i - giro + DESTAQUES.length) % DESTAQUES.length,
+    p: outros.reduce((s, x) => s + (x.t === t ? x.p : 0), 0)
+  })).sort((a, b) => a.p - b.p || a.o - b.o)[0].t;
+}
+
 /** A troca em palavras (o registro da correção), ou '' quando nada mudou. */
 function troca(antes, depois, dobra) {
   const a = valores(dobra, antes);
   const d = valores(dobra, depois);
   const partes = [];
   if (a.lado !== d.lado) partes.push(`no computador, ${NOMES_LADO[a.lado]} → ${NOMES_LADO[d.lado]}`);
-  if (a.celular !== d.celular) partes.push(`no celular, ${NOMES_ARRANJO[a.celular]} → ${NOMES_ARRANJO[d.celular]}`);
+  if (a.celular !== d.celular) partes.push(`no celular, ${nomeDoArranjo(a.celular, depois)} → ${nomeDoArranjo(d.celular, depois)}`);
   // O tom (só nos DNAs com o campo: os sites feitos antes ficam com o texto de sempre)
   if (depois && TONS_DOBRA.includes(depois.dobra_tom) && temTom(dobra) && tomDe({ ...antes, primeira_dobra: dobra }) !== depois.dobra_tom) {
     partes.push(`${NOMES_TOM[tomDe({ ...antes, primeira_dobra: dobra })]} → ${NOMES_TOM[depois.dobra_tom]}`);
   }
   // A peça ao lado do texto (só nos DNAs com o campo)
   if (depois && PECAS_DOBRA.includes(depois.dobra_peca) && pecaDe(antes) !== depois.dobra_peca) partes.push(`${NOMES_PECA[pecaDe(antes)]} → ${NOMES_PECA[depois.dobra_peca]}`);
+  // O destaque da palavra dos títulos (só nos DNAs com o campo)
+  if (depois && DESTAQUES.includes(depois.dobra_destaque) && destaqueDe(antes) !== depois.dobra_destaque) partes.push(`${NOMES_DESTAQUE[destaqueDe(antes)]} → ${NOMES_DESTAQUE[depois.dobra_destaque]}`);
   return partes.length ? `composição da primeira dobra: ${partes.join('; ')}` : '';
 }
 
@@ -249,7 +279,8 @@ function descricao(dna) {
   const v = valores(dna.primeira_dobra, dna);
   const tom = TONS_DOBRA.includes(dna.dobra_tom) && temTom(dna.primeira_dobra) ? NOMES_TOM[dna.dobra_tom] : '';
   const peca = PECAS_DOBRA.includes(dna.dobra_peca) ? NOMES_PECA[dna.dobra_peca] : '';
-  return [v.lado ? `${NOMES_LADO[v.lado]} no computador` : '', v.celular ? `no celular, ${NOMES_ARRANJO[v.celular]}` : '', tom, peca].filter(Boolean).join('; ');
+  const destaque = DESTAQUES.includes(dna.dobra_destaque) ? NOMES_DESTAQUE[dna.dobra_destaque] : '';
+  return [v.lado ? `${NOMES_LADO[v.lado]} no computador` : '', v.celular ? `no celular, ${nomeDoArranjo(v.celular, dna)}` : '', tom, peca, destaque].filter(Boolean).join('; ');
 }
 
 /**
@@ -263,7 +294,8 @@ function classesDoHtml(dna, dobra, { titulo = '' } = {}) {
   let cel = v.celular;
   const n = maiorPalavra(titulo);
   if (cel === 'lado' && n > LADO_MAX) cel = 'meio';
-  return [v.lado ? `dl-${v.lado}` : '', cel ? `dc-${cel}` : '', cel === 'lado' ? `tl-${Math.max(LADO_MIN, n)}` : ''].filter(Boolean);
+  return [v.lado ? `dl-${v.lado}` : '', cel ? `dc-${cel}` : '', cel === 'lado' ? `tl-${Math.max(LADO_MIN, n)}` : '',
+    DESTAQUES.includes(dna.dobra_destaque) && dna.dobra_destaque !== 'padrao' ? `dd-${dna.dobra_destaque}` : ''].filter(Boolean);
 }
 
 // O desenho de cada lado e arranjo, lido uma vez (entra no CSS do site só nos DNAs com os campos)
@@ -273,5 +305,5 @@ module.exports = {
   LADOS, ARRANJOS, LADO_PADRAO, COM_ARRANJO, CHEIAS, NOMES_LADO, NOMES_ARRANJO, MEIA, LADO_MAX, LADO_MIN,
   temLado, temArranjo, tem, valores, classes, colisao, escolher, melhor, campos, troca, descricao, classesDoHtml, maiorPalavra, cabeAoLado, CSS, FAIXA_PESO, LADO_PESO,
   TONS_DOBRA, COM_TOM, NOMES_TOM, BASE_PESO, DIRECOES_SOBRIAS, temTom, tonsPara, tomDe, escolherTom, ARRANJOS_ESCOLHA,
-  PECAS_DOBRA, NICHOS_PECA, NOMES_PECA, pecaDe, escolherPeca
+  PECAS_DOBRA, NICHOS_PECA, NOMES_PECA, pecaDe, escolherPeca, DESTAQUES, NOMES_DESTAQUE, destaqueDe, escolherDestaque
 };

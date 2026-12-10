@@ -275,6 +275,34 @@ function mensagemFalsa(body) {
  * Motor de direção criativa (o pedido novo, com a lista curta): a resposta no formato dele (SCHEMA_V3), com a primeira
  * direção da lista curta, um plano curto e um estilo exclusivo pequeno; os textos e as fotos do projeto de sempre.
  */
+/**
+ * Os textos do projeto de exemplo sem as repetições que a conferência do motor novo transforma em aviso (o subtítulo com
+ * as palavras do título, o benefício que só repete o título e o bairro duas vezes na mesma seção: src/site/criativo/
+ * prompt.js, repeticoesNosTextos): sem elas, a resposta normal passa de primeira, sem a reescrita que os avisos pedem.
+ * O projeto de exemplo (test/fixtures/sites.js) não muda: as travas dos sites de antes usam ele.
+ */
+function semRepeticoes(textos) {
+  const t = JSON.parse(JSON.stringify(textos));
+  // O bairro dos projetos de exemplo uma vez só na abertura (o rótulo) e no Sobre (o parágrafo)
+  const semBairro = (x) => String(x || '').replace(/,?\s+(no|na|em)\s+(bairro\s+)?(Funcionários|Vila Mariana|Centro)(\s+de\s+[A-ZÀ-Ú][a-zà-ú]+)?/g, '').replace(/\s+([.,])/g, '$1').trim();
+  t.abertura.subtitulo = semBairro(t.abertura.subtitulo);
+  if (t.sobre) t.sobre.titulo = semBairro(t.sobre.titulo) || t.sobre.titulo;
+  const ben = (titulo, texto) => { const b = ((t.beneficios || {}).itens || []).find(x => x.titulo === titulo); if (b) b.texto = texto; };
+  if (/Corte e barba/.test(t.abertura.titulo)) {
+    t.abertura.subtitulo = 'Uma barbearia de bairro em Joinville. Escolha o serviço e agende pelo site em poucos toques.';
+    t.sobre.titulo = 'Uma barbearia de bairro';
+    ben('Atendimento no horário', 'Cada atendimento tem o tempo reservado na agenda, sem fila na porta.');
+    // (a barba na navalha é um serviço de exemplo do cardápio, que a ficha do teste não cita)
+    const b = ((t.beneficios || {}).itens || []).find(x => x.titulo === 'Barba na navalha');
+    if (b) Object.assign(b, { titulo: 'Toalha quente', texto: 'Antes de fazer a barba, para a pele ficar macia.' });
+  }
+  if (/Smash na chapa/.test(t.abertura.titulo)) {
+    t.abertura.subtitulo = 'Peça pelo WhatsApp para entrega ou retirada, sem taxa de aplicativo.';
+    t.sobre.titulo = 'Smash burger de bairro';
+    ben('Entrada acessível', 'Rampa na porta e espaço para cadeira de rodas na retirada.');
+  }
+  return t;
+}
 function projetoFalsoV3(body) {
   const p = projetoFalsoDeSempre(body);
   const direcao = (textoDo(body).match(/^1\. ([a-z]+) /m) || [])[1] || '';
@@ -286,7 +314,7 @@ function projetoFalsoV3(body) {
     criativo: { ...vazios, direcao, conceito: 'Cuidado perto de casa', resumo: 'Uma clínica de bairro com agenda aberta.', porque: 'Atende no centro, perto de quem mora e trabalha ali.',
       personalidade: 'direta e gentil', sensacao: 'confiança', elementos: [], secundario: 'whatsapp', plano: [], css: '.c-h2{letter-spacing:.01em}' },
     fotos: { capa: p.direcao.capa, foco: 'centro', itens: p.direcao.fotos },
-    textos: p.textos, titulos_secoes: []
+    textos: semRepeticoes(p.textos), titulos_secoes: []
   };
 }
 const projetoFalso = (body) => (v3(body) ? projetoFalsoV3(body) : projetoFalsoDeSempre(body));

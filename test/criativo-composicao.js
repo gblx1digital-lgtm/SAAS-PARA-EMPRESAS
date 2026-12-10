@@ -180,9 +180,10 @@ console.log('\n4. A página');
     JSON.stringify(C.classesDoHtml({ dobra_lado: '', dobra_celular: 'faixa' }, 'moldura')) === JSON.stringify(['dl-esquerda', 'dc-faixa']) &&
     C.classesDoHtml({ dobra_lado: 'direita', dobra_celular: 'meio' }, 'tipografica').length === 0);
   const inf = previa.info({ ...l, previa: { ...l.previa, projeto: comLado(l, 'esquerda', 'lado').previa.projeto } });
-  check('a ficha: a primeira dobra com o lado da foto, o arranjo do celular e o tom do texto, em palavras',
+  check('a ficha: a primeira dobra com o lado da foto, o arranjo do celular, o tom do texto, a peça e o destaque do título, em palavras',
     inf.criativo && inf.criativo.primeiraDobra.startsWith(`${require('../src/site/criativo/familias').NOMES_DOBRA.dividida}: foto à esquerda no computador; no celular, foto ao lado do título; `) &&
-    Object.values(C.NOMES_TOM).some(n => inf.criativo.primeiraDobra.includes(`; ${n}`)) && Object.values(C.NOMES_PECA).some(n => inf.criativo.primeiraDobra.endsWith(n)), inf.criativo && inf.criativo.primeiraDobra);
+    Object.values(C.NOMES_TOM).some(n => inf.criativo.primeiraDobra.includes(`; ${n}`)) && Object.values(C.NOMES_PECA).some(n => inf.criativo.primeiraDobra.includes(`; ${n}`))
+    && Object.values(C.NOMES_DESTAQUE).some(n => inf.criativo.primeiraDobra.endsWith(n)), inf.criativo && inf.criativo.primeiraDobra);
 }
 
 // ─── 5. A correção de um site parecido demais ───────────────────────────────
@@ -417,9 +418,12 @@ console.log('\n9. A oferta sem foto nos itens');
     /não têm foto: na seção deles, escolha um desenho feito para texto/.test(PR.SISTEMA_V3_FOTOS2) && !/escolha um desenho feito para texto/.test(PR.SISTEMA_V3));
   check('o CSS das peças 3: o tratamento em destaque sem foto numa faixa larga no computador (só na odontologia)',
     /html\.v3\.nicho-odontologia \.c-ofd:has\(> \.c-ofd-principal:not\(\.com-foto\)\) \{ grid-template-columns: minmax\(0, 1fr\); \}/.test(T.PECAS3));
-  check('o CSS das peças 3: a revelação ao rolar com a opacidade em 0,18 s e os atrasos menores (o movimento no ritmo da direção), e o observador começando um pouco antes de o bloco entrar na tela',
-    /html\.js\.v3 \.rv \{ transition: opacity \.18s [^;]*, transform var\(--c-dur\) var\(--c-mov\); \}/.test(T.PECAS3) && /html\.js\.v3 \.rv-d5 \{ transition-delay: \.12s; \}/.test(T.PECAS3) &&
-    /rootMargin: '0px 0px 8% 0px', threshold: 0/.test(require('fs').readFileSync(require('path').join(__dirname, '../src/site/site.js'), 'utf8')));
+  // (a quinta rodada: 0,14 s, os atrasos até 0,08 s e a margem de 30% do CSS, que o site.js lê; sem ela, os 8% de antes)
+  const siteJs = require('fs').readFileSync(require('path').join(__dirname, '../src/site/site.js'), 'utf8');
+  check('o CSS das peças 3: a revelação ao rolar com a opacidade em 0,14 s e os atrasos menores (o movimento no ritmo da direção), e o observador começando 30% da tela antes de o bloco entrar nela (os sites sem a margem no CSS continuam com 8%)',
+    /html\.js\.v3 \.rv \{ transition: opacity \.14s [^;]*, transform var\(--c-dur\) var\(--c-mov\); \}/.test(T.PECAS3) && /html\.js\.v3 \.rv-d5 \{ transition-delay: \.08s; \}/.test(T.PECAS3) &&
+    /html\.v3 \{ --c-rv-margem: 30%; \}/.test(T.PECAS3) && /getPropertyValue\('--c-rv-margem'\)/.test(siteJs) &&
+    /rootMargin: '0px 0px ' \+ \(\/\^\\d\{1,2\}%\$\/\.test\(margem\) \? margem : '8%'\) \+ ' 0px', threshold: 0/.test(siteJs));
 }
 
 // ─── 10. O que a segunda rodada da avaliação de verdade apontou (peças 3) ────
@@ -1084,6 +1088,194 @@ console.log('\n21. O que faltava para 10 na primeira empresa da quinta rodada');
     !/<h2 class="rodape-tit">Horário<\/h2>/.test(pAg) && /<h2 class="rodape-tit">Horário<\/h2>/.test(pAgV));
   check('o pedido à IA: o final com o ângulo desta empresa (nada de frase que serviria para qualquer uma) e cada resposta das dúvidas só sobre o assunto dela',
     /O final \(titulo e texto\) traz o ângulo desta empresa/.test(PR21.SISTEMA_V3) && /Cada resposta das dúvidas fala só do assunto da pergunta/.test(PR21.SISTEMA_V3));
+}
+
+// ─── 22. A barbearia da quinta rodada (peças 3) ──────────────────────────────
+console.log('\n22. A barbearia da quinta rodada');
+{
+  const CM22 = require('../src/site/criativo/comum');
+  const PR22 = require('../src/site/criativo/prompt');
+  const K22 = require('../src/site/criativo/componentes');
+  // A abertura editorial: a foto mais alta no computador, inteira no celular e na mesma ordem no tablet
+  check('o CSS das peças 3: a editorial com o quadro e o título curto, o título na largura toda e o quadro ao lado do texto e dos botões (o título longo continua ao lado do quadro)',
+    T.PECAS3.includes('html.v3 .c-dobra-txt-ed:has(> .c-mini):has(> .hero-tit:is(.h-curto, .h-medio)) > .hero-tit { grid-column: 1 / -1; }')
+    && T.PECAS3.includes('html.v3 .c-dobra .c-dobra-txt-ed:has(> .c-mini):has(> .hero-tit:is(.h-curto, .h-medio)) > .c-mini { grid-row: 3 / span 3; margin-top: 4px; }'));
+  check('o CSS das peças 3: no celular, a foto deitada depois dos botões do arranjo "meio" mais baixa (2:1, até 24% da tela), sem mexer na moldura nem no arco; no tablet, a editorial "meio" com o texto e os botões antes da foto',
+    T.PECAS3.includes('html.v3.dc-meio :is(.c-dobra-grade, .c-dobra-ed-foto, .c-dobra-pan, .c-dobra-let) > .c-dobra-foto { aspect-ratio: 2 / 1; max-height: 24svh; }')
+    && T.PECAS3.includes('html.v3.dc-meio .c-dobra--editorial .c-dobra-txt { display: contents; }')
+    && T.PECAS3.includes('html.v3.dc-meio .c-dobra--editorial .c-dobra-ed-foto > .c-foto { order: 5; margin: 32px 0 0; }'));
+  check('a descrição da composição com as peças 3 diz o que o celular mostra no "meio" (a foto depois do texto e dos botões); nos sites de antes, como era',
+    C.descricao({ primeira_dobra: 'editorial', dobra_lado: '', dobra_celular: 'meio', pecas: 3 }).includes('no celular, foto depois do texto e dos botões')
+    && C.descricao({ primeira_dobra: 'editorial', dobra_lado: '', dobra_celular: 'meio' }).includes('no celular, foto entre o título e o texto'),
+    C.descricao({ primeira_dobra: 'editorial', dobra_lado: '', dobra_celular: 'meio', pecas: 3 }));
+  // As etiquetas da abertura: sem o lugar quando a faixa de cima do cabeçalho já o mostra
+  const c22 = { l: { bairro: 'Funcionários', city: 'Belo Horizonte' }, agenda: true, rt: null };
+  const ab22 = { rotulo: 'Barbearia', titulo: 'Corte e barba', subtitulo: 'Na avenida.', comQuadro: true };
+  const s22a = CM22.selosDaAbertura(c22, ab22);
+  const s22b = CM22.selosDaAbertura(c22, { ...ab22, noTopo: true });
+  check('as etiquetas da abertura (peças 3) sem o bairro e a cidade quando o cabeçalho com a faixa de informações já os mostra; sem essa faixa, com eles',
+    /Funcionários, Belo Horizonte/.test(s22a) && s22b === '', `${s22a} | ${s22b}`);
+  // As dúvidas: o "Ficou com outra dúvida?" depois das perguntas
+  const m22 = { ic: () => '' };
+  const duv = (desenho, maisDepois) => K22.duvidas(m22, {
+    id: 'duvidas', titId: 'faq-tit', tom: 'base', n: 1, cab: { rotulo: 'Dúvidas', titulo: 'Antes de agendar', texto: '' },
+    itens: [{ pergunta: 'Preciso agendar?', resposta: 'Sim.' }, { pergunta: 'Aceita Pix?', resposta: 'Sim.' }],
+    mais: '<div class="faq-mais c-faq-mais rv"><p>Ficou com outra dúvida?</p></div>', maisDepois
+  }, desenho);
+  const depois = (h) => h.indexOf('Ficou com outra dúvida?') > h.lastIndexOf('<details');
+  check('as dúvidas (peças 3): o "Ficou com outra dúvida?" depois das perguntas também no acordeão e no índice (vinha antes delas no celular); nos sites de antes, como era',
+    depois(duv('acordeao', true)) && depois(duv('indice', true)) && !depois(duv('acordeao', false)) && !depois(duv('indice', false))
+    && T.PECAS3.includes('html.v3 :is(.c-duv-grade, .c-duv-indice) > .c-faq-mais { grid-column: 2; }'));
+  // O Sobre: o convite depois da lista dos valores
+  const sob = (ctaNoFim) => K22.sobre(m22, {
+    id: 'sobre', titId: 'sobre-tit', tom: 'base', n: 2, cab: { rotulo: 'A casa', titulo: 'Uma casa de bairro' }, texto: 'Texto.', destaque: '', extras: '',
+    foto: null, lado: '', valores: { titulo: '', itens: [{ ico: '', titulo: 'Pix', texto: 'Aceita Pix.' }] },
+    cta: '<a class="btn btn-cor" href="/agendar">Agendar horário</a>', paralaxe: 0, pecas: true, ctaNoFim
+  }, 'lado');
+  const ctaNoFim = (h) => h.lastIndexOf('Agendar horário') > h.lastIndexOf('c-valores-lista');
+  check('o Sobre (peças 3): com a lista dos valores, o convite depois dela, fechando a seção; nos sites de antes, na coluna do texto',
+    ctaNoFim(sob(true)) && /class="acoes c-sobre-fim rv"/.test(sob(true)) && !ctaNoFim(sob(false)));
+  // A galeria: o convite embaixo das fotos
+  const gal = K22.galeria(m22, {
+    id: 'fotos', titId: 'fotos-tit', tom: 'base', n: 3, cab: { rotulo: 'Galeria', titulo: 'Por dentro' },
+    fotos: [1, 2, 3].map(() => ({ botao: () => '<button type="button"></button>' })), creditos: '', setas: '', acao: '<a class="btn btn-linha" href="/agendar">Agendar horário</a>'
+  }, 'grade');
+  check('a galeria (peças 3) com o convite logo embaixo das fotos, na linha dos créditos (eram 2,4 telas sem convite)', /<div class="c-gal-pe"><div class="acoes c-gal-acao rv"><a class="btn btn-linha" href="\/agendar">/.test(gal) && T.PECAS3.includes('html.v3 .c-gal-pe > .c-gal-acao { margin: 0 0 0 auto; }'));
+  const marca22 = T.agendaDaMarca({ secoes: {}, botoes: {} });
+  check('o painel no celular: a seta na borda direita da faixa das abas, que some quando a faixa chega ao fim',
+    /\.pg-painel \.pn-abas::after\{content:"›"/.test(marca22) && /animation-timeline:--pn-abas/.test(marca22) && /@keyframes pn-seta/.test(marca22));
+  // As repetições entre linhas vizinhas: avisos que pedem uma reescrita, sem barrar o site (src/ia.js)
+  const av = PR22.repeticoesNosTextos({
+    abertura: { titulo: 'Tesoura afiada e *toalha quente*', subtitulo: 'Corte na tesoura e barba com toalha quente, no Funcionários.' },
+    sobre: { texto: 'Uma casa pequena, com música boa e café passado na hora para quem chega.', destaque: 'Café passado na hora e toalha quente na barba.' },
+    beneficios: { itens: [{ titulo: 'Crédito, débito e Pix', texto: 'Aceitamos cartão de crédito, cartão de débito e Pix.' }, { titulo: 'Estacionamento fácil', texto: 'Vagas na rua e um estacionamento conveniado a 50 metros.' }] }
+  });
+  const limpo = PR22.repeticoesNosTextos({
+    abertura: { titulo: 'Corte e barba *na hora marcada*', subtitulo: 'Na Avenida Higienópolis, no Centro. Escolha o serviço e agende pelo site.' },
+    sobre: { texto: 'Atendemos o bairro há 12 anos.', destaque: 'Cadeiras de 1960 restauradas.' },
+    beneficios: { itens: [{ titulo: 'Barba na navalha', texto: 'Feita com navalha descartável e toalha quente, sem pressa.' }] }
+  });
+  check('as repetições entre linhas vizinhas viram avisos: o subtítulo com as palavras do título, o destaque com um trecho do parágrafo e o benefício que só repete o título; o texto sem repetição passa',
+    av.length === 3 && /subtítulo da abertura repete/.test(av[0]) && /destaque da seção sobre repete o parágrafo dela \("cafe passado na hora"\)/.test(av[1]) && /benefício "Crédito, débito e Pix"/.test(av[2]) && limpo.length === 0,
+    JSON.stringify([av, limpo]));
+  check('o pedido à IA: linhas vizinhas não dizem a mesma coisa (o subtítulo e o título, o benefício e o título dele, a abertura e os benefícios)',
+    /Linhas vizinhas não dizem a mesma coisa/.test(PR22.SISTEMA_V3));
+}
+
+// ─── 23. A pizzaria da quinta rodada (peças 3) ───────────────────────────────
+console.log('\n23. A pizzaria da quinta rodada');
+{
+  const CM23 = require('../src/site/criativo/comum');
+  const PR23 = require('../src/site/criativo/prompt');
+  const K23 = require('../src/site/criativo/componentes');
+  const CO23 = require('../src/site/criativo/cores');
+  const mp23 = require('./fixtures/criativo-casos-pizzaria');
+  // A pizzaria pelas fotos reais (peças 3), com o letreiro e a pizzaria que entrega
+  const pizzaria = (id, { fotos2 = true } = {}) => {
+    const cp = mp23.CASOS[0];
+    const r = mp23.leadDe({ ...cp, id }, { agora: new Date() });
+    const l = r.lead || r;
+    l.previa.versao = 2;
+    l.previa.criadaEm = new Date(Date.now() - 3600000 + leads.all().length * 1000).toISOString();
+    const dados = (l.previa.fotos || []).map(x => ({ o: FV.orientacao(x.w, x.h), w: x.w, h: x.h, daEmpresa: Boolean(x.daEmpresa), real: false }));
+    const ctx = { ...motor.contexto(l, { fotos: dados, fotos2, coresMarca: [] }), recentes: [] };
+    const p0 = { ...l.previa.projeto };
+    delete p0.criativo;
+    delete p0.arte;
+    l.previa.projeto = motor.criar(l, p0, { bruto: { ...copia(cp.bruto), primeira_dobra: 'letreiro' }, ctx, origem: 'ia' }).projeto;
+    return l;
+  };
+  const lp = pizzaria('r53-a');
+  const lpv = copia(lp);
+  lpv.previa.projeto.criativo.pecas = 2;
+  const hp = pagina.pagina(lp, { base: '' });
+  const hpv = pagina.pagina(lpv, { base: '' });
+  const fim = (h) => { const i = h.indexOf('id="final"'); return i < 0 ? '' : h.slice(i, h.indexOf('</section>', i)); };
+  const barra = (h) => { const i = h.indexOf('id="barra-agendar"'); return i < 0 ? '' : h.slice(i, h.indexOf('</div>', i)); };
+  const ctaP = D.criativoDe(lp.previa.projeto) && lp.previa.projeto.textos.abertura.cta;
+  check('o final da pizzaria que entrega (peças 3): o segundo botão chama no WhatsApp, no lugar do "Como chegar" (o caminho fica na localização); nos sites de antes, como era',
+    /Chamar no WhatsApp/.test(fim(hp)) && !/Como chegar/.test(fim(hp)) && /Como chegar/.test(fim(hpv)) && !/Chamar no WhatsApp/.test(fim(hpv)), `${fim(hp).length} ${fim(hpv).length}`);
+  check('a barra do celular da pizzaria (peças 3): o rótulo curto numa linha só quando o convite passa de 13 letras; nos sites de antes, o convite',
+    String(ctaP).length > 13 ? (/<span>Ver cardápio<\/span>/.test(barra(hp)) && !/<span>Ver cardápio<\/span>/.test(barra(hpv))) : barra(hp).includes(String(ctaP)), `${ctaP} | ${barra(hp).slice(0, 200)}`);
+  check('a barra: o rótulo da peça (b.texto) no lugar do convite, e o convite quando ela não tem',
+    /<span>Curto<\/span>/.test(K23.barra({ ic: () => '', barra: { texto: 'Curto' }, cta: { href: '/x', texto: 'Um convite bem comprido' } }, 'botao'))
+    && /<span>Um convite bem comprido<\/span>/.test(K23.barra({ ic: () => '', barra: {}, cta: { href: '/x', texto: 'Um convite bem comprido' } }, 'botao')));
+  // O tom da primeira seção nos temas escuros
+  const escura = CO23.normalizar({ modo: 'escuro', fundo: '#1B1512', tinta: '#F3EADF', marca: '#B5532E', acento: '#C9A227', escuro: '#0E0B09' });
+  const clara = CO23.normalizar({ modo: 'claro', fundo: '#F7EFE2', tinta: '#221A14', marca: '#B5532E', acento: '#6B7A3C', escuro: '#2A1E16' });
+  const tons = (paleta, pecas, dobra) => CM23.tonsDaPagina([{ secao: 'cardapio' }, { secao: 'como' }, { secao: 'sobre' }], { paleta, secoes: { ritmo: 'alternado' }, pecas }, new Map(), dobra).map(x => x.tom);
+  check('a primeira seção depois da abertura escura num tema escuro (peças 3): o tom que se vê diferente (o claro), não o quase-preto alternado; no tema claro e nos sites de antes, como era',
+    tons(escura, 3, 'base')[0] === 'escuro' && tons(escura, 2, 'base')[0] === 'alt' && JSON.stringify(tons(clara, 3, 'escuro')) === JSON.stringify(['base', 'alt', 'base']),
+    JSON.stringify([tons(escura, 3, 'base'), tons(escura, 2, 'base'), tons(clara, 3, 'escuro')]));
+  check('o CSS das peças 3: a legenda do mapa na tinta do tom da seção, a faixa rolante que passa duas vezes e para, e o letreiro com a foto da altura toda da dobra no computador',
+    T.PECAS3.includes('html.v3 .c-mapa-sem .c-mapa-acao p { color: var(--t-tinta2); }') && T.PECAS3.includes('html.v3 .c-let-trilho { animation-iteration-count: 2; }')
+    && T.PECAS3.includes('html.v3 .c-dobra-let > .c-dobra-foto { align-self: stretch; aspect-ratio: auto; min-height: clamp(420px, 38vw, 600px); border-radius: 0; }')
+    && T.PECAS3.includes('html.v3 .c-dobra--letreiro > .c-letreiro.hero-deco { margin-top: 0; }'));
+  // Os textos: os itens de exemplo como fato da casa e o final que repete a abertura
+  const tx = {
+    abertura: { titulo: 'Massa fininha, bem assada', subtitulo: 'A calabresa que o bairro elogia. Monte a sua pizza no cardápio.' },
+    sobre: { titulo: 'A casa', texto: 'A calabresa é a da casa.', destaque: '' },
+    beneficios: { itens: [{ titulo: 'Tem pizza doce também', texto: 'Para fechar o pedido com sobremesa.' }] },
+    final: { titulo: 'Fome de pizza?', texto: 'Monte a sua pizza e receba em casa.' },
+    catalogo: { itens: [{ nome: 'Calabresa', categoria: 'Salgadas', origem: 'citado' }, { nome: 'Chocolate', categoria: 'Doces', origem: 'exemplo' }, { nome: 'Corte e barba', categoria: 'Combos', origem: 'exemplo' }] }
+  };
+  const av23 = PR23.repeticoesNosTextos(tx);
+  const fx23 = require('./fixtures/sites');
+  check('os avisos da pizzaria: o final que repete um trecho da abertura e o benefício com a categoria que só tem exemplos (a pizza doce); o que todo negócio do ramo faz (corte e barba, combo) e os projetos de exemplo passam',
+    av23.some(a => /O final repete um trecho da abertura \("monte a sua pizza"\)/.test(a)) && av23.some(a => /benefício "Tem pizza doce também" fala de "Doces"/.test(a)) && av23.length === 2
+    && Object.keys(fx23).filter(k => /^PROJETO_/.test(k)).every(k => PR23.exemplosComoFato(fx23[k].textos).length === 0), JSON.stringify(av23));
+  check('o pedido à IA: os itens de exemplo não viram benefício, destaque nem frase da abertura, do Sobre ou do final',
+    /Os itens de exemplo do cardápio ou da lista \(origem "exemplo"/.test(PR23.SISTEMA_V3));
+}
+
+// ─── 24. A última clínica da quinta rodada (peças 3) ─────────────────────────
+console.log('\n24. A última clínica da quinta rodada');
+{
+  const PR24 = require('../src/site/criativo/prompt');
+  const K24 = require('../src/site/criativo/componentes');
+  // O destaque da palavra dos títulos: o menos usado nos sites recentes, de qualquer nicho
+  const r24 = (d, nicho = 'odontologia') => ({ dobra_destaque: d, nicho });
+  const e24 = C.escolherDestaque({}, { recentes: [r24('padrao', 'pizzaria'), r24('reto', 'barbearia'), r24('traco')], chave: 'x' });
+  const l24 = montar('r54-a', 'dividida');
+  const d24 = D.criativoDe(l24.previa.projeto);
+  const l24v = copia(l24);
+  delete l24v.previa.projeto.criativo.dobra_destaque;
+  check('o destaque da palavra dos títulos (peças 3): o menos usado nos sites recentes, de qualquer nicho; o DNA novo ganha o campo, e o site sem ele fica com o da direção',
+    e24 === 'liso' && C.DESTAQUES.includes(d24.dobra_destaque) && C.destaqueDe({}) === 'padrao'
+    && C.classesDoHtml({ primeira_dobra: 'dividida', dobra_lado: 'direita', dobra_celular: 'meio', dobra_destaque: 'traco' }, 'dividida').includes('dd-traco')
+    && !C.classesDoHtml({ primeira_dobra: 'dividida', dobra_lado: 'direita', dobra_celular: 'meio', dobra_destaque: 'padrao' }, 'dividida').some(x => x.startsWith('dd-'))
+    && !/class="[^"]*\bdd-/.test(pagina.pagina(l24v, { base: '' }).slice(0, 600)), `${e24} ${d24.dobra_destaque}`);
+  check('o CSS das peças 3: o destaque reto (só a cor), com traço embaixo ou liso, acima da cor da abertura em cor e escura',
+    T.PECAS3.includes('html.v3.dd-reto.dd-reto :is(h1, .c-h2, .c-final-tit) em { font-style: normal; background: none; }')
+    && T.PECAS3.includes('html.v3.dd-liso.dd-liso :is(h1, .c-h2, .c-final-tit) em { font-style: normal; color: inherit !important; background: none; }')
+    && /html\.v3\.dd-traco\.dd-traco :is\(h1, \.c-h2, \.c-final-tit\) em \{ font-style: normal; color: inherit !important; background: none; text-decoration: underline;/.test(T.PECAS3));
+  // O bairro duas vezes na mesma seção
+  const b24 = PR24.bairroRepetido({ abertura: { rotulo: 'Saúde bucal em Pinheiros', titulo: 'Cada etapa *explicada*', subtitulo: 'Limpeza e outros cuidados em Pinheiros.' },
+    sobre: { titulo: 'A clínica', texto: 'Consultório em Pinheiros. Venha ao Aroeira, em Pinheiros.' }, final: { titulo: 'Agende', texto: 'Perto do metrô.' } }, 'Pinheiros');
+  const b24ok = PR24.bairroRepetido({ abertura: { rotulo: 'Saúde bucal em Pinheiros', titulo: 'Cada etapa *explicada*', subtitulo: 'Limpeza e clareamento com hora marcada.' } }, 'Pinheiros');
+  check('o bairro duas vezes na mesma seção vira aviso (a abertura e o Sobre da clínica da quinta rodada); uma vez em cada seção passa',
+    b24.length === 2 && /duas vezes na abertura/.test(b24[0]) && /duas vezes no Sobre/.test(b24[1]) && b24ok.length === 0, JSON.stringify(b24));
+  // As dúvidas em colunas: duas a duas, fechadas no começo (peças 3)
+  const s24 = (maisDepois) => ({ id: 'duvidas', titId: 'faq-tit', tom: 'base', n: 1, cab: { rotulo: 'Dúvidas', titulo: 'Antes de agendar', texto: '' },
+    itens: [1, 2, 3, 4].map(i => ({ pergunta: `Pergunta ${i}?`, resposta: 'Sim.' })), mais: '', maisDepois });
+  check('as dúvidas em colunas (peças 3): duas a duas na grade, todas fechadas no começo; nos sites de antes, a primeira aberta',
+    !/<details[^>]* open/.test(K24.duvidas({ ic: () => '' }, s24(true), 'colunas')) && /<details[^>]* open/.test(K24.duvidas({ ic: () => '' }, s24(false), 'colunas'))
+    && T.PECAS3.includes('html.v3 .c-faq-colunas { column-count: auto; display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, auto);'));
+  check('o CSS das peças 3: a colagem no tablet da altura toda do texto e os passos do agendamento no celular sem o quadro',
+    T.PECAS3.includes('html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) > .c-colagem { aspect-ratio: auto; min-height: 340px; align-self: stretch; }')
+    && T.PECAS3.includes('html.v3 .c-conv-grade.so-texto .c-conv-passos { padding: 0; border: 0; border-radius: 0; background: none; }'));
+  const mClaro = T.agendaDaMarca({ secoes: {}, botoes: {}, plano: [{ secao: 'rodape', desenho: 'colunas' }] });
+  const mEscuro = T.agendaDaMarca({ secoes: {}, botoes: {}, plano: [{ secao: 'rodape', desenho: 'escuro' }] });
+  // Os nomes de categoria de sempre (os tratamentos, os serviços, o cardápio) não contam como item de exemplo
+  const ex24 = PR24.exemplosComoFato({
+    abertura: { titulo: 'Tratamento explicado com *calma*', subtitulo: 'Clínica geral com hora marcada.' }, beneficios: { itens: [{ titulo: 'Tudo explicado', texto: 'Cada tratamento é explicado antes de começar.' }] },
+    catalogo: { itens: [{ nome: 'Avaliação', categoria: 'Tratamentos', origem: 'exemplo' }, { nome: 'Tratamento de canal', categoria: 'Tratamentos', origem: 'exemplo' }] }
+  });
+  const ex24b = PR24.exemplosComoFato({ beneficios: { itens: [{ titulo: 'Canal sem dor', texto: 'O tratamento de canal com anestesia.' }] }, catalogo: { itens: [{ nome: 'Tratamento de canal', categoria: 'Tratamentos', origem: 'exemplo' }] } });
+  check('os itens de exemplo: "tratamento" num texto não conta (o nome de categoria de sempre); o item de exemplo pelo nome ("tratamento de canal") conta',
+    ex24.length === 0 && ex24b.length === 1, JSON.stringify([ex24, ex24b]));
+  check('o rodapé do agendamento e do pedido no tom do rodapé do site (o de colunas e o claro); com o rodapé escuro do site, o de sempre',
+    /:is\(\.pg-agendar,\.pg-pedidos\) \.ag-rodape\{background:var\(--alt\)/.test(mClaro) && !/\.ag-rodape\{background/.test(mEscuro));
 }
 
 console.log(`\n${ok} ok, ${falhas} falhas`);

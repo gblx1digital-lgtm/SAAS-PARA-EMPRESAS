@@ -17,10 +17,14 @@
   rvs.forEach(function (el) { if (el.getBoundingClientRect().top < alturaTela * 0.92) el.classList.add('visivel'); });
   doc.classList.add('js');
   if ('IntersectionObserver' in window && !reduzido) {
+    // A margem pode vir do CSS do site (--c-rv-margem: com as peças 3, o bloco começa a aparecer bem antes de entrar na
+    // tela e já entra inteiro; a quinta rodada: "os blocos aparecem em média 138 ms depois de entrar na tela")
+    var margem = '';
+    try { margem = (getComputedStyle(doc).getPropertyValue('--c-rv-margem') || '').trim(); } catch (e) { margem = ''; }
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('visivel'); io.unobserve(e.target); } });
     // (um pouco antes de entrar na tela: o bloco aparece logo ao entrar, sem o vazio de esperar ele subir 6%)
-    }, { rootMargin: '0px 0px 8% 0px', threshold: 0 });
+    }, { rootMargin: '0px 0px ' + (/^\d{1,2}%$/.test(margem) ? margem : '8%') + ' 0px', threshold: 0 });
     rvs.forEach(function (el) { if (!el.classList.contains('visivel')) io.observe(el); });
   } else {
     rvs.forEach(function (el) { el.classList.add('visivel'); });

@@ -294,9 +294,15 @@ const servidor = http.createServer((req, res) => {
     responder(res, body, proxima(body));
   });
 });
-/** A resposta normal da IA (os textos do projeto de exemplo com o nome da clínica) com a direção criativa dada. */
+/**
+ * A resposta normal da IA (os textos do projeto de exemplo com o nome da clínica) com a direção criativa dada. O
+ * subtítulo e o parágrafo do Sobre sem o bairro, que o rótulo e o título deles já dizem (o bairro duas vezes na mesma
+ * seção é um aviso que pede a reescrita: src/ia.js).
+ */
 function respostaDaIA(lead, criativo) {
   const base = JSON.parse(JSON.stringify(fx.PROJETO_CLINICA).replace(/Clínica Sorriso Leve|Sorriso Leve/g, lead.name));
+  base.textos.abertura.subtitulo = 'Clínica geral com hora marcada. Peça o seu horário pelo site.';
+  base.textos.sobre.texto = `A ${lead.name} fica na Avenida do Contorno, com consultório limpo e organizado e atendimento com hora marcada.`;
   return { analise: base.analise, criativo, fotos: { capa: 0, foco: 'centro', itens: [] }, textos: base.textos, titulos_secoes: [] };
 }
 
