@@ -18,7 +18,9 @@ const { icone } = require('./icones');
 const exemplo = require('../agenda/exemplo');
 const fotosVivo = require('./fotos-vivo');
 
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// O texto na forma composta (NFC): um acento separado da letra (a forma decomposta, que às vezes vem da IA ou da ficha do
+// Google) ficava fora do lugar em algumas fontes (a avaliação de verdade: "o circunflexo de 'convênio'")
+const esc = (s) => String(s == null ? '' : s).normalize('NFC').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LARGURAS = [480, 800, 1200];
 // O tamanho de reserva de uma foto do Google pela orientação (o mesmo de src/site/fotos-vivo.js RESERVA)
 const RESERVA_FOTO = { h: [1600, 1067], v: [1067, 1600], q: [1200, 1200] };

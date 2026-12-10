@@ -722,7 +722,7 @@ console.log('\n13. O tom da abertura com foto');
   const SIS = `${PRt.SISTEMA_V3}\n${PRt.SISTEMA_V3_FOTOS2}`;
   check('o pedido à IA: o bairro nunca duas vezes na mesma seção e cada título de seção único', /O bairro também: no máximo 2 vezes no site e nunca duas vezes na mesma seção/.test(SIS) && /Cada título é único/.test(SIS), SIS.slice(0, 80));
   check('o pedido à IA (fotos reais): os títulos e os textos sem falar do Google ("O consultório no Google Maps")', /não falam do Google nem do Google Maps/.test(PRt.SISTEMA_V3_FOTOS2));
-  check('o pedido à IA: sem processo ou ordem de atendimento que a ficha não diz, e o mesmo diferencial no máximo uma vez', /Sem processo inventado/.test(SIS) && /Um diferencial, uma vez/.test(SIS));
+  check('o pedido à IA: sem processo ou ordem de atendimento que a ficha não diz, e o mesmo diferencial no máximo uma vez', /Sem processo inventado/.test(SIS) && /Um diferencial, uma vez/.test(SIS) && /não se repete em frases vizinhas/.test(SIS));
   // A faixa de convite longe do fim e os cabeçalhos num alinhamento só (a segunda clínica da terceira rodada)
   const ordem = (a) => CMt.faixaLongeDoFinal(a.map(x => ({ secao: x }))).map(x => x.secao).join(' ');
   check('a faixa de convite: perto do final, vai para o meio (sem encostar no convite); longe do final, fica; colada no convite numa página curta, sai',
@@ -734,6 +734,8 @@ console.log('\n13. O tom da abertura com foto');
   check('o CSS das peças 3: a editorial no computador com o quadro dos horários no alto da segunda coluna, ao lado do título (sem o vazio acima dele)',
     T.PECAS3.includes('html.v3 .c-dobra-txt-ed:has(> .c-mini) > .hero-tit { grid-column: 1; grid-row: 2; max-width: none; }') &&
     T.PECAS3.includes('html.v3 .c-dobra .c-dobra-txt-ed:has(> .c-mini) > .c-mini { grid-row: 2 / span 3; margin-top: 10px; }'));
+  check('o texto da página na forma composta: o acento separado da letra (da IA ou da ficha) vira a letra acentuada, também no título com destaque',
+    pagina.esc('conve\u0302nio') === 'convênio' && pagina.esc('conve\u0302nio').length === 8 && pagina.comDestaque('Cuidado *na Se\u0301*') === 'Cuidado <em>na Sé</em>');
   check('os cabeçalhos: o centralizado da linha do tempo e das dúvidas em colunas vira o de todas (peças 3)',
     CMt.cabecalhosAlinhados('<div class="c-cab c-cab-centro rv">x</div><div class="c-cab rv">y</div>') === '<div class="c-cab rv">x</div><div class="c-cab rv">y</div>' &&
     !/c-cab-centro/.test(CMt.secoesRevistas('<section class="c-sec"><div class="c-cab c-cab-centro rv"><span class="c-num">01</span></div></section>')));
