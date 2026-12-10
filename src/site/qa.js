@@ -931,10 +931,15 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
         const raiz = document.querySelector('[data-abas]');
         const botoes = [...raiz.querySelectorAll('[data-aba]')];
         if (botoes.length < 2) return { testado: false };
-        raiz.scrollIntoView({ block: 'center' });
+        // A faixa das abas logo abaixo do cabeçalho fixo, como quem toca nela (o bloco inteiro centralizado deixava o
+        // título da aba embaixo do cabeçalho na captura: a avaliação de verdade), e a captura depois da troca
+        const lista = raiz.querySelector('[data-abas-lista]') || botoes[0];
+        const fixos = [...document.querySelectorAll('body *')].filter(e => { const p = getComputedStyle(e).position; if (p !== 'fixed' && p !== 'sticky') return false; const r = e.getBoundingClientRect(); return r.top <= 2 && r.height > 0 && r.height < innerHeight / 2 && r.width > innerWidth / 2; });
+        const topo = Math.max(0, ...fixos.map(e => e.getBoundingClientRect().bottom));
+        window.scrollTo(0, Math.max(0, window.scrollY + lista.getBoundingClientRect().top - topo - 16));
         await new Promise(res => setTimeout(res, 300));
         botoes[1].click();
-        await new Promise(res => setTimeout(res, 400));
+        await new Promise(res => setTimeout(res, 500));
         const p1 = document.getElementById(botoes[0].getAttribute('data-aba'));
         const p2 = document.getElementById(botoes[1].getAttribute('data-aba'));
         return { testado: true, mostrou: Boolean(p2 && !p2.hidden && p2.getClientRects().length), escondeu: Boolean(p1 && p1.hidden), marcada: botoes[1].getAttribute('aria-selected') === 'true' };
@@ -1028,6 +1033,8 @@ async function rodar(url, { pasta, tempoMax = TEMPO_MAX, odonto = false, limites
         }, NOME_DO_TESTE);
         if (avancou === 'sem pedido') throw new Error('o pedido feito no cardápio não apareceu no painel');
         if (avancou !== 'ok') throw new Error('o botão do pedido no painel não avançou a etapa');
+        // As capturas depois que o aviso da etapa sai da tela (ele cobria o primeiro pedido: a avaliação de verdade)
+        await pg.waitForFunction(() => { const t = document.getElementById('pn-toast'); return !t || t.hidden; }, { timeout: 7000 }).catch(() => {});
         if (captura) await salvar(pg, captura);
         if (capturas && capturas.inicio) await salvar(pg, capturas.inicio);
         const como = { criterio: tela.largura < 700 ? 'mobile' : 'fluidez', pequenos: tela.largura === 360 };

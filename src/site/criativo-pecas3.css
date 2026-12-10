@@ -234,8 +234,8 @@ html.v3 .c-oferta:has(.etq-ex) .c-item-tit:has(.etq-ex) { color: var(--t-tinta2)
    das fotos menores apareciam cortados; no tablet, ocupava mais da metade da altura; no computador, a terceira foto
    passava da borda da primeira tela). No celular, o rótulo, o título, o texto e os botões antes, e a colagem depois,
    quadrada: as fotos menores com altura para o crédito inteiro, em duas linhas. No tablet, o texto e a colagem lado a
-   lado, como no computador. No computador, a colagem no alto da coluna dela (com o texto longo, ela não desce além da
-   primeira tela) e a abertura com menos respiro em cima. Com o quadro dos horários na colagem (a capa autorizada), o
+   lado, como no computador. No computador, o texto e a colagem alinhados pelo alto (com o texto longo, a colagem não
+   desce além da primeira tela; com o curto, o texto não fica solto no meio) e a abertura com menos respiro em cima. Com o quadro dos horários na colagem (a capa autorizada), o
    celular e o tablet ficam como eram */
 @media (max-width: 599px) {
   html.v3 .c-dobra--colagem:not(:has(.c-colagem > .c-mini)) { padding-top: 28px; }
@@ -257,7 +257,7 @@ html.v3 .c-oferta:has(.etq-ex) .c-item-tit:has(.etq-ex) { color: var(--t-tinta2)
 }
 @media (min-width: 960px) {
   html.v3 .c-dobra--colagem { padding-block: clamp(32px, 4vw, 64px); }
-  html.v3 .c-dobra-col > .c-colagem { align-self: start; }
+  html.v3 .c-dobra-col { align-items: start; min-height: 0; }
 }
 /* O agendamento em destaque sem os horários (peças 3: os horários só na abertura): no computador, o texto e os botões de
    um lado e os passos do outro, num quadro (a quarta clínica da terceira rodada: "todo o conteúdo fica na metade
@@ -312,3 +312,8 @@ html.v3 .od-ms-item:hover .od-ms-acao .ico { transform: translateX(3px); }
 html.v3 .od-ms-item:focus-visible { outline: 2px solid var(--t-destaque); outline-offset: 2px; }
 html.v3 .c-dobra:is(.t-cor, .t-escuro) .od-ms-item { color: var(--t-tinta) !important; }
 html.v3 .c-dobra:is(.t-cor, .t-escuro) .od-ms-acao { color: var(--t-destaque) !important; }
+/* As abas (do cardápio e dos tratamentos): a troca curta, só na opacidade, e os itens do painel sem a revelação da
+   rolagem por cima dela (a avaliação de verdade: "ao trocar de aba, os sabores aparecem borrados e desbotados") */
+html.v3 .od-aba-in { animation: c-aba-troca .16s ease-out; }
+@keyframes c-aba-troca { from { opacity: .35; } to { opacity: 1; } }
+html.js.v3 [role="tabpanel"] .rv { opacity: 1 !important; transform: none !important; clip-path: none !important; transition: none !important; }

@@ -855,7 +855,7 @@ console.log('\n16. A quarta clínica da terceira rodada');
     ['html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) > .c-dobra-txt { display: contents; }',
       'html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) > .c-colagem { order: 5; margin: 28px 0 0; aspect-ratio: 1 / 1; max-height: none; }',
       'html.v3 .c-dobra-col:not(:has(> .c-colagem > .c-mini)) { grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); column-gap: 32px; align-items: center; }',
-      'html.v3 .c-dobra-col > .c-colagem { align-self: start; }',
+      'html.v3 .c-dobra-col { align-items: start; min-height: 0; }',
       'html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini:not(.od-mini-servicos) { display: grid;'].every(x => T.PECAS3.includes(x)));
 
   // O agendamento em destaque: os passos ao lado do texto e o título do sistema sobre marcar
@@ -975,6 +975,50 @@ console.log('\n18. A peça ao lado do texto da abertura');
     /od-mini-servicos/.test(hB) && itensB.length >= 2 && itensB.every(n => !exemplosB.includes(n)) && /\?servico=s\d+/.test(hB), JSON.stringify({ itensB, exemplosB }));
   check('o CSS das peças 3 da peça dos serviços: cada serviço numa linha com o agendar; o quadro deitado do tablet fica com os horários',
     T.PECAS3.includes('html.v3 .od-ms-item { display: flex;') && T.PECAS3.includes('html.v3 .c-dobra:not(.c-dobra--arco, .c-dobra--colagem) .c-dobra-txt > .c-mini:not(.od-mini-servicos) { display: grid;'));
+}
+
+// ─── 19. A pizzaria da quarta rodada (peças 3) ───────────────────────────────
+console.log('\n19. A pizzaria da quarta rodada');
+{
+  const CM19 = require('../src/site/criativo/comum');
+  const I19 = require('../src/site/odontologia').interno;
+  const PR19 = require('../src/site/criativo/prompt');
+  const fonteQa19 = require('fs').readFileSync(require('path').join(__dirname, '../src/site/qa.js'), 'utf8');
+  const c3 = { fotos2: true, projeto: { criativo: { pecas: 3 } } };
+  const c2 = { fotos2: true, projeto: { criativo: { pecas: 2 } } };
+  check('peças 3: depois dos dois-pontos, a frase continua em minúscula ("Retirada no local: peça antes e retire"); o bairro e a cidade ficam como são; os sites de antes, como eram',
+    CM19.fatoLinha(c3, { icone: 'sacola', texto: 'Retirada no local', detalhe: 'Peça antes e retire' }, I19.fatoLinha) === 'Retirada no local: peça antes e retire' &&
+    CM19.fatoLinha(c3, { icone: 'garfo', texto: 'Salão', detalhe: 'Para comer no local' }, I19.fatoLinha) === 'Salão: para comer no local' &&
+    CM19.fatoLinha(c3, { icone: 'local', texto: 'Funcionários', detalhe: 'Belo Horizonte' }, I19.fatoLinha) === 'Funcionários: Belo Horizonte' &&
+    CM19.fatoLinha(c2, { icone: 'sacola', texto: 'Retirada no local', detalhe: 'Peça antes e retire' }, I19.fatoLinha) === 'Retirada no local: Peça antes e retire');
+  // A página: com o pedido online, sem o "como pedir" (o passo a passo uma vez só) e a faixa sem o "aberto agora"
+  const mpP = require('./fixtures/criativo-casos-pizzaria');
+  const cpP = mpP.CASOS.find(x => x.id === 'moderna-colagem');
+  const rP = mpP.leadDe({ ...cpP, id: 'pz-19' }, { agora: new Date() });
+  const lP = rP.lead || rP;
+  const dadosP = (lP.previa.fotos || []).map(x => ({ o: FV.orientacao(x.w, x.h), w: x.w, h: x.h, daEmpresa: Boolean(x.daEmpresa), real: false }));
+  const ctxP = { ...motor.contexto(lP, { fotos: dadosP, fotos2: true, coresMarca: [] }), recentes: [] };
+  const p0P = { ...lP.previa.projeto };
+  delete p0P.criativo;
+  delete p0P.arte;
+  lP.previa.projeto = motor.criar(lP, p0P, { bruto: copia(cpP.bruto), ctx: ctxP, origem: 'ia' }).projeto;
+  const planoP = (D.criativoDe(lP.previa.projeto).plano || []).map(x => x.secao);
+  const hP = pagina.pagina(lP, { base: '' });
+  const lPv = copia(lP);
+  lPv.previa.projeto.criativo.pecas = 2;
+  const hPv = pagina.pagina(lPv, { base: '' });
+  const temComo = (h) => /data-arte="como:/.test(h);
+  check('a pizzaria com o pedido online (peças 3): sem o "como pedir" (a seção do pedido já mostra os passos), com os passos no pedido; nos sites de antes, como era',
+    planoP.includes('como') && !temComo(hP) && /c-conv-passos/.test(hP.slice(hP.indexOf('id="pedido"'))) && temComo(hPv), JSON.stringify(planoP));
+  const faixaP = (h) => { const i = h.indexOf('id="pedido-faixa"'); return i < 0 ? '' : h.slice(i, h.indexOf('</section>', i)); };
+  check('a faixa do pedido (peças 3) sem o "aberto agora" (o horário só no cartão de localização)', !/Aberto agora|Fechado agora|abre às/i.test(faixaP(hP)));
+  check('as abas (peças 3): a troca curta, só na opacidade, e os itens do painel sem a revelação da rolagem; a conferência põe a faixa das abas abaixo do cabeçalho fixo e captura depois da troca',
+    T.PECAS3.includes('html.v3 .od-aba-in { animation: c-aba-troca .16s ease-out; }') && T.PECAS3.includes('html.js.v3 [role="tabpanel"] .rv { opacity: 1 !important;') &&
+    /lista\.getBoundingClientRect\(\)\.top - topo - 16/.test(fonteQa19) && /setTimeout\(res, 500\)/.test(fonteQa19));
+  check('a conferência: as capturas do painel de pedidos depois que o aviso da etapa sai da tela', /document\.getElementById\('pn-toast'\); return !t \|\| t\.hidden;/.test(fonteQa19));
+  check('o pedido à IA (pizzaria): os sabores em no máximo 2 seções; o pagamento e as formas de receber não se repetem nos textos; o "como pedir" só na reserva',
+    /Os sabores que a ficha cita aparecem em no máximo 2 seções/.test(PR19.GUIAS_V3_FOTOS2.pizzaria + PR19.GUIAS_V3.pizzaria) &&
+    /Só na pizzaria da reserva: com o pedido online, a seção pedido já mostra os passos/.test(PR19.GUIAS_V3_FOTOS2.pizzaria + PR19.GUIAS_V3.pizzaria));
 }
 
 console.log(`\n${ok} ok, ${falhas} falhas`);

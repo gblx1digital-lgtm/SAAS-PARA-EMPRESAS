@@ -467,9 +467,10 @@ const SECOES = {
       acoes: P.botaoLigar(c, { cls: 'btn btn-linha btn-lg' })
     }, it.desenho);
   },
-  faixa_pedido(c, m, it) {
+  faixa_pedido(c, m, it, dna) {
     const a = acaoDe(c);
-    const chips = [...atendimentos(c).map(f => `<li>${icone(f.icone)}<span>${esc(f.texto)}</span></li>`), aberto(c)].filter(Boolean);
+    // (peças 3: sem o "aberto agora": o horário só no cartão de localização)
+    const chips = [...atendimentos(c).map(f => `<li>${icone(f.icone)}<span>${esc(f.texto)}</span></li>`), TK.comPecas3(dna) ? '' : aberto(c)].filter(Boolean);
     const tituloFaixa = (c.t.titulos || {}).faixa_pedido || a.titulo;
     return C.faixaConvite(m, {
       id: 'pedido-faixa', titId: 'fpedido-tit', arte: it.arte, tom: it.tom,
@@ -556,7 +557,9 @@ function pagina(lead, opts = {}) {
   // Só as seções com conteúdo nesta página
   const vai = {
     cardapio: () => cardapio.length > 0,
-    como: () => ((t.passos && t.passos.itens) || []).length > 0,
+    // Peças 3: com o pedido online, a seção do pedido já mostra os passos e as etapas; o "como pedir" repetia o passo a
+    // passo (a avaliação de verdade: "o passo a passo do pedido é explicado duas vezes")
+    como: () => ((t.passos && t.passos.itens) || []).length > 0 && !(TK.comPecas3(dna) && c.pedidos),
     galeria: () => fotos.galeria.length >= 3,
     duvidas: () => ((t.perguntas && t.perguntas.itens) || []).length > 0
   };

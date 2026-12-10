@@ -238,6 +238,8 @@ Tamanhos e conteúdo:
 - abertura.titulo: curto e específico, de 2 a 6 palavras, com algo desta pizzaria que a ficha ou as fotos mostram.
 - abertura.subtitulo: até 130 letras.
 - catalogo.itens: de 6 a 10 itens com nomes curtos (ex.: "Margherita", "Calabresa", "Quatro queijos", "Chocolate") e descrição de uma frase com os ingredientes comuns do sabor; categorias curtas, como "Salgadas", "Doces" e "Bebidas". Sem preço, sem tamanho (broto, média, grande) e sem número de fatias: o cardápio do site não mostra preço.
+- Os sabores que a ficha cita aparecem em no máximo 2 seções (por exemplo, a abertura e o cardápio); nas outras, fale de outra coisa desta pizzaria (o forno, a massa, o salão, um fato da ficha).
+- O pagamento (cartão, Pix) e as formas de receber (entrega, retirada, salão) o sistema já mostra na localização, na faixa do pedido e no pedido online: não os repita nos seus textos, nas listas e nas dúvidas.
 - passos: os 3 passos do pedido por este site (escolher no cardápio, montar a pizza do seu jeito e finalizar com entrega, retirada ou salão), sem prazo de entrega. passos.rotulo e passos.titulo dão nome à seção (ex.: "Como pedir").
 - formulario: rotulo, titulo e texto da seção do pedido online (o título aparece na seção; ex.: "Monte o seu pedido em poucos toques") e o texto do botão (ex.: "Fazer meu pedido"). Sem falar em WhatsApp.
 
@@ -252,7 +254,7 @@ Plano de navegação (campo criativo.plano):
 - Seções e desenhos:
   - cardapio (obrigatória; usa os textos de catalogo): "lista" (lista editorial), "cartoes" (cartões), "destaque" (um sabor em destaque e os outros ao lado: pede 3 ou mais), "abas" (os itens por categoria, uma por vez: pede 5 ou mais em 2 a 6 categorias), "carrossel" (cartões altos que rolam de lado: pede 4 ou mais), "mosaico" (blocos de tamanhos diferentes: pede 3 ou mais), "tabela" (linhas finas, como um cardápio impresso) ou "indice" (lista numerada em letra grande).
   - sobre (obrigatória; usa os textos de sobre e de beneficios): "lado" (texto e foto lado a lado), "faixa" (foto de ponta a ponta com o texto num cartão: pede uma boa foto deitada), "manifesto" (o texto em letra grande e os diferenciais numerados), "colagem" (fotos sobrepostas), "valores" (os diferenciais em destaque) ou "tipografico" (só texto, em letra grande).
-  - como (como pedir; usa os textos de passos): "numerado", "linha_tempo", "cartoes" ou "faixa".
+  - como (como pedir; usa os textos de passos): "numerado", "linha_tempo", "cartoes" ou "faixa". Só na pizzaria da reserva: com o pedido online, a seção pedido já mostra os passos e as etapas, e o sistema tira o "como pedir" (o passo a passo apareceria duas vezes).
   - galeria (as fotos da pizzaria: só com 3 ou mais fotos boas além da capa): "mosaico", "carrossel", "tira" ou "grade".
   - pedido (obrigatória; o pedido online: os passos, as etapas que o cliente acompanha e o botão do cardápio, com o título de formulario): "destaque" (o texto e as etapas lado a lado), "cartao" (tudo num cartão), "dividido" (o texto de um lado; os passos e as etapas do outro) ou "tipografico" (o título grande e os passos embaixo).
   - faixa_pedido (faixa estreita no meio da página, com entrega, retirada, o "Aberto agora" e o botão): "convite".

@@ -122,7 +122,12 @@ function miniNoTexto(c, dobra, capa, extras = []) {
  * linha de sempre (as travas).
  */
 function fatoLinha(c, f, base) {
-  return c.fotos2 && f.detalhe && /^e\s/i.test(f.detalhe) ? `${f.texto} ${f.detalhe}` : base(f);
+  if (c.fotos2 && f.detalhe && /^e\s/i.test(f.detalhe)) return `${f.texto} ${f.detalhe}`;
+  const linha = base(f);
+  // Peças 3: depois dos dois-pontos, a frase continua em minúscula ("Retirada no local: peça antes e retire"; a avaliação
+  // de verdade: "maiúscula errada depois dos dois-pontos"). O lugar (bairro e cidade) fica como é: são nomes próprios
+  const p3 = Number(((c.projeto || {}).criativo || {}).pecas) >= 3;
+  return p3 && f.icone !== 'local' ? linha.replace(/: (\p{Lu})(?=\p{Ll})/u, (m, a) => `: ${a.toLowerCase()}`) : linha;
 }
 
 /**
