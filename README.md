@@ -637,17 +637,39 @@ Nos 3 nichos (odontologia, barbearia e pizzaria), cada site novo sai com uma **d
 5. **Conferência no navegador:** as medições de sempre e as do padrão premium (espaço vazio, laterais vazias, trecho longo sem foto, convites longe, primeira dobra sem botão, foto esticada). O que dá para corrigir sem IA é corrigido sozinho, por exemplo trocar o desenho de uma seção, pôr uma seção com foto no meio do trecho ou trocar o desenho da primeira dobra quando o botão não aparece na primeira tela.
    - **Sem correção possível:** quando não há outra estrutura com o conteúdo da empresa (ou a ajustada não mede melhor), o trecho sem foto, os convites longe e a primeira dobra sem botão deixam de travar a nota em 8: a revisão decide pelas capturas, e o histórico explica. Espaço vazio, laterais vazias e foto esticada continuam limitando a nota.
 6. **Comparação com os sites anteriores:** o sistema compara a "assinatura" do site com a dos últimos 20 sites e dos últimos 10 do mesmo nicho. A assinatura junta o desenho das duas primeiras telas, a sequência da página, a direção, a imagem da primeira dobra e os títulos.
-   - **Parecido demais:** o sistema troca sozinho o que mais pesa, dentro da direção.
+   - **Parecido demais:** o sistema troca sozinho o que mais pesa, dentro da direção. Primeiro, o lado da foto e o arranjo do celular (veja [A composição da primeira dobra](#a-composição-da-primeira-dobra-lado-da-foto-e-arranjo-do-celular)); se isso não deixar a primeira tela diferente de todos os sites recentes, troca a primeira dobra.
    - Se não bastar, a IA refaz sabendo com qual site ficou parecido e em quê.
 7. **Revisão:** a mesma nota de 0 a 10 nos 10 critérios, com a mesma régua (9 em todos). A IA também recebe o resumo da direção e as primeiras dobras dos 2 sites anteriores mais parecidos.
    - **Personalização:** a IA compara a composição: a primeira dobra e a ordem e o desenho das seções. Cores, fotos e textos diferentes não bastam se a composição for a mesma. As peças que todo site da GBL tem não descontam: o cabeçalho, os botões, o rodapé, o cartão de localização, a faixa de demonstração e a barra de agendar ou de pedir.
    - **Medições:** onde o navegador limitou a nota, o limite já vale sozinho; a IA não desconta de novo pelo mesmo problema. Os avisos sem limite só contam se aparecerem nas capturas.
 8. **Correção:** a lista do que a IA corrige leva primeiro o que a revisão pediu (em todos os nichos) e depois as medições. Com personalização abaixo de 9, a IA recebe a direção dos 2 sites anteriores mais parecidos e muda a composição em relação a eles. Quem fica com 8 depois de 2 rodadas ganha a 3ª.
 
-**Primeira tela no celular:** nos sites novos e nos refeitos, a abertura mostra a foto antes do texto no celular e no tablet, num recorte mais baixo, com o título e o botão principal ainda na primeira tela.
+**Primeira tela no celular:** nos sites novos e nos refeitos, a abertura mostra a foto na primeira tela do celular e do tablet, com o título e o botão principal ainda nela.
+- No tablet, a foto vem antes do texto, num recorte mais baixo. No celular, o arranjo varia de site para site (veja abaixo).
 - Os sites feitos antes desta mudança continuam como estavam; só mudam se forem refeitos (**Refazer site**).
 - A abertura tipográfica não tem foto.
 - Na colagem, o cartão dos próximos horários fica de fora no celular, para não tomar a primeira tela.
+
+#### A composição da primeira dobra (lado da foto e arranjo do celular)
+
+**Por quê:** com as fotos do Google, que não aceitam texto por cima, quatro das oito primeiras dobras possíveis punham o texto à esquerda e a foto à direita no computador. No celular, todas abriam com a foto no alto e o texto embaixo. A régua de semelhança compara justamente o desenho da primeira tela no computador e no celular, metade cada. Por isso, duas clínicas com a mesma primeira dobra passavam do limite (75%) mesmo com cores, fontes e direções diferentes. Era o caso dos sites marcados com "81% parecido".
+
+**O que mudou** (nos sites montados com as fotos reais a partir desta mudança):
+- **Lado da foto no computador:** na dividida, na moldura, no arco, no letreiro e na colagem, a foto pode ficar à direita ou à esquerda, e o texto vai para o outro lado.
+- **Arranjo do celular** (até 599 px), na dividida, na moldura, no arco, na editorial, na panorâmica e no letreiro. A foto e o botão principal continuam na primeira tela nos três:
+  - **faixa:** a foto no alto e o texto embaixo, como era;
+  - **meio:** o rótulo e o título, a foto, e depois o texto e os botões;
+  - **lado:** a foto em pé ao lado do rótulo e do título, do mesmo lado da foto no computador, e o resto embaixo. O título fica do tamanho em que a maior palavra cabe na coluna, sem partir palavra. Com uma palavra de mais de 11 letras no título, o sistema não escolhe o lado; se o título mudar depois, a página mostra o meio.
+- **A escolha:** a primeira dobra continua sendo a que a IA escolheu. O sistema escolhe o lado e o arranjo que menos repetem a primeira tela dos sites recentes (os do mesmo nicho pesam mais), sem sorteio.
+- **Na correção do site parecido demais:** primeiro troca o lado e o arranjo. Se nenhuma combinação deixar a primeira tela diferente de todos os sites recentes, troca a primeira dobra pela que menos repete, de preferência da mesma direção. Uma abertura com foto nunca vira tipográfica nessa troca.
+- **Na ficha da empresa**, a primeira dobra aparece com o lado da foto e o arranjo do celular.
+
+**Medido com a mesma régua do sistema:** numa simulação com 12 clínicas montadas em sequência, todas com fotos do Google e as primeiras dobras que a IA mais pede, 5 terminavam parecidas demais antes da mudança, mesmo depois da correção automática. Com a mudança, nenhuma terminou parecida demais, e só 2 precisaram da correção. A simulação não usa a IA: as escolhas dela foram simuladas.
+
+**Sites já montados:**
+- Os que o robô ainda pode mandar e que não chegaram ao padrão ganham o lado e o arranjo uma vez, quando o sistema reinicia depois desta mudança. Isso vale para os sites com as fotos reais, não enviados, sem a sua aprovação, sem mensagem editada por você e no ar, como os parados em **Aprovar** com "parecido demais". Do mais velho ao mais novo, cada um fica com a composição que menos repete a dos outros.
+- Esses sites também voltam para o robô, que confere de novo a comparação e a nota antes de qualquer envio, na cota do dia de "refazer". Até lá, não saem sozinhos, e a ficha explica o motivo.
+- Os enviados, os aprovados por você, os que já chegaram ao padrão e os do motor de antes ficam exatamente como estavam (as travas de regressão continuam idênticas).
 
 **Na ficha da empresa**, em **Direção criativa**: o conceito, por que combina, a paleta, as fontes, a primeira dobra, a ordem das seções e **Mais parecido com: X (N%)**.
 
@@ -1192,6 +1214,8 @@ O teste usa um Google, um WhatsApp e uma IA **simulados**: não precisa de inter
   - a demonstração, a versão oficial e o .zip;
   - a IA simulada: resposta normal, recusada, fora do formato e cortada.
 - O `test/criativo-semelhanca.js` confere a comparação com os sites anteriores e a correção do site parecido demais.
+- O `test/criativo-composicao.js` confere a composição da primeira dobra: as classes da primeira tela, a escolha sem sorteio e com menos repetição, o lado só com o título que cabe, seis clínicas seguidas com seis primeiras telas diferentes, as classes e o CSS só nos sites novos, a correção do site parecido demais (só a composição quando basta, a primeira dobra quando não), a correção do celular com a foto em pé e a mudança dos sites já montados (só os que o robô pode mandar, com a trava do envio, uma vez só).
+- O `test/composicao-navegador.js` confere no navegador cada lado e cada arranjo, em 360, 390, 430, 768 e 1440 px: a foto e o botão na primeira tela, a ordem de cada arranjo, o título sem palavra partida, o crédito do Google inteiro, o tablet como era e a foto do lado escolhido no computador.
 - O `test/criativo-refazer.js` confere o robô refazendo os sites feitos antes, nos 3 nichos.
 - O `test/regressao-criativo.js` trava as páginas dos sites da direção criativa (clínicas, barbearias e pizzarias): a mesma empresa dá sempre a mesma página.
 - A metodologia nova de qualidade (veja [Qualidade dos sites](#qualidade-dos-sites)):

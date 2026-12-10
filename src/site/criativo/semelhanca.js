@@ -238,20 +238,22 @@ function paraIAPersonalizacao(lista) {
 
 /**
  * Os campos do DNA para trocar na correção sem IA: os iguais ao do site parecido, do que mais pesa para o que menos
- * pesa (com o DNA dele), ou pelas partes parecidas (sem o DNA dele: um site de antes do motor novo).
+ * pesa (com o DNA dele), ou pelas partes parecidas (sem o DNA dele: um site de antes do motor novo). Com a primeira
+ * tela parecida, 'composicao' vem primeiro (o lado da foto no computador e o arranjo do celular, nos DNAs que os têm:
+ * src/site/criativo/composicao.js; nos outros, D.mutar ignora).
  */
 function camposParaTrocar(m) {
   if (!m) return [];
   const campos = [];
   const por = (cond, lista) => { if (cond) for (const c of lista) if (!campos.includes(c)) campos.push(c); };
-  por(m.dobra >= LIMITES.dobra || (m.partes.desenho || 0) >= PARTES.desenho, ['primeira_dobra', 'cabecalho']);
+  por(m.dobra >= LIMITES.dobra || (m.partes.desenho || 0) >= PARTES.desenho, ['composicao', 'primeira_dobra', 'cabecalho']);
   por((m.partes.sequencia || 0) >= PARTES.sequencia, ['plano', 'ritmo']);
   if (m.campos && m.campos.length) por(true, m.campos.filter(c => c !== 'direcao').slice(0, 4));
   por(m.iguais.includes('botões'), ['botao_forma', 'botao_preenchimento']);
   por(m.iguais.includes('títulos das seções'), ['titulos']);
   por(m.iguais.includes('fontes'), ['tipografia']);
   por(m.iguais.includes('cores') || (m.partes.imagem || 0) >= PARTES.imagem, ['paleta', 'foto_tratamento']);
-  return campos.slice(0, 6);
+  return campos.slice(0, campos.includes('composicao') ? 7 : 6);
 }
 
 module.exports = { PESOS, LIMITES, PARTES, RECENTES, DO_NICHO, grade, sequencia, secao, imagem, titulos, direcaoMedida, comparar, parecidoDemais, vizinhos, maisParecidos, maisParecido, paraGuardar, texto, paraIA, paraIAPersonalizacao, camposParaTrocar, hamming, pct };

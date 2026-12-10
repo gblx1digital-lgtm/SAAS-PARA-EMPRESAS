@@ -1,0 +1,291 @@
+/**
+ * A composição da primeira dobra na tela (src/site/criativo/composicao.js e src/site/criativo-composicao.css), sem
+ * navegador e sem IA:
+ * 1. As classes da primeira tela (como a régua de semelhança vê a grade no computador e no celular) e a repetição;
+ * 2. A escolha do lado da foto e do arranjo do celular: sem sorteio, a menos repetida nos sites recentes (o mesmo nicho
+ *    pesa mais), nunca a mesma do site parecido quando há outra, o 'lado' só com o título que cabe, e nada nas
+ *    composições sem lado ou sem arranjo;
+ * 3. O DNA novo: com as fotos reais, os campos; sem elas, o DNA de sempre (os sites de antes não mudam); seis clínicas
+ *    seguidas com a mesma primeira dobra saem com seis primeiras telas diferentes;
+ * 4. A página: as classes no <html> e o CSS só com os campos; o 'lado' com o tamanho do título pela maior palavra e o
+ *    'meio' no lugar dele quando ela não cabe; a ficha da empresa;
+ * 5. A correção de um site parecido demais (D.mutar e motor.variar): só a composição troca quando basta; senão, a primeira
+ *    dobra troca pela menos repetida (a abertura com foto não vira a tipográfica); os DNAs sem os campos, como sempre;
+ * 6. O CSS: cada lado só no computador, cada arranjo só no celular, com as fotos de todas as composições com arranjo;
+ * 7. Os sites feitos antes (previa.marcarComposicao): só os que o robô ainda pode mandar ganham a composição, com a marca
+ *    reconferir e a trava do envio automático, uma vez só.
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+process.env.NODE_ENV = 'test';
+process.env.ANTHROPIC_API_KEY = '';
+delete process.env.ANTHROPIC_BASE_URL;
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'criativo-composicao-'));
+process.env.PREVIA_URL = 'http://127.0.0.1:9';
+for (const k of Object.keys(process.env)) if (k.startsWith('RAILWAY_')) delete process.env[k];
+
+const C = require('../src/site/criativo/composicao');
+const D = require('../src/site/criativo/dna');
+const S = require('../src/site/criativo/semelhanca');
+const T = require('../src/site/criativo/tokens');
+const motor = require('../src/site/criativo/motor');
+const A = require('../src/site/criativo/odontologia');
+const pagina = require('../src/site/pagina');
+const leads = require('../src/leads');
+const previa = require('../src/previa');
+const FV = require('../src/site/fotos-vivo');
+const { CASOS, leadDe } = require('./fixtures/criativo-casos');
+// As rotas das fontes (as da página da demonstração)
+const R = { fonteHtml: (a) => `/p/arquivos/${a}`, fonteCss: (a) => `/p/arquivos/${a}` };
+const cssDe = (dna) => T.css(dna, { r: R, nicho: 'odontologia', fotos: [] });
+
+let ok = 0;
+let falhas = 0;
+function check(nome, cond, extra = '') {
+  if (cond) { ok++; console.log(`OK   ${nome}`); } else { falhas++; console.log(`FALHA ${nome}${extra !== '' ? ` → ${extra}` : ''}`); }
+}
+const copia = (o) => JSON.parse(JSON.stringify(o));
+const dnaDe = (primeira_dobra, dobra_lado, dobra_celular, nicho = 'odontologia') => ({ primeira_dobra, dobra_lado, dobra_celular, nicho });
+
+// ─── 1. As classes e a repetição ─────────────────────────────────────────────
+console.log('\n1. As classes da primeira tela');
+{
+  const k = (d) => JSON.stringify(C.classes(d));
+  check('os DNAs sem os campos: o lado de sempre de cada composição dividida e a foto no alto no celular',
+    k({ primeira_dobra: 'dividida' }) === k({ primeira_dobra: 'arco' }) && C.classes({ primeira_dobra: 'dividida' }).pc === 'foto-direita' &&
+    C.classes({ primeira_dobra: 'moldura' }).pc === 'foto-esquerda' && C.classes({ primeira_dobra: 'moldura' }).cel === 'faixa' && C.classes({ primeira_dobra: 'colagem' }).cel === 'faixa',
+    [k({ primeira_dobra: 'dividida' }), k({ primeira_dobra: 'moldura' }), k({ primeira_dobra: 'colagem' })].join(' '));
+  check('o lado troca a classe do computador; o meio e o lado trocam a do celular (o lado com a foto à esquerda ou à direita)',
+    C.classes(dnaDe('dividida', 'esquerda', 'faixa')).pc === 'foto-esquerda' && C.classes(dnaDe('dividida', 'direita', 'meio')).cel === 'meio' &&
+    C.classes(dnaDe('arco', 'direita', 'lado')).cel === 'lado-direita' && C.classes(dnaDe('arco', 'esquerda', 'lado')).cel === 'lado-esquerda' &&
+    C.classes(dnaDe('editorial', '', 'lado')).cel === 'lado-esquerda');
+  check('a editorial e a panorâmica são classes diferentes no computador; a tipográfica e as de ponta a ponta, as delas',
+    C.classes(dnaDe('editorial', '', 'faixa')).pc === 'editorial' && C.classes(dnaDe('panoramica', '', 'faixa')).pc === 'panoramica' &&
+    k(dnaDe('tipografica', '', '')) === JSON.stringify({ pc: 'tipografica', cel: 'tipografica' }) && k({ primeira_dobra: 'ponta' }) === JSON.stringify({ pc: 'cheia', cel: 'cheia' }));
+  check('a repetição: 1 nas duas larguras, meia numa só, 0 em nenhuma',
+    C.colisao({ pc: 'a', cel: 'b' }, { pc: 'a', cel: 'b' }) === 1 && C.colisao({ pc: 'a', cel: 'b' }, { pc: 'a', cel: 'c' }) === C.MEIA && C.colisao({ pc: 'a', cel: 'b' }, { pc: 'x', cel: 'y' }) === 0);
+  check('os valores: fora da composição, nada; um valor estranho no DNA vira o de sempre',
+    JSON.stringify(C.valores('tipografica', { dobra_lado: 'esquerda', dobra_celular: 'meio' })) === JSON.stringify({ lado: '', celular: '' }) &&
+    JSON.stringify(C.valores('editorial', { dobra_lado: 'esquerda', dobra_celular: 'meio' })) === JSON.stringify({ lado: '', celular: 'meio' }) &&
+    JSON.stringify(C.valores('dividida', { dobra_lado: 'cima', dobra_celular: 'diagonal' })) === JSON.stringify({ lado: 'direita', celular: 'faixa' }));
+}
+
+// ─── 2. A escolha ────────────────────────────────────────────────────────────
+console.log('\n2. A escolha do lado e do arranjo');
+{
+  const base = { primeira_dobra: 'dividida', nicho: 'odontologia' };
+  const e1 = C.escolher(base, { chave: 'clinica-a' });
+  check('sem sorteio: a mesma empresa e os mesmos recentes dão a mesma escolha', JSON.stringify(e1) === JSON.stringify(C.escolher(base, { chave: 'clinica-a' })));
+  check('a escolha é válida para a composição', C.LADOS.includes(e1.lado) && C.ARRANJOS.includes(e1.celular), JSON.stringify(e1));
+  const escolhas = new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(ch => JSON.stringify(C.escolher(base, { chave: ch }))));
+  check('sem sites recentes, empresas diferentes não saem todas iguais (a ordem gira pela empresa)', escolhas.size >= 3, [...escolhas].join(' '));
+  const rec = [dnaDe('dividida', 'direita', 'faixa'), dnaDe('arco', 'esquerda', 'meio'), dnaDe('moldura', 'esquerda', 'lado'), dnaDe('letreiro', 'direita', 'meio'), dnaDe('arco', 'direita', 'lado')];
+  const e2 = C.melhor(base, { chave: 'clinica-a', recentes: rec });
+  check('com cinco sites recentes, a escolha não repete a primeira tela de nenhum (sobra uma livre)', e2.repetidas === 0 &&
+    rec.every(r => C.colisao(C.classes({ ...base, dobra_lado: e2.lado, dobra_celular: e2.celular }), C.classes(r)) < 1), JSON.stringify(e2));
+  // Só sobram duas livres: uma repete um site de outro nicho, a outra um do mesmo nicho
+  const todas = [];
+  for (const l of C.LADOS) for (const a of C.ARRANJOS) todas.push([l, a]);
+  const ocupadas = todas.slice(2).map(([l, a]) => dnaDe('dividida', l, a));
+  const outroNicho = dnaDe('dividida', todas[0][0], todas[0][1], 'barbearia');
+  const mesmoNicho = dnaDe('dividida', todas[1][0], todas[1][1]);
+  const e3 = C.escolher(base, { chave: 'x', recentes: [mesmoNicho, outroNicho, ...ocupadas] });
+  check('todas repetem alguém: fica a que repete um site de outro nicho (o mesmo nicho pesa mais)', e3.lado === todas[0][0] && e3.celular === todas[0][1], JSON.stringify(e3));
+  const parecido = dnaDe('dividida', 'direita', 'faixa');
+  const e4 = C.escolher({ ...base, dobra_lado: 'direita', dobra_celular: 'faixa' }, { chave: 'x', recentes: [], evitar: parecido });
+  check('na correção, nunca a mesma primeira tela do site parecido (quando há outra)', C.colisao(C.classes({ ...base, dobra_lado: e4.lado, dobra_celular: e4.celular }), C.classes(parecido)) < 1, JSON.stringify(e4));
+  const longas = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map(ch => C.escolher(base, { chave: ch, titulo: 'Implantodontia com *hora marcada*' }));
+  check('o título com uma palavra maior que a coluna do lado: o lado nunca é escolhido', longas.every(x => x.celular !== 'lado'), JSON.stringify(longas));
+  check('a maior palavra: sem a marca do destaque e sem pontuação', C.maiorPalavra('Tratamento *explicado*, com calma!') === 10 && C.maiorPalavra('') === 0 && C.cabeAoLado('Cuidado *de verdade*') && !C.cabeAoLado('Odontopediatria para todos'));
+  check('composições sem lado ou sem arranjo: nada a escolher nelas',
+    JSON.stringify(C.escolher({ primeira_dobra: 'tipografica' }, {})) === JSON.stringify({ lado: '', celular: '' }) &&
+    C.escolher({ primeira_dobra: 'editorial' }, { chave: 'q' }).lado === '' && C.escolher({ primeira_dobra: 'colagem' }, { chave: 'q' }).celular === '' &&
+    C.escolher({ primeira_dobra: 'ponta' }, {}).lado === '');
+}
+
+// ─── 3. O DNA novo ───────────────────────────────────────────────────────────
+console.log('\n3. O DNA');
+const c0 = CASOS.find(x => x.id === 'moderna-dividida');
+/** Uma clínica com fotos do Google montada pelo motor, como no robô (fotos2: as fotos reais). */
+function montar(id, dobra, { fotos2 = true, titulo = '' } = {}) {
+  const { lead } = leadDe({ ...c0, id, base: 'moderna-google', nome: `Clínica ${id}`, bruto: { ...c0.bruto, primeira_dobra: dobra } });
+  lead.previa.versao = 2;
+  lead.previa.criadaEm = new Date(Date.now() - 3600000 + leads.all().length * 1000).toISOString();
+  if (titulo) lead.previa.projeto.textos.abertura.titulo = titulo;
+  const dados = (lead.previa.fotos || []).map(x => ({ o: FV.orientacao(x.w, x.h), w: x.w, h: x.h, daEmpresa: Boolean(x.daEmpresa), real: false }));
+  const ctx = motor.contexto(lead, { fotos: dados, fotos2, coresMarca: [] });
+  const p0 = { ...lead.previa.projeto };
+  delete p0.criativo;
+  delete p0.arte;
+  lead.previa.projeto = motor.criar(lead, p0, { bruto: { ...c0.bruto, primeira_dobra: dobra }, ctx, origem: 'ia' }).projeto;
+  return lead;
+}
+{
+  const l1 = montar('dna-a', 'dividida');
+  const d1 = D.criativoDe(l1.previa.projeto);
+  check('com as fotos reais: o DNA ganha o lado da foto e o arranjo do celular, válidos para a composição',
+    C.tem(d1) && C.LADOS.includes(d1.dobra_lado) && C.ARRANJOS.includes(d1.dobra_celular) && d1.fotos === 2, JSON.stringify({ l: d1.dobra_lado, c: d1.dobra_celular }));
+  const l0 = montar('dna-b', 'dividida', { fotos2: false });
+  const d0 = D.criativoDe(l0.previa.projeto);
+  check('sem as fotos reais: o DNA de sempre, sem os campos', !('dobra_lado' in d0) && !('dobra_celular' in d0) && !C.tem(d0));
+  const ctxN = { nicho: 'odontologia', adaptador: A, fatos: A.fatos(l0), chave: 'n', origem: 'teste' };
+  check('a conferência do DNA sem as fotos reais é a de sempre (os sites de antes e os casos de teste não mudam)',
+    JSON.stringify(D.normalizar(copia(c0.bruto), ctxN).dna) === JSON.stringify(D.normalizar(copia(c0.bruto), { ...ctxN, recentes: [dnaDe('dividida', 'direita', 'meio')] }).dna) &&
+    !('dobra_lado' in D.normalizar(copia(c0.bruto), ctxN).dna));
+  // Seis clínicas seguidas pedindo a mesma primeira dobra: cada uma vê as anteriores
+  const seis = [];
+  for (let i = 0; i < 6; i++) {
+    const l = montar(`seguida-${i}`, 'dividida');
+    leads.all().push(l);
+    seis.push(D.criativoDe(l.previa.projeto));
+  }
+  const telas = seis.map(d => JSON.stringify(C.classes(d)));
+  check('seis clínicas seguidas com a mesma primeira dobra: seis primeiras telas diferentes (lado e arranjo)', new Set(telas).size === 6 && seis.every(d => d.primeira_dobra === 'dividida'), telas.join(' '));
+  for (const l of [...leads.all()]) if (/^v3-seguida-/.test(l.id)) leads.all().splice(leads.all().indexOf(l), 1);
+}
+
+// ─── 4. A página ─────────────────────────────────────────────────────────────
+console.log('\n4. A página');
+{
+  const html = (lead) => pagina.pagina(lead, { base: '' });
+  const classesHtml = (h) => ((h.match(/<html[^>]*class="([^"]*)"/) || [])[1] || '').split(' ');
+  const comLado = (lead, lado, cel) => { const p = copia(lead.previa.projeto); Object.assign(p.criativo, { dobra_lado: lado, dobra_celular: cel }); return { ...lead, previa: { ...lead.previa, projeto: p } }; };
+  const l = montar('pag-a', 'dividida', { titulo: 'Tratamento explicado com calma, *do primeiro dia*' });
+  const h1 = classesHtml(html(comLado(l, 'esquerda', 'lado')));
+  check('o <html>: o lado da foto, o arranjo e o tamanho do título pela maior palavra (10 letras)', h1.includes('dl-esquerda') && h1.includes('dc-lado') && h1.includes('tl-10'), h1.join(' '));
+  const h2 = classesHtml(html(comLado(l, 'direita', 'meio')));
+  check('o meio: sem a classe do tamanho do título', h2.includes('dl-direita') && h2.includes('dc-meio') && !h2.some(c => /^tl-/.test(c)), h2.join(' '));
+  const longo = { ...l, previa: { ...l.previa, projeto: { ...copia(l.previa.projeto), textos: { ...l.previa.projeto.textos, abertura: { ...l.previa.projeto.textos.abertura, titulo: 'Odontopediatria e *ortodontia*' } } } } };
+  const h3 = classesHtml(html(comLado(longo, 'esquerda', 'lado')));
+  check('o título que não cabe ao lado da foto (o título mudou depois): a página mostra o meio', h3.includes('dc-meio') && !h3.includes('dc-lado') && !h3.some(c => /^tl-/.test(c)), h3.join(' '));
+  const curto = { ...l, previa: { ...l.previa, projeto: { ...copia(l.previa.projeto), textos: { ...l.previa.projeto.textos, abertura: { ...l.previa.projeto.textos.abertura, titulo: 'Sorria *já*' } } } } };
+  check('palavras curtas: o tamanho do título da coluna é o de 7 letras (o máximo da coluna)', classesHtml(html(comLado(curto, 'esquerda', 'lado'))).includes('tl-7'));
+  const css = cssDe(D.criativoDe(comLado(l, 'esquerda', 'lado').previa.projeto));
+  const cssSem = cssDe(D.criativoDe(montar('pag-b', 'dividida', { fotos2: false }).previa.projeto));
+  check('o CSS da composição entra só com os campos', css.includes(C.CSS) && !cssSem.includes('dc-lado') && !cssSem.includes('dl-esquerda'));
+  const semCampos = montar('pag-c', 'dividida', { fotos2: false });
+  const hs = classesHtml(html(semCampos));
+  check('a página sem os campos: nenhuma classe da composição', !hs.some(c => /^(dl|dc|tl)-/.test(c)), hs.join(' '));
+  const tipo = comLado(montar('pag-d', 'tipografica'), '', '');
+  check('a tipográfica: nenhuma classe de lado nem de arranjo', !classesHtml(html(tipo)).some(c => /^(dl|dc|tl)-/.test(c)));
+  // A página que montou outra composição (as fotos mudaram): as classes seguem a que a página montou
+  check('as classes seguem a composição que a página montou (a moldura com o lado de sempre: a foto à esquerda)',
+    JSON.stringify(C.classesDoHtml({ dobra_lado: '', dobra_celular: 'faixa' }, 'moldura')) === JSON.stringify(['dl-esquerda', 'dc-faixa']) &&
+    C.classesDoHtml({ dobra_lado: 'direita', dobra_celular: 'meio' }, 'tipografica').length === 0);
+  const inf = previa.info({ ...l, previa: { ...l.previa, projeto: comLado(l, 'esquerda', 'lado').previa.projeto } });
+  check('a ficha: a primeira dobra com o lado da foto e o arranjo do celular, em palavras',
+    inf.criativo && inf.criativo.primeiraDobra === `${require('../src/site/criativo/familias').NOMES_DOBRA.dividida}: foto à esquerda no computador; no celular, foto ao lado do título`, inf.criativo && inf.criativo.primeiraDobra);
+}
+
+// ─── 5. A correção de um site parecido demais ───────────────────────────────
+console.log('\n5. A correção');
+{
+  const ctx = (lead) => ({ chave: lead.previa.slug, fatos: A.fatos(lead), titulo: lead.previa.projeto.textos.abertura.titulo });
+  const l = montar('mut-a', 'moldura', { titulo: 'Cuidado *de verdade*' });
+  const d0 = { ...D.criativoDe(l.previa.projeto), dobra_lado: 'direita', dobra_celular: 'faixa' };
+  // a) o site parecido tem a mesma primeira tela e sobra uma livre: só a composição troca
+  const parecido = { ...copia(d0), direcao: 'classica' };
+  const r1 = D.mutar(d0, S.camposParaTrocar({ dobra: 0.8, total: 0.6, partes: { desenho: 0.6 }, iguais: [], campos: [] }), { parecido, recentes: [parecido], adaptador: A, ctx: ctx(l) });
+  check('a mesma primeira tela do site parecido, com outra livre: só o lado e o arranjo trocam, a primeira dobra fica',
+    r1.dna.primeira_dobra === 'moldura' && C.colisao(C.classes(r1.dna), C.classes(parecido)) === 0 && /^composição da primeira dobra: /.test(r1.trocas[0]) &&
+    !r1.trocas.some(t => /^primeira dobra:/.test(t)), r1.trocas.join(' | '));
+  // b) já eram diferentes: a semelhança vem de outra coisa e a primeira dobra troca
+  const outro = { ...copia(d0), dobra_lado: 'esquerda', dobra_celular: 'meio' };
+  const r2 = D.mutar(d0, ['composicao', 'primeira_dobra', 'cabecalho'], { parecido: outro, recentes: [outro], adaptador: A, ctx: ctx(l) });
+  check('as primeiras telas já eram diferentes: a primeira dobra troca (e a composição é escolhida de novo para ela)',
+    r2.dna.primeira_dobra !== 'moldura' && r2.trocas.some(t => /^primeira dobra: moldura → /.test(t)) && C.tem(r2.dna), r2.trocas.join(' | '));
+  // c) todas as combinações da moldura repetem algum site recente: a primeira dobra troca pela menos repetida, com foto
+  const ocupadas = [];
+  for (const lado of C.LADOS) for (const cel of C.ARRANJOS) ocupadas.push({ ...copia(d0), dobra_lado: lado, dobra_celular: cel });
+  const iguais = ocupadas.find(x => x.dobra_lado === 'direita' && x.dobra_celular === 'faixa');
+  const r3 = D.mutar(d0, ['composicao', 'primeira_dobra', 'cabecalho'], { parecido: iguais, recentes: ocupadas, adaptador: A, ctx: ctx(l) });
+  check('todas as telas da moldura já usadas: a primeira dobra troca por uma com foto, sem repetir nenhuma tela recente',
+    r3.dna.primeira_dobra !== 'moldura' && r3.dna.primeira_dobra !== 'tipografica' && ocupadas.every(o => C.colisao(C.classes(r3.dna), C.classes(o)) < 1), `${r3.dna.primeira_dobra} ${JSON.stringify(C.classes(r3.dna))} | ${r3.trocas.join(' | ')}`);
+  // d) os DNAs sem os campos: a correção de sempre
+  const velho = { ...copia(d0) };
+  delete velho.dobra_lado;
+  delete velho.dobra_celular;
+  const rv = D.mutar(velho, ['composicao', 'primeira_dobra'], { parecido: copia(velho), recentes: [], adaptador: A, ctx: { chave: 'v', fatos: A.fatos(l) } });
+  const rv2 = D.mutar(velho, ['primeira_dobra'], { parecido: copia(velho), recentes: [], adaptador: A, ctx: { chave: 'v', fatos: A.fatos(l) } });
+  check('os DNAs sem os campos: "composicao" não muda nada, a correção é a de sempre', JSON.stringify(rv) === JSON.stringify(rv2) && !('dobra_lado' in rv.dna), JSON.stringify(rv.trocas));
+  // e) motor.variar: o site parecido sai com outra primeira tela, sem chamar a IA
+  const lead = montar('var-a', 'dividida');
+  lead.previa.slug = 'var-a-v3teste';
+  const dnaL = { ...D.criativoDe(lead.previa.projeto), dobra_lado: 'direita', dobra_celular: 'faixa' };
+  lead.previa.projeto = { ...lead.previa.projeto, criativo: dnaL };
+  const m = { id: 'x', nome: 'Outra', slug: 'outra', total: 0.6, pagina: 0.6, dobra: 0.82, partes: { desenho: 0.6, sequencia: 0.4 }, iguais: ['primeira dobra'], campos: [], parecido: true, dnaDele: { ...copia(dnaL), direcao: 'classica' } };
+  const v = motor.variar(lead, lead.previa.projeto, m);
+  const dv = v && D.criativoDe(v.projeto);
+  check('motor.variar: a primeira tela fica diferente da do site parecido, com a estrutura montada de novo',
+    dv && C.colisao(C.classes(dv), C.classes(m.dnaDele)) === 0 && v.trocas.length > 0 && Boolean(v.projeto.arte), v ? v.trocas.join(' | ') : 'nada');
+}
+
+// ─── 6. O CSS ────────────────────────────────────────────────────────────────
+console.log('\n6. O CSS');
+{
+  const css = C.CSS;
+  const pc = css.slice(css.indexOf('@media (min-width: 960px)'), css.indexOf('@media (max-width: 599px)'));
+  const cel = css.slice(css.indexOf('@media (max-width: 599px)'));
+  check('os lados só no computador (960 px ou mais) e os arranjos só no celular (até 599 px)',
+    /dl-esquerda/.test(pc) && /dl-direita/.test(pc) && !/dc-/.test(pc) && /dc-meio/.test(cel) && /dc-lado/.test(cel) &&
+    css.indexOf('@media (min-width: 960px)') >= 0 && css.split('@media').length === 3);
+  const fotos = ['.c-dobra-grade > .c-dobra-foto', '.c-dobra-mold > .c-moldura', '.c-arco > .c-foto', '.c-dobra-ed-foto > .c-foto', '.c-dobra-pan > .c-foto', '.c-dobra-let > .c-dobra-foto'];
+  check('o meio e o lado arrumam a foto de todas as composições com arranjo (dividida, moldura, arco, editorial, panorâmica e letreiro)',
+    fotos.every(f => cel.split(f).length >= 3) && C.COM_ARRANJO.length === 6);
+  check('o título do lado: um tamanho para cada maior palavra, de 7 até a maior que cabe (sem partir palavra)',
+    [7, 8, 9, 10].every(n => cel.includes(`.tl-${n} `)) && /hyphens: manual/.test(cel) && C.LADO_MAX === 11);
+  check('o recorte da foto do celular com a mesma força das regras de sempre (a correção do celular continua valendo depois)',
+    /html\.v3\.dc-meio \.c-dobra-foto, html\.dc-meio \.c-moldura \.c-foto \{ aspect-ratio/.test(cel) && /html\.v3\.dc-lado \.c-dobra-foto, html\.dc-lado \.c-moldura \.c-foto \{ aspect-ratio/.test(cel));
+  const ordem = cssDe({ ...D.criativoDe(montar('css-b', 'dividida').previa.projeto), celular: { foto: 'baixa' } });
+  check('a correção do celular vem depois do CSS da composição', ordem.indexOf(C.CSS) >= 0 && ordem.indexOf('aspect-ratio: 21 / 9') > ordem.indexOf(C.CSS));
+  const dnaLado = { ...D.criativoDe(montar('css-c', 'dividida').previa.projeto), dobra_lado: 'esquerda', dobra_celular: 'lado' };
+  const baixa = cssDe({ ...dnaLado, celular: { foto: 'baixa' } });
+  const alta = cssDe({ ...dnaLado, celular: { foto: 'alta' } });
+  check('a foto mais baixa ou mais alta da correção do celular continua em pé no arranjo lado (quadrada ou 2:3), depois da regra de sempre',
+    /html\.v3\.dc-lado \.c-dobra-foto, html\.dc-lado \.c-moldura \.c-foto \{ aspect-ratio: 1 \/ 1; max-height: 34svh; \}/.test(baixa) && baixa.lastIndexOf('aspect-ratio: 1 / 1') > baixa.lastIndexOf('aspect-ratio: 21 / 9') &&
+    alta.includes('aspect-ratio: 2 / 3; max-height: 46svh;') && !cssDe({ ...dnaLado, dobra_celular: 'meio', celular: { foto: 'baixa' } }).includes('aspect-ratio: 1 / 1; max-height: 34svh'));
+  check('sem a composição, a correção do celular é a de sempre', T.cssDoCelular({ foto: 'baixa' }, 1, 'medio') === T.cssDoCelular({ foto: 'baixa' }, 1, 'medio', false) && !T.cssDoCelular({ foto: 'baixa' }, 1, 'medio').includes('dc-lado'));
+}
+
+// ─── 7. Os sites feitos antes da composição ─────────────────────────────────
+console.log('\n7. Os sites feitos antes da composição');
+{
+  const storage = require('../src/storage');
+  const agora = new Date().toISOString();
+  const feito = (id, extra = {}) => {
+    const l = montar(`mig-${id}`, 'dividida');
+    l.status = 'novo';
+    delete l.previa.projeto.criativo.dobra_lado; // como os sites feitos antes da composição
+    delete l.previa.projeto.criativo.dobra_celular;
+    l.previa.situacao = 'abaixo_do_padrao';
+    return Object.assign(l, extra);
+  };
+  const a = feito('a');
+  const b = feito('b');
+  const c = feito('c');
+  const enviado = feito('enviado', { contactedAt: agora, status: 'contatado' });
+  const aprovado = feito('aprovado', { aprovacao: { em: agora } });
+  const editado = feito('editado', { ia: { editada: true } });
+  const semFotos2 = feito('sem-fotos2');
+  delete semFotos2.previa.projeto.criativo.fotos; // o motor de antes das fotos reais (o banco de imagens)
+  const comPedidos = feito('pedidos');
+  comPedidos.previa.reconferir = { em: agora, motivo: 'pedidos' };
+  const todas = [a, b, c, enviado, aprovado, editado, semFotos2, comPedidos];
+  for (const l of todas) leads.all().push(l);
+  const n = previa.marcarComposicao(todas);
+  const comComp = (l) => C.tem(D.criativoDe(l.previa.projeto));
+  check('a mudança dos sites feitos antes: só os que o robô ainda pode mandar ganham a composição (os enviados, os aprovados, os editados e os sem as fotos reais ficam como estavam)',
+    n === 4 && [a, b, c, comPedidos].every(comComp) && ![enviado, aprovado, editado, semFotos2].some(comComp), String(n));
+  check('a mudança: a marca reconferir (o robô confere de novo antes de qualquer envio), sem trocar a dos pedidos online, e o histórico conta',
+    [a, b, c].every(l => l.previa.reconferir && l.previa.reconferir.motivo === 'composicao') && comPedidos.previa.reconferir.motivo === 'pedidos' && !enviado.previa.reconferir &&
+    (a.previa.historico || []).some(h => h.tipo === 'semelhanca' && /composição na tela/.test(h.detalhe)), JSON.stringify((a.previa.historico || []).slice(-1)));
+  const telas = [a, b, c, comPedidos].map(l => JSON.stringify(C.classes(D.criativoDe(l.previa.projeto))));
+  check('as quatro clínicas com a mesma primeira dobra ficam com quatro primeiras telas diferentes', new Set(telas).size === 4, telas.join(' '));
+  check('a mudança roda uma vez só', previa.marcarComposicao([feito('depois')]) === 0 && (storage.read('settings', {}).migracoes || {})[previa.COMPOSICAO].empresas === 4);
+  check('a trava do envio automático: o site com a marca reconferir da composição não sai sozinho', !previa.saiSozinho(a));
+}
+
+console.log(`\n${ok} ok, ${falhas} falhas`);
+process.exit(falhas ? 1 : 0);

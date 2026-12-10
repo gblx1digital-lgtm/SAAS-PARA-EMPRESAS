@@ -16,6 +16,9 @@
  * 7. nos sites com as fotos reais (dna.fotos = 2: src/site/criativo/fotos.js), o estilo delas
  *    (src/site/criativo-fotos.css: o texto do lado calmo da capa e a fachada no lugar do mapa) e o ponto de foco de
  *    cada foto autorizada (o corte nunca tira o que importa);
+ *    com a composição da primeira dobra no DNA (dna.dobra_lado e dna.dobra_celular: src/site/criativo/composicao.js),
+ *    o lado da foto no computador e o arranjo do celular (src/site/criativo-composicao.css), antes das alavancas do
+ *    celular (o item 6 continua valendo por cima dele);
  * 8. o estilo exclusivo da IA, já conferido (src/site/criativo/css-ia.js), por último.
  * O desenho de cada peça está no CSS fixo do motor (src/site/criativo.css): aqui só os valores.
  */
@@ -24,6 +27,7 @@ const path = require('path');
 const temas = require('../temas');
 const fontes = require('./fontes');
 const cores = require('./cores');
+const composicao = require('./composicao');
 
 const RAIO = { retos: ['0px', '2px', '0px'], suaves: ['10px', '6px', '14px'], redondos: ['22px', '14px', '28px'] };
 const RAIO_BTN = { pilula: '999px', reto: '0px', suave: '10px', chanfrado: '0px' };
@@ -72,9 +76,10 @@ const comReais = (dna) => Boolean(dna && Number(dna.reais) >= 1);
 
 // As alavancas do celular (dna.celular): "padrao" não entra no DNA (fica o de sempre)
 const CELULAR_TITULO = { menor: 0.86, maior: 1.12 };
+// (lado: a foto em pé ao lado do título, no arranjo 'lado' da composição da primeira dobra: src/site/criativo/composicao.js)
 const CELULAR_FOTO = {
-  baixa: { proporcao: '21 / 9', max: '30svh', arco: '16 / 9', cheia: 'clamp(440px, 70svh, 640px)', cartao: 'min(30svh, 220px)', colagem: 'min(calc((100vw - 2 * var(--g)) / 12), 5.6svh)' },
-  alta: { proporcao: '4 / 3', max: '52svh', arco: '1 / 1', cheia: 'clamp(600px, 96svh, 980px)', cartao: 'min(52svh, 400px)', colagem: 'min(calc((100vw - 2 * var(--g)) / 7.6), 9.4svh)' }
+  baixa: { proporcao: '21 / 9', max: '30svh', arco: '16 / 9', cheia: 'clamp(440px, 70svh, 640px)', cartao: 'min(30svh, 220px)', colagem: 'min(calc((100vw - 2 * var(--g)) / 12), 5.6svh)', lado: '1 / 1', ladoMax: '34svh' },
+  alta: { proporcao: '4 / 3', max: '52svh', arco: '1 / 1', cheia: 'clamp(600px, 96svh, 980px)', cartao: 'min(52svh, 400px)', colagem: 'min(calc((100vw - 2 * var(--g)) / 7.6), 9.4svh)', lado: '2 / 3', ladoMax: '46svh' }
 };
 const CELULAR_RECORTE = { topo: 'center top', centro: 'center center', baixo: 'center bottom' };
 // O espaçamento muda em proporção ao respiro do próprio site no celular (o mínimo de cada RESPIRO, o que vale até
@@ -88,9 +93,10 @@ const FOTOS_DA_DOBRA = ['.c-dobra--dividida .c-dobra-foto', '.c-moldura .c-foto'
 
 /**
  * O CSS das alavancas do celular (até 599 px), ou '' sem nenhuma. cel: dna.celular; escala: a dos títulos da
- * tipografia; respiro: o do DNA (dna.secoes.respiro).
+ * tipografia; respiro: o do DNA (dna.secoes.respiro); lado: o site tem o arranjo 'lado' da composição da primeira
+ * dobra (a foto em pé ao lado do título: a altura da foto continua em pé, mais baixa ou mais alta).
  */
-function cssDoCelular(cel, escala, respiro) {
+function cssDoCelular(cel, escala, respiro, lado = false) {
   if (!cel || typeof cel !== 'object') return '';
   const r = [];
   if (CELULAR_TITULO[cel.titulo]) r.push(`html.v3 .c-dobra .hero-tit { --c-tit-escala: ${Math.round(Number(escala || 1) * CELULAR_TITULO[cel.titulo] * 1000) / 1000}; }`);
@@ -102,6 +108,7 @@ function cssDoCelular(cel, escala, respiro) {
     r.push(`html.v3 .c-dobra-col:has(> .c-colagem > .c-mini) { grid-template-rows: repeat(6, ${f.colagem}) auto auto; }`);
     r.push(`html.v3 .c-dobra--ponta, html.v3 .c-dobra--revista { min-height: ${f.cheia}; }`);
     r.push(`html.v3 .c-dobra--cartao .c-dobra-midia { height: ${f.cartao}; }`);
+    if (lado) r.push(`html.v3.dc-lado .c-dobra-foto, html.dc-lado .c-moldura .c-foto { aspect-ratio: ${f.lado}; max-height: ${f.ladoMax}; }`);
   }
   if (CELULAR_RECORTE[cel.recorte]) r.push(`html.v3 .c-dobra .c-foto img, html.v3 .c-dobra .c-dobra-foto img, html.v3 .c-dobra .c-dobra-midia img, html.v3 .c-dobra .c-colagem img { object-position: ${CELULAR_RECORTE[cel.recorte]}; }`);
   if (CELULAR_ESPACO[cel.espaco]) r.push(`html.v3 { --c-respiro: ${respiroDoCelular(cel.espaco, respiro)}px; }`);
@@ -148,7 +155,7 @@ function css(dna, { r, nicho = '', fotos = [] } = {}) {
 :root{${temas.cssCores(c)};${legado}}
 ${inv}html.v3{${tokens}}
 ${tonsCss}
-${dna.movel === 'foto' ? MOVEL : ''}${comPecas(dna) ? PECAS : ''}${comFotos(dna) ? `${FOTOS}${focos(fotos)}\n` : ''}${comReais(dna) ? REAIS : ''}${dna.celular ? cssDoCelular(dna.celular, v['tit-escala'], (dna.secoes || {}).respiro) : ''}${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
+${dna.movel === 'foto' ? MOVEL : ''}${comPecas(dna) ? PECAS : ''}${comFotos(dna) ? `${FOTOS}${focos(fotos)}\n` : ''}${comReais(dna) ? REAIS : ''}${composicao.tem(dna) ? composicao.CSS : ''}${dna.celular ? cssDoCelular(dna.celular, v['tit-escala'], (dna.secoes || {}).respiro, composicao.tem(dna) && dna.dobra_celular === 'lado') : ''}${dna.css ? `@supports (--gbl-ia: 1){\n${dna.css}\n}\n` : ''}`;
 }
 
 module.exports = { css, cssDoCelular, focos, comFotos, comReais, REAIS, FOTOS, RAIO, RAIO_BTN, RESPIRO, LARGURA, MOVIMENTO, FILTRO, MOVEL, PECAS, VERSAO_PECAS, comPecas, CELULAR_TITULO, CELULAR_FOTO, CELULAR_RECORTE, CELULAR_ESPACO, RESPIRO_CELULAR };

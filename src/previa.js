@@ -1069,6 +1069,12 @@ function iniciar() {
   } catch (e) {
     console.error('[fotos] a marca da regra das fotos reais nos sites feitos antes falhou:', e.message);
   }
+  // Uma vez só: os sites abaixo do padrão ganham a composição da primeira dobra na tela e voltam para o robô (marcarComposicao)
+  try {
+    marcarComposicao();
+  } catch (e) {
+    console.error('[semelhança] a composição da primeira dobra nos sites feitos antes falhou:', e.message);
+  }
   let mudou = false;
   const agoraIso = new Date().toISOString();
   for (const l of leads.all()) {
@@ -1438,7 +1444,7 @@ function infoCriativo(lead) {
       direcao: F.DIRECOES[dna.direcao].nome, conceito: dna.conceito.nome, resumo: dna.conceito.resumo, porque: dna.conceito.porque,
       paleta: { modo: dna.paleta.modo, cores: [...new Set([dna.paleta.fundo, dna.paleta.tinta, dna.paleta.marca, dna.paleta.acento].filter(c => /^#[0-9a-f]{6}$/i.test(c || '')).map(c => c.toLowerCase()))] },
       fontes: tip ? `${tip.nome} (${[tip.tit[0], tip.txt[0]].map(f => (fontes.FAMILIAS[f] || {}).css || f).join(' e ')})` : dna.tipografia,
-      primeiraDobra: F.NOMES_DOBRA[dna.primeira_dobra] || dna.primeira_dobra,
+      primeiraDobra: [F.NOMES_DOBRA[dna.primeira_dobra] || dna.primeira_dobra, require('./site/criativo/composicao').descricao(dna)].filter(Boolean).join(': '),
       ordem: (dna.plano || []).filter(x => x.secao !== 'rodape').map(x => `${nomeSecao(x.secao)} (${F.NOMES_DESENHO[x.desenho] || String(x.desenho).replace(/_/g, ' ')})`),
       origem: dna.origem === 'ia' ? 'ia' : 'padrao'
     },
@@ -1848,6 +1854,47 @@ function marcarSoFotosReais(todas = leads.all()) {
   return n;
 }
 
+// ─── A composição da primeira dobra nos sites feitos antes dela (composicaoV1) ──────────────────────────────────────
+/**
+ * Uma vez, ao iniciar (settings.migracoes.composicaoV1): os sites com as fotos reais feitos antes da composição da
+ * primeira dobra na tela (src/site/criativo/composicao.js: o lado da foto no computador e o arranjo do celular) que o
+ * robô ainda pode mandar e que não chegaram ao padrão (não enviados, sem a sua aprovação, sem mensagem editada por você,
+ * no ar e dentro da validade) ganham o lado e o arranjo: do mais velho ao mais novo, cada um escolhido para repetir menos
+ * a primeira tela dos outros, como num site novo. Ganham também a marca reconferir: a avaliação e a comparação guardadas
+ * são da página de antes, e o robô confere de novo (a semelhança e a nota) antes de qualquer envio, na cota do dia. Os
+ * enviados, os aprovados por você e os que já chegaram ao padrão ficam como estavam. A marca reconferir que já existe
+ * fica. Devolve quantos ganharam a composição.
+ */
+const COMPOSICAO = 'composicaoV1';
+function marcarComposicao(todas = leads.all()) {
+  const s = storage.read('settings', {});
+  if (s.migracoes && s.migracoes[COMPOSICAO]) return 0;
+  const C = require('./site/criativo/composicao');
+  const em = new Date().toISOString();
+  const lista = todas.filter((l) => {
+    const p = l.previa;
+    const dna = p && p.versao === 2 && p.projeto ? DNA.criativoDe(p.projeto) : null;
+    if (!dna || dna.fotos !== 2 || C.tem(dna)) return false;
+    if (l.contactedAt || l.status !== 'novo' || l.aprovacao || (l.ia && l.ia.editada) || !valida(l) || desativada(l)) return false;
+    return !noPadrao(l);
+  }).sort((a, b) => String(a.previa.criadaEm).localeCompare(String(b.previa.criadaEm)));
+  for (const l of lista) {
+    const dna = DNA.criativoDe(l.previa.projeto);
+    const ab = (l.previa.projeto.textos || {}).abertura || {};
+    // Os outros sites do motor novo (os de antes já com a composição, os mais novos ainda sem): a mesma escolha de um site novo
+    const outros = motor.recentes(l);
+    Object.assign(dna, C.campos(C.escolher(dna, { recentes: outros, nicho: l.segment, chave: l.previa.slug || l.id, titulo: ab.titulo || '' })));
+    if (!l.previa.reconferir) l.previa.reconferir = { em, motivo: 'composicao' };
+    const desc = C.descricao(dna);
+    evento(l, 'semelhanca', `A primeira dobra ganhou a composição na tela${desc ? ` (${desc})` : ''}, para repetir menos a dos outros sites. O robô confere de novo (a comparação e a nota) antes de qualquer envio.`);
+  }
+  s.migracoes = { ...(s.migracoes || {}), [COMPOSICAO]: { em, empresas: lista.length } };
+  storage.save('settings');
+  storage.save('leads');
+  if (lista.length) console.log(`[semelhança] ${lista.length} site(s) abaixo do padrão ganharam a composição da primeira dobra: o robô confere cada um de novo (até ${refazerPorDia()} por dia).`);
+  return lista.length;
+}
+
 /** O próximo site com a marca reconferir para o ciclo de qualidade pelo robô (antes dos outros "refazer"), na cota do dia. */
 function proximaReconferir(fila = [], now = Date.now()) {
   if (refeitosHoje(now) >= refazerPorDia()) return null;
@@ -2208,9 +2255,10 @@ function saiSozinho(l, now = Date.now()) {
   // A regra das fotos reais (absoluta): só sai sozinho o site com as fotos reais da empresa e nada desenhado no lugar de
   // foto. O motor de antes, as imagens de banco e as peças com desenho ficam para o robô refazer ou para você
   if (!soFotosReais(l)) return false;
-  // A pizzaria que ganhou os pedidos online (marcarPedidosOnline) e o site que perdeu os desenhos no lugar de foto
-  // (marcarSoFotosReais) só saem sozinhos depois de uma conferência nova: a marca sai quando ela é publicada
-  if (l.previa && l.previa.reconferir && ['pedidos', 'fotos'].includes(l.previa.reconferir.motivo)) return false;
+  // A pizzaria que ganhou os pedidos online (marcarPedidosOnline), o site que perdeu os desenhos no lugar de foto
+  // (marcarSoFotosReais) e o que ganhou a composição da primeira dobra (marcarComposicao) só saem sozinhos depois de uma
+  // conferência nova: a marca sai quando ela é publicada
+  if (l.previa && l.previa.reconferir && ['pedidos', 'fotos', 'composicao'].includes(l.previa.reconferir.motivo)) return false;
   if (esperaPadraoNovo(l, now) || esperaMotorNovo(l, now) || esperaFotos(l, now) || esperaSuaAprovacao(l) || esperaQualidade(l, now) || parecidaDemais(l)) return false;
   return noPadrao(l);
 }
@@ -2590,7 +2638,7 @@ module.exports = {
   REFAZER_POR_DIA, refazerPorDia, refeitosHoje, esperaMotorNovo, proximaMotorNovo, painelMotor, refazerComMotor, limitesSemBanco,
   esperaNota, proximaNota, refazerComNota, melhorQue, RODADA_EXTRA,
   qualidade, versoes, esperaQualidade, proximaQualidade, qualidadePeloRobo, refazer, conferenciaGuardada,
-  conferenciaErrada, reconferirPeloRobo, marcarReconferir, proximaReconferir, RECONFERIR, CONF_ERRADA, marcarPedidosOnline, PEDIDOS_ONLINE, marcarSoFotosReais, SO_FOTOS_REAIS, soFotosReais,
+  conferenciaErrada, reconferirPeloRobo, marcarReconferir, proximaReconferir, RECONFERIR, CONF_ERRADA, marcarPedidosOnline, PEDIDOS_ONLINE, marcarSoFotosReais, SO_FOTOS_REAIS, soFotosReais, marcarComposicao, COMPOSICAO,
   ESPERA_FOTOS_MS, fotosNovas, esperaFotos, proximaFotos, refazerComFotos, esperaSuaAprovacao, infoFotos,
   opcoesDaConferencia,
   // Envio automático só com site 100%

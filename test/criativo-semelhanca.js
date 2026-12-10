@@ -144,8 +144,8 @@ const urb = caso('urbana-letreiro');
   const naoParecido = { ...m, parecido: false };
   check('não parecido: "mais parecido com o site de X (N%)" e nada para a IA', /^mais parecido com o site de .+ \(\d+%\)$/.test(S.texto(naoParecido)) && S.paraIA(naoParecido) === '');
   const campos = S.camposParaTrocar(m);
-  check('o que a correção troca: o que mais pesa primeiro (a primeira dobra e o cabeçalho, o plano e o ritmo), até 6 campos',
-    campos[0] === 'primeira_dobra' && campos.includes('plano') && campos.length <= 6, campos.join(', '));
+  check('o que a correção troca: o que mais pesa primeiro (a composição na tela, a primeira dobra e o cabeçalho, o plano e o ritmo), até 6 campos além da composição',
+    campos[0] === 'composicao' && campos[1] === 'primeira_dobra' && campos.includes('plano') && campos.filter(c => c !== 'composicao').length <= 6, campos.join(', '));
   check('nada parecido em nenhuma parte: nada a trocar', S.camposParaTrocar({ ...m, dobra: 0, partes: { desenho: 0, sequencia: 0, imagem: 0 }, iguais: [], campos: [] }).length === 0);
 }
 

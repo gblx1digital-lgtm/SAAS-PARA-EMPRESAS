@@ -3,11 +3,13 @@
  * - tonsDaPagina: o fundo de cada seção pelo ritmo da direção, o tom que o plano pediu e as regras (nunca dois fundos
  *   fortes seguidos; o convite e a faixa de agendamento com fundo forte);
  * - tomDaDobra: o fundo da primeira dobra (a foto, a cor da marca ou o tom alternado nas direções sóbrias);
- * - classesDoHtml: as escolhas do DNA no <html> (o CSS fixo do motor desenha cada uma).
+ * - classesDoHtml: as escolhas do DNA no <html> (o CSS fixo do motor desenha cada uma), com o lado da foto e o arranjo
+ *   do celular da primeira dobra nos DNAs que os têm (src/site/criativo/composicao.js).
  * O convite e a faixa de convite têm o nome de cada nicho (agende e faixa_agenda na odontologia e na barbearia; pedido e
  * faixa_pedido na pizzaria); o final, o mesmo em todos.
  */
 const P = require('../pagina');
+const composicao = require('./composicao');
 const { icone } = require('../icones');
 
 const PESADOS = new Set(['escuro', 'cor']);
@@ -87,7 +89,10 @@ function classesDoHtml(dna, { nicho, dobra, cabecalho, barra, c, capa = null }) 
     `modo-${dna.paleta.modo}`, ...dna.elementos.map(e => `el-${e}`), dna.detalhe ? `det-${dna.detalhe}` : '',
     c.agenda ? 'com-agenda' : '', c.pedidos ? 'com-pedidos' : '', c.oficial ? 'oficial' : 'demo',
     // As fotos reais: o lado calmo da capa autorizada (src/site/criativo-fotos.css põe o texto da abertura desse lado)
-    c.fotos2 && capa && capa.real && TEXTO_NA_FOTO.dobra.includes(dobra) && ['direita', 'topo'].includes(capa.lc) ? `capa-lc-${capa.lc}` : ''
+    c.fotos2 && capa && capa.real && TEXTO_NA_FOTO.dobra.includes(dobra) && ['direita', 'topo'].includes(capa.lc) ? `capa-lc-${capa.lc}` : '',
+    // A composição da primeira dobra (só nos DNAs com os campos: src/site/criativo/composicao.js): o lado da foto no
+    // computador e o arranjo do celular, no que se aplica à composição que a página montou
+    ...composicao.classesDoHtml(dna, dobra, { titulo: c && c.t && c.t.abertura ? c.t.abertura.titulo : '' })
   ].filter(Boolean).join(' ');
 }
 
