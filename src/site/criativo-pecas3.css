@@ -52,6 +52,12 @@ html.js.v3 .rv-d5 { transition-delay: .12s; }
   html.v3 .c-dobra-txt-ed:has(> .c-mini) { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); column-gap: clamp(40px, 5vw, 80px); }
   html.v3 .c-dobra-txt-ed:has(> .c-mini) > .hero-tit { grid-column: 1; grid-row: 2; max-width: none; }
   html.v3 .c-dobra .c-dobra-txt-ed:has(> .c-mini) > .c-mini { grid-row: 2 / span 3; margin-top: 10px; }
+  /* (a quarta rodada, para 10 no impacto: "a foto começa em 600 px e só mostra uma faixa no pé da primeira tela") com o
+     quadro ao lado, o título um pouco menor e menos espaço antes da foto: mais foto na primeira tela */
+  html.v3 .c-dobra-txt-ed:has(> .c-mini) > .hero-tit:not(.h-longo):not(.h-extra) { font-size: calc(clamp(2.6rem, 1.4rem + 3.4vw, 4.6rem) * var(--c-tit-escala)); }
+  html.v3 .c-dobra-txt-ed:has(> .c-mini) > .hero-tit:is(.h-longo, .h-extra) { font-size: calc(clamp(2.1rem, 1.2rem + 3vw, 4rem) * var(--c-tit-escala)); }
+  html.v3 .c-dobra--editorial:has(.c-dobra-txt-ed > .c-mini) { padding-top: clamp(28px, 2.8vw, 44px); }
+  html.v3 .c-dobra-txt-ed:has(> .c-mini) + .c-dobra-ed-foto { margin-top: 24px; }
 }
 @media (max-width: 599px) {
   /* Os botões empilhados da localização na largura toda (cada um do tamanho do texto parecia desalinhado) */

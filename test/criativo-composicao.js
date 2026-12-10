@@ -917,6 +917,9 @@ console.log('\n17. A barbearia da quarta rodada');
   check('a conferência: o painel do dono numa janela limpa (sem os agendamentos dos testes) e um nome comum nos testes (não "Teste da Conferência")',
     /abrir\(tela, \{ caminho: '\/painel', limpo: true \}\)/.test(fonteQa17) && /browser\.createBrowserContext\(\)/.test(fonteQa17) &&
     QA17.NOME_DO_TESTE && !/teste|confer/i.test(QA17.NOME_DO_TESTE) && !/'Teste da Conferência'/.test(fonteQa17));
+  check('a abertura editorial no computador com o quadro ao lado: o título um pouco menor (também o longo) e menos espaço antes da foto (mais foto na primeira tela)',
+    T.PECAS3.includes('html.v3 .c-dobra-txt-ed:has(> .c-mini) > .hero-tit:is(.h-longo, .h-extra) { font-size: calc(clamp(2.1rem, 1.2rem + 3vw, 4rem) * var(--c-tit-escala)); }') &&
+    T.PECAS3.includes('html.v3 .c-dobra-txt-ed:has(> .c-mini) + .c-dobra-ed-foto { margin-top: 24px; }'));
   check('o avaliador: o acento pequeno que some na captura comprimida não é descontado (o nome e o endereço vêm da ficha; só o que falta nos textos T)',
     /- Acentos: as capturas são reduzidas e comprimidas/.test(AV17.SISTEMA) && /só desconte acento faltando quando ele falta também nos textos \(T\)/.test(AV17.SISTEMA));
 }
