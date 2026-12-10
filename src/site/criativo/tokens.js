@@ -86,9 +86,9 @@ const comPecas3 = (dna) => Boolean(dna && Number(dna.pecas) >= VERSAO_PECAS3);
 function agendaDaMarca(dna) {
   const cantos = (dna.secoes || {}).cantos;
   const raio = cantos === 'redondos' ? '50%' : (RAIO[cantos] || RAIO.suaves)[1];
-  return `:is(.pg-agendar,.pg-painel) :is(.logo,.od-agq-nome) .logo-marca.od-mono{display:grid;place-items:center;width:42px;height:42px;border:0;border-radius:${raio};background:var(--cor);color:var(--sobre-cor);font:700 .95rem/1 var(--f-tit);font-style:normal;letter-spacing:.02em;text-transform:uppercase}
-:is(.pg-agendar,.pg-painel) :is(.logo,.od-agq-nome) .logo-marca.od-mono.mono-n3{font-size:.8rem}
-:is(.pg-agendar,.pg-painel) :is(.logo,.od-agq-nome) .logo-marca.od-mono.mono-n4{font-size:.7rem}
+  return `:is(.pg-agendar,.pg-painel,.pg-pedidos) :is(.logo,.od-agq-nome) .logo-marca.od-mono{display:grid;place-items:center;width:42px;height:42px;border:0;border-radius:${raio};background:var(--cor);color:var(--sobre-cor);font:700 .95rem/1 var(--f-tit);font-style:normal;letter-spacing:.02em;text-transform:uppercase}
+:is(.pg-agendar,.pg-painel,.pg-pedidos) :is(.logo,.od-agq-nome) .logo-marca.od-mono.mono-n3{font-size:.8rem}
+:is(.pg-agendar,.pg-painel,.pg-pedidos) :is(.logo,.od-agq-nome) .logo-marca.od-mono.mono-n4{font-size:.7rem}
 .ag-av.cor-1{background:var(--cor);color:var(--sobre-cor)}
 .ag-av.cor-2{background:color-mix(in srgb,var(--cor) 60%,var(--escuro));color:#fff}
 .ag-av.cor-3{background:color-mix(in srgb,var(--acento) 45%,var(--escuro));color:#fff}

@@ -684,8 +684,11 @@ ${janelas}
   return TK.comPecas3(dna) ? CM.nomeRevisto(html, c.n) : html;
 }
 
+/** O monograma do logo do site (o agendamento e os pedidos usam o mesmo: src/agenda/paginas.js logoComoNoSite) */
+const monograma = (nome) => bb.monograma(nome, { fora: FORA_DO_MONOGRAMA, reserva: 'P' });
+
 module.exports = {
-  FAMILIA, NOME, APELIDOS, SEM_FOTO_FINAL, desenhosDe: plano.desenhosDe, jornada: plano.jornada, cabeDesenho: plano.cabeDesenho,
+  FAMILIA, NOME, APELIDOS, SEM_FOTO_FINAL, monograma, desenhosDe: plano.desenhosDe, jornada: plano.jornada, cabeDesenho: plano.cabeDesenho,
   reservaDesenho: plano.reservaDesenho, correcoes: plano.correcoes, diferencas: plano.diferencas,
   fatos, fatosDe, fatosDaDobra, cardapioDe, dobraCabe, presentes, motivoNaoCabe, temFoto, convida,
   partesComFoto, normalizarPlano, variarPlano, estrutura, pagina, textosDoPedidoOnline, pedePeloWhats

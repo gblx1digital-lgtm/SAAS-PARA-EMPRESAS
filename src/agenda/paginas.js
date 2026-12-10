@@ -98,17 +98,24 @@ function iconesPara(db) {
 /** Consultório de odontologia? (as páginas falam em consulta, paciente e consultório) */
 const ehOd = (c) => c.seg.site === 'odontologia';
 /**
- * Peças 3 (src/site/criativo/tokens.js comPecas3): o monograma do site também no logo do painel, e o da barbearia no
- * agendamento e no painel (como no site; o tema desses sites desenha o monograma cheio na cor da marca). Os outros sites
- * ficam com o logo de sempre: ''.
+ * Peças 3 (src/site/criativo/tokens.js comPecas3): o monograma do site também no logo do painel, o da barbearia no
+ * agendamento e no painel, e o da pizzaria nas páginas dos pedidos (src/pedidos/paginas.js), como no site; o tema desses
+ * sites desenha o monograma cheio na cor da marca. Os outros sites ficam com o logo de sempre: ''.
  */
+const pecas3De = (lead) => require('../site/criativo/tokens').comPecas3(require('../site/criativo/dna').criativoDe(lead.previa.projeto));
 function logoComoNoSite(lead, c) {
-  const TK = require('../site/criativo/tokens');
-  if (!TK.comPecas3(require('../site/criativo/dna').criativoDe(lead.previa.projeto))) return '';
+  if (!pecas3De(lead)) return '';
   const od = require('../site/odontologia');
   if (ehOd(c)) return od.agendamento(lead, c).logo;
-  if (c.seg.site === 'barbearia') return od.logoMono(require('../site/barbearia').monograma(c.n));
+  if (c.seg.site === 'barbearia') return od.interno.logoMono(require('../site/barbearia').monograma(c.n));
+  if (lead.segment === 'pizzaria') return od.interno.logoMono(require('../site/criativo/pizzaria').monograma(c.n));
   return '';
+}
+/** "na <nome>", como sempre; com as peças 3, com o artigo do nome ("no Studio X", "em Dom Barber"; src/site/criativo/comum.js) */
+function naEmpresa(lead, c) {
+  if (!pecas3De(lead)) return `na ${esc(c.n)}`;
+  const ar = require('../site/criativo/comum').artigoDoNome(c.n);
+  return `${ar.a === 'o' ? 'no' : ar.a === 'a' ? 'na' : 'em'} ${esc(c.n)}`;
 }
 
 /** Dados que a página entrega para a tela: o banco inicial da demonstração, os ícones e os endereços. */
@@ -192,7 +199,7 @@ ${pagina.faixaGbl(c)}
     </nav>
   </div>
 </header>
-<div class="ag-aviso" role="note"><div class="wrap">${icone('info')}<p><strong>Demonstração:</strong> o agendamento funciona de verdade, mas nenhum horário é reservado ${od ? 'no consultório' : `na ${esc(c.n)}`} e nada é enviado. Os dados ficam só neste aparelho.</p></div></div>
+<div class="ag-aviso" role="note"><div class="wrap">${icone('info')}<p><strong>Demonstração:</strong> o agendamento funciona de verdade, mas nenhum horário é reservado ${od ? 'no consultório' : naEmpresa(lead, c)} e nada é enviado. Os dados ficam só neste aparelho.</p></div></div>
 <main id="conteudo" class="ag">
   <div class="wrap ag-grade">
     <div class="ag-principal">
@@ -263,4 +270,4 @@ ${pagina.faixaGbl(c)}
 </html>`;
 }
 
-module.exports = { paginaAgendar, paginaPainel, pacote, rota, dadosDaPagina, PACOTES, jsonSeguro, iconesPara, fonteDoTitulo, cabeca, classes, marca, rodape };
+module.exports = { paginaAgendar, paginaPainel, pacote, rota, dadosDaPagina, PACOTES, jsonSeguro, iconesPara, fonteDoTitulo, cabeca, classes, marca, rodape, logoComoNoSite };

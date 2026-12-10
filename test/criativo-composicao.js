@@ -578,11 +578,79 @@ console.log('\n12. A quarta clínica da segunda rodada');
     /logo-marca od-mono/.test(topo(pn)) && !/logo-marca od-mono/.test(topo(pv)));
   const cssN = cssDe(D.criativoDe(novo.previa.projeto));
   check('o tema com as peças 3: o monograma cheio na cor da marca no agendamento e no painel, e os profissionais nas cores da paleta; sem a marca, nada disso',
-    /:is\(\.pg-agendar,\.pg-painel\) :is\(\.logo,\.od-agq-nome\) \.logo-marca\.od-mono\{[^}]*background:var\(--cor\)/.test(cssN) && /\.ag-av\.cor-1\{background:var\(--cor\)/.test(cssN) &&
+    /:is\(\.pg-agendar,\.pg-painel,\.pg-pedidos\) :is\(\.logo,\.od-agq-nome\) \.logo-marca\.od-mono\{[^}]*background:var\(--cor\)/.test(cssN) && /\.ag-av\.cor-1\{background:var\(--cor\)/.test(cssN) &&
     !/\.ag-av\.cor-1\{/.test(cssDe(D.criativoDe(velho.previa.projeto))));
   check('o CSS das peças 3: as aberturas das seções em dois ritmos e a galeria em faixa com a foto seguinte pela metade no celular',
     ['html.v3.el-numerais:not(.st-numerado) .c-sec.t-alt :is(.c-cab > .c-num, .c-num-solto)', 'html.v3.st-lateral .c-sec.t-alt .c-cab:not(.c-cab-centro) .c-cab-in { display: block;',
       'html.v3 .c-gal-tira .c-gal-item { flex-basis: calc((100% - 12px) * .62); }'].every(x => T.PECAS3.includes(x)));
+  // A barbearia: o monograma do site no agendamento e no painel (a página monta, sem erro, com e sem a marca)
+  const mb = require('./fixtures/criativo-casos-barbearia');
+  const cb = mb.CASOS.find(x => x.id === 'classica-dividida');
+  const barbearia = (id, fotos2) => {
+    const r = mb.leadDe({ ...cb, id }, { agora: new Date() });
+    const l = r.lead || r;
+    const dados = (l.previa.fotos || []).map(x => ({ o: FV.orientacao(x.w, x.h), w: x.w, h: x.h, daEmpresa: Boolean(x.daEmpresa), real: false }));
+    const ctx = { ...motor.contexto(l, { fotos: dados, fotos2, coresMarca: [] }), recentes: [] };
+    const p0 = { ...l.previa.projeto };
+    delete p0.criativo;
+    delete p0.arte;
+    l.previa.projeto = motor.criar(l, p0, { bruto: JSON.parse(JSON.stringify(cb.bruto)), ctx, origem: 'ia' }).projeto;
+    return l;
+  };
+  const bn = barbearia('r24-bb-a', true);
+  const bv = barbearia('r24-bb-b', false);
+  const tenta = (f) => { try { return f(); } catch (e) { return `ERRO ${e.message}`; } };
+  const logoDe = (h) => { const i = h.indexOf('<header class="topo'); return i < 0 ? '' : h.slice(i, h.indexOf('</header>', i)); };
+  const an = tenta(() => paginas.paginaAgendar(bn, { agora: new Date() }));
+  const av = tenta(() => paginas.paginaAgendar(bv, { agora: new Date() }));
+  const pbn = tenta(() => paginas.paginaPainel(bn, { agora: new Date() }));
+  const mono = require('../src/site/barbearia').monograma(bn.razao_social || bn.name || '');
+  check('barbearia com as peças 3: o agendamento e o painel montam com o monograma do site no logo; sem a marca, o ícone de sempre',
+    D.criativoDe(bn.previa.projeto).pecas === 3 && !/^ERRO/.test(an) && !/^ERRO/.test(av) && !/^ERRO/.test(pbn) &&
+    /logo-marca od-mono/.test(logoDe(an)) && /logo-marca od-mono/.test(topo(pbn)) && !/logo-marca od-mono/.test(logoDe(av)),
+    [an, av, pbn].filter(x => /^ERRO/.test(x)).join(' | ') || mono);
+  const avisoDe = (h) => ((h.match(/nenhum horário é reservado ([^<]*?) e nada é enviado/) || [])[1] || '');
+  const studio = tenta(() => paginas.paginaAgendar({ ...bn, name: 'Studio Navalha' }, { agora: new Date() }));
+  const dom = tenta(() => paginas.paginaAgendar({ ...bn, name: 'Dom Navalha' }, { agora: new Date() }));
+  const antigo = tenta(() => paginas.paginaAgendar({ ...bv, name: 'Studio Navalha' }, { agora: new Date() }));
+  check('barbearia com as peças 3: o aviso do agendamento com o artigo do nome ("no Studio", "em Dom"); sem a marca, como sempre',
+    avisoDe(studio) === 'no Studio Navalha' && avisoDe(dom) === 'em Dom Navalha' && /^na /.test(avisoDe(an)) && avisoDe(antigo) === 'na Studio Navalha',
+    [avisoDe(studio), avisoDe(dom), avisoDe(an), avisoDe(antigo)].join(' | '));
+  // A pizzaria: a mensagem de exemplo do painel de pedidos ("Aqui é da <nome>") com a preposição do nome
+  const mp = require('./fixtures/criativo-casos-pizzaria');
+  const cp = mp.CASOS.find(x => x.id === 'artesanal-dividida');
+  const rp = mp.leadDe({ ...cp, id: 'r24-pz' }, { agora: new Date() });
+  const lp = rp.lead || rp;
+  const PP = require('../src/pedidos/paginas');
+  const corpoDe = (nome) => { const h = tenta(() => PP.paginaPainel({ ...lp, name: nome }, { agora: new Date() })); return (h.match(/<body [^>]*>/) || [h.slice(0, 80)])[0]; };
+  const painelJs = require('fs').readFileSync(require('path').join(__dirname, '../src/pedidos/painel.js'), 'utf8');
+  // As páginas dos pedidos da pizzaria com as peças 3: o monograma do site no topo, no rodapé e no painel
+  const pizzaria = (id, fotos2) => {
+    const r = mp.leadDe({ ...cp, id }, { agora: new Date() });
+    const l = r.lead || r;
+    const dados = (l.previa.fotos || []).map(x => ({ o: FV.orientacao(x.w, x.h), w: x.w, h: x.h, daEmpresa: Boolean(x.daEmpresa), real: false }));
+    const ctx = { ...motor.contexto(l, { fotos: dados, fotos2, coresMarca: [] }), recentes: [] };
+    const p0 = { ...l.previa.projeto };
+    delete p0.criativo;
+    delete p0.arte;
+    l.previa.projeto = motor.criar(l, p0, { bruto: JSON.parse(JSON.stringify(cp.bruto)), ctx, origem: 'ia' }).projeto;
+    return l;
+  };
+  const pzn = pizzaria('r24-pz-a', true);
+  const pzv = pizzaria('r24-pz-b', false);
+  const monoPz = require('../src/site/criativo/pizzaria').monograma(require('../src/ia-regras').nomeCurto(pzn.name));
+  const paginasPz = (l) => ['paginaCardapio', 'paginaFinalizar', 'paginaAcompanhar', 'paginaPainel'].map(f => tenta(() => PP[f](l, { agora: new Date() })));
+  const hn = paginasPz(pzn);
+  const hv = paginasPz(pzv);
+  const marcaNoTopo = (h) => { const i = h.search(/<header class="(?:topo|pn-topo)/); return i >= 0 && /logo-marca od-mono/.test(h.slice(i, h.indexOf('</header>', i))); };
+  check('pizzaria com as peças 3: o cardápio, o finalizar, o acompanhar e o painel com o monograma do site (o mesmo do site); sem a marca, o ícone de sempre',
+    D.criativoDe(pzn.previa.projeto).pecas === 3 && [...hn, ...hv].every(h => !/^ERRO/.test(h)) && hn.every(marcaNoTopo) && hv.every(h => !marcaNoTopo(h)) &&
+    hn[0].includes(`>${monoPz}</span>`) && /<footer[\s\S]*logo-marca od-mono/.test(hn[0]),
+    [...hn, ...hv].filter(h => /^ERRO/.test(h)).join(' | ') || monoPz);
+  check('o tema com as peças 3: o monograma cheio também nas páginas dos pedidos', /:is\(\.pg-agendar,\.pg-painel,\.pg-pedidos\) :is\(\.logo,\.od-agq-nome\) \.logo-marca\.od-mono\{/.test(cssN));
+  check('pizzaria: o painel de pedidos leva a preposição do nome ("do Forno", "de Dom"); com "da" (Pizzaria), a página de sempre; o script usa ela',
+    / data-de="do"/.test(corpoDe('Forno da Vila')) && / data-de="de"/.test(corpoDe('Dom Forno')) && !/data-de=/.test(corpoDe('Pizzaria Bella Massa')) &&
+    /Aqui é ' \+ de \+ ' ' \+ nome/.test(painelJs) && !/'a pizzaria'/.test(painelJs), [corpoDe('Forno da Vila'), corpoDe('Pizzaria Bella Massa')].join(' | '));
 }
 
 console.log(`\n${ok} ok, ${falhas} falhas`);

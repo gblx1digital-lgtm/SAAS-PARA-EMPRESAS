@@ -246,7 +246,14 @@ app.get('/p/:slug/agendar', previaLimiter, async (req, res) => {
   // resposta) sai da página em vez de virar um bloco cinza no lado da agenda (a regra das fotos reais)
   let vivo = lead;
   try { vivo = (await aoVivo(req, lead)).lead; } catch (e) { vivo = fotosVivo.semFotos(lead, 'google'); }
-  res.type('html').send(agendaPaginas.paginaAgendar(vivo));
+  // Um erro ao montar a página responde 500, como a do site: depois do await ele não chegaria ao Express e derrubaria
+  // o servidor inteiro (e a prospecção junto)
+  try {
+    res.type('html').send(agendaPaginas.paginaAgendar(vivo));
+  } catch (e) {
+    console.error(`[agenda] ${req.params.slug}: ${e.message}`);
+    res.status(500).type('html').send(previa.paginaNaoEncontrada());
+  }
 });
 // O painel do dono: o da agenda (barbearia e consultório) ou o de pedidos (pizzaria com os pedidos online)
 app.get('/p/:slug/painel', previaLimiter, (req, res) => {
