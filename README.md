@@ -671,6 +671,10 @@ Nos 3 nichos (odontologia, barbearia e pizzaria), cada site novo sai com uma **d
 - Esses sites também voltam para o robô, que confere de novo a comparação e a nota antes de qualquer envio, na cota do dia de "refazer". Até lá, não saem sozinhos, e a ficha explica o motivo.
 - Os enviados, os aprovados por você, os que já chegaram ao padrão e os do motor de antes ficam exatamente como estavam (as travas de regressão continuam idênticas).
 
+**Para ver as notas da IA antes de publicar uma mudança no motor:** `node scripts/avaliar-com-ia.js --sim` monta clínicas fictícias, uma depois da outra, pelo mesmo caminho do robô, com a direção da IA, a conferência, a comparação e o ciclo de qualidade com o avaliador e o corretor. Depois mostra a nota de cada uma, os critérios abaixo de 9 com o motivo e o custo.
+- Gasta créditos da IA (a chave `ANTHROPIC_API_KEY` do ambiente), com limite próprio: `--limite 20` (US$), `--n 4` clínicas e `--rodadas 3`.
+- Tudo fica numa pasta temporária: nada encosta nos dados do sistema, nenhuma mensagem é enviada e o Google não é chamado.
+
 **Na ficha da empresa**, em **Direção criativa**: o conceito, por que combina, a paleta, as fontes, a primeira dobra, a ordem das seções e **Mais parecido com: X (N%)**.
 
 **Parecido demais mesmo assim:** o site aparece em **Aprovar** com o aviso e **nunca sai sozinho** pelo envio automático, só com a sua aprovação.
